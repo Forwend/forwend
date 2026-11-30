@@ -217,8 +217,8 @@ func TestMoneyLoop(t *testing.T) {
 	anvil.Mine(2)
 	money := authed(t, api+"/v1/profiles/"+profile+"/balances", privy)
 	tokens, _ := money["tokens"].([]any)
-	if len(tokens) != 1 || money["estimatedUsdTotal"] != "4.99" {
-		t.Fatalf("balances %v, want the one token and an estimated 4.99 USD: 5.00 less its network fee", money)
+	if len(tokens) != 1 {
+		t.Fatalf("balances %v, want the one token", money)
 	}
 	if tk := tokens[0].(map[string]any); tk["wallet"] != netAmount || tk["pending"] != "0" || tk["held"] != "0" {
 		t.Fatalf("balance %v, want wallet %s and nothing pending or held", tk, netAmount)

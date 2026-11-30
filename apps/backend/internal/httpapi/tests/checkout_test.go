@@ -3,6 +3,7 @@ package tests
 import (
 	"errors"
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -20,14 +21,13 @@ func TestCheckoutSessionsReplayExpireAndExposeCanonicalPayments(t *testing.T) {
 	body := `{"storeId":"` + store + `","amountUsd":"2.00","reference":"order-42","title":"Coffee",
 		"items":[{"description":"Coffee","quantity":"2","unitPrice":"1.00"}],"customer":{"email":"buyer@example.com"}}`
 	created := e.call(t, "POST", base+"/checkout-sessions", alice, "purchase-42", body)
-	if created.status != http.StatusCreated || created.body["status"] != "open" {
+	if created.status != http.StatusCreated {
 		t.Fatalf("create checkout: %d %v", created.status, created.body)
 	}
 	id := created.body["sessionId"].(string)
 	payment := created.body["payment"].(map[string]any)
-	if payment["paymentId"] != id || payment["reference"] != "order-42" || payment["number"] != nil ||
-		payment["documentKind"] != "none" || payment["hostedUrl"] != webURL+"/pay/"+e.link(t, id) ||
-		payment["payToken"] != e.link(t, id) {
+	if payment["paymentId"] != id || payment["paymentStatus"] != "open" || payment["reference"] != "order-42" ||
+		payment["number"] != nil || payment["hostedUrl"] != webURL+"/pay/"+e.link(t, id) || payment["payToken"] != e.link(t, id) {
 		t.Fatalf("checkout payment: %v", payment)
 	}
 	retry := e.call(t, "POST", base+"/checkout-sessions", alice, "purchase-42", strings.ReplaceAll(body, "2.00", "2.0"))
@@ -55,26 +55,28 @@ func TestCheckoutSessionsReplayExpireAndExposeCanonicalPayments(t *testing.T) {
 		t.Fatalf("checkout sent as an invoice: %v", err)
 	}
 	for range 2 {
-		if r := e.call(t, "POST", base+"/checkout-sessions/"+id+"/expire", alice, "", ""); r.status != http.StatusOK || r.body["status"] != "expired" {
+		if r := e.call(t, "POST", base+"/checkout-sessions/"+id+"/expire", alice, "", ""); r.status != http.StatusNoContent {
 			t.Fatalf("expire: %d %v", r.status, r.body)
 		}
 	}
 	second := e.call(t, "POST", base+"/checkout-sessions", alice, "another-purchase", body)
 	other := second.body["sessionId"].(string)
 	e.deposit(t, other, "2000000")
+	receipts := e.call(t, "GET", base+"/payments/"+other, alice, "", "").body["receipts"].([]any)
+	if len(receipts) != 1 || receipts[0].(map[string]any)["received"] != "2000000" || receipts[0].(map[string]any)["pending"] != "0" {
+		t.Fatalf("funded session lost its receipt: %v", receipts)
+	}
 	for _, r := range []reply{
 		e.call(t, "GET", base+"/checkout-sessions/"+other, alice, "", ""),
 		e.call(t, "POST", base+"/checkout-sessions", alice, "another-purchase", body),
 	} {
-		receipts := r.body["payment"].(map[string]any)["receipts"].([]any)
-		if len(receipts) != 1 || receipts[0].(map[string]any)["received"] != "2000000" || receipts[0].(map[string]any)["pending"] != "0" {
-			t.Fatalf("funded session lost its receipt: %v", receipts)
+		if r.body["payment"].(map[string]any)["paymentStatus"] != "paid" || r.body["payment"].(map[string]any)["reference"] != "order-42" {
+			t.Fatalf("paid session: %d %v", r.status, r.body)
 		}
 	}
-
-	if r := e.call(t, "GET", base+"/checkout-sessions/"+other, alice, "", ""); r.body["status"] != "complete" ||
-		r.body["payment"].(map[string]any)["settlementStatus"] != "pending" {
-		t.Fatalf("paid, unsettled session: %d %v", r.status, r.body)
+	if r := e.call(t, "GET", base+"/checkout-sessions/"+other, alice, "", ""); !reflect.DeepEqual(r.body,
+		map[string]any{"payment": map[string]any{"paymentStatus": "paid", "reference": "order-42"}}) {
+		t.Fatalf("a session read answers only what a shop checks: %v", r.body)
 	}
 	if r := e.call(t, "POST", base+"/checkout-sessions/"+other+"/expire", alice, "", ""); r.status != http.StatusConflict {
 		t.Fatalf("expired paid session: %d %v", r.status, r.body)

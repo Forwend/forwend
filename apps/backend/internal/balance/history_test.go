@@ -91,22 +91,13 @@ func TestHistoryEndsAtTheCurrentBalance(t *testing.T) {
 	for name, c := range map[string]struct {
 		got  []*big.Int
 		want []string
-		usd  func(Point) string
-		usds []string
 	}{
-		"balances": {tk.Balances, []string{"0", "100000000", "70000000", "75000000"},
-			func(p Point) string { return p.EstimatedUSD }, []string{"0.00", "100.00", "70.00", "75.00"}},
-		"received": {tk.Received, []string{"0", "100000000", "0", "5000000"},
-			func(p Point) string { return p.ReceivedUSD }, []string{"0.00", "100.00", "0.00", "5.00"}},
-		"sent": {tk.Sent, []string{"0", "0", "30000000", "0"},
-			func(p Point) string { return p.SentUSD }, []string{"0.00", "0.00", "30.00", "0.00"}},
+		"balances": {tk.Balances, []string{"0", "100000000", "70000000", "75000000"}},
+		"received": {tk.Received, []string{"0", "100000000", "0", "5000000"}},
+		"sent":     {tk.Sent, []string{"0", "0", "30000000", "0"}},
 	} {
-		var usds []string
-		for _, p := range h.Points {
-			usds = append(usds, c.usd(p))
-		}
-		if got := strs(c.got); !reflect.DeepEqual(got, c.want) || !reflect.DeepEqual(usds, c.usds) {
-			t.Fatalf("%s %v, USD %v; want %v, USD %v", name, got, usds, c.want, c.usds)
+		if got := strs(c.got); !reflect.DeepEqual(got, c.want) {
+			t.Fatalf("%s %v; want %v", name, got, c.want)
 		}
 	}
 	current, err := s.Of(ctx, profile)
@@ -118,9 +109,8 @@ func TestHistoryEndsAtTheCurrentBalance(t *testing.T) {
 		return nil, 0, errors.New("rpc down")
 	})
 	h, err = failing.History(ctx, profile, 2, today)
-	if err != nil || h.Tokens[0].Balances != nil || h.Tokens[0].Received != nil || h.Tokens[0].Sent != nil ||
-		h.Points[1].EstimatedUSD != "" || h.Points[1].ReceivedUSD != "" || h.Points[1].SentUSD != "" {
-		t.Fatalf("RPC down: %+v, %v", h, err)
+	if err != nil || h.Tokens[0].Balances != nil || h.Tokens[0].Received != nil || h.Tokens[0].Sent != nil {
+		t.Fatalf("RPC down: %+v, %v; want no amounts", h, err)
 	}
 	for _, days := range []int{0, MaxDays + 1} {
 		if _, err := s.History(ctx, profile, days, today); !errors.Is(err, ErrInvalid) {

@@ -20,25 +20,16 @@ const OTHER = "77777777-7777-4777-8777-777777777777";
 const TOKEN = "0x036cbd53842c5426634e7929541ec2318f3dcf7e";
 const AT = "2026-10-27T06:00:00Z";
 const ASSET = { chainId: 84532, token: TOKEN, symbol: "USDC", decimals: 6 };
-const amounts = {
-  receiver: "2500000",
-  payable: "2000000",
-  held: "500000",
-  settled: "0",
-  refunded: "0",
-  observedRefunded: "0",
-  lastReturnTxHash: null,
-  unreconciled: false,
-  hasPolicyException: false,
-};
+const amounts = { payable: "2000000", held: "500000", settled: "0", refunded: "0" };
 const payment = {
-  ...ASSET,
+  chainId: ASSET.chainId,
+  symbol: ASSET.symbol,
+  decimals: ASSET.decimals,
   paymentId: hash("a"),
   optionId: hash("a"),
   optionLocked: true,
   optionCount: 1,
   source: "checkout",
-  purpose: "checkout",
   documentKind: "none",
   number: null,
   storeId: STORE,
@@ -50,12 +41,8 @@ const payment = {
   customerName: "Mara Ilić",
   customerEmail: "mara@example.com",
   amount: "2000000",
-  networkFee: "0",
-  platformFee: "0",
-  feesPaidBy: "owner",
   paymentStatus: "paid",
   settlementStatus: "pending",
-  refundStatus: "held",
   confirming: false,
   closed: false,
   createdAt: AT,
@@ -63,7 +50,17 @@ const payment = {
   hostedUrl: `http://localhost:3000/pay/${"d".repeat(64)}`,
   payToken: "d".repeat(64),
   amounts,
-  receipts: [{ ...ASSET, optionId: hash("a"), received: "2500000", pending: "0", held: "500000" }],
+  receipts: [
+    {
+      chainId: ASSET.chainId,
+      symbol: ASSET.symbol,
+      decimals: ASSET.decimals,
+      optionId: hash("a"),
+      received: "2500000",
+      pending: "0",
+      held: "500000",
+    },
+  ],
 };
 const other = {
   ...payment,
@@ -76,7 +73,7 @@ const other = {
 };
 const held = {
   amount: "500000",
-  asset: ASSET,
+  asset: { symbol: ASSET.symbol, decimals: ASSET.decimals },
   code: "held_funds",
   action: "review_funds",
   optionId: payment.optionId,
@@ -86,12 +83,9 @@ const held = {
 };
 const detail = {
   ...payment,
-  snapshotAt: AT,
   customer: { name: "Mara Ilić", email: "mara@example.com" },
   metadata: { order: "42" },
   problems: [held],
-  deliveryCount: 1,
-  deliveriesTruncated: false,
   options: [
     {
       ...ASSET,
@@ -100,35 +94,11 @@ const detail = {
       networkFee: "0",
       platformFee: "0",
       feesPaidBy: "owner",
-      receiveAddress: `0x${"c".repeat(40)}`,
-      closesAt: payment.closesAt,
-      paymentStatus: "paid",
       settlementStatus: "pending",
-      refundStatus: "held",
       amounts,
-      coverage: {
-        historyComplete: true,
-        verifiedBlock: 100,
-        verifiedHash: hash("e"),
-        verifiedTime: AT,
-        observedBalance: "2500000",
-        balanceDifference: "0",
-        reconciliationError: null,
-        bookingError: null,
-        retryAt: null,
-        updatedAt: AT,
-        chainFinalizedBlock: 100,
-        pendingDeposits: 0,
-        unbookedDeposits: 0,
-        unprovedDeposits: 0,
-        unbookedOutflows: 0,
-      },
       settlement: {
         status: "pending",
         wait: null,
-        attempts: 0,
-        createdAt: AT,
-        nextAttemptAt: AT,
         signedAt: null,
         txHash: null,
       },
@@ -136,9 +106,7 @@ const detail = {
         {
           txHash: hash("c"),
           logIndex: 0,
-          from: `0x${"d".repeat(40)}`,
           amount: "2500000",
-          blockNumber: 90,
           blockTime: AT,
           status: "confirmed",
           late: false,
@@ -148,22 +116,7 @@ const detail = {
           secondsLeft: 0,
         },
       ],
-      depositsTruncated: false,
       returns: [],
-    },
-  ],
-  deliveries: [
-    {
-      endpointId: STORE,
-      eventId: "evt_test",
-      eventType: "invoice.paid",
-      status: "failed",
-      enabled: false,
-      attempts: 2,
-      lastStatusCode: 503,
-      lastAttemptAt: AT,
-      nextAttemptAt: AT,
-      canManage: true,
     },
   ],
 };
@@ -264,7 +217,6 @@ async function mockPayments(page: Page) {
     if (path === "payments/attention")
       return route.fulfill({
         json: {
-          snapshotAt: AT,
           items: [{ ...payment, problems: [held] }],
           nextCursor: null,
           webhooks: [],
@@ -287,14 +239,7 @@ async function mockPayments(page: Page) {
                     optionId: `0x${(index + 1).toString(16).padStart(64, "0")}`,
                     symbol: `TOKEN${index + 1}`,
                     deposits: [],
-                    amounts: {
-                      ...amounts,
-                      receiver: "0",
-                      payable: "0",
-                      held: "0",
-                      unreconciled: true,
-                      reconciliationStatus: "pending",
-                    },
+                    amounts: { ...amounts, payable: "0", held: "0" },
                     settlement: null,
                   })),
                 ],
@@ -545,14 +490,7 @@ test("uncredited payment shows the funded option and pending records", async ({ 
   });
   const page = await context.newPage();
   await mockPayments(page);
-  const empty = {
-    ...amounts,
-    receiver: "0",
-    payable: "0",
-    held: "0",
-    reconciliationStatus: "pending",
-    unreconciled: true,
-  };
+  const empty = { ...amounts, payable: "0", held: "0" };
   const original = detail.options[0];
   if (!original) throw new Error("Missing payment option fixture");
   const unused = { ...original, deposits: [], amounts: empty, settlement: null };
@@ -563,7 +501,6 @@ test("uncredited payment shows the funded option and pending records", async ({ 
     token: "0x20c0000000000000000000006a37da5c996874be",
     symbol: "OUSD",
     deposits: [{ ...original.deposits[0], amount: "1000000", paid: null, blocksLeft: 0 }],
-    coverage: { ...unused.coverage, unbookedDeposits: 1, unprovedDeposits: 1 },
   };
   await page.route(`**/v1/profiles/${PROFILE}/payments/${payment.paymentId}**`, async (route) => {
     if (new URL(route.request().url()).pathname.endsWith("/movements"))
@@ -592,26 +529,14 @@ test("uncredited payment shows the funded option and pending records", async ({ 
     return route.fulfill({
       json: {
         ...detail,
-        snapshotAt: "2026-10-27T06:10:00Z",
         paymentStatus: "detected",
         optionLocked: false,
         optionCount: 2,
         settlementStatus: "none",
         amounts: empty,
         options: [unused, funded],
-        receipts: [
-          {
-            ...ASSET,
-            optionId: funded.optionId,
-            chainId: funded.chainId,
-            token: funded.token,
-            symbol: funded.symbol,
-            received: "1000000",
-            pending: "1000000",
-          },
-        ],
+        receipts: [{ optionId: funded.optionId, received: "1000000", pending: "1000000" }],
         problems: [],
-        deliveries: [],
       },
     });
   });
@@ -706,7 +631,6 @@ for (const width of [1440, 390]) {
       };
       const values = {
         ...amounts,
-        receiver: state.wallet === "settled" || state.refund === "refunded" ? "0" : state.amount,
         payable:
           state.pending !== "0" || state.refund === "refunded" || state.wallet === "settled"
             ? "0"
@@ -716,7 +640,9 @@ for (const width of [1440, 390]) {
         refunded: state.refund === "refunded" ? state.amount : "0",
       };
       const receipt = {
-        ...ASSET,
+        chainId: ASSET.chainId,
+        symbol: ASSET.symbol,
+        decimals: ASSET.decimals,
         optionId: payment.optionId,
         received: state.amount,
         pending: state.pending,
@@ -725,7 +651,6 @@ for (const width of [1440, 390]) {
         ...payment,
         paymentStatus: state.status,
         settlementStatus: state.wallet,
-        refundStatus: state.refund,
         confirming: inv.confirming,
         closed: inv.closed,
         amounts: values,
@@ -758,13 +683,10 @@ for (const width of [1440, 390]) {
                 ...row,
                 customer: { name: row.customerName, email: row.customerEmail },
                 problems: [],
-                deliveries: [],
                 options: [
                   {
                     ...original,
-                    paymentStatus: state.status,
                     settlementStatus: state.wallet,
-                    refundStatus: state.refund,
                     amounts: values,
                     deposits:
                       state.amount === "0"
@@ -976,7 +898,6 @@ test("payment detail tracks settlement finality and keeps its transaction link",
               status: settled ? "confirmed" : "sent",
               txHash: settled ? hash("8") : txHash,
               receiptTxHash: txHash,
-              blockNumber: 1200,
               blocksLeft,
               secondsLeft: blocksLeft * 2,
             },

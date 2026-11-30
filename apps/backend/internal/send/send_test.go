@@ -460,9 +460,9 @@ func TestPendingListsSignedSendsUntilTheWatcherRecordsThem(t *testing.T) {
 func TestAWalletPaysItsOwnGas(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
-	fee, paymaster, err := e.sends.Fee(ctx, e.profile, chaintest.ChainID, e.token, outsider)
-	if err != nil || fee.Sign() <= 0 || paymaster {
-		t.Fatalf("self-paid fee = %v, paymaster %v, %v", fee, paymaster, err)
+	fee, err := e.sends.Fee(ctx, e.profile, chaintest.ChainID, e.token, outsider)
+	if err != nil || fee.Sign() <= 0 {
+		t.Fatalf("self-paid fee = %v, %v", fee, err)
 	}
 	s, err := e.prepare(t, outsider, "", 1_000_000)
 	if err != nil {
@@ -494,7 +494,7 @@ func TestMaxFitsTheFeeShown(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	fee, _, err := e.sends.Fee(ctx, e.profile, chaintest.ChainID, e.token, outsider)
+	fee, err := e.sends.Fee(ctx, e.profile, chaintest.ChainID, e.token, outsider)
 	if err != nil {
 		t.Fatal(err)
 	}

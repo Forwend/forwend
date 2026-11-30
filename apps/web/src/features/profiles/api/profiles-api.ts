@@ -1,7 +1,6 @@
 import { z } from "zod";
 import {
   billingDetailsBodySchema,
-  billingDetailsSchema,
   createProfileBodySchema,
   meSchema,
   notificationsSchema,
@@ -10,10 +9,10 @@ import {
   profileSchema,
   profileTokensSchema,
 } from "@/features/profiles/schemas/profiles";
-import type { BillingDetails, BillingDetailsBody } from "@/features/profiles/types/billing-details";
+import type { BillingDetailsBody } from "@/features/profiles/types/billing-details";
 import type { Notifications } from "@/features/profiles/types/notifications";
 import type { FeesPaidBy, Me, NewProfileKind, Profile } from "@/features/profiles/types/profile";
-import type { TokenRef, TokenSwitch } from "@/features/profiles/types/tokens";
+import type { ProfileTokens, TokenRef, TokenSwitch } from "@/features/profiles/types/tokens";
 import { HTTP_STATUS } from "@/shared/api/api-error";
 import { apiSlice, profilePath } from "@/shared/api/api-slice";
 
@@ -50,17 +49,17 @@ export const profilesApi = apiSlice.injectEndpoints({
       },
     }),
     /** null until saved (404 billing_details_not_found). */
-    getBillingDetails: build.query<BillingDetails | null, string>({
+    getBillingDetails: build.query<BillingDetailsBody | null, string>({
       query: (profileId) => ({
         url: profilePath(profileId, "billing-details"),
         validateStatus: (response) => response.ok || response.status === HTTP_STATUS.notFound,
       }),
-      transformResponse: (data: BillingDetails, meta) =>
+      transformResponse: (data: BillingDetailsBody, meta) =>
         meta?.response?.status === HTTP_STATUS.notFound ? null : data,
-      responseSchema: billingDetailsSchema.nullable(),
+      responseSchema: billingDetailsBodySchema.nullable(),
     }),
     saveBillingDetails: build.mutation<
-      BillingDetails,
+      BillingDetailsBody,
       { profileId: string; body: BillingDetailsBody }
     >({
       query: ({ profileId, body }) => ({
@@ -69,7 +68,7 @@ export const profilesApi = apiSlice.injectEndpoints({
         body,
       }),
       argSchema: z.object({ profileId: z.guid(), body: billingDetailsBodySchema }),
-      responseSchema: billingDetailsSchema,
+      responseSchema: billingDetailsBodySchema,
       async onQueryStarted({ profileId }, { dispatch, queryFulfilled }) {
         try {
           const { data } = await queryFulfilled;
@@ -156,17 +155,12 @@ export const profilesApi = apiSlice.injectEndpoints({
         }
       },
     }),
-    // upsertQueryData runs this schema on the list, so it checks the list itself.
-    getProfileTokens: build.query<TokenSwitch[], string>({
+    // Read through useGetProfileTokensQuery and useGetCrossChainSwitchQuery, so one request serves both.
+    getProfileTokens: build.query<ProfileTokens, string>({
       query: (profileId) => profilePath(profileId, "tokens"),
-      transformResponse: (data: { tokens: TokenSwitch[] }) => data.tokens,
-      responseSchema: profileTokensSchema.shape.tokens,
+      responseSchema: profileTokensSchema,
     }),
-    getCrossChainSwitch: build.query<boolean, string>({
-      query: (profileId) => profilePath(profileId, "tokens"),
-      transformResponse: (data: { crossChain: boolean }) => data.crossChain,
-      responseSchema: z.boolean(),
-    }),
+    // Each save writes only its own part, so a save still in flight never undoes the other's guess.
     saveCrossChainSwitch: build.mutation<boolean, { profileId: string; on: boolean }>({
       query: ({ profileId, on }) => ({
         url: profilePath(profileId, "tokens"),
@@ -177,12 +171,14 @@ export const profilesApi = apiSlice.injectEndpoints({
       transformResponse: (data: { crossChain: boolean }) => data.crossChain,
       responseSchema: z.boolean(),
       async onQueryStarted({ profileId, on }, { dispatch, queryFulfilled }) {
-        const guess = dispatch(
-          profilesApi.util.updateQueryData("getCrossChainSwitch", profileId, () => on),
-        );
+        const setOn = (crossChain: boolean) =>
+          profilesApi.util.updateQueryData("getProfileTokens", profileId, (saved) => {
+            saved.crossChain = crossChain;
+          });
+        const guess = dispatch(setOn(on));
         try {
           const { data } = await queryFulfilled;
-          dispatch(profilesApi.util.upsertQueryData("getCrossChainSwitch", profileId, data));
+          dispatch(setOn(data));
         } catch {
           // Shown by the page.
           guess.undo();
@@ -199,14 +195,18 @@ export const profilesApi = apiSlice.injectEndpoints({
       responseSchema: profileTokensSchema.shape.tokens,
       async onQueryStarted({ profileId, off }, { dispatch, queryFulfilled }) {
         const guess = dispatch(
-          profilesApi.util.updateQueryData("getProfileTokens", profileId, (tokens) => {
+          profilesApi.util.updateQueryData("getProfileTokens", profileId, ({ tokens }) => {
             for (const t of tokens)
               t.on = !off.some((o) => o.chainId === t.chainId && o.token === t.token);
           }),
         );
         try {
           const { data } = await queryFulfilled;
-          dispatch(profilesApi.util.upsertQueryData("getProfileTokens", profileId, data));
+          dispatch(
+            profilesApi.util.updateQueryData("getProfileTokens", profileId, (saved) => {
+              saved.tokens = data;
+            }),
+          );
         } catch {
           // Shown by the page.
           guess.undo();
@@ -223,10 +223,25 @@ export const {
   useSaveBillingDetailsMutation,
   useGetNotificationsQuery,
   useSaveNotificationsMutation,
-  useGetProfileTokensQuery,
   useSaveProfileTokensMutation,
-  useGetCrossChainSwitchQuery,
   useSaveCrossChainSwitchMutation,
   useSaveProfileModeMutation,
   useSaveProfileFeesMutation,
 } = profilesApi;
+
+export function useGetProfileTokensQuery(profileId: string, options?: { skip?: boolean }) {
+  return profilesApi.endpoints.getProfileTokens.useQuery(profileId, {
+    ...options,
+    selectFromResult: (result) => ({
+      ...result,
+      data: result.data?.tokens,
+      currentData: result.currentData?.tokens,
+    }),
+  });
+}
+
+export function useGetCrossChainSwitchQuery(profileId: string) {
+  return profilesApi.endpoints.getProfileTokens.useQuery(profileId, {
+    selectFromResult: ({ currentData }) => ({ currentData: currentData?.crossChain }),
+  });
+}

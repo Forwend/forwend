@@ -49,6 +49,6 @@ func create(invoices *invoice.Service, webURL string) http.HandlerFunc {
 		if created {
 			status = http.StatusCreated
 		}
-		httpio.WriteJSON(w, status, toJSON(inv, webURL))
+		httpio.WriteJSON(w, status, createdJSON{SessionID: inv.ID, Payment: paymentio.CheckoutOf(inv, webURL)})
 	}
 }

@@ -75,12 +75,12 @@ paths:
           description: Created
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/CheckoutSession" }
+              schema: { $ref: "#/components/schemas/CreatedCheckoutSession" }
         "200":
           description: Original attempt replayed
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/CheckoutSession" }
+              schema: { $ref: "#/components/schemas/CreatedCheckoutSession" }
         "400": { $ref: "#/components/responses/MalformedRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -101,7 +101,8 @@ paths:
   /v1/profiles/{profileId}/checkout-sessions/{sessionId}:
     get:
       operationId: getCheckoutSession
-      summary: Read canonical checkout-sessions state within the caller's stores and mode
+      summary: Read what a shop checks before it ships an order, within the caller's stores and mode
+      description: The full payment is GET .../payments/{paymentId}, with the sessionId as paymentId.
       parameters:
         - $ref: "#/components/parameters/ProfileId"
         - name: sessionId
@@ -113,7 +114,7 @@ paths:
           description: Canonical state
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/CheckoutSession" }
+              schema: { $ref: "#/components/schemas/CheckoutSessionStatus" }
         "400": { $ref: "#/components/responses/MalformedRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -145,11 +146,8 @@ paths:
           required: true
           schema: { $ref: "#/components/schemas/InvoiceId" }
       responses:
-        "200":
-          description: Closed checkout
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/CheckoutSession" }
+        "204":
+          description: Closed checkout, also when it was already expired
         "400": { $ref: "#/components/responses/MalformedRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -217,7 +215,7 @@ paths:
                 type: object
                 required: [items, nextCursor]
                 properties:
-                  items: { type: array, items: { $ref: "#/components/schemas/Payment" } }
+                  items: { type: array, items: { $ref: "#/components/schemas/PaymentRow" } }
                   nextCursor: { type: [string, "null"] }
         "400": { $ref: "#/components/responses/MalformedRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
@@ -316,14 +314,13 @@ paths:
             application/json:
               schema:
                 type: "object"
-                required: ["snapshotAt", "items", "nextCursor", "webhooks", "webhooksTruncated"]
+                required: ["items", "nextCursor", "webhooks", "webhooksTruncated"]
                 properties:
-                  snapshotAt: { type: "string", format: "date-time" }
                   items:
                     type: "array"
                     items:
                       allOf:
-                        - $ref: "#/components/schemas/Payment"
+                        - $ref: "#/components/schemas/PaymentRow"
                         - type: "object"
                           required: ["problems"]
                           properties:
@@ -1354,7 +1351,7 @@ paths:
   /v1/profiles/{profileId}/clients/{clientId}:
     get:
       operationId: getClient
-      summary: One saved client, as listClients lists it (R-177)
+      summary: One saved client, as listClients lists it plus when it last changed (R-177)
       parameters:
         - $ref: "#/components/parameters/ProfileId"
         - $ref: "#/components/parameters/ClientId"
@@ -1363,7 +1360,7 @@ paths:
           description: The client
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Client" }
+              schema: { $ref: "#/components/schemas/ClientDetail" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/ClientNotFound" }
@@ -1373,9 +1370,9 @@ paths:
       operationId: putClient
       summary: Create or replace a saved client
       description: |
-        The caller picks the id (a lowercase UUID), so the same request sent twice saves one client: 201 when it makes
-        the client, 200 when it replaces every field. A new client is refused with 422 once the profile has 1000. An
-        invoice copies the client's details when it is made (R-86); later edits change no invoice.
+        The caller picks the id (a lowercase UUID), so the same request sent twice saves one client; a save replaces
+        every field. A new client is refused with 422 once the profile has 1000. An invoice copies the client's details
+        when it is made (R-86); later edits change no invoice.
       parameters:
         - $ref: "#/components/parameters/ProfileId"
         - $ref: "#/components/parameters/ClientId"
@@ -1385,16 +1382,7 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/ClientRequest" }
       responses:
-        "200":
-          description: Replaced
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Client" }
-        "201":
-          description: Created
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Client" }
+        "204": { description: Saved }
         "400": { $ref: "#/components/responses/MalformedRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -1456,7 +1444,18 @@ paths:
                     R-240. Payers may pay from other chains through NEAR Intents. Off, no new quote is made for the
                     profile's invoices, links and checkouts; an open quote still finishes. Left out, it stays as it is.
       responses:
-        "200": { $ref: "#/components/responses/ProfileTokens" }
+        "200":
+          description: The switches as saved; each token without its network, which the read names
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tokens, crossChain]
+                properties:
+                  tokens:
+                    type: array
+                    items: { $ref: "#/components/schemas/SavedTokenSwitch" }
+                  crossChain: { type: boolean }
         "400": { $ref: "#/components/responses/MalformedRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -1509,9 +1508,9 @@ paths:
       operationId: putStore
       summary: Create or replace a store of a merchant profile (R-134)
       description: |
-        The caller picks the id (a lowercase UUID), so the same request sent twice saves one store: 201 when it makes
-        the store, 200 when it replaces every field. A new store is refused with 422 once the profile has 20. Invoices
-        made earlier keep their close; changed origins apply to return links set from then on.
+        The caller picks the id (a lowercase UUID), so the same request sent twice saves one store; a save replaces every
+        field. A new store is refused with 422 once the profile has 20. Invoices made earlier keep their close; changed
+        origins apply to return links set from then on.
       parameters:
         - $ref: "#/components/parameters/ProfileId"
         - $ref: "#/components/parameters/StoreId"
@@ -1521,16 +1520,7 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/StoreRequest" }
       responses:
-        "200":
-          description: Replaced
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Store" }
-        "201":
-          description: Created
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Store" }
+        "204": { description: Saved }
         "400": { $ref: "#/components/responses/MalformedRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -1546,7 +1536,7 @@ paths:
       description: |
         The body is the image itself: a PNG or JPEG of at most 1048576 bytes and 1024 pixels a side. Anything else
         is 422. The API keeps an 8-bit PNG of the same pixels. So no metadata or other content the upload carried is
-        ever served. Answers the store.
+        ever served.
       parameters:
         - $ref: "#/components/parameters/ProfileId"
         - $ref: "#/components/parameters/StoreId"
@@ -1558,11 +1548,7 @@ paths:
           image/jpeg:
             schema: { type: string, format: binary }
       responses:
-        "200":
-          description: Saved
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Store" }
+        "204": { description: Saved }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/StoreNotFound" }
@@ -1571,16 +1557,12 @@ paths:
         "500": { $ref: "#/components/responses/Internal" }
     delete:
       operationId: deleteStoreLogo
-      summary: Remove a store's logo (R-135); answers the store, also when it had none
+      summary: Remove a store's logo (R-135), also when it had none
       parameters:
         - $ref: "#/components/parameters/ProfileId"
         - $ref: "#/components/parameters/StoreId"
       responses:
-        "200":
-          description: Removed
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Store" }
+        "204": { description: Removed }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/StoreNotFound" }
@@ -2349,11 +2331,8 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/RecordsCurrency" }
       responses:
-        "200":
-          description: The currency kept
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/RecordsCurrency" }
+        "204":
+          description: Kept
         "400": { $ref: "#/components/responses/MalformedRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -2916,7 +2895,12 @@ paths:
           description: Saved
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Member" }
+              schema:
+                type: object
+                properties:
+                  toRoll:
+                    $ref: "#/components/schemas/ToRoll"
+                    description: Set only when a role change took an Admin's role away (D-93).
         "400": { $ref: "#/components/responses/MalformedRequest" }
         "401": { $ref: "#/components/responses/ReauthRequired" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -2970,7 +2954,11 @@ paths:
           description: Invited
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Invite" }
+              schema:
+                type: object
+                required: [email]
+                properties:
+                  email: { type: string, description: The address as kept, trimmed and in lower case. }
         "400": { $ref: "#/components/responses/MalformedRequest" }
         "401": { $ref: "#/components/responses/ReauthRequired" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -3257,7 +3245,7 @@ paths:
                 properties:
                   sends:
                     type: array
-                    items: { $ref: "#/components/schemas/Send" }
+                    items: { $ref: "#/components/schemas/PendingSend" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "429": { $ref: "#/components/responses/RateLimited" }
@@ -3329,7 +3317,13 @@ paths:
           description: The fee
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/SendFee" }
+              schema:
+                type: object
+                required: [amount]
+                properties:
+                  amount:
+                    type: string
+                    description: In the token's base units; what networkFee.amount of a send prepared now would be.
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "422":
@@ -3571,8 +3565,8 @@ paths:
       operationId: putWebhookEndpoint
       summary: Create or replace a webhook endpoint (R-146)
       description: |
-        Needs a fresh sign-in (D-63). The caller picks the id, so the same request sent twice saves one endpoint: 201
-        when it makes it, with a first secret that only the secret route shows, and 200 when it replaces every field.
+        Needs a fresh sign-in (D-63). The caller picks the id, so the same request sent twice saves one endpoint. The
+        first save gives it a first secret that only the secret route shows; a later one replaces every field.
       parameters:
         - $ref: "#/components/parameters/ProfileId"
         - $ref: "#/components/parameters/EndpointId"
@@ -3582,16 +3576,7 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/WebhookEndpointRequest" }
       responses:
-        "200":
-          description: Replaced
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/WebhookEndpoint" }
-        "201":
-          description: Created
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/WebhookEndpoint" }
+        "204": { description: Saved }
         "400": { $ref: "#/components/responses/MalformedRequest" }
         "401": { $ref: "#/components/responses/ReauthRequired" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -3747,15 +3732,7 @@ paths:
         - $ref: "#/components/parameters/ProfileId"
         - $ref: "#/components/parameters/EndpointId"
       responses:
-        "201":
-          description: Queued; it waits while the endpoint is off
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [eventId]
-                properties:
-                  eventId: { type: string, pattern: "^evt_[0-9a-f]{32}$" }
+        "204": { description: Queued; it waits while the endpoint is off }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/EndpointNotFound" }
@@ -3984,6 +3961,7 @@ components:
           description: Booked money on this option still owed to the payer (extra, late, another option's or after expiry).
     Payment:
       type: object
+      description: A checkout-sessions list item's payment.
       required: [receipts, customerName, customerEmail, paymentId, optionId, optionLocked, optionCount, source, symbol, decimals, purpose, documentKind, number, storeId, storeName, linkId, livemode, title,
         reference, chainId, token, amount, networkFee, platformFee, netAmount, feesPaidBy, paymentStatus, settlementStatus, refundStatus, state, wallet, dueDate, confirming,
         closed, createdAt, closesAt, hostedUrl, payToken, crossChain]
@@ -4052,6 +4030,123 @@ components:
           oneOf:
             - type: "null"
             - $ref: "#/components/schemas/CrossChainPayment"
+    PaymentSummary:
+      type: object
+      description: What every payment answer carries; status, label and network as Payment describes them.
+      required: [paymentId, number, title, reference, livemode, storeName, chainId, symbol, optionLocked, optionCount,
+        paymentStatus, state, confirming, closed]
+      properties:
+        paymentId: { $ref: "#/components/schemas/InvoiceId" }
+        number: { type: [integer, "null"] }
+        title: { type: [string, "null"] }
+        reference: { type: [string, "null"] }
+        livemode: { type: boolean }
+        storeName: { type: [string, "null"] }
+        chainId: { type: integer }
+        symbol: { type: string }
+        optionLocked: { type: boolean }
+        optionCount: { type: integer, minimum: 1 }
+        paymentStatus: { type: string, enum: [open, detected, partially_paid, paid, expired, expired_partially_paid, canceled] }
+        state:
+          type: string
+          enum: [waiting, confirming, partially_paid, paid, overpaid, expired, canceled]
+          description: The merchant's payment state (D-114); see the state filter. paymentStatus keeps its raw value.
+        confirming:
+          type: boolean
+          description: An on-time transfer is not final, or the whole amount is credited and the finalized balance check is pending.
+        closed: { type: boolean }
+    CheckoutPayment:
+      allOf:
+        - $ref: "#/components/schemas/PaymentSummary"
+        - type: object
+          required: [closesAt, hostedUrl, payToken]
+          properties:
+            closesAt: { type: string, format: date-time }
+            hostedUrl: { type: [string, "null"], format: uri }
+            payToken:
+              type: [string, "null"]
+              pattern: "^[0-9a-f]{64}$"
+              description: The hosted page's token, the last part of hostedUrl, for @forwend/js and @forwend/react. Null with hostedUrl.
+            amounts:
+              type: object
+              description: Left out before any money is booked.
+              required: [held]
+              properties:
+                held:
+                  type: string
+                  pattern: "^-?[0-9]+$"
+                  description: Booked money held for the payer; above 0 on a paid payment, it was overpaid.
+    PaymentRow:
+      description: A payment in the list and the attention list; the web polls both.
+      allOf:
+        - $ref: "#/components/schemas/PaymentSummary"
+        - type: object
+          required: [source, createdAt, decimals, amount, optionId, settlementStatus, wallet, customerName, customerEmail,
+            receipts, crossChain]
+          properties:
+            source: { type: string, enum: [invoice, checkout, request, payment_link] }
+            createdAt: { type: string, format: date-time }
+            decimals: { type: integer, minimum: 0 }
+            amount: { $ref: "#/components/schemas/Uint256" }
+            optionId: { $ref: "#/components/schemas/InvoiceId" }
+            settlementStatus: { type: string, enum: [none, pending, settled] }
+            wallet:
+              type: string
+              enum: [none, pending, in_wallet, delayed, refused]
+              description: The wallet transfer state (D-114); see the wallet filter. settlementStatus keeps its raw value.
+            customerName: { type: [string, "null"] }
+            customerEmail: { type: [string, "null"] }
+            amounts:
+              type: object
+              description: The current option's booked balances, in its token's base units; left out before any are booked.
+              required: [payable, held, settled, fees, refunded]
+              properties:
+                payable: { type: string, pattern: "^-?[0-9]+$" }
+                held: { type: string, pattern: "^-?[0-9]+$" }
+                settled: { type: string, pattern: "^-?[0-9]+$" }
+                fees: { type: string, pattern: "^-?[0-9]+$" }
+                refunded: { type: string, pattern: "^-?[0-9]+$" }
+            receipts:
+              type: array
+              description: Observed incoming transfers by used option. Pending amounts are not credited or proof of payment.
+              items:
+                type: object
+                required: [optionId, chainId, symbol, decimals, received, pending]
+                properties:
+                  optionId: { $ref: "#/components/schemas/InvoiceId" }
+                  chainId: { type: integer }
+                  symbol: { type: string }
+                  decimals: { type: integer, minimum: 0 }
+                  received: { $ref: "#/components/schemas/Uint256" }
+                  pending: { $ref: "#/components/schemas/Uint256" }
+            crossChain:
+              type: boolean
+              description: R-235. NEAR Intents converts or converted the deposit that pays it, and no other option's money was booked first.
+    PaymentCrossChain:
+      type: object
+      description: R-234, R-235. What the payment page shows of CrossChainPayment.
+      required: [blockchain, symbol, decimals, amountIn, status, deposited, refunded, originTxs, destinationTxs,
+        depositSeenAt, convertedAt]
+      properties:
+        blockchain: { type: string }
+        symbol: { type: string }
+        decimals: { type: integer }
+        amountIn: { $ref: "#/components/schemas/Uint256" }
+        status:
+          type: string
+          enum: [PENDING_DEPOSIT, KNOWN_DEPOSIT_TX, INCOMPLETE_DEPOSIT, PROCESSING, SUCCESS, REFUNDED, FAILED]
+        deposited: { type: [string, "null"], pattern: "^[0-9]+$" }
+        refunded: { type: [string, "null"], pattern: "^[0-9]+$" }
+        originTxs: { type: array, items: { $ref: "#/components/schemas/CrossChainTx" } }
+        destinationTxs:
+          type: array
+          items:
+            type: object
+            required: [hash]
+            properties:
+              hash: { type: string }
+        depositSeenAt: { type: [string, "null"], format: date-time }
+        convertedAt: { type: [string, "null"], format: date-time }
     CrossChainPayment:
       type: object
       description: |
@@ -4098,13 +4193,38 @@ components:
         explorerUrl: { type: string, description: "1Click's explorer link, https only; empty without one." }
     PaymentDetails:
       allOf:
-        - $ref: "#/components/schemas/Payment"
+        - $ref: "#/components/schemas/CheckoutPayment"
         - type: "object"
-          required: ["deliveryCount", "deliveriesTruncated", "snapshotAt", "customer", "metadata", "items", "options", "deliveries", "problems"]
+          required: ["source", "createdAt", "decimals", "amount", "optionId", "settlementStatus", "wallet", "documentKind",
+            "storeId", "linkId", "receipts", "crossChain", "customer", "metadata", "items", "options", "problems"]
           properties:
-            deliveryCount: { type: "integer" }
-            deliveriesTruncated: { type: "boolean" }
-            snapshotAt: { type: "string" }
+            source: { type: string, enum: [invoice, checkout, request, payment_link] }
+            createdAt: { type: string, format: date-time }
+            decimals: { type: integer, minimum: 0 }
+            amount: { $ref: "#/components/schemas/Uint256" }
+            optionId: { $ref: "#/components/schemas/InvoiceId" }
+            settlementStatus: { type: string, enum: [none, pending, settled] }
+            wallet: { type: string, enum: [none, pending, in_wallet, delayed, refused] }
+            documentKind: { type: string, enum: [invoice, request, none] }
+            storeId: { type: [string, "null"], format: uuid }
+            linkId: { type: [string, "null"], format: uuid }
+            receipts:
+              type: array
+              description: Observed incoming transfers by used option. Pending amounts are not credited or proof of payment.
+              items:
+                type: object
+                required: [optionId, received, pending, held]
+                properties:
+                  optionId: { $ref: "#/components/schemas/InvoiceId" }
+                  received: { $ref: "#/components/schemas/Uint256" }
+                  pending: { $ref: "#/components/schemas/Uint256" }
+                  held:
+                    allOf: [{ $ref: "#/components/schemas/Uint256" }]
+                    description: Booked money on this option still owed to the payer (extra, late, another option's or after expiry).
+            crossChain:
+              oneOf:
+                - type: "null"
+                - $ref: "#/components/schemas/PaymentCrossChain"
             customer: { $ref: "#/components/schemas/PaymentCustomer" }
             metadata:
               type: "object"
@@ -4125,12 +4245,9 @@ components:
             options:
               type: "array"
               items: { $ref: "#/components/schemas/PaymentOption" }
-            deliveries:
-              type: "array"
-              items: { $ref: "#/components/schemas/PaymentDelivery" }
             problems:
               type: "array"
-              items: { $ref: "#/components/schemas/PaymentProblem" }
+              items: { $ref: "#/components/schemas/PaymentDetailProblem" }
     PaymentCustomer:
       type: "object"
       required: ["name", "email"]
@@ -4145,7 +4262,7 @@ components:
             - type: "null"
     PaymentOption:
       type: "object"
-      required: ["optionId", "chainId", "token", "symbol", "decimals", "amount", "networkFee", "platformFee", "netAmount", "feesPaidBy", "receiveAddress", "closesAt", "paymentStatus", "settlementStatus", "refundStatus", "amounts", "coverage", "settlement", "returns", "deposits", "depositsTruncated"]
+      required: ["optionId", "chainId", "token", "symbol", "decimals", "amount", "networkFee", "platformFee", "feesPaidBy", "settlementStatus", "amounts", "settlement", "returns", "deposits"]
       properties:
         optionId: { type: "string" }
         chainId: { type: "integer" }
@@ -4159,31 +4276,29 @@ components:
         platformFee:
           allOf: [{ $ref: "#/components/schemas/Uint256" }]
           description: Paid at settlement to Forwend. Part of the amount; 0 at launch.
-        netAmount:
-          allOf: [{ $ref: "#/components/schemas/Uint256" }]
-          description: What the owner receives, the amount less both fees.
         feesPaidBy:
           type: string
           enum: [owner, client]
           description: owner, deducted at settlement; client, added on top of the price, so amount is price plus fees (D-122).
-        receiveAddress: { type: "string" }
-        closesAt: { type: "string" }
-        paymentStatus: { type: "string", enum: [open, detected, partially_paid, paid, expired, expired_partially_paid, canceled] }
         settlementStatus: { type: "string", enum: [none, pending, settled] }
-        refundStatus: { type: "string", enum: [none, held, refund_pending, refunded] }
         amounts:
+          description: The option's booked balances, in its token's base units; null before any are booked.
           anyOf:
-            - $ref: "#/components/schemas/PaymentAmounts"
+            - type: object
+              required: [payable, settled, refunded]
+              properties:
+                payable: { type: string, pattern: "^-?[0-9]+$" }
+                settled: { type: string, pattern: "^-?[0-9]+$", description: "What settlement paid the recipient, the amount less the fees." }
+                refunded: { type: string, pattern: "^-?[0-9]+$" }
             - type: "null"
-        coverage: { $ref: "#/components/schemas/PaymentCoverage" }
         settlement:
           anyOf:
             - $ref: "#/components/schemas/PaymentSettlement"
             - type: "null"
         deposits:
           type: "array"
-          items: { $ref: "#/components/schemas/Deposit" }
-        depositsTruncated: { type: "boolean" }
+          description: At most 100 transfers to the option's receive address, in chain order.
+          items: { $ref: "#/components/schemas/PaymentDeposit" }
         returns:
           type: array
           description: Held money the refund authority sent back to a payer, once booked, in chain order (D-118).
@@ -4196,64 +4311,30 @@ components:
               to: { type: string, description: The payer's address the money went to. }
               amount: { type: string, description: Base units of the option's token. }
               blockTime: { type: string, format: date-time }
-    PaymentCoverage:
-      type: "object"
-      required: ["historyComplete", "verifiedBlock", "verifiedHash", "verifiedTime", "observedBalance", "balanceDifference", "reconciliationError", "bookingError", "retryAt", "updatedAt", "chainFinalizedBlock", "pendingDeposits", "unbookedDeposits", "unprovedDeposits", "unbookedOutflows"]
+    PaymentDeposit:
+      type: object
+      description: A transfer to an option's receive address, as Deposit without from and blockNumber.
+      required: [txHash, logIndex, amount, blockTime, status, late, paid, blocksLeft, blocksTotal, secondsLeft]
       properties:
-        historyComplete: { type: "boolean", description: "False once the scan no longer reads the address's deposits: 30 days after its settle deadline, once no deposit to it is still detected." }
-        verifiedBlock:
-          anyOf:
-            - type: "integer"
-            - type: "null"
-        verifiedHash:
-          anyOf:
-            - type: "string"
-            - type: "null"
-        verifiedTime:
-          anyOf:
-            - type: "string"
-            - type: "null"
-        observedBalance:
-          anyOf:
-            - type: "string"
-            - type: "null"
-        balanceDifference:
-          anyOf:
-            - type: "string"
-            - type: "null"
-        reconciliationError:
-          anyOf:
-            - type: "string"
-            - type: "null"
-        bookingError:
-          anyOf:
-            - type: "string"
-            - type: "null"
-        retryAt:
-          anyOf:
-            - type: "string"
-            - type: "null"
-        updatedAt: { type: "string" }
-        chainFinalizedBlock:
-          anyOf:
-            - type: "integer"
-            - type: "null"
-        pendingDeposits: { type: "integer" }
-        unbookedDeposits: { type: "integer" }
-        unprovedDeposits: { type: "integer", description: "1 while the finalized balance holds more than every recorded deposit: a deposit the scan missed." }
-        unbookedOutflows: { type: "integer" }
+        txHash: { type: string, pattern: "^0x[0-9a-f]{64}$" }
+        logIndex: { type: integer, minimum: 0 }
+        amount: { $ref: "#/components/schemas/Uint256" }
+        blockTime: { type: string, format: date-time }
+        status: { type: string, enum: [detected, confirmed] }
+        late: { type: boolean }
+        paid: { type: [string, "null"], pattern: "^[0-9]+$", description: The part booked to the owner; null until booked. }
+        blocksLeft: { type: integer, minimum: 0 }
+        blocksTotal: { type: integer, minimum: 0 }
+        secondsLeft: { type: integer, minimum: 0 }
     PaymentSettlement:
       type: "object"
-      required: ["status", "wait", "attempts", "createdAt", "nextAttemptAt", "signedAt", "txHash", "receiptTxHash", "blockNumber", "blocksLeft", "secondsLeft"]
+      required: ["status", "wait", "signedAt", "txHash", "receiptTxHash", "blocksLeft", "secondsLeft"]
       properties:
         status: { type: "string" }
         wait:
           anyOf:
             - type: "string"
             - type: "null"
-        attempts: { type: "integer" }
-        createdAt: { type: "string" }
-        nextAttemptAt: { type: "string" }
         signedAt:
           anyOf:
             - type: "string"
@@ -4265,46 +4346,29 @@ components:
         receiptTxHash:
           description: "Observed successful settlement hash, including a mined replacement. Display only."
           type: ["string", "null"]
-        blockNumber:
-          type: ["integer", "null"]
         blocksLeft:
           description: "Receipt block minus finalized block; null before a successful receipt or finalized head is available."
           type: ["integer", "null"]
         secondsLeft:
           description: "Estimated chain time remaining; recomputed from receipt time and finalized block time."
           type: ["integer", "null"]
-    PaymentDelivery:
-      type: "object"
-      required: ["endpointId", "eventId", "eventType", "status", "enabled", "attempts", "lastStatusCode", "lastAttemptAt", "nextAttemptAt", "canManage"]
-      properties:
-        endpointId: { type: "string" }
-        eventId: { type: "string" }
-        eventType: { type: "string", enum: [invoice.detected, invoice.partially_paid, invoice.paid, invoice.settled, invoice.expired, invoice.canceled, invoice.held, invoice.open, invoice.reopened] }
-        status: { type: "string" }
-        enabled: { type: "boolean" }
-        attempts: { type: "integer" }
-        lastStatusCode:
-          anyOf:
-            - type: "integer"
-            - type: "null"
-        lastAttemptAt:
-          anyOf:
-            - type: "string"
-            - type: "null"
-        nextAttemptAt: { type: "string" }
-        canManage: { type: "boolean" }
     PaymentProblemAsset:
       type: "object"
-      required: ["chainId", "token", "symbol", "decimals"]
+      required: ["symbol", "decimals"]
       properties:
-        chainId: { type: "integer" }
-        token: { type: "string" }
         symbol: { type: "string" }
         decimals: { type: "integer" }
     PaymentProblem:
       type: "object"
-      required: ["amount", "asset", "code", "action", "optionId", "endpointId", "eventId", "reason"]
+      required: ["code", "reason", "amount", "asset"]
       properties:
+        code:
+          type: "string"
+          enum: ["verification_pending", "reconciliation_required", "partial_payment", "held_funds", "outflow_unreconciled", "funds_movement_exception", "settlement_delayed", "settlement_refused", "webhook_delivery"]
+        reason:
+          anyOf:
+            - type: "string"
+            - type: "null"
         amount:
           anyOf:
             - type: "string"
@@ -4313,28 +4377,27 @@ components:
           anyOf:
             - $ref: "#/components/schemas/PaymentProblemAsset"
             - type: "null"
-        code:
-          type: "string"
-          enum: ["verification_pending", "reconciliation_required", "partial_payment", "held_funds", "outflow_unreconciled", "funds_movement_exception", "settlement_delayed", "settlement_refused", "webhook_delivery"]
-        action:
-          type: "string"
-          enum: ["wait", "share_checkout", "review_funds", "review_settlement", "review_webhooks", "ask_admin"]
-        optionId:
-          anyOf:
-            - type: "string"
-            - type: "null"
-        endpointId:
-          anyOf:
-            - type: "string"
-            - type: "null"
-        eventId:
-          anyOf:
-            - type: "string"
-            - type: "null"
-        reason:
-          anyOf:
-            - type: "string"
-            - type: "null"
+    PaymentDetailProblem:
+      allOf:
+        - $ref: "#/components/schemas/PaymentProblem"
+        - type: "object"
+          required: ["action", "optionId", "endpointId", "eventId"]
+          properties:
+            action:
+              type: "string"
+              enum: ["wait", "share_checkout", "review_funds", "review_settlement", "review_webhooks", "ask_admin"]
+            optionId:
+              anyOf:
+                - type: "string"
+                - type: "null"
+            endpointId:
+              anyOf:
+                - type: "string"
+                - type: "null"
+            eventId:
+              anyOf:
+                - type: "string"
+                - type: "null"
     PaymentMovement:
       type: "object"
       required: ["livemode", "network", "id", "state", "recordedAt", "paymentId", "optionId", "storeId", "storeName", "source", "documentKind", "number", "reference", "title", "chainId", "token", "symbol", "decimals", "kind", "sourceAmount", "bookedAmount", "receiverDelta", "payableDelta", "heldDelta", "receiverUsdDelta", "txHash", "logIndex", "transferLogIndex", "blockHash", "blockNumber", "blockTime", "from", "to", "status", "verified", "verifiedBlock", "verifiedHash", "policyException", "reconciliationError", "paidWith"]
@@ -4533,29 +4596,36 @@ components:
         scanCurrent: { type: "boolean", description: "False while the chain's scan is more than 45 minutes behind the clock: a deposit it has not read is in none of these counts." }
     PaymentWebhookProblem:
       type: "object"
-      required: ["endpointId", "storeId", "description", "enabled", "livemode", "failed", "disabledPending", "lastProblemAt", "action"]
+      required: ["endpointId", "description", "failed", "disabledPending"]
       properties:
         endpointId: { type: "string" }
-        storeId:
-          anyOf:
-            - type: "string"
-            - type: "null"
         description: { type: "string" }
-        enabled: { type: "boolean" }
-        livemode: { type: "boolean" }
         failed: { type: "integer" }
         disabledPending: { type: "integer" }
-        lastProblemAt: { type: "string" }
-        action:
-          type: "string"
-          enum: ["wait", "share_checkout", "review_funds", "review_settlement", "review_webhooks", "ask_admin"]
     CheckoutSession:
       type: object
+      description: A checkout-sessions list item.
       required: [sessionId, status, payment]
       properties:
         sessionId: { $ref: "#/components/schemas/InvoiceId" }
         status: { type: string, enum: [open, complete, expired] }
         payment: { $ref: "#/components/schemas/Payment" }
+    CreatedCheckoutSession:
+      type: object
+      required: [sessionId, payment]
+      properties:
+        sessionId: { $ref: "#/components/schemas/InvoiceId" }
+        payment: { $ref: "#/components/schemas/CheckoutPayment" }
+    CheckoutSessionStatus:
+      type: object
+      required: [payment]
+      properties:
+        payment:
+          type: object
+          required: [paymentStatus, reference]
+          properties:
+            paymentStatus: { type: string, enum: [open, detected, partially_paid, paid, expired, expired_partially_paid, canceled] }
+            reference: { type: [string, "null"] }
     InvoiceId:
       type: string
       description: The on-chain invoice id; a main invoice's is keccak256 of its pay link's token (D-86).
@@ -4619,7 +4689,7 @@ components:
           description: Who pays its invoices' fees (D-122); null or left out, the profile's choice.
     WebhookEndpoint:
       type: object
-      required: [endpointId, url, description, storeId, events, enabled, livemode, createdAt, updatedAt]
+      required: [endpointId, url, description, storeId, events, enabled, livemode, lastDelivery]
       properties:
         endpointId: { type: string, format: uuid }
         url: { type: string, maxLength: 2048 }
@@ -4630,8 +4700,15 @@ components:
           items: { type: string, enum: [invoice.detected, invoice.partially_paid, invoice.paid, invoice.settled, invoice.expired, invoice.canceled, invoice.held, invoice.open, invoice.reopened] }
         enabled: { type: boolean }
         livemode: { type: boolean, description: "False: test mode (D-87)." }
-        createdAt: { type: string, format: date-time }
-        updatedAt: { type: string, format: date-time }
+        lastDelivery:
+          description: The newest delivery, as listWebhookDeliveries lists it first; null before the first.
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [status, createdAt]
+              properties:
+                status: { type: string, enum: [pending, succeeded, failed] }
+                createdAt: { type: string, format: date-time }
     WebhookEndpointRequest:
       type: object
       additionalProperties: false
@@ -4730,7 +4807,7 @@ components:
               expiresAt: { type: [string, "null"], format: date-time, description: Set once rotated; it signs until then. }
     ApiKey:
       type: object
-      required: [keyId, name, storeId, livemode, last4, scopes, createdAt, lastUsedAt, expiresAt]
+      required: [keyId, name, storeId, livemode, last4, scopes, lastUsedAt, expiresAt]
       properties:
         keyId: { type: string, format: uuid }
         name: { type: string, minLength: 1, maxLength: 100 }
@@ -4740,19 +4817,17 @@ components:
         scopes:
           type: array
           items: { type: string, enum: [invoices.read, invoices.write, stores.read, tokens.read] }
-        createdAt: { type: string, format: date-time }
         lastUsedAt: { type: [string, "null"], format: date-time, description: Kept to the minute. }
         expiresAt: { type: [string, "null"], format: date-time, description: Set once rolled; it works until then. }
     NewApiKey:
-      allOf:
-        - $ref: "#/components/schemas/ApiKey"
-        - type: object
-          required: [secret]
-          properties:
-            secret:
-              type: string
-              pattern: "^fw_test_[0-9A-Za-z]{36}$"
-              description: The key's text, in this answer alone; only its SHA-256 is kept.
+      type: object
+      required: [secret]
+      description: The key's other fields are in listApiKeys.
+      properties:
+        secret:
+          type: string
+          pattern: "^fw_test_[0-9A-Za-z]{36}$"
+          description: The key's text, in this answer alone; only its SHA-256 is kept.
     ApiKeyRequest:
       type: object
       additionalProperties: false
@@ -4879,7 +4954,7 @@ components:
               url: { type: string }
     Member:
       type: object
-      required: [memberId, email, role, stores, createdAt]
+      required: [memberId, email, role, stores]
       properties:
         memberId: { type: string, format: uuid }
         email:
@@ -4892,13 +4967,9 @@ components:
           type: array
           description: Empty for the owner and Admins, who reach every store.
           items: { type: string, format: uuid }
-        toRoll:
-          $ref: "#/components/schemas/ToRoll"
-          description: Set only when a role change took an Admin's role away.
-        createdAt: { type: string, format: date-time }
     Invite:
       type: object
-      required: [inviteId, email, role, stores, createdAt, expiresAt]
+      required: [inviteId, email, role, stores, expiresAt]
       properties:
         inviteId: { type: string, format: uuid }
         email: { type: string }
@@ -4908,7 +4979,6 @@ components:
         stores:
           type: array
           items: { type: string, format: uuid }
-        createdAt: { type: string, format: date-time }
         expiresAt: { type: string, format: date-time }
     Team:
       type: object
@@ -4932,7 +5002,7 @@ components:
         expiresAt: { type: string, format: date-time }
     Profile:
       type: object
-      required: [profileId, kind, name, walletAddress, createdAt, role, permissions, livemode, feesPaidBy]
+      required: [profileId, kind, name, walletAddress, role, permissions, livemode, feesPaidBy]
       properties:
         profileId: { type: string, format: uuid }
         feesPaidBy: { type: string, enum: [owner, client], description: "Who pays new invoices' fees unless one says otherwise (D-122)." }
@@ -4964,7 +5034,6 @@ components:
           oneOf:
             - $ref: "#/components/schemas/Address"
             - type: "null"
-        createdAt: { type: string, format: date-time }
     OnboardingRequest:
       type: object
       additionalProperties: false
@@ -5049,8 +5118,8 @@ components:
           description: New invoice starts with payment reminders on for this client (R-97); false when left out.
     Client:
       type: object
-      required: [clientId, name, email, address, country, taxId, reference, reminders, updatedAt]
-      description: A saved client; a field it doesn't have is null.
+      required: [clientId, name, email, address, country, taxId, reference, reminders]
+      description: A saved client, as listClients lists it; a field it doesn't have is null.
       properties:
         clientId: { type: string, format: uuid }
         name: { type: string }
@@ -5060,7 +5129,13 @@ components:
         taxId: { type: [string, "null"] }
         reference: { type: [string, "null"] }
         reminders: { type: boolean }
-        updatedAt: { type: string, format: date-time }
+    ClientDetail:
+      allOf:
+        - $ref: "#/components/schemas/Client"
+        - type: object
+          required: [updatedAt]
+          properties:
+            updatedAt: { type: string, format: date-time, description: When it last changed. }
     StoreRequest:
       type: object
       additionalProperties: false
@@ -5125,16 +5200,22 @@ components:
       properties:
         chainId: { type: integer }
         token: { $ref: "#/components/schemas/Address" }
-    TokenSwitch:
+    SavedTokenSwitch:
       type: object
-      required: [chainId, token, symbol, decimals, network, on]
+      required: [chainId, token, symbol, decimals, on]
       properties:
         chainId: { type: integer }
         token: { $ref: "#/components/schemas/Address" }
         symbol: { type: string }
         decimals: { type: integer, minimum: 0 }
-        network: { type: string, description: "The chain's name, like base-sepolia." }
         on: { type: boolean }
+    TokenSwitch:
+      allOf:
+        - $ref: "#/components/schemas/SavedTokenSwitch"
+        - type: object
+          required: [network]
+          properties:
+            network: { type: string, description: "The chain's name, like base-sepolia." }
     Issuer:
       type: object
       required: [name, address, country, taxId, email]
@@ -5222,71 +5303,41 @@ components:
     BillingDetails:
       allOf:
         - $ref: "#/components/schemas/Issuer"
-        - type: object
-          required: [updatedAt]
-          properties:
-            updatedAt: { type: string, format: date-time }
     Balances:
       type: object
-      required: [tokens, estimatedUsdTotal]
+      required: [tokens]
       properties:
         tokens:
           type: array
           items: { $ref: "#/components/schemas/TokenBalance" }
-        estimatedUsdTotal:
-          type: [string, "null"]
-          description: |
-            An estimate, not a quote: the sum of the wallet balances counting each stablecoin as 1 USD, cut (never
-            rounded up) to 2 decimals (for example "12.50"). Pending and held are not included. null when any wallet
-            balance is missing.
     TokenPrice:
       type: object
-      required: [chainId, token, symbol, coinId, usd, sourceUpdatedAt, fetchedAt, stale]
+      required: [chainId, token, usd]
       properties:
         chainId: { type: integer }
         token: { $ref: "#/components/schemas/Address" }
-        symbol: { type: string }
-        coinId:
-          type: [string, "null"]
-          description: The CoinGecko coin (usd-coin, tether, open-usd); null for a symbol without one.
         usd:
           type: [string, "null"]
           pattern: "^[0-9]+(\\.[0-9]+)?$"
-          description: The price of 1 token in USD, exactly as CoinGecko gave it (for example "0.999542"). null without
-            a price; never 1 in its place.
-        sourceUpdatedAt:
-          type: [string, "null"]
-          format: date-time
-          description: When CoinGecko last updated the price; null without one.
-        fetchedAt:
-          type: [string, "null"]
-          format: date-time
-          description: When the worker read it; null without a price.
-        stale:
-          type: boolean
-          description: true without a price, when fetchedAt is over 1 hour old or sourceUpdatedAt over 24 hours old.
+          description: The price of 1 token in USD, exactly as CoinGecko last gave it (for example "0.999542"), however
+            old. null without a price; never 1 in its place.
     TokenBalance:
       type: object
-      required: [chainId, token, symbol, decimals, livemode, sendable, wallet, finalizedBlock, pending, settling,
-        confirming, partial, held]
+      required: [chainId, token, symbol, decimals, sendable, wallet, pending, settling, confirming, partial, held]
       properties:
         chainId: { type: integer }
         token: { $ref: "#/components/schemas/Address" }
         symbol: { type: string }
         decimals: { type: integer, minimum: 0 }
-        livemode: { type: boolean, description: The chain's mode (D-87). }
         sendable:
           type: boolean
           description: "Send offers it: Forwend pays the gas, or the token is the gas coin the wallet pays with (D-119, R-216)."
         wallet:
-          description: The profile wallet's balance at finalizedBlock; null when the profile has no wallet yet or the
-            chain could not be read.
+          description: The profile wallet's balance at the second RPC's finalized block; null when the profile has no
+            wallet yet or the chain could not be read.
           oneOf:
             - $ref: "#/components/schemas/Uint256"
             - type: "null"
-        finalizedBlock:
-          type: [integer, "null"]
-          description: The second RPC's finalized block the wallet balance was read at.
         pending:
           type: string
           pattern: "^[0-9]+$"
@@ -5330,8 +5381,8 @@ components:
           description: Pass as cursor for the next page; null on the last page.
     ActivityItem:
       type: object
-      required: [kind, at, invoiceId, chainId, token, symbol, decimals, amount, status, optionCount, closed, held,
-        merchantAmount, heldAmount, purpose, documentKind, number, reference, clientName, title, paymentStatus, confirming]
+      required: [kind, at, invoiceId, chainId, symbol, decimals, amount, status, optionCount, closed, held,
+        merchantAmount, heldAmount, number, reference, clientName, title, paymentStatus, confirming]
       properties:
         paymentStatus: { type: string, description: "Customer payment state, independent of the individual transfer confirmation." }
         confirming: { type: boolean, description: "An on-time transfer is still being confirmed or credited, or the finalized balance check is pending." }
@@ -5346,7 +5397,6 @@ components:
             is never before its payment was made; at the same at, deposits come first.
         invoiceId: { $ref: "#/components/schemas/InvoiceId" }
         chainId: { type: integer }
-        token: { $ref: "#/components/schemas/Address" }
         symbol:
           type: string
           description: The token's symbol, also for a token no longer enabled.
@@ -5356,10 +5406,6 @@ components:
           type: string
           description: An invoice's paymentStatus, or a deposit's status (detected or confirmed). Reorged deposits are
             left out.
-        settlementStatus:
-          type: string
-          enum: [none, pending, settled]
-          description: Invoices only.
         txHash:
           type: string
           pattern: "^0x[0-9a-f]{64}$"
@@ -5393,8 +5439,6 @@ components:
           description: |
             A booked deposit's part held for the payer (D-114); amount = merchantAmount + heldAmount. null when
             merchantAmount is.
-        purpose: { type: string, enum: [invoice, checkout, request], description: The related payment's. }
-        documentKind: { type: string, enum: [invoice, request, none] }
         number: { type: [integer, "null"], minimum: 1, description: null for a checkout session. }
         reference: { type: [string, "null"], description: The payment's order reference. }
         clientName: { type: [string, "null"], description: The client or customer name. }
@@ -5411,11 +5455,10 @@ components:
           description: Pass as cursor for the next page; null on the last page.
     Transaction:
       type: object
-      required: [chainId, token, symbol, decimals, direction, amount, counterparty, txHash, logIndex, blockNumber, at,
-        status, usdValue, classification, labelable, invoice, recordsValue, feePaid]
+      required: [chainId, symbol, decimals, direction, amount, counterparty, txHash, logIndex, at, status, classification,
+        labelable, invoice, recordsValue, feePaid]
       properties:
         chainId: { type: integer }
-        token: { $ref: "#/components/schemas/Address" }
         symbol:
           type: string
           description: The token's symbol, also for a token no longer enabled.
@@ -5430,7 +5473,6 @@ components:
           description: The sender for in, the receiver for out; the zero address for a mint or a burn.
         txHash: { type: string, pattern: "^0x[0-9a-f]{64}$" }
         logIndex: { type: integer, minimum: 0 }
-        blockNumber: { type: integer, minimum: 0 }
         at:
           type: string
           format: date-time
@@ -5439,9 +5481,6 @@ components:
           type: string
           enum: [detected, confirmed]
           description: confirmed once the block is at or below the chain's finalized block (D-45).
-        usdValue:
-          type: string
-          description: The value at receipt, 1 USD per USD stablecoin (D-75, D-82), with every decimal of the token.
         classification:
           type: string
           enum: [invoice, payment, payment_exception, own_transfer, sent, unclassified, income, refund, other]
@@ -5462,11 +5501,9 @@ components:
             clientName: { type: [string, "null"] }
         payment:
           type: object
-          required: [paymentId, purpose, documentKind, policyException, unreconciled, fees]
+          required: [paymentId, policyException, unreconciled, fees]
           properties:
             paymentId: { $ref: "#/components/schemas/InvoiceId" }
-            purpose: { type: string, enum: [invoice, checkout, request] }
-            documentKind: { type: string, enum: [invoice, request, none] }
             policyException: { type: [string, "null"] }
             unreconciled: { type: boolean }
             fees:
@@ -5497,7 +5534,7 @@ components:
         currency: { type: [string, "null"], pattern: "^[A-Z]{3}$" }
     BalanceHistory:
       type: object
-      required: [points, tokens]
+      required: [points, tokens, transfersIn, transfersInMore]
       properties:
         points:
           type: array
@@ -5507,34 +5544,28 @@ components:
           type: array
           description: One per enabled chain and token, as in Balances.
           items: { $ref: "#/components/schemas/TokenHistory" }
+        transfersIn:
+          type: integer
+          minimum: 0
+          description: The incoming transfers since the first point's day began, as GET .../transactions lists them (dust left out), among the newest 100 incoming transfers.
+        transfersInMore:
+          type: boolean
+          description: Older incoming transfers in the range were not counted, so there are at least transfersIn.
     BalanceHistoryPoint:
       type: object
-      required: [at, estimatedUsd, receivedUsd, sentUsd]
+      required: [at]
       properties:
         at:
           type: string
           format: date-time
           description: The end of the point's UTC day (00:00 UTC of the next day); now for the last point.
-        estimatedUsd:
-          type: [string, "null"]
-          description: |
-            An estimate, not a quote: the point's balances counting each stablecoin as 1 USD, cut (never rounded up)
-            to 2 decimals (for example "12.50"). null when any token's series is null.
-        receivedUsd:
-          type: [string, "null"]
-          description: The point's received amounts, counted like estimatedUsd.
-        sentUsd:
-          type: [string, "null"]
-          description: The point's sent amounts, counted like estimatedUsd.
     TokenHistory:
       type: object
-      required: [chainId, token, symbol, decimals, livemode, balances, received, sent]
+      required: [chainId, token, decimals, balances, received, sent]
       properties:
         chainId: { type: integer }
         token: { $ref: "#/components/schemas/Address" }
-        symbol: { type: string }
         decimals: { type: integer, minimum: 0 }
-        livemode: { type: boolean, description: The chain's mode (D-87). }
         balances:
           type: [array, "null"]
           description: One per point, in base units; the wallet balance at the point's at. null when the current wallet
@@ -6371,23 +6402,16 @@ components:
           description: Estimated seconds until final, from the chain's finalized block time; 0 when confirmed.
     Send:
       type: object
-      required: [sendId, chainId, token, symbol, decimals, from, to, toProfileId, amount, status, final, txHash, failure,
-        networkFee, feePaid, gas, warnings, createdAt]
+      required: [sendId, chainId, token, symbol, decimals, from, to, amount, status, final, txHash, failure, networkFee,
+        gas, warnings]
       properties:
         sendId: { type: string, format: uuid }
-        feePaid:
-          type: [string, "null"]
-          description: |
-            R-224. What the wallet really paid for gas once the send was mined or reverted, in the token's base units, from
-            its receipt: gas used times its price, or what a paymaster took. "0" for a send Forwend sponsored before
-            D-121. Null until then, or when the receipt could not be read.
         chainId: { type: integer }
         token: { type: string }
         symbol: { type: string }
         decimals: { type: integer, minimum: 0 }
         from: { type: string, description: The profile's wallet }
         to: { type: string }
-        toProfileId: { type: [string, "null"], format: uuid, description: Set for a transfer to another of the owner's profiles }
         amount: { type: string, description: Base units }
         status:
           type: string
@@ -6416,7 +6440,6 @@ components:
           type: array
           description: Set when prepared. contract, the recipient has code; newRecipient, this wallet never sent there.
           items: { type: string, enum: [contract, newRecipient] }
-        createdAt: { type: string, format: date-time }
         privyRequest:
           type: object
           description: |
@@ -6427,6 +6450,19 @@ components:
             url: { type: string }
             body: { type: object }
             headers: { type: object, additionalProperties: { type: string } }
+    PendingSend:
+      type: object
+      description: A signed send the money lists show as sending.
+      required: [chainId, symbol, decimals, to, toProfileId, amount, txHash, createdAt]
+      properties:
+        chainId: { type: integer }
+        symbol: { type: string }
+        decimals: { type: integer, minimum: 0 }
+        to: { type: string }
+        toProfileId: { type: [string, "null"], format: uuid, description: Set for a transfer to another of the owner's profiles }
+        amount: { type: string, description: Base units }
+        txHash: { type: [string, "null"] }
+        createdAt: { type: string, format: date-time }
     SendFee:
       type: object
       required: [amount, paidBy]

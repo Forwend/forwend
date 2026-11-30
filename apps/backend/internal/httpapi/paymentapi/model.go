@@ -7,37 +7,133 @@ import (
 	"github.com/forwend/forwend/apps/backend/internal/auth"
 	"github.com/forwend/forwend/apps/backend/internal/httpapi/httpio"
 	"github.com/forwend/forwend/apps/backend/internal/httpapi/paymentio"
+	"github.com/forwend/forwend/apps/backend/internal/intents"
 	"github.com/forwend/forwend/apps/backend/internal/invoice"
 )
 
+// rowJSON is a payment in the list and the attention list, which the web polls: only what a row shows.
+type rowJSON struct {
+	paymentio.Summary
+	paymentJSON
+	CustomerName  *string          `json:"customerName"`
+	CustomerEmail *string          `json:"customerEmail"`
+	Amounts       *rowAmountsJSON  `json:"amounts,omitempty"`
+	Receipts      []rowReceiptJSON `json:"receipts"`
+	CrossChain    bool             `json:"crossChain"` // a NEAR Intents deposit pays it
+}
+
+// rowAmountsJSON adds up to what a row shows as received when it has no receipts.
+type rowAmountsJSON struct {
+	Payable  string `json:"payable"`
+	Held     string `json:"held"`
+	Settled  string `json:"settled"`
+	Fees     string `json:"fees"`
+	Refunded string `json:"refunded"`
+}
+
+type rowReceiptJSON struct {
+	OptionID string `json:"optionId"`
+	ChainID  uint64 `json:"chainId"`
+	Symbol   string `json:"symbol"`
+	Decimals int    `json:"decimals"`
+	Received string `json:"received"`
+	Pending  string `json:"pending"`
+}
+
+// paymentJSON is what a row and the detail page show beyond the summary.
+type paymentJSON struct {
+	Source           invoice.PaymentSource `json:"source"`
+	CreatedAt        string                `json:"createdAt"`
+	Decimals         int                   `json:"decimals"`
+	Amount           string                `json:"amount"`
+	OptionID         string                `json:"optionId"`
+	SettlementStatus string                `json:"settlementStatus"`
+	Wallet           string                `json:"wallet"`
+}
+
+func toPayment(inv invoice.Invoice) paymentJSON {
+	return paymentJSON{Source: inv.PaymentSource(), CreatedAt: inv.CreatedAt.UTC().Format(time.RFC3339Nano), Decimals: inv.Decimals,
+		Amount: inv.Amount.String(), OptionID: inv.OptionID, SettlementStatus: inv.SettlementStatus, Wallet: inv.Wallet}
+}
+
+func toRow(inv invoice.Invoice) rowJSON {
+	row := rowJSON{Summary: paymentio.SummaryOf(inv), paymentJSON: toPayment(inv), CustomerName: httpio.OrNull(inv.ClientName),
+		CustomerEmail: httpio.OrNull(inv.ClientEmail), Receipts: []rowReceiptJSON{}, CrossChain: inv.CrossChain != nil}
+	if a := inv.Amounts; a != nil {
+		row.Amounts = &rowAmountsJSON{Payable: a.Payable.String(), Held: a.Held.String(), Settled: a.Settled.String(),
+			Fees: a.Fees.String(), Refunded: a.Refunded.String()}
+	}
+	for _, r := range inv.Receipts {
+		row.Receipts = append(row.Receipts, rowReceiptJSON{OptionID: r.OptionID, ChainID: r.ChainID, Symbol: r.Symbol,
+			Decimals: r.Decimals, Received: r.Received.String(), Pending: r.Pending.String()})
+	}
+	return row
+}
+
 type detailsJSON struct {
-	DeliveryCount       int64 `json:"deliveryCount"`
-	DeliveriesTruncated bool  `json:"deliveriesTruncated"`
-	paymentio.Payment
-	SnapshotAt string            `json:"snapshotAt"`
-	Customer   customerJSON      `json:"customer"`
-	Metadata   map[string]string `json:"metadata"`
-	Items      []itemJSON        `json:"items"`
-	Options    []optionJSON      `json:"options"`
-	Deliveries []deliveryJSON    `json:"deliveries"`
-	Problems   []problemJSON     `json:"problems"`
+	paymentio.Checkout
+	paymentJSON
+	DocumentKind invoice.DocumentKind `json:"documentKind"`
+	StoreID      *string              `json:"storeId"`
+	LinkID       *string              `json:"linkId"`
+	Receipts     []receiptJSON        `json:"receipts"`
+	CrossChain   *crossChainJSON      `json:"crossChain"`
+	Customer     customerJSON         `json:"customer"`
+	Metadata     map[string]string    `json:"metadata"`
+	Items        []itemJSON           `json:"items"`
+	Options      []optionJSON         `json:"options"`
+	Problems     []detailProblemJSON  `json:"problems"`
+}
+
+type receiptJSON struct {
+	OptionID string `json:"optionId"`
+	Received string `json:"received"`
+	Pending  string `json:"pending"`
+	Held     string `json:"held"`
+}
+
+// crossChainJSON is what the page shows of a NEAR Intents payment.
+type crossChainJSON struct {
+	Blockchain     string       `json:"blockchain"`
+	Symbol         string       `json:"symbol"`
+	Decimals       int          `json:"decimals"`
+	AmountIn       string       `json:"amountIn"`
+	Status         string       `json:"status"`
+	Deposited      *string      `json:"deposited"`
+	Refunded       *string      `json:"refunded"`
+	OriginTxs      []intents.Tx `json:"originTxs"`
+	DestinationTxs []txJSON     `json:"destinationTxs"`
+	DepositSeenAt  *string      `json:"depositSeenAt"`
+	ConvertedAt    *string      `json:"convertedAt"`
+}
+
+type txJSON struct {
+	Hash string `json:"hash"`
+}
+
+func toCrossChain(c *invoice.CrossChainPayment) *crossChainJSON {
+	if c == nil {
+		return nil
+	}
+	out := &crossChainJSON{Blockchain: c.Blockchain, Symbol: c.Symbol, Decimals: c.Decimals, AmountIn: c.AmountIn.String(),
+		Status: c.Status, Deposited: optionalAmount(c.Deposited), Refunded: optionalAmount(c.Refunded), OriginTxs: c.OriginTxs,
+		DestinationTxs: []txJSON{}, DepositSeenAt: optionalTime(c.DepositSeenAt), ConvertedAt: optionalTime(c.ConvertedAt)}
+	for _, tx := range c.DestinationTxs {
+		out.DestinationTxs = append(out.DestinationTxs, txJSON{Hash: tx.Hash})
+	}
+	return out
 }
 
 type attentionItemJSON struct {
-	paymentio.Payment
+	rowJSON
 	Problems []problemJSON `json:"problems"`
 }
 
 type webhookProblemJSON struct {
-	EndpointID      string                `json:"endpointId"`
-	StoreID         *string               `json:"storeId"`
-	Description     string                `json:"description"`
-	Enabled         bool                  `json:"enabled"`
-	Livemode        bool                  `json:"livemode"`
-	Failed          int64                 `json:"failed"`
-	DisabledPending int64                 `json:"disabledPending"`
-	LastProblemAt   string                `json:"lastProblemAt"`
-	Action          invoice.PaymentAction `json:"action"`
+	EndpointID      string `json:"endpointId"`
+	Description     string `json:"description"`
+	Failed          int64  `json:"failed"`
+	DisabledPending int64  `json:"disabledPending"`
 }
 
 type customerJSON struct {
@@ -53,43 +149,26 @@ type itemJSON struct {
 }
 
 type optionJSON struct {
-	OptionID string `json:"optionId"`
-	ChainID  uint64 `json:"chainId"`
-	Token    string `json:"token"`
-	Symbol   string `json:"symbol"`
-	Decimals int    `json:"decimals"`
-	Amount   string `json:"amount"`
-	paymentio.Fees
-	ReceiveAddress    string              `json:"receiveAddress"`
-	ClosesAt          string              `json:"closesAt"`
-	PaymentStatus     string              `json:"paymentStatus"`
-	SettlementStatus  string              `json:"settlementStatus"`
-	RefundStatus      string              `json:"refundStatus"`
-	Amounts           *paymentio.Amounts  `json:"amounts"`
-	Coverage          coverageJSON        `json:"coverage"`
-	Settlement        *settlementJSON     `json:"settlement"`
-	Returns           []returnJSON        `json:"returns"`
-	Deposits          []paymentio.Deposit `json:"deposits"`
-	DepositsTruncated bool                `json:"depositsTruncated"`
+	OptionID         string             `json:"optionId"`
+	ChainID          uint64             `json:"chainId"`
+	Token            string             `json:"token"`
+	Symbol           string             `json:"symbol"`
+	Decimals         int                `json:"decimals"`
+	Amount           string             `json:"amount"`
+	NetworkFee       string             `json:"networkFee"`
+	PlatformFee      string             `json:"platformFee"`
+	FeesPaidBy       string             `json:"feesPaidBy"`
+	SettlementStatus string             `json:"settlementStatus"`
+	Amounts          *optionAmountsJSON `json:"amounts"`
+	Settlement       *settlementJSON    `json:"settlement"`
+	Returns          []returnJSON       `json:"returns"`
+	Deposits         []depositJSON      `json:"deposits"`
 }
 
-// coverageJSON keeps verifiedHash, observedBalance, balanceDifference and bookingError as always-null keys.
-type coverageJSON struct {
-	HistoryComplete     bool    `json:"historyComplete"`
-	VerifiedBlock       *uint64 `json:"verifiedBlock"`
-	VerifiedHash        *string `json:"verifiedHash"`
-	VerifiedTime        *string `json:"verifiedTime"`
-	ObservedBalance     *string `json:"observedBalance"`
-	BalanceDifference   *string `json:"balanceDifference"`
-	ReconciliationError *string `json:"reconciliationError"`
-	BookingError        *string `json:"bookingError"`
-	RetryAt             *string `json:"retryAt"`
-	UpdatedAt           string  `json:"updatedAt"`
-	ChainFinalizedBlock *uint64 `json:"chainFinalizedBlock"`
-	PendingDeposits     int64   `json:"pendingDeposits"`
-	UnbookedDeposits    int64   `json:"unbookedDeposits"`
-	UnprovedDeposits    int64   `json:"unprovedDeposits"`
-	UnbookedOutflows    int64   `json:"unbookedOutflows"`
+type optionAmountsJSON struct {
+	Payable  string `json:"payable"`
+	Settled  string `json:"settled"`
+	Refunded string `json:"refunded"`
 }
 
 type returnJSON struct {
@@ -99,93 +178,89 @@ type returnJSON struct {
 	BlockTime string `json:"blockTime"`
 }
 
+type depositJSON struct {
+	TxHash      string  `json:"txHash"`
+	LogIndex    uint64  `json:"logIndex"`
+	Amount      string  `json:"amount"`
+	BlockTime   string  `json:"blockTime"`
+	Status      string  `json:"status"`
+	Late        bool    `json:"late"`
+	Paid        *string `json:"paid"` // booked to the creator; null until booked
+	BlocksLeft  uint64  `json:"blocksLeft"`
+	BlocksTotal uint64  `json:"blocksTotal"`
+	SecondsLeft int64   `json:"secondsLeft"`
+}
+
 type settlementJSON struct {
 	Status        string  `json:"status"`
 	Wait          *string `json:"wait"`
-	Attempts      int64   `json:"attempts"`
-	CreatedAt     string  `json:"createdAt"`
-	NextAttemptAt string  `json:"nextAttemptAt"`
 	SignedAt      *string `json:"signedAt"`
 	TxHash        *string `json:"txHash"`
 	ReceiptTxHash *string `json:"receiptTxHash"`
-	BlockNumber   *uint64 `json:"blockNumber"`
 	BlocksLeft    *uint64 `json:"blocksLeft"`
 	SecondsLeft   *int64  `json:"secondsLeft"`
 }
 
-type deliveryJSON struct {
-	EndpointID     string  `json:"endpointId"`
-	EventID        string  `json:"eventId"`
-	EventType      string  `json:"eventType"`
-	Status         string  `json:"status"`
-	Enabled        bool    `json:"enabled"`
-	Attempts       int64   `json:"attempts"`
-	LastStatusCode *int    `json:"lastStatusCode"`
-	LastAttemptAt  *string `json:"lastAttemptAt"`
-	NextAttemptAt  string  `json:"nextAttemptAt"`
-	CanManage      bool    `json:"canManage"`
-}
-
 type problemAssetJSON struct {
-	ChainID  uint64 `json:"chainId"`
-	Token    string `json:"token"`
 	Symbol   string `json:"symbol"`
 	Decimals int    `json:"decimals"`
 }
 
+// problemJSON is what the attention list shows of a problem.
 type problemJSON struct {
-	Amount     *string                    `json:"amount"`
-	Asset      *problemAssetJSON          `json:"asset"`
-	Code       invoice.PaymentProblemCode `json:"code"`
-	Action     invoice.PaymentAction      `json:"action"`
-	OptionID   *string                    `json:"optionId"`
-	EndpointID *string                    `json:"endpointId"`
-	EventID    *string                    `json:"eventId"`
-	Reason     *string                    `json:"reason"`
+	Code   invoice.PaymentProblemCode `json:"code"`
+	Reason *string                    `json:"reason"`
+	Amount *string                    `json:"amount"`
+	Asset  *problemAssetJSON          `json:"asset"`
 }
 
-func toProblems(problems []invoice.PaymentProblem, access auth.Access) []problemJSON {
-	out := make([]problemJSON, 0, len(problems))
-	for _, problem := range problems {
-		action := problem.Action
-		if action == invoice.ActionReviewWebhooks && !access.Can(auth.Webhooks) {
-			action = invoice.ActionAskAdmin
-		}
-		row := problemJSON{Amount: optionalAmount(problem.Amount), Code: problem.Code, Action: action, OptionID: httpio.OrNull(problem.OptionID), EndpointID: httpio.OrNull(problem.EndpointID), EventID: httpio.OrNull(problem.EventID), Reason: httpio.OrNull(problem.Reason)}
-		if asset := problem.Asset; asset != nil {
-			row.Asset = &problemAssetJSON{ChainID: asset.ChainID, Token: asset.Token, Symbol: asset.Symbol, Decimals: asset.Decimals}
-		}
-		out = append(out, row)
+type detailProblemJSON struct {
+	problemJSON
+	Action     invoice.PaymentAction `json:"action"`
+	OptionID   *string               `json:"optionId"`
+	EndpointID *string               `json:"endpointId"`
+	EventID    *string               `json:"eventId"`
+}
+
+func toProblem(problem invoice.PaymentProblem) problemJSON {
+	row := problemJSON{Code: problem.Code, Reason: httpio.OrNull(problem.Reason), Amount: optionalAmount(problem.Amount)}
+	if asset := problem.Asset; asset != nil {
+		row.Asset = &problemAssetJSON{Symbol: asset.Symbol, Decimals: asset.Decimals}
 	}
-	return out
+	return row
 }
 
 func toDetails(detail invoice.PaymentDetails, webURL string, access auth.Access) detailsJSON {
-	out := detailsJSON{DeliveryCount: detail.DeliveryCount, DeliveriesTruncated: detail.DeliveryCount > int64(len(detail.Deliveries)), Payment: paymentio.FromInvoice(detail.Invoice, webURL), SnapshotAt: detail.SnapshotAt.UTC().Format(time.RFC3339Nano),
-		Customer: customerJSON{Name: httpio.OrNull(detail.Invoice.ClientName), Email: httpio.OrNull(detail.Invoice.ClientEmail)}, Metadata: detail.Invoice.Metadata,
-		Items: []itemJSON{}, Options: []optionJSON{}, Deliveries: []deliveryJSON{}, Problems: toProblems(detail.Problems, access)}
-	for _, line := range detail.Invoice.Lines {
+	inv := detail.Invoice
+	out := detailsJSON{Checkout: paymentio.CheckoutOf(inv, webURL), paymentJSON: toPayment(inv), DocumentKind: inv.DocumentKind,
+		StoreID: httpio.OrNull(inv.StoreID), LinkID: httpio.OrNull(inv.LinkID), Receipts: []receiptJSON{}, CrossChain: toCrossChain(inv.CrossChain),
+		Customer: customerJSON{Name: httpio.OrNull(inv.ClientName), Email: httpio.OrNull(inv.ClientEmail)}, Metadata: inv.Metadata,
+		Items: []itemJSON{}, Options: []optionJSON{}, Problems: []detailProblemJSON{}}
+	for _, r := range inv.Receipts {
+		out.Receipts = append(out.Receipts, receiptJSON{OptionID: r.OptionID, Received: r.Received.String(), Pending: r.Pending.String(), Held: r.Held.String()})
+	}
+	for _, line := range inv.Lines {
 		out.Items = append(out.Items, itemJSON{Description: line.Description, Quantity: line.Quantity, UnitPrice: line.UnitPrice.String(), Amount: line.Amount.String()})
 	}
 	for _, option := range detail.Options {
-		state := option.State
 		row := optionJSON{OptionID: option.ID, ChainID: option.ChainID, Token: option.Token, Symbol: option.Symbol, Decimals: option.Decimals,
-			Amount: option.Amount.String(), Fees: paymentio.FromFees(option.Amount, option.Fees), ReceiveAddress: option.ReceiveAddress, ClosesAt: option.ClosesAt.UTC().Format(time.RFC3339),
-			PaymentStatus: state.PaymentStatus, SettlementStatus: state.SettlementStatus, RefundStatus: state.RefundStatus, Amounts: paymentio.FromAmounts(option.Amounts),
-			Coverage: coverageJSON{HistoryComplete: state.HistoryComplete, VerifiedBlock: state.VerifiedBlock,
-				VerifiedTime: optionalTime(state.VerifiedTime), ReconciliationError: httpio.OrNull(state.ReconciliationError), RetryAt: optionalTime(state.RetryAt),
-				UpdatedAt: state.UpdatedAt.UTC().Format(time.RFC3339Nano), ChainFinalizedBlock: state.VerifiedBlock, PendingDeposits: state.PendingDeposits,
-				UnbookedDeposits: state.UnbookedDeposits, UnprovedDeposits: state.UnprovedDeposits, UnbookedOutflows: state.UnbookedOutflows},
-			Deposits: paymentio.Deposits(option.Deposits), DepositsTruncated: option.DepositsTruncated, Returns: []returnJSON{}}
+			Amount: option.Amount.String(), NetworkFee: option.Fees.Network.String(), PlatformFee: option.Fees.Platform.String(), FeesPaidBy: option.Fees.PaidBy,
+			SettlementStatus: option.State.SettlementStatus, Returns: []returnJSON{}, Deposits: []depositJSON{}}
+		if a := option.Amounts; a != nil {
+			row.Amounts = &optionAmountsJSON{Payable: a.Payable.String(), Settled: a.Settled.String(), Refunded: a.Refunded.String()}
+		}
 		for _, r := range option.Returns {
 			row.Returns = append(row.Returns, returnJSON{TxHash: r.TxHash, To: r.To, Amount: r.Amount.String(),
 				BlockTime: r.BlockTime.Format(time.RFC3339)})
 		}
+		for _, d := range option.Deposits {
+			row.Deposits = append(row.Deposits, depositJSON{TxHash: d.TxHash, LogIndex: d.LogIndex, Amount: d.Amount.String(),
+				BlockTime: d.BlockTime.Format(time.RFC3339), Status: d.Status, Late: d.Late, Paid: optionalAmount(d.Paid),
+				BlocksLeft: d.BlocksLeft, BlocksTotal: d.BlocksTotal, SecondsLeft: int64(d.TimeLeft / time.Second)})
+		}
 		if settlement := option.Settlement; settlement != nil {
-			row.Settlement = &settlementJSON{Status: settlement.Status, Wait: httpio.OrNull(settlement.Wait), Attempts: settlement.Attempts,
-				CreatedAt: settlement.CreatedAt.UTC().Format(time.RFC3339Nano), NextAttemptAt: settlement.NextAttemptAt.UTC().Format(time.RFC3339Nano),
-				SignedAt: optionalTime(settlement.SignedAt), TxHash: httpio.OrNull(settlement.TxHash),
-				ReceiptTxHash: settlement.ReceiptTxHash, BlockNumber: settlement.ReceiptBlock}
+			row.Settlement = &settlementJSON{Status: settlement.Status, Wait: httpio.OrNull(settlement.Wait),
+				SignedAt: optionalTime(settlement.SignedAt), TxHash: httpio.OrNull(settlement.TxHash), ReceiptTxHash: settlement.ReceiptTxHash}
 			if settlement.Progress != nil {
 				seconds := int64(settlement.Progress.TimeLeft / time.Second)
 				row.Settlement.BlocksLeft = &settlement.Progress.BlocksLeft
@@ -194,10 +269,13 @@ func toDetails(detail invoice.PaymentDetails, webURL string, access auth.Access)
 		}
 		out.Options = append(out.Options, row)
 	}
-	for _, delivery := range detail.Deliveries {
-		out.Deliveries = append(out.Deliveries, deliveryJSON{EndpointID: delivery.EndpointID, EventID: delivery.EventID, EventType: delivery.EventType,
-			Status: delivery.Status, Enabled: delivery.Enabled, Attempts: delivery.Attempts, LastStatusCode: delivery.LastStatusCode, LastAttemptAt: optionalTime(delivery.LastAttemptAt),
-			NextAttemptAt: delivery.NextAttemptAt.UTC().Format(time.RFC3339Nano), CanManage: access.Can(auth.Webhooks)})
+	for _, problem := range detail.Problems {
+		action := problem.Action
+		if action == invoice.ActionReviewWebhooks && !access.Can(auth.Webhooks) {
+			action = invoice.ActionAskAdmin
+		}
+		out.Problems = append(out.Problems, detailProblemJSON{problemJSON: toProblem(problem), Action: action, OptionID: httpio.OrNull(problem.OptionID),
+			EndpointID: httpio.OrNull(problem.EndpointID), EventID: httpio.OrNull(problem.EventID)})
 	}
 	return out
 }

@@ -25,7 +25,7 @@ export function paymentLabel(
 
 export function paymentDisplayStatus(
   payment: Pick<Payment, "paymentStatus" | "closed"> &
-    Partial<Pick<Payment, "confirming" | "amounts">> & { state?: string | null },
+    Partial<Pick<Payment, "confirming">> & { state?: string | null; amounts?: { held: string } },
 ): PaymentStatus {
   return paymentStatusOf({
     paymentStatus: payment.paymentStatus,

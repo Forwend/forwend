@@ -12,7 +12,6 @@ import type { TokenPrice } from "@/features/prices/types/prices";
 const usdc: TokenHistory = {
   chainId: 84532,
   token: "0x036cbd53842c5426634e7929541ec2318f3dcf7e",
-  symbol: "USDC",
   decimals: 6,
   balances: ["0", "100000000", "70050000"],
   received: ["0", "100000000", "50000"],
@@ -20,23 +19,13 @@ const usdc: TokenHistory = {
 };
 
 const points = ["2026-10-09T00:00:00Z", "2026-10-10T00:00:00Z", "2026-10-10T09:30:00Z"].map(
-  (at, i) => ({
-    at,
-    estimatedUsd: ["0.00", "100.00", "70.05"][i] ?? null,
-    receivedUsd: ["0.00", "100.00", "0.05"][i] ?? null,
-    sentUsd: ["0.00", "0.00", "30.00"][i] ?? null,
-  }),
+  (at) => ({ at }),
 );
 
 const price = (chainId: number, usd: string | null): TokenPrice => ({
   chainId,
   token: usdc.token,
-  symbol: "USDC",
-  coinId: "usd-coin",
   usd,
-  sourceUpdatedAt: null,
-  fetchedAt: null,
-  stale: false,
 });
 const prices = [price(84532, "1"), price(421614, "1")];
 

@@ -15,8 +15,7 @@ func TestEmbedAllowedOnlyForTheStoresExactOrigins(t *testing.T) {
 	store := func(origins string) {
 		t.Helper()
 		if r := e.call(t, "PUT", "/v1/profiles/"+shop+"/stores/"+storeB, alice, "", `{"name": "Pro shop",
-			"defaultExpiresIn": 3600, "allowedOrigins": `+origins+`}`); r.status != http.StatusCreated &&
-			r.status != http.StatusOK {
+			"defaultExpiresIn": 3600, "allowedOrigins": `+origins+`}`); r.status != http.StatusNoContent {
 			t.Fatalf("PUT store: %d %v", r.status, r.body)
 		}
 	}

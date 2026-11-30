@@ -16,21 +16,28 @@ type endpointBody struct {
 }
 
 type endpointJSON struct {
-	EndpointID  string   `json:"endpointId"`
-	URL         string   `json:"url"`
-	Description string   `json:"description"`
-	StoreID     *string  `json:"storeId"` // null: all stores, or a freelancer
-	Events      []string `json:"events"`
-	Enabled     bool     `json:"enabled"`
-	Livemode    bool     `json:"livemode"`
-	CreatedAt   string   `json:"createdAt"`
-	UpdatedAt   string   `json:"updatedAt"`
+	EndpointID   string            `json:"endpointId"`
+	URL          string            `json:"url"`
+	Description  string            `json:"description"`
+	StoreID      *string           `json:"storeId"` // null: all stores, or a freelancer
+	Events       []string          `json:"events"`
+	Enabled      bool              `json:"enabled"`
+	Livemode     bool              `json:"livemode"`
+	LastDelivery *lastDeliveryJSON `json:"lastDelivery"` // null before the first
+}
+
+type lastDeliveryJSON struct {
+	Status    string `json:"status"`
+	CreatedAt string `json:"createdAt"`
 }
 
 func toEndpointJSON(e webhook.Endpoint) endpointJSON {
-	return endpointJSON{EndpointID: e.ID, URL: e.URL, Description: e.Description, StoreID: httpio.OrNull(e.StoreID),
-		Events: e.Events, Enabled: e.Enabled, Livemode: e.Livemode, CreatedAt: e.CreatedAt.UTC().Format(time.RFC3339),
-		UpdatedAt: e.UpdatedAt.UTC().Format(time.RFC3339)}
+	out := endpointJSON{EndpointID: e.ID, URL: e.URL, Description: e.Description, StoreID: httpio.OrNull(e.StoreID),
+		Events: e.Events, Enabled: e.Enabled, Livemode: e.Livemode}
+	if d := e.LastDelivery; d != nil {
+		out.LastDelivery = &lastDeliveryJSON{Status: d.Status, CreatedAt: d.CreatedAt.UTC().Format(time.RFC3339)}
+	}
+	return out
 }
 
 type secretJSON struct {

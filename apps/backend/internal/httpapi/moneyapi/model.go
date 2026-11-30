@@ -7,7 +7,6 @@ import (
 	"github.com/forwend/forwend/apps/backend/internal/activity"
 	"github.com/forwend/forwend/apps/backend/internal/chain"
 	"github.com/forwend/forwend/apps/backend/internal/httpapi/httpio"
-	"github.com/forwend/forwend/apps/backend/internal/invoice"
 )
 
 type tokenJSON struct {
@@ -21,22 +20,30 @@ func toTokenJSON(a chain.Asset) tokenJSON {
 	return tokenJSON{ChainID: a.ChainID, Token: a.Token, Symbol: a.Symbol, Decimals: a.Decimals}
 }
 
+// assetJSON is what a money row shows of its token: the amount's network, symbol and decimals.
+type assetJSON struct {
+	ChainID  uint64 `json:"chainId"`
+	Symbol   string `json:"symbol"`
+	Decimals int    `json:"decimals"`
+}
+
+func toAssetJSON(a chain.Asset) assetJSON {
+	return assetJSON{ChainID: a.ChainID, Symbol: a.Symbol, Decimals: a.Decimals}
+}
+
 type balancesJSON struct {
-	Tokens            []tokenBalanceJSON `json:"tokens"`
-	EstimatedUSDTotal *string            `json:"estimatedUsdTotal"`
+	Tokens []tokenBalanceJSON `json:"tokens"`
 }
 
 type tokenBalanceJSON struct {
 	tokenJSON
-	Livemode       bool    `json:"livemode"`
-	Sendable       bool    `json:"sendable"`
-	Wallet         *string `json:"wallet"`
-	FinalizedBlock *uint64 `json:"finalizedBlock"`
-	Pending        string  `json:"pending"`
-	Settling       string  `json:"settling"`
-	Confirming     string  `json:"confirming"`
-	Partial        string  `json:"partial"`
-	Held           string  `json:"held"`
+	Sendable   bool    `json:"sendable"`
+	Wallet     *string `json:"wallet"`
+	Pending    string  `json:"pending"`
+	Settling   string  `json:"settling"`
+	Confirming string  `json:"confirming"`
+	Partial    string  `json:"partial"`
+	Held       string  `json:"held"`
 }
 
 type activityJSON struct {
@@ -50,22 +57,19 @@ type activityItemJSON struct {
 	Kind          string `json:"kind"`
 	At            string `json:"at"`
 	InvoiceID     string `json:"invoiceId"`
-	tokenJSON
-	Amount           string               `json:"amount"`
-	Status           string               `json:"status"`
-	SettlementStatus string               `json:"settlementStatus,omitempty"`
-	TxHash           string               `json:"txHash,omitempty"`
-	OptionCount      int                  `json:"optionCount"`
-	Closed           bool                 `json:"closed"`
-	Held             bool                 `json:"held"`
-	MerchantAmount   *string              `json:"merchantAmount"`
-	HeldAmount       *string              `json:"heldAmount"`
-	Purpose          invoice.Purpose      `json:"purpose"`
-	DocumentKind     invoice.DocumentKind `json:"documentKind"`
-	Number           *int64               `json:"number"`
-	Reference        *string              `json:"reference"`
-	ClientName       *string              `json:"clientName"`
-	Title            *string              `json:"title"`
+	assetJSON
+	Amount         string  `json:"amount"`
+	Status         string  `json:"status"`
+	TxHash         string  `json:"txHash,omitempty"`
+	OptionCount    int     `json:"optionCount"`
+	Closed         bool    `json:"closed"`
+	Held           bool    `json:"held"`
+	MerchantAmount *string `json:"merchantAmount"`
+	HeldAmount     *string `json:"heldAmount"`
+	Number         *int64  `json:"number"`
+	Reference      *string `json:"reference"`
+	ClientName     *string `json:"clientName"`
+	Title          *string `json:"title"`
 }
 
 func optionalAmount(amount *big.Int) *string {
@@ -82,16 +86,14 @@ type transactionsJSON struct {
 }
 
 type transactionJSON struct {
-	tokenJSON
+	assetJSON
 	Direction      string                  `json:"direction"`
 	Amount         string                  `json:"amount"`
 	Counterparty   string                  `json:"counterparty"`
 	TxHash         string                  `json:"txHash"`
 	LogIndex       uint64                  `json:"logIndex"`
-	BlockNumber    uint64                  `json:"blockNumber"`
 	At             string                  `json:"at"`
 	Status         string                  `json:"status"`
-	UsdValue       string                  `json:"usdValue"`
 	Classification string                  `json:"classification"`
 	Labelable      bool                    `json:"labelable"`
 	Payment        *transactionPaymentJSON `json:"payment,omitempty"`
@@ -107,12 +109,10 @@ type recordsValueJSON struct {
 }
 
 type transactionPaymentJSON struct {
-	PaymentID       string               `json:"paymentId"`
-	Purpose         invoice.Purpose      `json:"purpose"`
-	DocumentKind    invoice.DocumentKind `json:"documentKind"`
-	PolicyException *string              `json:"policyException"`
-	Unreconciled    bool                 `json:"unreconciled"`
-	Fees            *string              `json:"fees"` // paid out before the rest reached the wallet
+	PaymentID       string  `json:"paymentId"`
+	PolicyException *string `json:"policyException"`
+	Unreconciled    bool    `json:"unreconciled"`
+	Fees            *string `json:"fees"` // paid out before the rest reached the wallet
 }
 
 type transactionInvoiceJSON struct {
@@ -122,13 +122,12 @@ type transactionInvoiceJSON struct {
 }
 
 func toTransactionJSON(t activity.Transfer) transactionJSON {
-	out := transactionJSON{tokenJSON: toTokenJSON(t.Asset), Direction: t.Direction, Amount: t.Amount.String(),
-		Counterparty: t.Counterparty, TxHash: t.TxHash, LogIndex: t.LogIndex, BlockNumber: t.BlockNumber,
-		At: t.At.Format(time.RFC3339), Status: t.Status, UsdValue: t.USDValue().FloatString(t.Decimals),
+	out := transactionJSON{assetJSON: toAssetJSON(t.Asset), Direction: t.Direction, Amount: t.Amount.String(),
+		Counterparty: t.Counterparty, TxHash: t.TxHash, LogIndex: t.LogIndex, At: t.At.Format(time.RFC3339), Status: t.Status,
 		Classification: t.Classification(), Labelable: t.Labelable()}
 	if p := t.Payment; p != nil {
-		out.Payment = &transactionPaymentJSON{PaymentID: p.ID, Purpose: p.Purpose, DocumentKind: p.DocumentKind,
-			PolicyException: httpio.OrNull(p.PolicyException), Unreconciled: p.Unreconciled}
+		out.Payment = &transactionPaymentJSON{PaymentID: p.ID, PolicyException: httpio.OrNull(p.PolicyException),
+			Unreconciled: p.Unreconciled}
 		if p.Fees != nil {
 			fees := p.Fees.String()
 			out.Payment.Fees = &fees
@@ -148,20 +147,20 @@ func toTransactionJSON(t activity.Transfer) transactionJSON {
 }
 
 type balanceHistoryJSON struct {
-	Points []historyPointJSON `json:"points"`
-	Tokens []tokenHistoryJSON `json:"tokens"`
+	Points          []historyPointJSON `json:"points"`
+	Tokens          []tokenHistoryJSON `json:"tokens"`
+	TransfersIn     int                `json:"transfersIn"`
+	TransfersInMore bool               `json:"transfersInMore"`
 }
 
 type historyPointJSON struct {
-	At           string  `json:"at"`
-	EstimatedUSD *string `json:"estimatedUsd"`
-	ReceivedUSD  *string `json:"receivedUsd"`
-	SentUSD      *string `json:"sentUsd"`
+	At string `json:"at"`
 }
 
 type tokenHistoryJSON struct {
-	tokenJSON
-	Livemode bool     `json:"livemode"`
+	ChainID  uint64   `json:"chainId"`
+	Token    string   `json:"token"`
+	Decimals int      `json:"decimals"`
 	Balances []string `json:"balances"`
 	Received []string `json:"received"`
 	Sent     []string `json:"sent"`

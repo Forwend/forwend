@@ -201,7 +201,7 @@ func TestPaymentLinksOfAMembersStores(t *testing.T) {
 	shop := e.merchant(t)
 	first := storeIDs(t, e, shop)[0]
 	if r := e.call(t, "PUT", "/v1/profiles/"+shop+"/stores/"+storeB, alice, "", `{"name": "Pro shop",
-		"defaultExpiresIn": 3600}`); r.status != http.StatusCreated {
+		"defaultExpiresIn": 3600}`); r.status != http.StatusNoContent {
 		t.Fatalf("PUT store: %d %v", r.status, r.body)
 	}
 	e.exec(t, `WITH u AS (INSERT INTO users (privy_user_id) VALUES ('did:privy:erin') RETURNING id),

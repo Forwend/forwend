@@ -55,7 +55,7 @@ func TestOnlyTheOwnerPreparesAndOnlyAFreshSignInApprovesASend(t *testing.T) {
 	}
 	transfer := `{"chainId": 31337, "token": "` + token + `", "toProfileId": "` + e.walletless + `", "amount": "1"}`
 	if r := e.call(t, "POST", path, "did:privy:alice", "", transfer); r.status != http.StatusCreated ||
-		r.body["toProfileId"] != e.walletless || r.body["to"] != "0x00000000000000000000000000000000000000aa" {
+		r.body["to"] != "0x00000000000000000000000000000000000000aa" {
 		t.Errorf("a transfer to her merchant profile: %d %v", r.status, r.body)
 	}
 	if r := e.call(t, "POST", path, "did:privy:alice", "", `{"chainId": 31337, "token": "`+token+`",

@@ -17,7 +17,7 @@ func TestWebhookEventsList(t *testing.T) {
 	const alice, dev = "did:privy:alice", "did:privy:erin"
 	shop := e.merchant(t)
 	if r := e.call(t, "PUT", "/v1/profiles/"+shop+"/stores/"+storeB, alice, "", `{"name": "Pro shop",
-		"defaultExpiresIn": 3600}`); r.status != http.StatusCreated {
+		"defaultExpiresIn": 3600}`); r.status != http.StatusNoContent {
 		t.Fatalf("PUT store: %d %v", r.status, r.body)
 	}
 	// A Developer who works with the second store only.

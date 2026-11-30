@@ -15,7 +15,6 @@ const key = (keyId: string, fields: object) => ({
   livemode: false,
   last4: "q7Rt",
   scopes: ["invoices.read", "invoices.write"],
-  createdAt: "2026-10-20T10:00:00Z",
   lastUsedAt: "2026-10-25T09:30:00Z",
   expiresAt: null as string | null,
   ...fields,
@@ -61,7 +60,7 @@ async function mockKeys(page: Page) {
         lastUsedAt: null,
       });
       keys = [made, ...keys];
-      return route.fulfill({ status: 201, json: { ...made, secret: SECRET } });
+      return route.fulfill({ status: 201, json: { secret: SECRET } });
     }
     const [, id, action] = path.split("/");
     if (action === "roll") {
@@ -77,7 +76,7 @@ async function mockKeys(page: Page) {
           ? keys.filter((k) => k !== old)
           : keys.map((k) => (k === old ? { ...k, expiresAt: "2026-11-01T09:30:00Z" } : k))),
       ];
-      return route.fulfill({ status: 201, json: { ...made, secret: SECRET } });
+      return route.fulfill({ status: 201, json: { secret: SECRET } });
     }
     keys = keys.filter((k) => k.keyId !== id);
     return route.fulfill({ status: 204 });

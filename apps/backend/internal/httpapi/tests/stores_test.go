@@ -63,22 +63,22 @@ func TestStores(t *testing.T) {
 
 	body := `{"name": " Pro shop ", "defaultExpiresIn": 3600,
 		"allowedOrigins": ["https://Shop.Example.com/", "https://shop.example.com:443", " https://dev.example.com:8443"]}`
-	made := e.call(t, "PUT", path+"/"+storeB, alice, "", body)
-	if made.status != http.StatusCreated {
+	if made := e.call(t, "PUT", path+"/"+storeB, alice, "", body); made.status != http.StatusNoContent {
 		t.Fatalf("PUT new: %d %v", made.status, made.body)
 	}
-	delete(made.body, "updatedAt")
+	if again := e.call(t, "PUT", path+"/"+storeB, alice, "", body); again.status != http.StatusNoContent {
+		t.Fatalf("PUT again: %d %v", again.status, again.body)
+	}
+	got = nil
+	if listed := stores(list(alice)); len(listed) == 2 {
+		got = listed[1].(map[string]any)
+		delete(got, "updatedAt")
+	}
 	want := map[string]any{"storeId": storeB, "name": "Pro shop", "defaultExpiresIn": float64(3600),
 		"allowedOrigins": []any{"https://shop.example.com", "https://dev.example.com:8443"}, "brandColor": nil,
 		"logoAt": nil, "tokensOff": []any{}}
-	if !reflect.DeepEqual(made.body, want) {
-		t.Fatalf("PUT returned %v, want %v", made.body, want)
-	}
-	if again := e.call(t, "PUT", path+"/"+storeB, alice, "", body); again.status != http.StatusOK {
-		t.Fatalf("PUT again: %d %v", again.status, again.body)
-	}
-	if got := stores(list(alice)); len(got) != 2 || got[1].(map[string]any)["storeId"] != storeB {
-		t.Fatalf("list, the first store first: %v", got)
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("listed second, the saved store is %v, want %v", got, want)
 	}
 	if r := e.call(t, "GET", "/v1/profiles/"+e.aliceProfile+"/stores", alice, "", ""); r.status != http.StatusOK ||
 		len(stores(r)) != 0 {
@@ -149,7 +149,7 @@ func TestStores(t *testing.T) {
 		}
 	}
 	if r := e.call(t, "PUT", path+"/"+storeA, alice, "", `{"name": "Carol", "defaultExpiresIn": 3600,
-		"allowedOrigins": `+manyOrigins(20)+`}`); r.status != http.StatusCreated {
+		"allowedOrigins": `+manyOrigins(20)+`}`); r.status != http.StatusNoContent {
 		t.Fatalf("PUT 20 origins: %d %v", r.status, r.body)
 	}
 	if r := e.call(t, "PUT", path+"/not-a-uuid", alice, "", body); r.status != http.StatusUnprocessableEntity {
@@ -163,7 +163,7 @@ func TestStores(t *testing.T) {
 	if r := e.call(t, "PUT", path+"/"+clientA, alice, "", body); r.status != http.StatusUnprocessableEntity {
 		t.Fatalf("PUT the 21st store: %d %v", r.status, r.body)
 	}
-	if r := e.call(t, "PUT", path+"/"+storeB, alice, "", body); r.status != http.StatusOK {
+	if r := e.call(t, "PUT", path+"/"+storeB, alice, "", body); r.status != http.StatusNoContent {
 		t.Fatalf("PUT an existing store when full: %d %v", r.status, r.body)
 	}
 }
@@ -183,7 +183,7 @@ func TestMerchantInvoicesRecordTheirStore(t *testing.T) {
 	shop := e.merchant(t)
 	firstStore := storeIDs(t, e, shop)[0]
 	if r := e.call(t, "PUT", "/v1/profiles/"+shop+"/stores/"+storeB, alice, "", `{"name": "Pro shop",
-		"defaultExpiresIn": 3600, "allowedOrigins": ["https://shop.example.com"]}`); r.status != http.StatusCreated {
+		"defaultExpiresIn": 3600, "allowedOrigins": ["https://shop.example.com"]}`); r.status != http.StatusNoContent {
 		t.Fatalf("PUT store: %d %v", r.status, r.body)
 	}
 	fixed := `"chainId": 84532, "token": "` + usdc + `", "amount": "1000000"`
@@ -254,7 +254,7 @@ func TestMerchantInvoicesRecordTheirStore(t *testing.T) {
 		t.Fatalf("edit to a link outside the origins: %d %v", r.status, r.body)
 	}
 	if r := e.call(t, "PUT", "/v1/profiles/"+shop+"/stores/"+storeB, alice, "", `{"name": "Pro shop",
-		"defaultExpiresIn": 3600, "allowedOrigins": ["https://new.example.com"]}`); r.status != http.StatusOK {
+		"defaultExpiresIn": 3600, "allowedOrigins": ["https://new.example.com"]}`); r.status != http.StatusNoContent {
 		t.Fatalf("PUT store: %d %v", r.status, r.body)
 	}
 	if r := e.call(t, "PUT", details, alice, "", `{"memo": "VIP", "returnUrl": "https://SHOP.example.com:443/thanks?order=1"}`); r.status !=
@@ -310,6 +310,10 @@ func TestStoreBranding(t *testing.T) {
 		}
 		return e.do(t, req)
 	}
+	saved := func() map[string]any {
+		t.Helper()
+		return e.call(t, "GET", "/v1/profiles/"+shop+"/stores/"+store, alice, "", "").body
+	}
 	encode := func(img image.Image, as string) []byte {
 		t.Helper()
 		var b bytes.Buffer
@@ -337,9 +341,8 @@ func TestStoreBranding(t *testing.T) {
 	}
 	// Bytes after the image's end, as a file made to be both an image and a script carries them.
 	tail := append(encode(red, "png"), []byte("<script>alert(1)</script>")...)
-	saved := upload(alice, tail)
-	if saved.status != http.StatusOK || saved.body["logoAt"] == nil {
-		t.Fatalf("PUT logo: %d %v", saved.status, saved.body)
+	if r := upload(alice, tail); r.status != http.StatusNoContent || saved()["logoAt"] == nil {
+		t.Fatalf("PUT logo: %d %v", r.status, saved())
 	}
 	got := e.call(t, "GET", public, "", "", "")
 	if got.status != http.StatusOK || strings.Contains(got.raw, "script") {
@@ -361,13 +364,13 @@ func TestStoreBranding(t *testing.T) {
 	if r, g, b, a := served.At(3, 3).RGBA(); r>>8 != 0xd0 || g>>8 != 0x10 || b>>8 != 0x20 || a>>8 != 0xff {
 		t.Fatalf("the served logo's pixel is %x %x %x %x", r>>8, g>>8, b>>8, a>>8)
 	}
-	if r := upload(alice, encode(red, "jpeg")); r.status != http.StatusOK {
+	if r := upload(alice, encode(red, "jpeg")); r.status != http.StatusNoContent {
 		t.Fatalf("PUT a JPEG: %d %v", r.status, r.body)
 	}
 	if got := e.call(t, "GET", public, "", "", ""); got.status != http.StatusOK || !strings.HasPrefix(got.raw, "\x89PNG") {
 		t.Fatalf("a JPEG is served as a PNG: %d", got.status)
 	}
-	if r := upload(alice, encode(image.NewRGBA64(image.Rect(0, 0, 8, 8)), "png")); r.status != http.StatusOK {
+	if r := upload(alice, encode(image.NewRGBA64(image.Rect(0, 0, 8, 8)), "png")); r.status != http.StatusNoContent {
 		t.Fatalf("PUT a 16-bit PNG: %d %v", r.status, r.body)
 	}
 	// A photo-like JPEG under the byte limit becomes a PNG over 1 MB: still taken.
@@ -377,7 +380,7 @@ func TestStoreBranding(t *testing.T) {
 	}
 	if jpg := encode(photo, "jpeg"); len(jpg) > profile.MaxLogoBytes {
 		t.Fatalf("the photo JPEG is %d bytes, over the limit", len(jpg))
-	} else if r := upload(alice, jpg); r.status != http.StatusOK {
+	} else if r := upload(alice, jpg); r.status != http.StatusNoContent {
 		t.Fatalf("PUT a 1024 px photo JPEG of %d bytes: %d %v", len(jpg), r.status, r.body)
 	}
 	for name, body := range map[string][]byte{
@@ -403,9 +406,9 @@ func TestStoreBranding(t *testing.T) {
 	}
 
 	if r := e.call(t, "PUT", "/v1/profiles/"+shop+"/stores/"+store, alice, "", `{"name": "Alice Shop",
-		"defaultExpiresIn": 3600, "brandColor": "#1F6A8C"}`); r.status != http.StatusOK || r.body["brandColor"] != "#1f6a8c" ||
-		r.body["logoAt"] == nil {
-		t.Fatalf("PUT brandColor: %d %v", r.status, r.body)
+		"defaultExpiresIn": 3600, "brandColor": "#1F6A8C"}`); r.status != http.StatusNoContent ||
+		saved()["brandColor"] != "#1f6a8c" || saved()["logoAt"] == nil {
+		t.Fatalf("PUT brandColor: %d %v", r.status, saved())
 	}
 	for _, color := range []string{`"1f6a8c"`, `"#1f6a8"`, `"#1f6a8cc"`, `"red"`, `"#gggggg"`} {
 		if r := e.call(t, "PUT", "/v1/profiles/"+shop+"/stores/"+store, alice, "", `{"name": "Alice Shop",
@@ -434,8 +437,8 @@ func TestStoreBranding(t *testing.T) {
 	if !strings.Contains(pdf(), "/Subtype /Image") {
 		t.Fatal("the invoice PDF has no logo")
 	}
-	if r := e.call(t, "DELETE", logoPath, alice, "", ""); r.status != http.StatusOK || r.body["logoAt"] != nil {
-		t.Fatalf("DELETE logo: %d %v", r.status, r.body)
+	if r := e.call(t, "DELETE", logoPath, alice, "", ""); r.status != http.StatusNoContent || saved()["logoAt"] != nil {
+		t.Fatalf("DELETE logo: %d %v", r.status, saved())
 	}
 	if strings.Contains(pdf(), "/Subtype /Image") {
 		t.Fatal("the invoice PDF keeps a deleted logo")
@@ -457,7 +460,7 @@ func TestStoreReadByID(t *testing.T) {
 	first := storeIDs(t, e, shop)[0]
 	path := "/v1/profiles/" + shop + "/stores/"
 	if r := e.call(t, "PUT", path+storeB, alice, "", `{"name": "Pro shop", "defaultExpiresIn": 3600}`); r.status !=
-		http.StatusCreated {
+		http.StatusNoContent {
 		t.Fatalf("PUT store: %d %v", r.status, r.body)
 	}
 	e.exec(t, `WITH u AS (INSERT INTO users (privy_user_id) VALUES ('did:privy:erin') RETURNING id),

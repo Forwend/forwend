@@ -1,6 +1,6 @@
 import { PAYMENT_STATUS, type PaymentStatus } from "@forwend/ui-web";
 import { invoiceNumber } from "@/features/invoices/lib/invoices";
-import type { Send } from "@/features/send/types/send";
+import type { PendingSend } from "@/features/send/types/send";
 import {
   TRANSACTION_CLASSES,
   TRANSACTION_DIRECTIONS,
@@ -40,10 +40,9 @@ export function typeName(t: Transaction): string {
   return TRANSACTIONS_COPY.classes[t.classification as TransactionClass] ?? t.classification;
 }
 
-function sendingRow(s: Send & { txHash: string }): Transaction {
+function sendingRow(s: PendingSend & { txHash: string }): Transaction {
   return {
     chainId: s.chainId,
-    token: s.token,
     symbol: s.symbol,
     decimals: s.decimals,
     direction: TRANSACTION_DIRECTIONS.out,
@@ -51,10 +50,8 @@ function sendingRow(s: Send & { txHash: string }): Transaction {
     counterparty: s.to,
     txHash: s.txHash,
     logIndex: -1, // no log until it is mined
-    blockNumber: 0,
     at: s.createdAt,
     status: TRANSACTION_STATUSES.sending,
-    usdValue: "0",
     classification: s.toProfileId ? TRANSACTION_CLASSES.ownTransfer : TRANSACTION_CLASSES.sent,
     labelable: false,
     invoice: null,
@@ -63,9 +60,9 @@ function sendingRow(s: Send & { txHash: string }): Transaction {
   };
 }
 
-export function sendingRows(sends: Send[], recorded: Transaction[]): Transaction[] {
+export function sendingRows(sends: PendingSend[], recorded: Transaction[]): Transaction[] {
   return sends
-    .filter((s): s is Send & { txHash: string } => s.txHash !== null)
+    .filter((s): s is PendingSend & { txHash: string } => s.txHash !== null)
     .filter((s) => !recorded.some((t) => t.txHash === s.txHash))
     .map(sendingRow);
 }

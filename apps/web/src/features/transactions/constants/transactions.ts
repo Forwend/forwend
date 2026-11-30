@@ -17,7 +17,6 @@ export const TRANSACTION_FILTERS = {
 export const TOO_MANY_TRANSACTIONS = "too_many_transactions";
 
 export const TRANSACTIONS_PAGE_SIZE = 20;
-export const TRANSACTIONS_MAX = 100;
 
 export const TRANSACTION_CLASSES = {
   invoice: "invoice",

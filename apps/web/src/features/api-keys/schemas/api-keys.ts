@@ -9,14 +9,14 @@ export const apiKeySchema = z.object({
   livemode: z.boolean(),
   last4: z.string().regex(/^[0-9A-Za-z]{4}$/),
   scopes: z.array(z.enum(KEY_SCOPES)),
-  createdAt: apiTime,
   lastUsedAt: apiTime.nullable(),
   expiresAt: apiTime.nullable(), // set once rolled
 });
 
 export const apiKeysSchema = z.object({ keys: z.array(apiKeySchema) });
 
-export const newApiKeySchema = apiKeySchema.extend({
+/** A made or rolled key's text, shown once; the list has the rest. */
+export const newApiKeySchema = z.object({
   secret: z.string().regex(/^fw_(test|live)_[0-9A-Za-z]{36}$/),
 });
 

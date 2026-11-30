@@ -21,7 +21,6 @@ const PROFILE = "6f9619ff-8b86-4011-b42d-00c04fc964ff";
 const HASH = `0x${"a".repeat(64)}`;
 const base: Transaction = {
   chainId: 84532,
-  token: "0x036cbd53842c5426634e7929541ec2318f3dcf7e",
   symbol: "USDC",
   decimals: 6,
   direction: "in",
@@ -29,10 +28,8 @@ const base: Transaction = {
   counterparty: "0xabcd000000000000000000000000000000000001",
   txHash: HASH,
   logIndex: 0,
-  blockNumber: 10,
   at: "2026-10-10T08:00:00Z",
   status: "confirmed",
-  usdValue: "1.500000",
   classification: "unclassified",
   labelable: true,
   invoice: null,

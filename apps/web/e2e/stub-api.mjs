@@ -22,22 +22,19 @@ const read = (req) =>
     req.on("end", () => resolve(text ? JSON.parse(text) : {}));
   });
 
-const session = (id) => {
+// The parts of the answers the example merchant reads.
+const created = (id) => ({
+  sessionId: id,
+  payment: {
+    paymentId: id,
+    hostedUrl: `${process.env.FORWEND_URL}/pay/${process.env.PAY_TOKEN}`,
+    payToken: process.env.PAY_TOKEN,
+  },
+});
+
+const checked = (id) => {
   const { body, paid } = sessions.get(id);
-  return {
-    sessionId: id,
-    status: paid ? "complete" : "open",
-    payment: {
-      paymentId: id,
-      purpose: "checkout",
-      storeId: body.storeId,
-      reference: body.reference ?? null,
-      paymentStatus: paid ? "paid" : "open",
-      settlementStatus: paid ? "pending" : "none",
-      hostedUrl: `${process.env.FORWEND_URL}/pay/${process.env.PAY_TOKEN}`,
-      payToken: process.env.PAY_TOKEN,
-    },
-  };
+  return { payment: { paymentStatus: paid ? "paid" : "open", reference: body.reference ?? null } };
 };
 
 createServer(async (req, res) => {
@@ -78,13 +75,13 @@ createServer(async (req, res) => {
   }
   if (req.method === "POST" && /^\/v1\/profiles\/[^/]+\/checkout-sessions$/.test(path)) {
     const key = req.headers["idempotency-key"];
-    if (keys.has(key)) return json(res, 200, session(keys.get(key)));
+    if (keys.has(key)) return json(res, 200, created(keys.get(key)));
     const id = `0x${randomBytes(32).toString("hex")}`;
     sessions.set(id, { body: await read(req), paid: false });
     keys.set(key, id);
-    return json(res, 201, session(id));
+    return json(res, 201, created(id));
   }
-  if (sessionId && sessions.has(sessionId)) return json(res, 200, session(sessionId));
+  if (sessionId && sessions.has(sessionId)) return json(res, 200, checked(sessionId));
   unmatched.push(`${req.method} ${path}`);
   json(res, 404, { error: { code: "not_found", message: "not in the stub" } });
 }).listen(port, "127.0.0.1");

@@ -36,7 +36,7 @@ function serve(answer: () => Promise<Response>) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (request: Request) => {
-      if (request.method !== "PUT") return Response.json({ tokens });
+      if (request.method !== "PUT") return Response.json({ tokens, crossChain: true });
       save.sent = true;
       const response = await answer();
       if (response.ok) tokens = (await response.clone().json()).tokens;

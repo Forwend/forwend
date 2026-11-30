@@ -59,7 +59,6 @@ describe("a payment row's amount", () => {
       {
         optionId: "a",
         chainId: 8453,
-        token: "0x",
         symbol: "USDC",
         decimals: 6,
         received: "500000",
@@ -93,15 +92,11 @@ describe("a payment row's amount", () => {
 describe("receivedAmount", () => {
   it("counts the fees settlement paid, so a settled payment with fees still shows all it received", () => {
     const settled = {
-      receiver: "0",
       payable: "0",
       held: "1000000",
       settled: "4950000",
       fees: "50000",
       refunded: "0",
-      observedRefunded: "0",
-      lastReturnTxHash: null,
-      unreconciled: false,
     };
     expect(receivedAmount(settled)).toBe("6000000");
   });
@@ -163,7 +158,7 @@ describe("held money", () => {
     reason: null,
     ...extra,
   });
-  const asset = { chainId: 421614, token: `0x${"1".repeat(40)}`, symbol: "USDC", decimals: 6 };
+  const asset = { symbol: "USDC", decimals: 6 };
   it("names how much is held and why, and nothing without held money", () => {
     const held = problem("held_funds", { amount: "500000", asset, reason: "late" });
     expect(heldHint([held])).toBe(PAYMENT_DETAIL_COPY.held("0.50 USDC", HELD_REASONS.late));

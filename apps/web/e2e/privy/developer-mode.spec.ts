@@ -22,7 +22,6 @@ async function mockMode(page: Page) {
             kind: "merchant",
             name: "Sample shop",
             walletAddress: `0x${"7a21".repeat(10)}`,
-            createdAt: "2026-09-02T00:00:00Z",
             ...OWNER,
             livemode: state.livemode,
           },

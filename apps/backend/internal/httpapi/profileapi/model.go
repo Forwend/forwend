@@ -18,7 +18,6 @@ type profileJSON struct {
 	Kind          string            `json:"kind"`
 	Name          *string           `json:"name"`
 	WalletAddress *string           `json:"walletAddress"`
-	CreatedAt     string            `json:"createdAt"`
 	Role          string            `json:"role"`
 	Permissions   []auth.Permission `json:"permissions"`
 	Livemode      bool              `json:"livemode"`   // false in Developer mode
@@ -44,18 +43,16 @@ type billingDetailsBody struct {
 }
 
 type billingDetailsJSON struct {
-	Name      string  `json:"name"`
-	Address   string  `json:"address"`
-	Country   string  `json:"country"`
-	TaxID     *string `json:"taxId"`
-	Email     string  `json:"email"`
-	UpdatedAt string  `json:"updatedAt"`
+	Name    string  `json:"name"`
+	Address string  `json:"address"`
+	Country string  `json:"country"`
+	TaxID   *string `json:"taxId"`
+	Email   string  `json:"email"`
 }
 
 func toBillingDetailsJSON(d profile.BillingDetails) billingDetailsJSON {
 	return billingDetailsJSON{
 		Name: d.Name, Address: d.Address, Country: d.Country, TaxID: httpio.OrNull(d.TaxID), Email: d.Email,
-		UpdatedAt: d.UpdatedAt.UTC().Format(time.RFC3339),
 	}
 }
 
@@ -78,14 +75,23 @@ type clientJSON struct {
 	TaxID     *string `json:"taxId"`
 	Reference *string `json:"reference"`
 	Reminders bool    `json:"reminders"`
-	UpdatedAt string  `json:"updatedAt"`
 }
 
 func toClientJSON(c profile.Client) clientJSON {
 	return clientJSON{
 		ClientID: c.ID, Name: c.Name, Email: httpio.OrNull(c.Email), Address: httpio.OrNull(c.Address),
-		Country: httpio.OrNull(c.Country), TaxID: httpio.OrNull(c.TaxID), Reference: httpio.OrNull(c.Reference), Reminders: c.Reminders, UpdatedAt: c.UpdatedAt.UTC().Format(time.RFC3339),
+		Country: httpio.OrNull(c.Country), TaxID: httpio.OrNull(c.TaxID), Reference: httpio.OrNull(c.Reference), Reminders: c.Reminders,
 	}
+}
+
+// The client page shows when it last changed; the list doesn't.
+type clientDetailJSON struct {
+	clientJSON
+	UpdatedAt string `json:"updatedAt"`
+}
+
+func toClientDetailJSON(c profile.Client) clientDetailJSON {
+	return clientDetailJSON{toClientJSON(c), c.UpdatedAt.UTC().Format(time.RFC3339)}
 }
 
 type storeBody struct {
@@ -101,13 +107,18 @@ type tokenJSON struct {
 	Token   string `json:"token"`
 }
 
-type tokenSwitchJSON struct {
+type savedTokenJSON struct {
 	ChainID  uint64 `json:"chainId"`
 	Token    string `json:"token"`
 	Symbol   string `json:"symbol"`
 	Decimals int    `json:"decimals"`
-	Network  string `json:"network"`
 	On       bool   `json:"on"`
+}
+
+// The read, open to API keys, also names the network; the dashboard's save doesn't need it.
+type tokenSwitchJSON struct {
+	savedTokenJSON
+	Network string `json:"network"`
 }
 
 func toPairs(in []tokenJSON) []profile.TokenPair {
@@ -118,13 +129,8 @@ func toPairs(in []tokenJSON) []profile.TokenPair {
 	return out
 }
 
-func toTokensJSON(list []profile.TokenSwitch) []tokenSwitchJSON {
-	out := make([]tokenSwitchJSON, 0, len(list))
-	for _, t := range list {
-		out = append(out, tokenSwitchJSON{ChainID: t.ChainID, Token: t.Token, Symbol: t.Symbol, Decimals: t.Decimals,
-			Network: t.Network, On: t.On})
-	}
-	return out
+func toSavedTokenJSON(t profile.TokenSwitch) savedTokenJSON {
+	return savedTokenJSON{ChainID: t.ChainID, Token: t.Token, Symbol: t.Symbol, Decimals: t.Decimals, On: t.On}
 }
 
 type storeJSON struct {
@@ -164,7 +170,7 @@ func toMeJSON(list []profile.Profile, onboardedAt *time.Time) meJSON {
 }
 
 func toProfileJSON(p profile.Profile) profileJSON {
-	out := profileJSON{ProfileID: p.ID, Kind: p.Kind, CreatedAt: p.CreatedAt.UTC().Format(time.RFC3339), Role: p.Role,
+	out := profileJSON{ProfileID: p.ID, Kind: p.Kind, Role: p.Role,
 		Permissions: auth.Access{Role: auth.Role(p.Role)}.Permissions(), Livemode: p.Livemode, FeesPaidBy: p.FeesPaidBy}
 	if p.Name != "" {
 		out.Name = &p.Name

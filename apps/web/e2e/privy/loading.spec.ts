@@ -93,7 +93,6 @@ test("the overview's balance and pending cards keep their size while they load, 
   const page = await context.newPage();
   await mockApi(page);
   const late = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-  const fresh = new Date().toISOString();
   // Prices and the pending payments answer after the balances, as they often do.
   await page.route("**/api/v1/prices", async (route) => {
     await late(1200);
@@ -103,12 +102,7 @@ test("the overview's balance and pending cards keep their size while they load, 
           {
             chainId: 84532,
             token: "0x036cbd53842c5426634e7929541ec2318f3dcf7e",
-            symbol: "USDC",
-            coinId: "usd-coin",
             usd: "1",
-            sourceUpdatedAt: fresh,
-            fetchedAt: fresh,
-            stale: false,
           },
         ],
       },

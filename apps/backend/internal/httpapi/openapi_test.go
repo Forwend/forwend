@@ -144,7 +144,13 @@ func TestOpenAPIPaymentStatesMatchTheAPI(t *testing.T) {
 		t.Fatal(err)
 	}
 	enums := regexp.MustCompile(`enum: \[([^\]]*)\]`).FindAllStringSubmatch(string(spec), -1)
-	for _, want := range [][]string{invoice.PaymentStates, invoice.WalletStates} {
+	// Where each list is written out: the state filter, the full Payment, the payment summary every answer
+	// shares, InvoiceSummary, and, for wallet states, the payment row and payment details too.
+	for _, c := range []struct {
+		want   []string
+		places int
+	}{{invoice.PaymentStates, 4}, {invoice.WalletStates, 5}} {
+		want := c.want
 		found := 0
 		for _, enum := range enums {
 			if got := strings.Split(enum[1], ", "); got[0] == want[0] && slices.Contains(got, want[2]) {
@@ -154,8 +160,8 @@ func TestOpenAPIPaymentStatesMatchTheAPI(t *testing.T) {
 				}
 			}
 		}
-		if found != 3 {
-			t.Errorf("openapi.yaml has %d enums like %v, want the filter's, Payment's and InvoiceSummary's", found, want)
+		if found != c.places {
+			t.Errorf("openapi.yaml has %d enums like %v, want %d", found, want, c.places)
 		}
 	}
 }

@@ -30,12 +30,11 @@ export const checkoutApi = apiSlice
         invalidatesTags: [PAYMENTS_TAG],
       }),
       /** 409 once a payment is seen: the customer has paid or is paying. */
-      expireCheckout: build.mutation<CheckoutSession, { profileId: string; sessionId: string }>({
+      expireCheckout: build.mutation<void, { profileId: string; sessionId: string }>({
         query: ({ profileId, sessionId }) => ({
           url: `${sessionsUrl(profileId)}/${encodeURIComponent(sessionId)}/expire`,
           method: "POST",
         }),
-        responseSchema: checkoutSessionSchema,
         invalidatesTags: [PAYMENTS_TAG],
       }),
     }),

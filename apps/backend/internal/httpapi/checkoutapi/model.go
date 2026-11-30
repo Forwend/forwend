@@ -23,6 +23,20 @@ type createBody struct {
 	Items []paymentio.Line `json:"items"`
 }
 
+type createdJSON struct {
+	SessionID string             `json:"sessionId"`
+	Payment   paymentio.Checkout `json:"payment"`
+}
+
+// readJSON is what a merchant's server checks before it ships an order.
+type readJSON struct {
+	Payment struct {
+		PaymentStatus string  `json:"paymentStatus"`
+		Reference     *string `json:"reference"`
+	} `json:"payment"`
+}
+
+// sessionJSON is a checkout-sessions list item.
 type sessionJSON struct {
 	SessionID string                `json:"sessionId"`
 	Status    invoice.CheckoutState `json:"status"`

@@ -3,4 +3,6 @@ import type { profileTokensSchema, tokenRefSchema } from "@/features/profiles/sc
 
 export type TokenRef = z.infer<typeof tokenRefSchema>;
 
-export type TokenSwitch = z.infer<typeof profileTokensSchema>["tokens"][number];
+export type ProfileTokens = z.infer<typeof profileTokensSchema>;
+
+export type TokenSwitch = ProfileTokens["tokens"][number];

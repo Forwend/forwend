@@ -4,7 +4,7 @@ import { PaymentAmount } from "@/features/payments/components/payment-amount";
 import { PROBLEM_ACTIONS, PROBLEM_CODES } from "@/features/payments/constants/payments";
 import { PAYMENT_DETAIL_COPY } from "@/features/payments/constants/payments-copy";
 import { problemLabel } from "@/features/payments/lib/payments";
-import type { PaymentProblem } from "@/features/payments/types/payments";
+import type { PaymentDetailProblem } from "@/features/payments/types/payments";
 import { APP_ROUTES } from "@/shared/config/routes";
 
 const COPY = PAYMENT_DETAIL_COPY.problems;
@@ -17,7 +17,7 @@ const SHOWN_ELSEWHERE = new Set<string>([
 ]);
 
 export interface PaymentProblemsProps {
-  problems: readonly PaymentProblem[];
+  problems: readonly PaymentDetailProblem[];
 }
 
 export function PaymentProblems({ problems }: PaymentProblemsProps) {

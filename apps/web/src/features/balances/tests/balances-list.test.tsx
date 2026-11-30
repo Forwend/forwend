@@ -11,21 +11,14 @@ const usdc: TokenBalance = {
   symbol: "USDC",
   decimals: 6,
   wallet: "12400100000",
-  finalizedBlock: 100,
   pending: "200000",
   settling: "200000",
   held: "750000",
 };
-const now = new Date().toISOString();
 const price: TokenPrice = {
   chainId: usdc.chainId,
   token: usdc.token,
-  symbol: "USDC",
-  coinId: "usd-coin",
   usd: "1",
-  sourceUpdatedAt: now,
-  fetchedAt: now,
-  stale: false,
 };
 
 describe("BalancesList", () => {
@@ -34,7 +27,7 @@ describe("BalancesList", () => {
   it("shows the wallet amount with its unit and USD value, then each kind of money on its way or on hold", () => {
     render(
       <BalancesList
-        balances={{ tokens: [usdc], estimatedUsdTotal: "12400.10" }}
+        balances={{ tokens: [usdc] }}
         prices={[price]}
         failed={false}
         onRetry={() => {}}

@@ -41,7 +41,6 @@ type TransferInvoice struct {
 
 type TransferPayment struct {
 	ID              string
-	Purpose         invoice.Purpose
 	DocumentKind    invoice.DocumentKind
 	PolicyException string
 	Unreconciled    bool

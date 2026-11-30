@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/forwend/forwend/apps/backend/internal/activity"
 	"github.com/forwend/forwend/apps/backend/internal/balance"
 	"github.com/forwend/forwend/apps/backend/internal/httpapi/httpio"
 )
@@ -16,16 +17,13 @@ func getBalances(balances *balance.Service) http.HandlerFunc {
 			return
 		}
 		out := balancesJSON{Tokens: []tokenBalanceJSON{}}
-		if b.EstimatedUSD != "" {
-			out.EstimatedUSDTotal = &b.EstimatedUSD
-		}
 		for _, t := range b.Tokens {
-			j := tokenBalanceJSON{tokenJSON: toTokenJSON(t.Asset), Livemode: t.Livemode, Sendable: t.Sendable, Pending: t.Pending.String(),
+			j := tokenBalanceJSON{tokenJSON: toTokenJSON(t.Asset), Sendable: t.Sendable, Pending: t.Pending.String(),
 				Settling: t.Settling.String(), Confirming: t.Confirming.String(), Partial: t.Partial.String(),
 				Held: t.Held.String()}
 			if t.Wallet != nil {
-				wallet, block := t.Wallet.String(), t.Block
-				j.Wallet, j.FinalizedBlock = &wallet, &block
+				wallet := t.Wallet.String()
+				j.Wallet = &wallet
 			}
 			out.Tokens = append(out.Tokens, j)
 		}
@@ -33,7 +31,7 @@ func getBalances(balances *balance.Service) http.HandlerFunc {
 	}
 }
 
-func getBalanceHistory(balances *balance.Service) http.HandlerFunc {
+func getBalanceHistory(balances *balance.Service, activities *activity.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		days, err := httpio.IntQuery(r, "days", balance.DefaultDays)
 		if err != nil {
@@ -45,13 +43,18 @@ func getBalanceHistory(balances *balance.Service) http.HandlerFunc {
 			httpio.WriteError(w, r, err)
 			return
 		}
-		out := balanceHistoryJSON{Points: []historyPointJSON{}, Tokens: []tokenHistoryJSON{}}
+		in, more, err := activities.IncomingSince(r.Context(), r.PathValue("profileId"), h.Start)
+		if err != nil {
+			httpio.WriteError(w, r, err)
+			return
+		}
+		out := balanceHistoryJSON{Points: []historyPointJSON{}, Tokens: []tokenHistoryJSON{}, TransfersIn: in,
+			TransfersInMore: more}
 		for _, p := range h.Points {
-			out.Points = append(out.Points, historyPointJSON{At: p.At.Format(time.RFC3339),
-				EstimatedUSD: httpio.OrNull(p.EstimatedUSD), ReceivedUSD: httpio.OrNull(p.ReceivedUSD), SentUSD: httpio.OrNull(p.SentUSD)})
+			out.Points = append(out.Points, historyPointJSON{At: p.At.Format(time.RFC3339)})
 		}
 		for _, t := range h.Tokens {
-			out.Tokens = append(out.Tokens, tokenHistoryJSON{tokenJSON: toTokenJSON(t.Asset), Livemode: t.Livemode,
+			out.Tokens = append(out.Tokens, tokenHistoryJSON{ChainID: t.ChainID, Token: t.Token, Decimals: t.Decimals,
 				Balances: baseUnits(t.Balances), Received: baseUnits(t.Received), Sent: baseUnits(t.Sent)})
 		}
 		httpio.WriteJSON(w, http.StatusOK, out)

@@ -39,13 +39,13 @@ func createKey(keys *apikey.Service) http.HandlerFunc {
 			httpio.WriteError(w, r, err)
 			return
 		}
-		k, text, err := keys.Create(r.Context(), r.PathValue("profileId"), mid.SignedInUser(r), body.Name, body.StoreID,
+		_, text, err := keys.Create(r.Context(), r.PathValue("profileId"), mid.SignedInUser(r), body.Name, body.StoreID,
 			body.Scopes)
 		if err != nil {
 			httpio.WriteError(w, r, err)
 			return
 		}
-		httpio.WriteJSON(w, http.StatusCreated, createdJSON{toKeyJSON(k), text})
+		httpio.WriteJSON(w, http.StatusCreated, createdJSON{text})
 	}
 }
 
@@ -66,13 +66,13 @@ func rollKey(keys *apikey.Service) http.HandlerFunc {
 		} else if h != nil {
 			overlap = time.Duration(*h) * time.Hour
 		}
-		k, text, err := keys.Roll(r.Context(), r.PathValue("profileId"), r.PathValue("keyId"), mid.SignedInUser(r),
+		_, text, err := keys.Roll(r.Context(), r.PathValue("profileId"), r.PathValue("keyId"), mid.SignedInUser(r),
 			overlap)
 		if err != nil {
 			httpio.WriteError(w, r, err)
 			return
 		}
-		httpio.WriteJSON(w, http.StatusCreated, createdJSON{toKeyJSON(k), text})
+		httpio.WriteJSON(w, http.StatusCreated, createdJSON{text})
 	}
 }
 

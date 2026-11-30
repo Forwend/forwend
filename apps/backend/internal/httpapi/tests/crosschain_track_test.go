@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -32,12 +33,12 @@ func tracked(t *testing.T) (invoiceEnv, *intentstest.Fake, *invoice.Service, str
 	return e, fake, worker, pay, r.body
 }
 
-func listTagged(t *testing.T, e invoiceEnv, quote string) int {
+func listTagged(t *testing.T, e invoiceEnv) int {
 	t.Helper()
 	list := e.call(t, "GET", "/v1/profiles/"+e.aliceProfile+"/payments", "did:privy:alice", "", "")
 	tagged := 0
 	for _, item := range list.body["items"].([]any) {
-		if c, ok := item.(map[string]any)["crossChain"].(map[string]any); ok && c["quoteId"] == quote {
+		if item.(map[string]any)["crossChain"] == true {
 			tagged++
 		}
 	}
@@ -106,7 +107,7 @@ func TestWorkerFollowsAQuoteFromDepositToConversion(t *testing.T) {
 	if r := e.call(t, "POST", crossPath+pay+"/crosschain/quotes", "", "", `{"originAsset": "`+ethAsset+`", "refundTo": "0x6fd1c6b3f0b7a5b4e5d6a3c2b1a0f9e8d7c6b5a4"}`); r.status != http.StatusConflict {
 		t.Fatalf("second quote while converting: %d %v", r.status, r.body)
 	}
-	if n := listTagged(t, e, id); n != 1 {
+	if n := listTagged(t, e); n != 1 {
 		t.Fatalf("payments list while converting: %d tagged, want 1", n)
 	}
 
@@ -186,19 +187,23 @@ func TestWorkerFollowsAQuoteFromDepositToConversion(t *testing.T) {
 	}
 	mustContain(t, strings.Join(strings.Fields(pdfText(t, e.pdf(t, main, "receipt.pdf", "").body)), " "),
 		"Paid with", "101.12 USDT on Tron through NEAR Intents")
-	if n := listTagged(t, e, id); n != 1 {
+	if n := listTagged(t, e); n != 1 {
 		t.Fatalf("payments list: %d tagged, want 1", n)
 	}
 
+	payment := e.call(t, "GET", "/v1/profiles/"+e.aliceProfile+"/payments/"+main, "did:privy:alice", "", "")
+	if c, _ := payment.body["crossChain"].(map[string]any); c == nil || c["status"] != "SUCCESS" || c["symbol"] != "USDT" ||
+		c["blockchain"] != "tron" || c["deposited"] != "101120000" || c["refunded"] != "1000000" ||
+		c["depositSeenAt"] == nil || c["convertedAt"] == nil ||
+		!reflect.DeepEqual(c["originTxs"], []any{map[string]any{"hash": originTx, "explorerUrl": "https://tronscan.org/#/transaction/" + originTx}}) ||
+		!reflect.DeepEqual(c["destinationTxs"], []any{map[string]any{"hash": baseTx}}) {
+		t.Fatalf("payment crossChain %v", c)
+	}
 	for name, r := range map[string]reply{
-		"public":  e.get(t, pay),
-		"owner":   e.call(t, "GET", "/v1/profiles/"+e.aliceProfile+"/invoices/"+main, "did:privy:alice", "", ""),
-		"payment": e.call(t, "GET", "/v1/profiles/"+e.aliceProfile+"/payments/"+main, "did:privy:alice", "", ""),
+		"public": e.get(t, pay),
+		"owner":  e.call(t, "GET", "/v1/profiles/"+e.aliceProfile+"/invoices/"+main, "did:privy:alice", "", ""),
 	} {
 		c, _ := r.body["crossChain"].(map[string]any)
-		if p, ok := r.body["payment"].(map[string]any); ok {
-			c, _ = p["crossChain"].(map[string]any)
-		}
 		if c == nil || c["provider"] != "near_intents" || c["status"] != "SUCCESS" || c["symbol"] != "USDT" ||
 			c["blockchain"] != "tron" || c["deposited"] != "101120000" || c["delivered"] != "100000000" ||
 			c["refunded"] != "1000000" || c["refundReason"] != "SLIPPAGE_SURPLUS" || c["quoteId"] != id ||
@@ -395,7 +400,7 @@ func TestWorkerReadsASeenDepositUntilItEnds(t *testing.T) {
 	}
 	list := e.call(t, "GET", "/v1/profiles/"+e.aliceProfile+"/payments", "did:privy:alice", "", "")
 	for _, item := range list.body["items"].([]any) {
-		if c := item.(map[string]any)["crossChain"]; c != nil {
+		if c := item.(map[string]any)["crossChain"]; c != false {
 			t.Fatalf("payments list tags a returned deposit: %v", c)
 		}
 	}
@@ -428,7 +433,7 @@ func TestADirectPaymentBookedFirstIsNotPaidThroughNEARIntents(t *testing.T) {
 	}
 	list := e.call(t, "GET", "/v1/profiles/"+e.aliceProfile+"/payments", "did:privy:alice", "", "")
 	for _, item := range list.body["items"].([]any) {
-		if c := item.(map[string]any)["crossChain"]; c != nil {
+		if c := item.(map[string]any)["crossChain"]; c != false {
 			t.Fatalf("payments list tags a payment made on Arbitrum: %v", c)
 		}
 	}

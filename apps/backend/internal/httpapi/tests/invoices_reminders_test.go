@@ -145,12 +145,14 @@ func TestRemindersFromCreate(t *testing.T) {
 	e := invoiceAPI(t)
 	const alice = "did:privy:alice"
 	clients := "/v1/profiles/" + e.aliceProfile + "/clients/"
-	if r := e.call(t, "PUT", clients+clientA, alice, "", `{"name": "Bob Ltd", "reminders": true}`); r.status != http.StatusCreated ||
-		r.body["reminders"] != true {
-		t.Fatalf("save client: %d %v", r.status, r.body)
+	reminders := func() any { return e.call(t, "GET", clients+clientA, alice, "", "").body["reminders"] }
+	if r := e.call(t, "PUT", clients+clientA, alice, "", `{"name": "Bob Ltd", "reminders": true}`); r.status !=
+		http.StatusNoContent || reminders() != true {
+		t.Fatalf("save client: %d %v", r.status, reminders())
 	}
-	if r := e.call(t, "PUT", clients+clientA, alice, "", `{"name": "Bob Ltd"}`); r.status != http.StatusOK || r.body["reminders"] != false {
-		t.Fatalf("left out: %d %v, want false", r.status, r.body)
+	if r := e.call(t, "PUT", clients+clientA, alice, "", `{"name": "Bob Ltd"}`); r.status != http.StatusNoContent ||
+		reminders() != false {
+		t.Fatalf("left out: %d %v, want false", r.status, reminders())
 	}
 
 	due := time.Now().UTC().AddDate(0, 0, 30).Format(time.DateOnly)

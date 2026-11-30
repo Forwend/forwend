@@ -8,14 +8,16 @@ import (
 	"github.com/forwend/forwend/apps/backend/internal/invoice"
 )
 
-func get(invoices *invoice.Service, webURL string) http.HandlerFunc {
+func get(invoices *invoice.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		inv, err := invoices.Checkout(r.Context(), r.PathValue("profileId"), r.PathValue("sessionId"))
 		if err != nil {
 			httpio.WriteError(w, r, err)
 			return
 		}
-		httpio.WriteJSON(w, http.StatusOK, toJSON(inv, webURL))
+		var out readJSON
+		out.Payment.PaymentStatus, out.Payment.Reference = inv.PaymentStatus, httpio.OrNull(inv.Reference)
+		httpio.WriteJSON(w, http.StatusOK, out)
 	}
 }
 
@@ -46,13 +48,12 @@ func list(invoices *invoice.Service, webURL string) http.HandlerFunc {
 	}
 }
 
-func expire(invoices *invoice.Service, webURL string) http.HandlerFunc {
+func expire(invoices *invoice.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		inv, err := invoices.ExpireCheckout(r.Context(), r.PathValue("profileId"), r.PathValue("sessionId"))
-		if err != nil {
+		if _, err := invoices.ExpireCheckout(r.Context(), r.PathValue("profileId"), r.PathValue("sessionId")); err != nil {
 			httpio.WriteError(w, r, err)
 			return
 		}
-		httpio.WriteJSON(w, http.StatusOK, toJSON(inv, webURL))
+		w.WriteHeader(http.StatusNoContent)
 	}
 }

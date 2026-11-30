@@ -1,5 +1,5 @@
 import { pendingSendsSchema, sendFeeSchema, sendSchema } from "@/features/send/schemas/send";
-import type { Send, SendFee, SendRequest } from "@/features/send/types/send";
+import type { PendingSend, Send, SendFee, SendRequest } from "@/features/send/types/send";
 import { apiSlice, profilePath } from "@/shared/api/api-slice";
 
 const sends = (profileId: string) => profilePath(profileId, "sends");
@@ -35,7 +35,7 @@ export const sendApi = apiSlice.injectEndpoints({
         method: "POST",
       }),
     }),
-    listPendingSends: build.query<{ sends: Send[] }, string>({
+    listPendingSends: build.query<{ sends: PendingSend[] }, string>({
       query: (profileId) => sends(profileId),
       responseSchema: pendingSendsSchema,
       providesTags: ["PendingSends"],

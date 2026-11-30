@@ -18,16 +18,14 @@ const MaxName = 100
 
 var lowercaseUUID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
-const keyColumns = `id::text, coalesce(store_id::text, ''), name, livemode, last4, scopes, created_at, last_used_at,
-	expires_at`
+const keyColumns = `id::text, coalesce(store_id::text, ''), name, livemode, last4, scopes, last_used_at, expires_at`
 
 const WorkingSQL = `revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())`
 
 func scanKey(row pgx.CollectableRow) (Key, error) {
 	var k Key
 	var scopes []string
-	err := row.Scan(&k.ID, &k.StoreID, &k.Name, &k.Livemode, &k.Last4, &scopes, &k.CreatedAt, &k.LastUsedAt,
-		&k.ExpiresAt)
+	err := row.Scan(&k.ID, &k.StoreID, &k.Name, &k.Livemode, &k.Last4, &scopes, &k.LastUsedAt, &k.ExpiresAt)
 	for _, s := range scopes {
 		k.Scopes = append(k.Scopes, auth.Permission(s))
 	}
@@ -83,8 +81,8 @@ func (s *Service) insert(ctx context.Context, tx pgx.Tx, profileID, user string,
 	err := tx.QueryRow(ctx, `INSERT INTO api_keys (profile_id, store_id, name, livemode, secret_hash, last4, scopes,
 		    created_by)
 		SELECT $1, NULLIF($2, '')::uuid, $3, $4, $5, $6, $7, id FROM users WHERE privy_user_id = $8
-		RETURNING id::text, created_at`, profileID, k.StoreID, k.Name, k.Livemode, hash, k.Last4, k.Scopes, user).
-		Scan(&k.ID, &k.CreatedAt)
+		RETURNING id::text`, profileID, k.StoreID, k.Name, k.Livemode, hash, k.Last4, k.Scopes, user).
+		Scan(&k.ID)
 	if err != nil {
 		return Key{}, "", fmt.Errorf("insert API key: %w", err)
 	}

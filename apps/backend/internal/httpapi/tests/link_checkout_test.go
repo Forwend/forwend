@@ -25,7 +25,7 @@ func TestLinkCheckout(t *testing.T) {
 		VALUES (84532, 'evm', $1, 'EURC', 2, true)`, eurc)
 	if r := e.call(t, "PUT", "/v1/profiles/"+shop+"/stores/"+store, alice, "", `{"name": "Pro shop",
 		"defaultExpiresIn": 7200, "brandColor": "#1F6A8C", "tokensOff": [{"chainId": 84532, "token": "`+eurc+`"}]}`); r.status !=
-		http.StatusCreated {
+		http.StatusNoContent {
 		t.Fatalf("PUT store: %d %v", r.status, r.body)
 	}
 	save := func(id, body string) string {

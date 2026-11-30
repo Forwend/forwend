@@ -13,27 +13,9 @@ func ProblemSQL(d, w string) string {
 	return "(" + d + ".status = 'failed' OR NOT " + w + ".enabled AND " + d + ".status = 'pending')"
 }
 
+// PaymentDelivery is a payment's latest problem delivery.
 type PaymentDelivery struct {
-	EndpointID, EventID, EventType, Status string
-	Enabled                                bool
-	Total                                  int64
-	Attempts                               int64
-	LastStatusCode                         *int
-	LastAttemptAt                          *time.Time
-	NextAttemptAt                          time.Time
-}
-
-func PaymentDeliveries(ctx context.Context, db queryer, id string) ([]PaymentDelivery, error) {
-	rows, err := db.Query(ctx, `SELECT d.endpoint_id::text,d.event_id,e.type,d.status,w.enabled,count(*) OVER (),d.attempts,
-    attempt.status_code,attempt.at,d.next_attempt_at
- FROM webhook_events e JOIN webhook_deliveries d ON d.event_id = e.id JOIN webhook_endpoints w ON w.id = d.endpoint_id
- LEFT JOIN LATERAL (SELECT a.status_code,a.at FROM webhook_attempts a WHERE a.endpoint_id = d.endpoint_id
-     AND a.event_id = d.event_id ORDER BY a.id DESC LIMIT 1) attempt ON true
- WHERE e.invoice_id = $1 ORDER BY `+ProblemSQL("d", "w")+` DESC,e.sequence DESC,d.endpoint_id LIMIT 100`, id)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[PaymentDelivery])
+	EndpointID, EventID string
 }
 
 func ProblemDeliveries(ctx context.Context, db queryer, ids []string) (map[string]PaymentDelivery, error) {

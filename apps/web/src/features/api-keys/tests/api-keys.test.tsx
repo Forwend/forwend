@@ -17,7 +17,6 @@ const key = (keyId: string, fields: object = {}) => ({
   livemode: false,
   last4: "q7Rt",
   scopes: ["invoices.read"],
-  createdAt: "2026-10-20T10:00:00Z",
   lastUsedAt: null,
   expiresAt: null as string | null,
   ...fields,
@@ -44,9 +43,8 @@ it("New key: the secret shows once, is never in the store, and is gone after clo
   let keys: ReturnType<typeof key>[] = [];
   const { store, container } = mount(async (request) => {
     if (request.method === "POST") {
-      const made = key(NEW, { last4: "Yx8Z" });
-      keys = [made];
-      return Response.json({ ...made, secret: SECRET }, { status: 201 });
+      keys = [key(NEW, { last4: "Yx8Z" })];
+      return Response.json({ secret: SECRET }, { status: 201 });
     }
     return Response.json({ keys });
   });
@@ -74,7 +72,7 @@ for (const [overlap, keepsOld] of [
       if (request.method === "POST" && request.url.endsWith("/roll")) {
         const made = key(NEW, { last4: "Yx8Z" });
         keys = keepsOld ? [made, key(OLD, { expiresAt: "2026-10-26T10:00:00Z" })] : [made];
-        return Response.json({ ...made, secret: SECRET }, { status: 201 });
+        return Response.json({ secret: SECRET }, { status: 201 });
       }
       return Response.json({ keys });
     });

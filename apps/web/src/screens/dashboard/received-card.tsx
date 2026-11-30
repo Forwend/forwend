@@ -20,7 +20,7 @@ export interface ReceivedCardProps {
   received: HistorySeries | null; // the last range's, kept while the next loads
   receivedNow: HistorySeries | null;
   sentNow: HistorySeries | null;
-  transfers: string | null; // "100+" when the read stops short of the range
+  transfers: { count: number; more: boolean } | null;
   loading: boolean;
   fetching: boolean;
   failed: boolean;
@@ -51,7 +51,7 @@ export function ReceivedCard({
           rangeName
         ) : (
           <>
-            {COPY.transfersIn(transfers)}
+            {COPY.transfersIn(transfers.count, transfers.more)}
             <span className="ml-3">{rangeName}</span>
           </>
         )

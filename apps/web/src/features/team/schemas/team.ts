@@ -17,18 +17,21 @@ export const memberSchema = z.object({
   email: z.string().nullable(), // null when the account has none
   role: z.enum(ROLES),
   stores: z.array(z.guid()),
-  createdAt: apiTime,
-  toRoll: toRollSchema.optional(),
 });
+
+/** A role change answers only what the member could still use, when anything. */
+export const memberChangedSchema = z.object({ toRoll: toRollSchema.optional() });
 
 export const inviteSchema = z.object({
   inviteId: z.guid(),
   email: z.string(),
   role: z.enum(MEMBER_ROLES),
   stores: z.array(z.guid()),
-  createdAt: apiTime,
   expiresAt: apiTime,
 });
+
+/** The address as the api keeps it. */
+export const invitedSchema = inviteSchema.pick({ email: true });
 
 export const teamSchema = z.object({
   members: z.array(memberSchema),

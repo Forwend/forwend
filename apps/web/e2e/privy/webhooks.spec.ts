@@ -19,8 +19,7 @@ const endpoint = (endpointId: string, fields: object) => ({
   events: ["invoice.paid", "invoice.settled"],
   enabled: true,
   livemode: false,
-  createdAt: "2026-10-20T10:00:00Z",
-  updatedAt: "2026-10-20T10:00:00Z",
+  lastDelivery: null as { status: string; createdAt: string } | null,
   ...fields,
 });
 const delivery = {
@@ -41,7 +40,9 @@ const writes = <T extends { method: string }>(calls: T[]) =>
   calls.filter((c) => c.method !== "GET");
 
 async function mockWebhooks(page: Page) {
-  let endpoints = [endpoint(HOOK, {})];
+  let endpoints = [
+    endpoint(HOOK, { lastDelivery: { status: delivery.status, createdAt: delivery.createdAt } }),
+  ];
   const calls: { method: string; path: string; body: unknown }[] = [];
   await mockApi(page);
   await page.route(`/api/v1/profiles/${SHOP}/**`, (route) => {
@@ -72,12 +73,16 @@ async function mockWebhooks(page: Page) {
     const [, id, ...rest] = path.split("/");
     const action = rest.join("/");
     if (action === "" && request.method() === "PUT") {
-      const saved = endpoint(id as string, { ...body, storeId: body.storeId ?? null });
-      const known = endpoints.some((e) => e.endpointId === id);
+      const known = endpoints.find((e) => e.endpointId === id);
+      const saved = endpoint(id as string, {
+        ...body,
+        storeId: body.storeId ?? null,
+        lastDelivery: known?.lastDelivery ?? null,
+      });
       endpoints = known
         ? endpoints.map((e) => (e.endpointId === id ? saved : e))
         : [saved, ...endpoints];
-      return route.fulfill({ status: known ? 200 : 201, json: saved });
+      return route.fulfill({ status: 204 });
     }
     if (action === "" && request.method() === "DELETE") {
       endpoints = endpoints.filter((e) => e.endpointId !== id);
@@ -103,8 +108,7 @@ async function mockWebhooks(page: Page) {
     if (action === "deliveries") return route.fulfill({ json: { deliveries: [delivery] } });
     if (action.endsWith("/resend")) return route.fulfill({ status: 204 });
     if (action === "deliveries/resend-failed") return route.fulfill({ json: { resent: 2 } });
-    if (action === "test")
-      return route.fulfill({ status: 201, json: { eventId: `evt_${"b".repeat(32)}` } });
+    if (action === "test") return route.fulfill({ status: 204 });
     return route.fulfill({ status: 404, json: {} });
   });
   return calls;

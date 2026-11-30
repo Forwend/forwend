@@ -161,13 +161,12 @@ export const activityItem = (
   at: inv.createdAt,
   invoiceId: inv.invoiceId,
   chainId: inv.chainId,
-  token: inv.token,
   symbol: "USDC",
   decimals: 6,
   amount: inv.amount,
   status: deposit ? deposit.status : inv.paymentStatus,
   optionCount: deposit ? 1 : inv.optionCount,
-  ...(deposit ? { txHash: deposit.txHash } : { settlementStatus: inv.settlementStatus }),
+  ...(deposit ? { txHash: deposit.txHash } : {}),
   closed: deposit ? false : inv.closed,
   held: false,
 });
@@ -182,7 +181,6 @@ export const sampleTransfer = (i: number) => {
   const paid = !out && i % 5 === 0;
   return {
     chainId: 84532,
-    token: USDC,
     symbol: "USDC",
     decimals: 6,
     direction: out ? "out" : "in",
@@ -190,10 +188,8 @@ export const sampleTransfer = (i: number) => {
     counterparty: `0x${String(i).padStart(2, "0")}${"b".repeat(38)}`,
     txHash: `0x${String(i).padStart(2, "0")}${"9".repeat(62)}`,
     logIndex: 0,
-    blockNumber: 1000 - i,
     at: new Date(NOW - i * 7_200_000).toISOString(),
     status: "confirmed",
-    usdValue: `${i + 1}.000000`,
     classification: out ? "sent" : paid ? "invoice" : "unclassified",
     labelable: !out && !paid,
     invoice: paid
@@ -217,7 +213,6 @@ interface SampleItem {
   closed?: boolean;
   kind: string;
   status: string;
-  settlementStatus?: string;
   txHash?: string;
   symbol: string;
 }
@@ -275,7 +270,6 @@ const SAMPLE_BILLING = {
   country: "DE",
   taxId: null,
   email: "billing@shop.example",
-  updatedAt: "2026-09-02T00:00:00Z",
 };
 
 export async function mockApi(
@@ -297,18 +291,7 @@ export async function mockApi(
     if (path === "/v1/prices") {
       return route.fulfill({
         json: {
-          prices: [
-            {
-              chainId: 84532,
-              token: USDC,
-              symbol: "USDC",
-              coinId: "usd-coin",
-              usd: "1",
-              sourceUpdatedAt: new Date(NOW).toISOString(),
-              fetchedAt: new Date(NOW).toISOString(),
-              stale: false,
-            },
-          ],
+          prices: [{ chainId: 84532, token: USDC, usd: "1" }],
         },
       });
     }
@@ -322,7 +305,6 @@ export async function mockApi(
               kind: "merchant",
               name: "Sample shop",
               walletAddress: `0x${"7a21".repeat(10)}`,
-              createdAt: "2026-09-02T00:00:00Z",
               ...OWNER,
             },
           ],
@@ -366,7 +348,7 @@ export async function mockApi(
                 ...t,
                 recordsValue: {
                   currency: recordsCurrency,
-                  amount: (Number(t.usdValue) * 0.9).toFixed(2),
+                  amount: ((Number(t.amount) / 1_000_000) * 0.9).toFixed(2),
                   rateDate: "2026-10-16",
                 },
               }
@@ -378,8 +360,10 @@ export async function mockApi(
       return route.fulfill({ json });
     }
     if (what === "records-currency") {
-      if (route.request().method() === "PUT")
+      if (route.request().method() === "PUT") {
         recordsCurrency = route.request().postDataJSON().currency;
+        return route.fulfill({ status: 204 });
+      }
       return route.fulfill({ json: { currency: recordsCurrency } });
     }
     if (what?.startsWith("transactions/") && what.endsWith("/label"))
@@ -394,8 +378,7 @@ export async function mockApi(
     if (what === `stores/${SAMPLE_STORE.storeId}`) return route.fulfill({ json: SAMPLE_STORE });
     if (what === "payments") return route.fulfill({ json: { items: [], nextCursor: null } });
     if (what === "billing-details") {
-      if (route.request().method() === "PUT")
-        details = { ...route.request().postDataJSON(), updatedAt: "2026-10-17T12:00:00Z" };
+      if (route.request().method() === "PUT") details = route.request().postDataJSON();
       return details
         ? route.fulfill({ json: details })
         : route.fulfill({
@@ -418,12 +401,10 @@ export async function mockApi(
               symbol: "USDC",
               decimals: 6,
               wallet: "18420350000",
-              finalizedBlock: 1000,
               pending: "0",
               held: "0",
             },
           ],
-          estimatedUsdTotal: "18420.35",
         },
       });
     }
@@ -440,6 +421,7 @@ export async function mockApi(
               on: true,
             },
           ],
+          crossChain: true,
         },
       });
     }
@@ -452,21 +434,19 @@ export async function mockApi(
         json: {
           points: zeros.map((_, i) => ({
             at: new Date(NOW - (days - 1 - i) * 86_400_000).toISOString(),
-            estimatedUsd: "18420.35",
-            receivedUsd: `${weekly(i)}.00`,
-            sentUsd: "0.00",
           })),
           tokens: [
             {
               chainId: 84532,
               token: USDC,
-              symbol: "USDC",
               decimals: 6,
               balances: zeros.map(() => "18420350000"),
               received: zeros.map((_, i) => String(weekly(i) * 1_000_000)),
               sent: zeros,
             },
           ],
+          transfersIn: zeros.filter((_, i) => weekly(i) > 0).length,
+          transfersInMore: false,
         },
       });
     }

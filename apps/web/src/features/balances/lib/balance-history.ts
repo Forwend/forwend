@@ -9,7 +9,7 @@ import type { TokenPrice } from "@/features/prices/types/prices";
 
 // Flows sum first and difference per day, so a range's total is cut to cents once.
 export function historySeries(
-  history: BalanceHistory,
+  history: Pick<BalanceHistory, "points" | "tokens">,
   field: HistoryField,
   prices: readonly TokenPrice[] | undefined,
 ): HistorySeries | null {

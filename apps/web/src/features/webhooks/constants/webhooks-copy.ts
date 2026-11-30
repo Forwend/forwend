@@ -45,7 +45,6 @@ export const WEBHOOKS_COPY = {
     lastDelivery: "Last delivery",
     actions: "Actions",
   },
-  lastDeliveryFailed: "Couldn't check",
   testMode: "Test mode",
   eventCount: (n: number) => plural(n, "event", "events"),
   empty: "No webhook endpoints yet",

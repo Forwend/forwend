@@ -12,7 +12,6 @@ export const profileSchema = z.object({
   kind: z.enum(PROFILE_KINDS),
   name: z.string().nullable(),
   walletAddress: evmAddress.nullable(),
-  createdAt: apiTime,
   role: z.enum(ROLES),
   permissions: z.array(z.string()),
   livemode: z.boolean(), // false in Developer mode
@@ -41,8 +40,6 @@ export const billingDetailsBodySchema = z.object({
   email: z.string(),
 });
 
-export const billingDetailsSchema = billingDetailsBodySchema.extend({ updatedAt: apiTime });
-
 export const tokenRefSchema = z.object({ chainId: count, token: evmAddress });
 
 export const profileTokensSchema = z.object({
@@ -50,10 +47,10 @@ export const profileTokensSchema = z.object({
     tokenRefSchema.extend({
       symbol: z.string(),
       decimals: count,
-      network: z.string(),
       on: z.boolean(),
     }),
   ),
+  crossChain: z.boolean(),
 });
 
 export const notificationsSchema = z.object({

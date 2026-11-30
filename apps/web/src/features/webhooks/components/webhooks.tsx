@@ -11,10 +11,7 @@ import {
 } from "@forwend/ui-web";
 import { Webhook } from "lucide-react";
 import { useListStoresQuery } from "@/features/stores/api/stores-api";
-import {
-  useListDeliveriesQuery,
-  useListEndpointsQuery,
-} from "@/features/webhooks/api/webhooks-api";
+import { useListEndpointsQuery } from "@/features/webhooks/api/webhooks-api";
 import { DeliveryStatusBadge } from "@/features/webhooks/components/delivery-status-badge";
 import { EndpointActions } from "@/features/webhooks/components/endpoint-actions";
 import { EndpointDialog } from "@/features/webhooks/components/endpoint-dialog";
@@ -130,7 +127,7 @@ export function Webhooks({ profileId, merchant }: WebhooksProps) {
                       {events(endpoint)}
                     </span>
                     <span className="mt-1 block @3xl:hidden">
-                      <LastDelivery profileId={profileId} endpointId={endpoint.endpointId} />
+                      <LastDelivery newest={endpoint.lastDelivery} />
                     </span>
                   </td>
                   {merchant ? (
@@ -143,7 +140,7 @@ export function Webhooks({ profileId, merchant }: WebhooksProps) {
                     <OnBadge enabled={endpoint.enabled} />
                   </td>
                   <td className={WIDE}>
-                    <LastDelivery profileId={profileId} endpointId={endpoint.endpointId} />
+                    <LastDelivery newest={endpoint.lastDelivery} />
                   </td>
                   <td className="w-14">
                     {/* Not text-right: the row's dialogs live in this cell and would inherit it. */}
@@ -171,12 +168,7 @@ function OnBadge({ enabled }: { enabled: boolean }) {
   );
 }
 
-function LastDelivery({ profileId, endpointId }: { profileId: string; endpointId: string }) {
-  const deliveries = useListDeliveriesQuery({ profileId, endpointId });
-  const newest = deliveries.currentData?.[0];
-  if (deliveries.isError && !deliveries.currentData)
-    return <span className="text-xs text-muted">{COPY.lastDeliveryFailed}</span>;
-  if (!deliveries.currentData) return <Skeleton className="h-5 w-28" />;
+function LastDelivery({ newest }: { newest: WebhookEndpoint["lastDelivery"] }) {
   if (!newest) return <span className="text-xs text-muted">{COPY.noDeliveries}</span>;
   return (
     <span className="flex min-w-0 items-center gap-2" title={dateTime(newest.createdAt)}>

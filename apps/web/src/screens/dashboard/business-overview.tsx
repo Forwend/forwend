@@ -15,18 +15,12 @@ import { LatestPayments } from "@/features/payments/components/latest-payments";
 import { PERMISSIONS, PROFILE_KINDS } from "@/features/profiles/constants/profile";
 import { useAppSession } from "@/features/profiles/hooks/use-app-session";
 import { can, profileLabel } from "@/features/profiles/lib/profile";
-import { useGetTransactionsQuery } from "@/features/transactions/api/transactions-api";
-import {
-  TRANSACTION_DIRECTIONS,
-  TRANSACTIONS_MAX,
-} from "@/features/transactions/constants/transactions";
 import { AssetsCard } from "@/screens/dashboard/assets-card";
 import { BalanceCard } from "@/screens/dashboard/balance-card";
 import { BUSINESS_COPY as COPY } from "@/screens/dashboard/constants/business-copy";
 import { OnItsWayCard } from "@/screens/dashboard/on-its-way-card";
 import { ReceivedCard } from "@/screens/dashboard/received-card";
 import { PageTitle } from "@/shared/components/page-title";
-import { LIVE_QUERY } from "@/shared/config/refresh";
 
 const ROW = "grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]";
 
@@ -37,11 +31,6 @@ export function BusinessOverview() {
   const rangeName = BALANCES_COPY.rangeNames[range];
   const { balances, prices, failed, retry } = usePricedBalances(profile.profileId);
   const history = usePricedHistory(profile.profileId, days);
-  const latest = useGetTransactionsQuery(
-    { profileId: profile.profileId, limit: TRANSACTIONS_MAX },
-    LIVE_QUERY,
-  );
-  const now = Date.now();
 
   // data keeps the last range's line while the next loads; figures wait for their own range.
   const received = history.data
@@ -52,24 +41,6 @@ export function BusinessOverview() {
     : null;
   const sentNow = history.currentData
     ? historySeries(history.currentData, HISTORY_FIELDS.sent, prices)
-    : null;
-
-  // Counted from the latest 100 transfers, so "100+" when they don't reach the range's start. The range starts
-  // 00:00 UTC `days` days back, today included, as the history's does.
-  const since = Date.UTC(
-    new Date(now).getUTCFullYear(),
-    new Date(now).getUTCMonth(),
-    new Date(now).getUTCDate() - (days - 1),
-  );
-  const items = latest.data?.items ?? [];
-  const inRange = items.filter(
-    (t) => t.direction === TRANSACTION_DIRECTIONS.in && Date.parse(t.at) >= since,
-  );
-  const reachesStart = !latest.data?.nextCursor || Date.parse(items.at(-1)?.at ?? "") < since;
-  const transfers = latest.data
-    ? reachesStart
-      ? String(inRange.length)
-      : COPY.atLeast(inRange.length)
     : null;
 
   return (
@@ -103,7 +74,14 @@ export function BusinessOverview() {
           received={received}
           receivedNow={receivedNow}
           sentNow={sentNow}
-          transfers={transfers}
+          transfers={
+            history.currentData
+              ? {
+                  count: history.currentData.transfersIn,
+                  more: history.currentData.transfersInMore,
+                }
+              : null
+          }
           loading={!history.data && !history.isError}
           fetching={history.isFetching && !history.currentData}
           failed={history.isError}

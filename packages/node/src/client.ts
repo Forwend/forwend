@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { ForwendError } from "./errors.js";
 import type {
   CheckoutSession,
+  CheckoutSessionItem,
+  CheckoutSessionRead,
   CreateCheckoutSession,
   CreateInvoice,
   Invoice,
@@ -60,10 +62,10 @@ export class Forwend {
       body: CreateCheckoutSession,
       options?: { idempotencyKey?: string },
     ): Promise<CheckoutSession>;
-    get(sessionId: string): Promise<CheckoutSession>;
-    list(params?: ListCheckoutSessions): AsyncGenerator<CheckoutSession>;
+    get(sessionId: string): Promise<CheckoutSessionRead>;
+    list(params?: ListCheckoutSessions): AsyncGenerator<CheckoutSessionItem>;
     /** Refuses expiration once any payment has been seen. Repeated expiration is safe. */
-    expire(sessionId: string): Promise<CheckoutSession>;
+    expire(sessionId: string): Promise<void>;
   };
   readonly payments: {
     get(paymentId: string): Promise<PaymentDetails>;

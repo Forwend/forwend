@@ -45,6 +45,19 @@ it("saves only the switch when other tokens are turned off, so a token turned of
   await waitFor(() => expect(toggle().getAttribute("aria-checked")).toBe("false"));
 });
 
+it("reads the token switches and the cross-chain switch with one request", async () => {
+  const fetch = vi.fn(async () => Response.json({ tokens: [USDC], crossChain: true }));
+  vi.stubGlobal("fetch", fetch);
+  render(
+    <Provider store={makeStore({ getAccessToken: async () => "token" })}>
+      <NetworksScreen />
+    </Provider>,
+  );
+  await screen.findByRole("switch", NAME);
+  expect(screen.getByRole("checkbox", { name: "USDC on every network" })).toBeTruthy();
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
 it("puts the switch back when the save is refused", async () => {
   vi.stubGlobal(
     "fetch",

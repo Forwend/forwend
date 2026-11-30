@@ -107,11 +107,6 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
         fields: [
           { name: "sessionId", type: "string", description: "Save this ID beside your order." },
           {
-            name: "status",
-            type: "string",
-            description: "The checkout state: open, complete or expired.",
-          },
-          {
             name: "payment.hostedUrl",
             type: "string | null",
             description:
@@ -134,7 +129,8 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
         title: "5. Verify completion on your server",
         paragraphs: [
           "Read the session again with the same store-scoped key. A redirect or browser status callback cannot authorize fulfillment.",
-          "Check the saved session ID, order reference, store, mode, expected amount and token/network identity. Fulfill once only after canonical paymentStatus is paid.",
+          "The answer is {payment: {paymentStatus, reference}}. Check the reference against your saved order.",
+          "Fulfill once only after paymentStatus is paid.",
           "For unattended orders, verify signed webhooks, queue them durably, deduplicate event IDs, and fetch the current session before fulfilling. Settlement is a separate step.",
         ],
         code: {
@@ -504,7 +500,7 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
             name: "crossChain",
             type: "object | null",
             description:
-              "On an invoice's and a payment's own read and in webhooks: status, the token and chain the customer sent from, what was sent and refunded, and both chains' transactions. When status is SUCCESS, it paid the payment if optionLocked is false or optionId is the Base USDC option; if not, money on another option was booked first and the USDC is held for the customer. A payments list carries it only while NEAR Intents converts or converted the deposit and no other option's money was booked first.",
+              "On an invoice's and a payment's own read and in webhooks: status, the token and chain the customer sent from, what was sent and refunded, and both chains' transactions. When status is SUCCESS, it paid the payment if optionLocked is false or optionId is the Base USDC option; if not, money on another option was booked first and the USDC is held for the customer. In a payments list, crossChain is true only while NEAR Intents converts or converted the deposit and no other option's money was booked first.",
           },
         ],
       },

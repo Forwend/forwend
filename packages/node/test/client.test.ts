@@ -11,6 +11,7 @@ function fake(answers: Array<{ status?: number; json: unknown }>) {
     requests.push(new Request(input, init));
     const next = answers.shift();
     if (!next) throw new Error("no answer left");
+    if (next.json === undefined) return new Response(null, { status: next.status ?? 200 });
     return Response.json(next.json, { status: next.status ?? 200 });
   };
   const client = new Forwend({
@@ -25,30 +26,32 @@ function fake(answers: Array<{ status?: number; json: unknown }>) {
 describe("Forwend", () => {
   it("creates, reads and expires checkout while reading canonical payments without invoice numbers", async () => {
     const payment = { paymentId: "0xa", number: null, paymentStatus: "open" };
-    const session = { sessionId: "0xa", status: "open", payment };
+    const session = { sessionId: "0xa", payment };
+    const read = { payment: { paymentStatus: "open", reference: "order-42" } };
+    const item = { ...session, status: "open" };
     const { client, requests } = fake([
       { status: 201, json: session },
-      { json: session },
+      { json: read },
       { json: payment },
-      { json: { items: [session], nextCursor: null } },
+      { json: { items: [item], nextCursor: null } },
       { json: { items: [payment], nextCursor: "next" } },
       { json: { items: [], nextCursor: null } },
-      { json: { ...session, status: "expired" } },
+      { status: 204, json: undefined },
     ]);
     const body = { storeId: PROFILE, amountUsd: "12.50", reference: "order-42" };
     expect(await client.checkoutSessions.create(body, { idempotencyKey: "purchase-42" })).toEqual(
       session,
     );
-    expect(await client.checkoutSessions.get("0xa")).toEqual(session);
+    expect(await client.checkoutSessions.get("0xa")).toEqual(read);
     expect(await client.payments.get("0xa")).toEqual(payment);
     const sessions = [];
     for await (const item of client.checkoutSessions.list({ storeId: PROFILE }))
       sessions.push(item);
-    expect(sessions).toEqual([session]);
+    expect(sessions).toEqual([item]);
     const payments = [];
     for await (const item of client.payments.list({ storeId: PROFILE })) payments.push(item);
     expect(payments).toEqual([payment]);
-    expect((await client.checkoutSessions.expire("0xa")).status).toBe("expired");
+    expect(await client.checkoutSessions.expire("0xa")).toBeUndefined();
     expect(
       requests.map((r) => r.url.replace(`https://api.example.com/v1/profiles/${PROFILE}`, "")),
     ).toEqual([

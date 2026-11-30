@@ -74,9 +74,9 @@ func (s *Service) Invite(ctx context.Context, profileID, privyUserID, email stri
 		}
 		if err := tx.QueryRow(ctx, `INSERT INTO profile_invites (profile_id, email, role, stores, token_hash, invited_by)
 			SELECT $1, $2, $3, $4::uuid[], $5, id FROM users WHERE privy_user_id = $6
-			RETURNING id::text, role, stores::text[], created_at, expires_at`,
+			RETURNING id::text, role, stores::text[], expires_at`,
 			profileID, email, g.Role, g.Stores, tokenHash(token), privyUserID).
-			Scan(&v.ID, &v.Role, &v.Stores, &v.CreatedAt, &v.ExpiresAt); err != nil {
+			Scan(&v.ID, &v.Role, &v.Stores, &v.ExpiresAt); err != nil {
 			return fmt.Errorf("save invite: %w", err)
 		}
 		return outbox.QueueInvite(ctx, tx, v.ID, token)

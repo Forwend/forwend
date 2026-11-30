@@ -173,14 +173,14 @@ func TestListNewestFirstInPages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d := all.Items[3]; d.Purpose != invoice.PurposeCheckout || d.DocumentKind != invoice.DocumentNone || d.Number != nil ||
+	if d := all.Items[3]; d.Number != nil ||
 		d.Reference != "order-7" || d.ClientName != "Bea Buyer" || !d.At.Equal(time.Date(2026, 10, 1, 10, 6, 0, 0, time.UTC)) {
 		t.Fatalf("checkout deposit %+v", d)
 	}
 	if d := all.Items[7]; !d.At.Equal(all.Items[8].At) {
 		t.Fatalf("deposit within its invoice's second at %v, invoice at %v", d.At, all.Items[8].At)
 	}
-	if i := all.Items[5]; i.Purpose != invoice.PurposeRequest || i.Number == nil || *i.Number != 3 {
+	if i := all.Items[5]; i.Number == nil || *i.Number != 3 {
 		t.Fatalf("request item %+v", i)
 	}
 
@@ -188,7 +188,7 @@ func TestListNewestFirstInPages(t *testing.T) {
 		d.Symbol != "USDC" || d.Decimals != 6 || d.MerchantAmount != nil || d.HeldAmount != nil {
 		t.Fatalf("deposit item %+v", d)
 	}
-	if i := all.Items[6]; i.Status != "open" || i.SettlementStatus != "none" || i.Amount.Int64() != 5000000 || i.Token != usdc ||
+	if i := all.Items[6]; i.Status != "open" || i.Amount.Int64() != 5000000 || i.Token != usdc ||
 		i.TxHash != "" {
 		t.Fatalf("invoice item %+v", i)
 	}
@@ -197,7 +197,7 @@ func TestListNewestFirstInPages(t *testing.T) {
 	exec(t, pool, `WITH i AS (INSERT INTO settlement_intents (invoice_id, status, tx_hash) VALUES ($1, 'confirmed', $2))
 		UPDATE invoices SET settlement_status = 'settled' WHERE id = $1`, a, settle)
 	all, _ = s.List(ctx, profile, "", DefaultLimit, "", "", search.Query{})
-	if i := all.Items[9]; i.InvoiceID != a || i.SettlementStatus != "settled" || i.TxHash != settle {
+	if i := all.Items[9]; i.InvoiceID != a || i.TxHash != settle {
 		t.Fatalf("settled invoice item %+v, want tx hash %s", i, settle)
 	}
 }

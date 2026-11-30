@@ -12,21 +12,14 @@ const usdc: TokenBalance = {
   symbol: "USDC",
   decimals: 6,
   wallet: "2500000",
-  finalizedBlock: 100,
   pending: "0",
   held: "0",
 };
 
-const now = new Date().toISOString();
 const price = (chainId: number, token: string, usd: string | null): TokenPrice => ({
   chainId,
   token,
-  symbol: "USDC",
-  coinId: "usd-coin",
   usd,
-  sourceUpdatedAt: now,
-  fetchedAt: now,
-  stale: usd === null,
 });
 const PRICES = [
   price(84532, "0x036cbd53842c5426634e7929541ec2318f3dcf7e", "1"),
@@ -49,7 +42,7 @@ describe("BalanceFigure", () => {
   afterEach(cleanup);
 
   it("does not hide held money smaller than one cent", () => {
-    show({ tokens: [{ ...usdc, held: "1" }], estimatedUsdTotal: "2.50" });
+    show({ tokens: [{ ...usdc, held: "1" }] });
     expect(screen.getByRole("link", { name: "<0.01 USD on hold" })).toBeTruthy();
   });
 
@@ -60,16 +53,13 @@ describe("BalanceFigure", () => {
       token: "0x2222222222222222222222222222222222222222",
       symbol: "USDT",
     };
-    show({ tokens: [usdc, usdt], estimatedUsdTotal: "5.00" });
+    show({ tokens: [usdc, usdt] });
     expect(total()).toBe("4.99");
     cleanup();
-    show(
-      { tokens: [usdc, usdt], estimatedUsdTotal: "5.00" },
-      { prices: [PRICES[0] as TokenPrice] },
-    );
+    show({ tokens: [usdc, usdt] }, { prices: [PRICES[0] as TokenPrice] });
     expect(total()).toBe("—");
     cleanup();
-    show({ tokens: [usdc, { ...usdt, wallet: null }], estimatedUsdTotal: null });
+    show({ tokens: [usdc, { ...usdt, wallet: null }] });
     expect(total()).toBe("—");
   });
 });

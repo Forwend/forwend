@@ -224,7 +224,6 @@ test("the business balance card and Pending payments share one height, and each 
     return { balance: balance?.height ?? 0, pending: parts?.height ?? 0 };
   };
   // USDC at exactly 1 USD, so each part reads its token amount (D-115).
-  const fresh = new Date().toISOString();
   await page.route("**/api/v1/prices", (route) =>
     route.fulfill({
       json: {
@@ -232,12 +231,7 @@ test("the business balance card and Pending payments share one height, and each 
           {
             chainId: 84532,
             token: "0x036cbd53842c5426634e7929541ec2318f3dcf7e",
-            symbol: "USDC",
-            coinId: "usd-coin",
             usd: "1",
-            sourceUpdatedAt: fresh,
-            fetchedAt: fresh,
-            stale: false,
           },
         ],
       },
@@ -263,7 +257,6 @@ test("the business balance card and Pending payments share one height, and each 
             symbol: "USDC",
             decimals: 6,
             wallet: "18420350000",
-            finalizedBlock: 1000,
             pending: "3500000",
             settling: "2000000",
             confirming: "1000000",
@@ -271,7 +264,6 @@ test("the business balance card and Pending payments share one height, and each 
             held: "890000",
           },
         ],
-        estimatedUsdTotal: "18420.35",
       },
     }),
   );
@@ -331,13 +323,10 @@ test("the personal balance card keeps its own height when My assets beside it is
     symbol,
     decimals: 6,
     wallet: `${(i + 1) * 1_000_000}`,
-    finalizedBlock: 100,
     pending: "0",
     held: "0",
   }));
-  await page.route("**/api/v1/profiles/*/balances", (route) =>
-    route.fulfill({ json: { tokens, estimatedUsdTotal: "15.00" } }),
-  );
+  await page.route("**/api/v1/profiles/*/balances", (route) => route.fulfill({ json: { tokens } }));
   await page.goto("/app");
   const balance = page.getByRole("region", { name: "Total balance" });
   const assets = page.getByRole("region", { name: "My assets" });
@@ -361,7 +350,6 @@ test("pending and held summaries open the exact token balances", async ({ browse
             symbol: "USDC",
             decimals: 6,
             wallet: "250000",
-            finalizedBlock: 100,
             pending: "200000",
             held: "750000",
           },
@@ -371,33 +359,21 @@ test("pending and held summaries open the exact token balances", async ({ browse
             symbol: "OUSD",
             decimals: 6,
             wallet: "26000000",
-            finalizedBlock: 100,
             pending: "0",
             held: "20000",
           },
         ],
-        estimatedUsdTotal: "26.25",
       },
     }),
   );
   // Both tokens at exactly 1 USD, so the totals are the token amounts (D-115).
-  const fresh = new Date().toISOString();
   await page.route("**/api/v1/prices", (route) =>
     route.fulfill({
       json: {
         prices: [
-          ["84532", "0x036cbd53842c5426634e7929541ec2318f3dcf7e", "USDC", "usd-coin"],
-          ["42431", "0x20c0000000000000000000006a37da5c996874be", "OUSD", "open-usd"],
-        ].map(([chainId, token, symbol, coinId]) => ({
-          chainId: Number(chainId),
-          token,
-          symbol,
-          coinId,
-          usd: "1",
-          sourceUpdatedAt: fresh,
-          fetchedAt: fresh,
-          stale: false,
-        })),
+          ["84532", "0x036cbd53842c5426634e7929541ec2318f3dcf7e"],
+          ["42431", "0x20c0000000000000000000006a37da5c996874be"],
+        ].map(([chainId, token]) => ({ chainId: Number(chainId), token, usd: "1" })),
       },
     }),
   );

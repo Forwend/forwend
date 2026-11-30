@@ -385,28 +385,27 @@ func feeFor(ctx context.Context, client *ethclient.Client, chainID uint64, from,
 	return Gas{Limit: gas, MaxFeePerGas: feeCap, MaxPriorityFeePerGas: tip}, fee, wei, nil
 }
 
-// Fee is what a send of the token costs the wallet now, in base units, and whether a paymaster takes it.
-func (s *Service) Fee(ctx context.Context, profileID string, chainID uint64, token, to string) (*big.Int, bool, error) {
+// Fee is what a send of the token costs the wallet now, in base units.
+func (s *Service) Fee(ctx context.Context, profileID string, chainID uint64, token, to string) (*big.Int, error) {
 	terms, err := s.tokenTerms(ctx, profileID, chainID, token)
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
 	client, err := s.client(chainID)
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
 	if to == "" {
 		to = terms.wallet
 	} else if to, err = parseAddress(to); err != nil {
-		return nil, false, err
+		return nil, err
 	}
 	// A one-unit transfer to the recipient costs what a send of any amount will (feeFor).
 	if terms.feeAsset != nil {
-		fee, err := paymasterFee(ctx, client, chainID, terms.wallet, token, to, big.NewInt(1), terms.decimals)
-		return fee, true, err
+		return paymasterFee(ctx, client, chainID, terms.wallet, token, to, big.NewInt(1), terms.decimals)
 	}
 	_, fee, _, err := feeFor(ctx, client, chainID, terms.wallet, token, to, big.NewInt(1), terms.decimals)
-	return fee, false, err
+	return fee, err
 }
 
 func gasLimit(g *Gas) *int64 {

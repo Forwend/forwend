@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/forwend/forwend/apps/backend/internal/auth"
 	"github.com/forwend/forwend/apps/backend/internal/history"
@@ -18,15 +19,7 @@ const MaxDescription = 200
 
 var lowercaseUUID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
-const endpointColumns = `id::text, coalesce(store_id::text, ''), url, description, events, enabled, livemode, created_at,
-	updated_at`
-
-func scanEndpoint(row pgx.CollectableRow) (Endpoint, error) {
-	var e Endpoint
-	err := row.Scan(&e.ID, &e.StoreID, &e.URL, &e.Description, &e.Events, &e.Enabled, &e.Livemode, &e.CreatedAt,
-		&e.UpdatedAt)
-	return e, err
-}
+const endpointColumns = `id::text, coalesce(store_id::text, ''), url, description, events, enabled, livemode`
 
 const MaxEndpoints = 16
 
@@ -99,8 +92,7 @@ func (s *Service) Save(ctx context.Context, profileID, user, id string, d Detail
 		}
 		e, err = pgx.CollectExactlyOneRow(rows, func(row pgx.CollectableRow) (Endpoint, error) {
 			var e Endpoint
-			err := row.Scan(&e.ID, &e.StoreID, &e.URL, &e.Description, &e.Events, &e.Enabled, &e.Livemode,
-				&e.CreatedAt, &e.UpdatedAt, &created)
+			err := row.Scan(&e.ID, &e.StoreID, &e.URL, &e.Description, &e.Events, &e.Enabled, &e.Livemode, &created)
 			return e, err
 		})
 		if errors.Is(err, pgx.ErrNoRows) { // another profile's id
@@ -134,13 +126,26 @@ func (s *Service) addSecret(ctx context.Context, tx pgx.Tx, endpointID string) e
 // ofProfileMode limits an endpoint to its profile's current mode; the profile id is $2.
 const ofProfileMode = "livemode = (SELECT livemode FROM profiles WHERE id = $2)"
 
+// List reads each endpoint with its newest delivery, the one Deliveries lists first.
 func (s *Service) List(ctx context.Context, profileID string) ([]Endpoint, error) {
-	rows, err := s.pool.Query(ctx, `SELECT `+endpointColumns+` FROM webhook_endpoints WHERE profile_id = $1
-		AND livemode = (SELECT livemode FROM profiles WHERE id = $1) ORDER BY created_at DESC, id`, profileID)
+	rows, err := s.pool.Query(ctx, `SELECT `+endpointColumns+`, last_status, last_at FROM webhook_endpoints
+		LEFT JOIN LATERAL (SELECT d.status AS last_status, d.created_at AS last_at FROM webhook_deliveries d
+			WHERE d.endpoint_id = webhook_endpoints.id ORDER BY d.created_at DESC, d.event_id LIMIT 1) last ON true
+		WHERE profile_id = $1 AND livemode = (SELECT livemode FROM profiles WHERE id = $1) ORDER BY created_at DESC, id`,
+		profileID)
 	if err != nil {
 		return nil, fmt.Errorf("list webhook endpoints: %w", err)
 	}
-	endpoints, err := pgx.CollectRows(rows, scanEndpoint)
+	endpoints, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Endpoint, error) {
+		var e Endpoint
+		var status *string
+		var at *time.Time
+		err := row.Scan(&e.ID, &e.StoreID, &e.URL, &e.Description, &e.Events, &e.Enabled, &e.Livemode, &status, &at)
+		if status != nil {
+			e.LastDelivery = &LastDelivery{Status: *status, CreatedAt: *at}
+		}
+		return e, err
+	})
 	if err != nil {
 		return nil, fmt.Errorf("list webhook endpoints: %w", err)
 	}

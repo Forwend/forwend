@@ -17,12 +17,10 @@ type inviteBody struct {
 }
 
 type memberJSON struct {
-	MemberID  string      `json:"memberId"`
-	Email     *string     `json:"email"` // null when the account has no login email
-	Role      string      `json:"role"`
-	Stores    []string    `json:"stores"`
-	CreatedAt string      `json:"createdAt"`
-	ToRoll    *toRollJSON `json:"toRoll,omitempty"` // set when a role change left the member with less
+	MemberID string   `json:"memberId"`
+	Email    *string  `json:"email"` // null when the account has no login email
+	Role     string   `json:"role"`
+	Stores   []string `json:"stores"`
 }
 
 type toRollJSON struct {
@@ -57,7 +55,6 @@ type inviteJSON struct {
 	Email     string   `json:"email"`
 	Role      string   `json:"role"`
 	Stores    []string `json:"stores"`
-	CreatedAt string   `json:"createdAt"`
 	ExpiresAt string   `json:"expiresAt"`
 }
 
@@ -74,8 +71,7 @@ type invitationJSON struct {
 }
 
 func toMemberJSON(m team.Member) memberJSON {
-	out := memberJSON{MemberID: m.UserID, Role: m.Role, Stores: m.Stores,
-		CreatedAt: m.CreatedAt.UTC().Format(time.RFC3339)}
+	out := memberJSON{MemberID: m.UserID, Role: m.Role, Stores: m.Stores}
 	if m.Email != "" {
 		out.Email = &m.Email
 	}
@@ -84,7 +80,7 @@ func toMemberJSON(m team.Member) memberJSON {
 
 func toInviteJSON(v team.Invite) inviteJSON {
 	return inviteJSON{InviteID: v.ID, Email: v.Email, Role: v.Role, Stores: v.Stores,
-		CreatedAt: v.CreatedAt.UTC().Format(time.RFC3339), ExpiresAt: v.ExpiresAt.UTC().Format(time.RFC3339)}
+		ExpiresAt: v.ExpiresAt.UTC().Format(time.RFC3339)}
 }
 
 func toTeamJSON(t team.Team) teamJSON {

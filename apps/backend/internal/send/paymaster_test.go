@@ -43,9 +43,9 @@ func TestAPaymasterSendIsSignedByTheUserAndSentByTheServer(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	e.paymaster(t)
-	fee, paymaster, err := e.sends.Fee(ctx, e.profile, chaintest.ChainID, e.token, outsider)
-	if err != nil || !paymaster || fee.Sign() <= 0 {
-		t.Fatalf("fee = %v, paymaster %v, %v; want a paymaster fee", fee, paymaster, err)
+	fee, err := e.sends.Fee(ctx, e.profile, chaintest.ChainID, e.token, outsider)
+	if err != nil || fee.Sign() <= 0 {
+		t.Fatalf("fee = %v, %v; want a paymaster fee", fee, err)
 	}
 	s, err := e.prepare(t, outsider, "", 3_000_000)
 	if err != nil {

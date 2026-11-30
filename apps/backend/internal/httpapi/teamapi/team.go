@@ -27,13 +27,15 @@ func setMember(members *team.Service) http.HandlerFunc {
 			httpio.WriteError(w, r, err)
 			return
 		}
-		m, roll, err := members.SetMember(r.Context(), r.PathValue("profileId"), r.PathValue("memberId"),
+		_, roll, err := members.SetMember(r.Context(), r.PathValue("profileId"), r.PathValue("memberId"),
 			mid.SignedInUser(r), team.Grant{Role: body.Role, Stores: body.Stores})
 		if err != nil {
 			httpio.WriteError(w, r, err)
 			return
 		}
-		out := toMemberJSON(m)
+		var out struct {
+			ToRoll *toRollJSON `json:"toRoll,omitempty"` // set when a role change left the member with less
+		}
 		if len(roll.Keys)+len(roll.Endpoints) > 0 {
 			rollJSON := toRollJSONOf(roll)
 			out.ToRoll = &rollJSON
@@ -68,7 +70,10 @@ func invite(members *team.Service) http.HandlerFunc {
 			httpio.WriteError(w, r, err)
 			return
 		}
-		httpio.WriteJSON(w, http.StatusCreated, toInviteJSON(v))
+		// The address as kept, trimmed and in lower case, for the dashboard to name.
+		httpio.WriteJSON(w, http.StatusCreated, struct {
+			Email string `json:"email"`
+		}{v.Email})
 	}
 }
 

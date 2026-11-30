@@ -22,7 +22,6 @@ const profile = (profileId: string, kind: Profile["kind"], name: string | null):
   kind,
   name,
   walletAddress: `0x${"ab".repeat(20)}`,
-  createdAt: "2026-11-05T10:00:00Z",
   role: "owner",
   permissions: [],
   livemode: false,
@@ -59,11 +58,16 @@ async function api(request: Request): Promise<Response> {
   const body = text ? JSON.parse(text) : null;
   calls.push({ method: request.method, path, body });
   if (path === "/api/v1/me") return json({ onboardedAt: null, profiles: [PERSONAL_PROFILE] });
-  if (path.endsWith("/tokens") && request.method === "GET") return json({ tokens: TOKENS });
+  if (path.endsWith("/tokens") && request.method === "GET")
+    return json({ tokens: TOKENS, crossChain: true });
   if (path.endsWith("/tokens")) {
     const off = (body as { off: { token: string }[] }).off;
     return json({
-      tokens: TOKENS.map((t) => ({ ...t, on: !off.some((o) => o.token === t.token) })),
+      tokens: TOKENS.map(({ network: _, ...t }) => ({
+        ...t,
+        on: !off.some((o) => o.token === t.token),
+      })),
+      crossChain: true,
     });
   }
   if (path === "/api/v1/me/onboarding") {
@@ -80,7 +84,7 @@ async function api(request: Request): Promise<Response> {
       failBillingOnce = false;
       return json({ error: { code: "unavailable", message: "try again" } }, 503);
     }
-    return json({ ...(body as object), updatedAt: "2026-11-05T10:01:00Z" });
+    return json(body);
   }
   const store = {
     storeId: STORE,
@@ -93,8 +97,7 @@ async function api(request: Request): Promise<Response> {
     updatedAt: "2026-11-05T10:01:00Z",
   };
   if (path.endsWith("/stores")) return json({ stores: [store] });
-  if (path.endsWith(`/stores/${STORE}`))
-    return json({ ...store, ...(body as object), brandColor: null });
+  if (path.endsWith(`/stores/${STORE}`)) return new Response(null, { status: 204 });
   return json({ error: { code: "not_found", message: path } }, 404);
 }
 

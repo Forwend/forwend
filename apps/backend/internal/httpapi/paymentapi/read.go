@@ -5,7 +5,6 @@ import (
 
 	"github.com/forwend/forwend/apps/backend/internal/httpapi/httpio"
 	"github.com/forwend/forwend/apps/backend/internal/httpapi/mid"
-	"github.com/forwend/forwend/apps/backend/internal/httpapi/paymentio"
 	"github.com/forwend/forwend/apps/backend/internal/invoice"
 )
 
@@ -21,7 +20,7 @@ func get(invoices *invoice.Service, webURL string) http.HandlerFunc {
 	}
 }
 
-func list(invoices *invoice.Service, webURL string) http.HandlerFunc {
+func list(invoices *invoice.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		query, err := readQuery(r)
 		if err != nil {
@@ -34,11 +33,11 @@ func list(invoices *invoice.Service, webURL string) http.HandlerFunc {
 			return
 		}
 		out := struct {
-			Items      []paymentio.Payment `json:"items"`
-			NextCursor *string             `json:"nextCursor"`
-		}{Items: []paymentio.Payment{}, NextCursor: httpio.OrNull(page.NextCursor)}
+			Items      []rowJSON `json:"items"`
+			NextCursor *string   `json:"nextCursor"`
+		}{Items: []rowJSON{}, NextCursor: httpio.OrNull(page.NextCursor)}
 		for _, inv := range page.Items {
-			out.Items = append(out.Items, paymentio.FromInvoice(inv, webURL))
+			out.Items = append(out.Items, toRow(inv))
 		}
 		httpio.WriteJSON(w, http.StatusOK, out)
 	}

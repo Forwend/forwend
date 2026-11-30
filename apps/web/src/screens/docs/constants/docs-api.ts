@@ -413,7 +413,8 @@ export const API_PAGES: readonly DocsArticle[] = [
           },
         ],
         paragraphs: [
-          "Returns 200 with canonical session state. No request body. Another store’s or mode’s session is hidden with 404.",
+          "Returns 200 with {payment: {paymentStatus, reference}}: what your server checks before it fulfills the order. No request body.",
+          "Another store’s or mode’s session is hidden with 404.",
         ],
       },
       {
@@ -432,7 +433,8 @@ export const API_PAGES: readonly DocsArticle[] = [
           },
         ],
         paragraphs: [
-          "Returns 200 with {items, nextCursor}. Items are session objects, newest first. Includes attempts without invoice numbers. No request body.",
+          "Returns 200 with {items, nextCursor}. Items are {sessionId, status, payment} objects with the full payment record, newest first. No request body.",
+          "status is open, complete or expired. Includes attempts without invoice numbers.",
         ],
       },
       {
@@ -450,25 +452,19 @@ export const API_PAGES: readonly DocsArticle[] = [
           },
         ],
         paragraphs: [
-          "No request body. Returns 200 with the closed session and is idempotent once expired. Payment already seen or confirming returns 409.",
+          "No request body. Returns 204 and is idempotent once expired. Payment already seen or confirming returns 409.",
           "Later funds remain held for the payer. Expiration does not erase receive addresses or financial records.",
         ],
       },
       {
         id: "response",
-        title: "Session response",
+        title: "Create response",
         fields: [
           { name: "sessionId", type: "string", description: "Purchase attempt identifier." },
           {
-            name: "status",
-            type: "string",
-            description:
-              "open, complete or expired. Read paymentStatus to determine whether the order is paid.",
-          },
-          {
-            name: "payment.paymentId, reference, storeId",
+            name: "payment.paymentId, reference, number, title",
             type: "string / nullable strings",
-            description: "The payment and its original order/store relationship.",
+            description: "The payment and how it is labeled.",
           },
           {
             name: "payment.hostedUrl",
@@ -482,27 +478,15 @@ export const API_PAGES: readonly DocsArticle[] = [
               "The public pay token, the URL's last segment, for @forwend/js and @forwend/react.",
           },
           {
-            name: "payment.chainId, token, amount, symbol, decimals",
-            type: "token and money fields",
+            name: "payment.chainId, symbol, optionLocked, optionCount",
+            type: "number, string, boolean, number",
             description:
-              "Amount is a string in integer base units; identify money by chain and contract.",
+              "The token and network the price is in. With more than one option, the customer picks.",
           },
           {
-            name: "payment.networkFee, platformFee, netAmount",
+            name: "payment.paymentStatus, state",
             type: "strings",
-            description:
-              "Fees in the token’s base units; settlement pays both out of amount. netAmount is amount less both fees: what you receive.",
-          },
-          {
-            name: "payment.feesPaidBy",
-            type: "string",
-            description:
-              "owner, deducted at settlement, or client, added on top of the price. When the client pays, amount is the price plus the fees.",
-          },
-          {
-            name: "payment.paymentStatus, settlementStatus, refundStatus",
-            type: "strings",
-            description: "Separate payment, wallet settlement and held-money processing.",
+            description: "The raw payment status and the merchant state, such as waiting or paid.",
           },
           {
             name: "payment.livemode, confirming, closed",
@@ -510,27 +494,14 @@ export const API_PAGES: readonly DocsArticle[] = [
             description: "Mode, pending network confirmation and whether checkout has closed.",
           },
           {
-            name: "payment.receipts",
-            type: "array",
-            description:
-              "Per-option chainId, token, symbol, decimals, received, pending and held integer strings.",
+            name: "payment.storeName, closesAt",
+            type: "string | null, string",
+            description: "The store's name and when checkout closes.",
           },
           {
-            name: "payment.amounts",
-            type: "object · optional",
-            description:
-              "Exact receiver, payable, held, settled and refunded balances, with reconciliation information. settled is what reached your wallet, net of fees.",
-          },
-          {
-            name: "payment.amounts.fees",
-            type: "string",
-            description: "The network and platform fees settlement paid.",
-          },
-          {
-            name: "payment.amounts.observedRefunded, lastReturnTxHash",
-            type: "string, string | null",
-            description:
-              "Confirmed returns of held money to the payer, and the last return’s transaction hash.",
+            name: "payment.amounts.held",
+            type: "string · optional",
+            description: "Money held for the payer, in the token’s base units.",
           },
         ],
         paragraphs: [

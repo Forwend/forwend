@@ -16,24 +16,17 @@ const BALANCES = {
       symbol: "USDC",
       decimals: 6,
       wallet: "2500000",
-      finalizedBlock: 10,
       pending: "0",
       held: "0",
     },
   ],
-  estimatedUsdTotal: "2.50",
 };
 const PRICES = {
   prices: [
     {
       chainId: 84532,
       token: TOKEN,
-      symbol: "USDC",
-      coinId: "usd-coin",
       usd: "1",
-      sourceUpdatedAt: "2026-10-30T00:00:00Z",
-      fetchedAt: "2026-10-30T00:00:00Z",
-      stale: false,
     },
   ],
 };

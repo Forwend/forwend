@@ -219,7 +219,7 @@ func TestEveryOptionCarriesTheHighestNetworkFee(t *testing.T) {
 	shop := e.merchant(t)
 	store := storeIDs(t, e, shop)[0]
 	if r := e.call(t, "PUT", "/v1/profiles/"+shop+"/stores/"+store, alice, "", `{"name": "Shop", "defaultExpiresIn": 3600,
-		"tokensOff": [{"chainId": 421614, "token": "`+arbitrum+`"}]}`); r.status != http.StatusOK {
+		"tokensOff": [{"chainId": 421614, "token": "`+arbitrum+`"}]}`); r.status != http.StatusNoContent {
 		t.Fatalf("turn Arbitrum off for the store: %d %v", r.status, r.body)
 	}
 	for _, query := range []string{"", "&storeId=" + store} {

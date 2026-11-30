@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { apiTime, baseUnits, count, evmAddress, usdAmount } from "@/shared/schemas/api";
+import { apiTime, baseUnits, count, evmAddress } from "@/shared/schemas/api";
 
 export const tokenBalanceSchema = z.object({
   chainId: count,
@@ -7,32 +7,19 @@ export const tokenBalanceSchema = z.object({
   symbol: z.string(),
   decimals: count,
   wallet: baseUnits.nullable(), // null when unread
-  finalizedBlock: count.nullable(),
   pending: baseUnits,
   held: baseUnits,
   settling: baseUnits.optional(), // pending = settling + confirming + partial
   confirming: baseUnits.optional(),
   partial: baseUnits.optional(),
-  livemode: z.boolean().optional(),
   sendable: z.boolean().optional(),
 });
 
-export const balancesSchema = z.object({
-  tokens: z.array(tokenBalanceSchema),
-  estimatedUsdTotal: usdAmount.nullable(), // at 1 USD per stablecoin
-});
-
-const balanceHistoryPointSchema = z.object({
-  at: apiTime,
-  estimatedUsd: usdAmount.nullable(),
-  receivedUsd: usdAmount.nullable(),
-  sentUsd: usdAmount.nullable(),
-});
+export const balancesSchema = z.object({ tokens: z.array(tokenBalanceSchema) });
 
 export const tokenHistorySchema = z.object({
   chainId: count,
   token: evmAddress,
-  symbol: z.string(),
   decimals: count,
   balances: z.array(baseUnits).nullable(),
   received: z.array(baseUnits).nullable(),
@@ -40,6 +27,8 @@ export const tokenHistorySchema = z.object({
 });
 
 export const balanceHistorySchema = z.object({
-  points: z.array(balanceHistoryPointSchema),
+  points: z.array(z.object({ at: apiTime })),
   tokens: z.array(tokenHistorySchema),
+  transfersIn: count, // incoming transfers in the range, as the transactions list shows them
+  transfersInMore: z.boolean(), // only the newest were counted: at least transfersIn
 });

@@ -4,7 +4,6 @@ import type { Transaction } from "@/features/transactions/types/transactions";
 
 const sent: Transaction = {
   chainId: 5042,
-  token: "0x3600000000000000000000000000000000000000",
   symbol: "USDC",
   decimals: 6,
   direction: "out",
@@ -12,10 +11,8 @@ const sent: Transaction = {
   counterparty: "0x00000000000000000000000000000000000000bb",
   txHash: `0x${"a".repeat(64)}`,
   logIndex: 0,
-  blockNumber: 10,
   at: "2026-11-08T10:00:00Z",
   status: "confirmed",
-  usdValue: "5.000000",
   classification: "sent",
   labelable: false,
   invoice: null,

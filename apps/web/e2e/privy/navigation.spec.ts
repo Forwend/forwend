@@ -840,7 +840,7 @@ test("Settings opens Accepted assets, where a box turns a token off", async ({ b
       puts.push(off);
       tokens = tokens.map((t) => ({ ...t, on: !off.some((o) => o.chainId === t.chainId) }));
     }
-    await route.fulfill({ json: { tokens } });
+    await route.fulfill({ json: { tokens, crossChain: true } });
   });
   await page.goto("/app/account");
   await page

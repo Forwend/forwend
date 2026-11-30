@@ -63,7 +63,7 @@ Read only the sections your task touches:
     - It reads them at start, every 15 minutes (`COINGECKO_INTERVAL`, at least 1 minute), and 2 minutes after a failure.
     - A read times out after 10 s; a redirect or an answer over 64 KiB fails it.
     - It sends `COINGECKO_API_KEY`, a Demo plan key, when set; only the worker holds it.
-    - A coin the answer gives no price keeps its last one, which turns stale.
+    - A coin the answer gives no price keeps its last one.
     - Only tests set `COINGECKO_API_URL`: the e2e gate points the worker at a fake CoinGecko.
 - `signer`: separate process, own credentials, no public routes, no user sessions. Accepts only
   typed intents ("settle invoice X") and signs only `factory.deploy` and `receiver.settle`, plus the USDC approve and
@@ -172,7 +172,7 @@ and the limit buckets in `internal/httpapi/mid` would move to it. Nothing else i
 
 - Balance reads (`balance.ChainReader`): a chain's finalized block is read once per 3 s (`finalizedTTL`) for every
   request, then `balanceOf` once per chain, token, wallet and that block. Requests asking for the same key meanwhile
-  wait for the one read. A balance is always the one at the block it is returned with (`finalizedBlock`), at most
+  wait for the one read. A balance is always the one at the block it is read at, at most
   3 s behind the chain's. Values are kept 1 min (`balanceTTL`): a balance at a finalized block never changes, so this
   only frees memory. A failed read is not kept: the requests waiting for it get the error and the next request reads
   again. The read keeps the deadline of the request that started it but not its cancel, so one closed tab does not

@@ -116,19 +116,16 @@ func TestBalancesOnAnvil(t *testing.T) {
 	if tk.Pending.Int64() != 3000000 || tk.Held.Int64() != 1000000 {
 		t.Fatalf("pending %v held %v; want 3000000 (1.0 detected + 2.0 owed) and 1000000", tk.Pending, tk.Held)
 	}
-	if got.EstimatedUSD != "2.50" {
-		t.Fatalf("estimated USD %q, want 2.50", got.EstimatedUSD)
-	}
 
-	if got, err := s.Of(ctx, walletless); err != nil || got.Tokens[0].Wallet != nil || got.EstimatedUSD != "" {
+	if got, err := s.Of(ctx, walletless); err != nil || got.Tokens[0].Wallet != nil {
 		t.Fatalf("walletless: %+v, %v", got, err)
 	}
 	failing := NewService(pool, func(context.Context, uint64, string, string) (*big.Int, uint64, error) {
 		return nil, 0, errors.New("rpc down")
 	})
-	if got, err := failing.Of(ctx, profile); err != nil || got.Tokens[0].Wallet != nil || got.EstimatedUSD != "" ||
+	if got, err := failing.Of(ctx, profile); err != nil || got.Tokens[0].Wallet != nil ||
 		got.Tokens[0].Pending.Int64() != 3000000 {
-		t.Fatalf("RPC down: %+v, %v; want pending and held but no wallet balance or total", got, err)
+		t.Fatalf("RPC down: %+v, %v; want pending and held but no wallet balance", got, err)
 	}
 }
 
@@ -191,12 +188,12 @@ func TestPendingParts(t *testing.T) {
 		}
 		var out []string
 		for _, tk := range got.Tokens {
-			out = append(out, fmt.Sprintf("%d live=%t pending=%s settling=%s confirming=%s partial=%s held=%s", tk.ChainID,
-				tk.Livemode, tk.Pending, tk.Settling, tk.Confirming, tk.Partial, tk.Held))
+			out = append(out, fmt.Sprintf("%d pending=%s settling=%s confirming=%s partial=%s held=%s", tk.ChainID,
+				tk.Pending, tk.Settling, tk.Confirming, tk.Partial, tk.Held))
 		}
 		return out
 	}
-	want := []string{fmt.Sprintf("%d live=false pending=9670000 settling=3970000 confirming=5000000 partial=700000 held=3000000",
+	want := []string{fmt.Sprintf("%d pending=9670000 settling=3970000 confirming=5000000 partial=700000 held=3000000",
 		chaintest.ChainID)}
 	if got := lines(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("test mode: got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -204,7 +201,7 @@ func TestPendingParts(t *testing.T) {
 	if _, err := pool.Exec(ctx, `UPDATE profiles SET livemode = true WHERE id = $1`, profile); err != nil {
 		t.Fatal(err)
 	}
-	want = []string{"8453 live=true pending=0 settling=0 confirming=0 partial=0 held=0"}
+	want = []string{"8453 pending=0 settling=0 confirming=0 partial=0 held=0"}
 	if got := lines(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("live mode: got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
@@ -260,9 +257,8 @@ func TestHungChainLeavesTheOthers(t *testing.T) {
 	s.readTimeout = 300 * time.Millisecond
 	start := time.Now()
 	got, err := s.Of(context.Background(), profile)
-	if err != nil || len(got.Tokens) != 2 || got.Tokens[0].Wallet != nil || got.Tokens[1].Wallet == nil ||
-		got.EstimatedUSD != "" {
-		t.Fatalf("got %+v, %v; want the hung chain's balance missing, Anvil's read, and no total", got, err)
+	if err != nil || len(got.Tokens) != 2 || got.Tokens[0].Wallet != nil || got.Tokens[1].Wallet == nil {
+		t.Fatalf("got %+v, %v; want the hung chain's balance missing and Anvil's read", got, err)
 	}
 	if d := time.Since(start); d > 2*s.readTimeout {
 		t.Fatalf("took %v, want about one read timeout (%v)", d, s.readTimeout)

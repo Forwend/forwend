@@ -50,7 +50,8 @@ func TestSignUpAndMe(t *testing.T) {
 	first := e.call(t, "POST", "/v1/me", carol, "", "")
 	profiles := profilesOf(first)
 	if first.status != http.StatusCreated || len(profiles) != 1 || profiles[0]["kind"] != "personal" ||
-		profiles[0]["name"] != nil || !walletAddress.MatchString(fmt.Sprint(profiles[0]["walletAddress"])) {
+		profiles[0]["name"] != nil || !walletAddress.MatchString(fmt.Sprint(profiles[0]["walletAddress"])) ||
+		len(profiles[0]) != 8 {
 		t.Fatalf("signup: %d %v; want 201 with a personal profile and its wallet", first.status, first.body)
 	}
 	again := e.call(t, "POST", "/v1/me", carol, "", "")
@@ -381,15 +382,10 @@ func TestBillingDetails(t *testing.T) {
 	if saved.status != http.StatusOK {
 		t.Fatalf("PUT: %d %v", saved.status, saved.body)
 	}
-	if _, err := time.Parse(time.RFC3339, fmt.Sprint(saved.body["updatedAt"])); err != nil {
-		t.Fatalf("updatedAt %v", saved.body["updatedAt"])
-	}
-	delete(saved.body, "updatedAt")
 	if !reflect.DeepEqual(saved.body, want) {
 		t.Fatalf("PUT returned %v, want %v", saved.body, want)
 	}
 	got := e.call(t, "GET", path, alice, "", "")
-	delete(got.body, "updatedAt")
 	if got.status != http.StatusOK || !reflect.DeepEqual(got.body, want) {
 		t.Fatalf("GET: %d %v, want %v", got.status, got.body, want)
 	}
@@ -397,7 +393,6 @@ func TestBillingDetails(t *testing.T) {
 	const short = `{"name": "Alice", "address": "Rue 2, Paris", "country": "FR", "email": "a@example.com"}`
 	e.call(t, "PUT", path, alice, "", short)
 	got = e.call(t, "GET", path, alice, "", "")
-	delete(got.body, "updatedAt")
 	if want := map[string]any{"name": "Alice", "address": "Rue 2, Paris", "country": "FR", "taxId": nil,
 		"email": "a@example.com"}; got.status != http.StatusOK || !reflect.DeepEqual(got.body, want) {
 		t.Fatalf("GET after the second PUT: %d %v, want %v", got.status, got.body, want)

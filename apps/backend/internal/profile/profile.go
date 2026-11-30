@@ -1,10 +1,7 @@
 // Package profile signs users up and keeps their profiles, each with one Privy wallet.
 package profile
 
-import (
-	"errors"
-	"time"
-)
+import "errors"
 
 // Personal is made at signup; the others by request.
 const (
@@ -28,7 +25,6 @@ type Profile struct {
 	Kind          string
 	Name          string
 	WalletAddress string // "" until Privy makes it
-	CreatedAt     time.Time
 	Role          string // "owner" or a member's role
 	Livemode      bool   // false while Developer mode is on
 	FeesPaidBy    string

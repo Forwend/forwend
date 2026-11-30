@@ -18,7 +18,7 @@ import { useSaveBillingDetailsMutation } from "@/features/profiles/api/profiles-
 import { BILLING_FIELDS, BILLING_LIMITS } from "@/features/profiles/constants/billing-details";
 import { BILLING_DETAILS_COPY as COPY } from "@/features/profiles/constants/profiles-copy";
 import { billingErrors } from "@/features/profiles/lib/billing-details";
-import type { BillingDetails, BillingDetailsBody } from "@/features/profiles/types/billing-details";
+import type { BillingDetailsBody } from "@/features/profiles/types/billing-details";
 import { namedField } from "@/shared/api/api-error";
 import { FieldGroup } from "@/shared/components/field-group";
 import { countryOptions } from "@/shared/lib/countries";
@@ -29,7 +29,7 @@ const COUNTRY_ID = "billing-country";
 
 export interface BillingDetailsFormProps {
   profileId: string;
-  saved: BillingDetails | null;
+  saved: BillingDetailsBody | null;
   next: string;
   business: boolean;
 }

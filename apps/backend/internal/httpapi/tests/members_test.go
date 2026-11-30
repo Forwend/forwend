@@ -21,7 +21,7 @@ func TestMembersReachOnlyWhatTheirRoleAllows(t *testing.T) {
 	shop := e.merchant(t)
 	first := storeIDs(t, e, shop)[0]
 	if r := e.call(t, "PUT", "/v1/profiles/"+shop+"/stores/"+storeB, alice, "", `{"name": "Pro shop",
-		"defaultExpiresIn": 3600}`); r.status != http.StatusCreated {
+		"defaultExpiresIn": 3600}`); r.status != http.StatusNoContent {
 		t.Fatalf("PUT store: %d %v", r.status, r.body)
 	}
 	if _, err := e.pool.Exec(ctx, `
@@ -161,7 +161,7 @@ func TestMembersReachOnlyWhatTheirRoleAllows(t *testing.T) {
 	}
 
 	body := `{"name": "Pro shop 2", "defaultExpiresIn": 3600}`
-	if r := e.call(t, "PUT", path("/stores/"+storeB), dev, "", body); r.status != http.StatusOK {
+	if r := e.call(t, "PUT", path("/stores/"+storeB), dev, "", body); r.status != http.StatusNoContent {
 		t.Errorf("a Developer saves their store: %d %v", r.status, r.body)
 	}
 	for _, id := range []string{first, storeA} {
@@ -182,10 +182,10 @@ func TestMembersReachOnlyWhatTheirRoleAllows(t *testing.T) {
 		len(list[0].(map[string]any)["tokensOff"].([]any)) != 0 {
 		t.Errorf("the store after the refused change: %v", list)
 	}
-	if r := e.call(t, "PUT", path("/stores/"+storeB), admin, "", off); r.status != http.StatusOK {
+	if r := e.call(t, "PUT", path("/stores/"+storeB), admin, "", off); r.status != http.StatusNoContent {
 		t.Errorf("an Admin turns a store's token off: %d %v", r.status, r.body)
 	}
-	if r := e.call(t, "PUT", path("/stores/"+storeB), dev, "", off); r.status != http.StatusOK {
+	if r := e.call(t, "PUT", path("/stores/"+storeB), dev, "", off); r.status != http.StatusNoContent {
 		t.Errorf("a Developer saves a store, its tokens as they are: %d %v", r.status, r.body)
 	}
 
@@ -258,7 +258,7 @@ func TestDeveloperStoreEditPreservesUnavailableTokenRestrictions(t *testing.T) {
 			store := storeIDs(t, e, shop)[0]
 			path := "/v1/profiles/" + shop + "/stores/" + store
 			if r := e.call(t, "PUT", path, owner, "", `{"name":"Shop","defaultExpiresIn":3600,
-				"tokensOff":[{"chainId":421614,"token":"`+arbUSDC+`"}]}`); r.status != http.StatusOK {
+				"tokensOff":[{"chainId":421614,"token":"`+arbUSDC+`"}]}`); r.status != http.StatusNoContent {
 				t.Fatalf("disable store token: %d %v", r.status, r.body)
 			}
 			e.exec(t, `WITH u AS (INSERT INTO users (privy_user_id) VALUES ($1) RETURNING id),
@@ -270,7 +270,7 @@ func TestDeveloperStoreEditPreservesUnavailableTokenRestrictions(t *testing.T) {
 			}
 			e.exec(t, "UPDATE "+table+" SET enabled=false WHERE chain_id=421614")
 			for _, user := range []string{developer, owner} {
-				if r := e.call(t, "PUT", path, user, "", body); r.status != http.StatusOK {
+				if r := e.call(t, "PUT", path, user, "", body); r.status != http.StatusNoContent {
 					t.Fatalf("%s renames store: %d %v", user, r.status, r.body)
 				}
 			}
@@ -279,7 +279,7 @@ func TestDeveloperStoreEditPreservesUnavailableTokenRestrictions(t *testing.T) {
 			if r := e.post(t, developer, shop, "still-off", invoiceBody); r.status != http.StatusUnprocessableEntity {
 				t.Fatalf("developer edit lost token restriction: %d %v", r.status, r.body)
 			}
-			if r := e.call(t, "PUT", path, owner, "", body); r.status != http.StatusOK {
+			if r := e.call(t, "PUT", path, owner, "", body); r.status != http.StatusNoContent {
 				t.Fatalf("owner enables token: %d %v", r.status, r.body)
 			}
 			if r := e.post(t, developer, shop, "now-on", invoiceBody); r.status != http.StatusCreated {

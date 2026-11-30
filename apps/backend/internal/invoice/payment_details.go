@@ -19,11 +19,10 @@ const PaymentDetailDeposits = 100
 
 type PaymentOption struct {
 	Option
-	State             *ledger.ReceiverState
-	Settlement        *PaymentSettlement
-	Returns           []PaymentReturn
-	DepositsTruncated bool
-	HeldHistory       heldHistory
+	State       *ledger.ReceiverState
+	Settlement  *PaymentSettlement
+	Returns     []PaymentReturn
+	HeldHistory heldHistory
 }
 
 // PaymentReturn is held money sent back to a payer, once the ledger booked it.
@@ -35,8 +34,6 @@ type PaymentReturn struct {
 
 type PaymentSettlement struct {
 	Status, Wait  string
-	Attempts      int64
-	NextAttemptAt time.Time
 	CreatedAt     time.Time
 	SignedAt      *time.Time
 	TxHash        string
@@ -47,12 +44,10 @@ type PaymentSettlement struct {
 }
 
 type PaymentDetails struct {
-	DeliveryCount int64
-	Invoice       Invoice
-	SnapshotAt    time.Time
-	Options       []PaymentOption
-	Deliveries    []webhook.PaymentDelivery
-	Problems      []PaymentProblem
+	Invoice    Invoice
+	SnapshotAt time.Time
+	Options    []PaymentOption
+	Problems   []PaymentProblem
 }
 
 func (s *Service) PaymentDetails(ctx context.Context, profileID, id string, q PaymentQuery) (PaymentDetails, error) {
@@ -104,7 +99,6 @@ func (s *Service) PaymentDetails(ctx context.Context, profileID, id string, q Pa
 		if option.Deposits, err = readDeposits(ctx, tx, option.ID, head, PaymentDetailDeposits); err != nil {
 			return PaymentDetails{}, err
 		}
-		option.DepositsTruncated = option.State.TotalDeposits > int64(len(option.Deposits))
 		if option.Returns, err = readReturns(ctx, tx, option.ID); err != nil {
 			return PaymentDetails{}, err
 		}
@@ -122,15 +116,12 @@ func (s *Service) PaymentDetails(ctx context.Context, profileID, id string, q Pa
 		return PaymentDetails{}, err
 	}
 
-	result.Deliveries, err = webhook.PaymentDeliveries(ctx, tx, id)
+	deliveries, err := webhook.ProblemDeliveries(ctx, tx, []string{id})
 	if err != nil {
 		return PaymentDetails{}, err
 	}
-	for _, delivery := range result.Deliveries {
-		result.DeliveryCount = delivery.Total
-		if delivery.Status == "failed" || !delivery.Enabled && delivery.Status == "pending" {
-			result.Problems = append(result.Problems, PaymentProblem{Code: ProblemWebhookDelivery, Action: ActionReviewWebhooks, EndpointID: delivery.EndpointID, EventID: delivery.EventID})
-		}
+	if delivery, ok := deliveries[id]; ok {
+		result.Problems = append(result.Problems, PaymentProblem{Code: ProblemWebhookDelivery, Action: ActionReviewWebhooks, EndpointID: delivery.EndpointID, EventID: delivery.EventID})
 	}
 	return result, tx.Commit(ctx)
 }
@@ -153,7 +144,7 @@ func readReturns(ctx context.Context, tx pgx.Tx, optionID string) ([]PaymentRetu
 }
 
 func readPaymentSettlements(ctx context.Context, db paymentReader, ids []string) (map[string]*PaymentSettlement, error) {
-	rows, err := db.Query(ctx, `SELECT invoice_id,status,coalesce(wait,''),attempts,next_attempt_at,created_at,signed_at,coalesce(tx_hash,''),receipt_tx_hash,receipt_block,receipt_time
+	rows, err := db.Query(ctx, `SELECT invoice_id,status,coalesce(wait,''),created_at,signed_at,coalesce(tx_hash,''),receipt_tx_hash,receipt_block,receipt_time
  FROM settlement_intents WHERE invoice_id = ANY($1::text[])`, ids)
 	if err != nil {
 		return nil, err
@@ -163,7 +154,7 @@ func readPaymentSettlements(ctx context.Context, db paymentReader, ids []string)
 	for rows.Next() {
 		var id string
 		settlement := &PaymentSettlement{}
-		if err := rows.Scan(&id, &settlement.Status, &settlement.Wait, &settlement.Attempts, &settlement.NextAttemptAt, &settlement.CreatedAt, &settlement.SignedAt, &settlement.TxHash, &settlement.ReceiptTxHash, &settlement.ReceiptBlock, &settlement.ReceiptTime); err != nil {
+		if err := rows.Scan(&id, &settlement.Status, &settlement.Wait, &settlement.CreatedAt, &settlement.SignedAt, &settlement.TxHash, &settlement.ReceiptTxHash, &settlement.ReceiptBlock, &settlement.ReceiptTime); err != nil {
 			return nil, err
 		}
 		result[id] = settlement

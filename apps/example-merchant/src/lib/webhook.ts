@@ -1,10 +1,10 @@
-import { type CheckoutSession, verifyWebhook } from "forwend";
+import { type CheckoutSessionRead, verifyWebhook } from "forwend";
 import type { Orders } from "@/lib/orders";
 
 export interface WebhookDeps {
   secret: string;
   orders: Pick<Orders, "bySession" | "fulfil">;
-  readSession(sessionId: string): Promise<CheckoutSession>;
+  readSession(sessionId: string): Promise<CheckoutSessionRead>;
 }
 
 /** Ships an order only when the API says it is paid; a failed read throws so Forwend sends again. */

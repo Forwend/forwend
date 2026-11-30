@@ -158,7 +158,61 @@ export interface CrossChain {
   signed: Record<string, unknown>;
 }
 
-export interface Payment extends OptionFees {
+/** What every payment answer carries: its label, mode, store, network and status. */
+export interface PaymentSummary {
+  paymentId: string;
+  number: number | null;
+  title: string | null;
+  reference: string | null;
+  livemode: boolean;
+  storeName: string | null;
+  chainId: number;
+  symbol: string;
+  optionLocked: boolean;
+  optionCount: number;
+  paymentStatus: PaymentStatus;
+  state: PaymentState;
+  confirming: boolean;
+  closed: boolean;
+}
+
+/** The payment checkoutSessions.create returns. */
+export interface CheckoutPayment extends PaymentSummary {
+  closesAt: string;
+  hostedUrl: string | null;
+  /** The hosted page's token: what @forwend/js and @forwend/react take. */
+  payToken: string | null;
+  /** Money held for the payer; left out before any money is booked. */
+  amounts?: { held: string };
+}
+
+/** A payment as payments.list returns it. */
+export interface Payment extends PaymentSummary {
+  source: PaymentSource;
+  createdAt: string;
+  decimals: number;
+  amount: string;
+  optionId: string;
+  settlementStatus: SettlementStatus;
+  wallet: WalletState;
+  customerName: string | null;
+  customerEmail: string | null;
+  /** settled is what reached the wallet, net of fees; fees is what settlement paid. */
+  amounts?: { payable: string; held: string; settled: string; fees: string; refunded: string };
+  receipts: {
+    optionId: string;
+    chainId: number;
+    symbol: string;
+    decimals: number;
+    received: string;
+    pending: string;
+  }[];
+  /** True while a NEAR Intents deposit pays this payment. */
+  crossChain: boolean;
+}
+
+/** A checkout-sessions list item's payment: the full record. */
+export interface CheckoutSessionPayment extends OptionFees {
   receipts: PaymentReceipt[];
   customerName: string | null;
   customerEmail: string | null;
@@ -203,75 +257,72 @@ export interface Payment extends OptionFees {
 }
 
 /** One payment as payments.get returns it. */
-export interface PaymentDetails extends Payment {
+export interface PaymentDetails
+  extends CheckoutPayment,
+    Pick<
+      Payment,
+      "source" | "createdAt" | "decimals" | "amount" | "optionId" | "settlementStatus" | "wallet"
+    > {
+  documentKind: DocumentKind;
+  storeId: string | null;
+  linkId: string | null;
+  /** held is booked money on the option still owed to the payer. */
+  receipts: { optionId: string; received: string; pending: string; held: string }[];
+  /**
+   * A NEAR Intents payment.
+   * With status SUCCESS it paid if optionLocked is false or optionId is the Base USDC option; else the USDC is held.
+   */
+  crossChain: PaymentCrossChain | null;
   customer: { name: string | null; email: string | null };
   metadata: Record<string, string>;
   /** Base units of the paymentId option's token; quantity has 2 decimals. */
   items: { description: string; quantity: string; unitPrice: string; amount: string }[];
   options: PaymentOption[];
-  deliveries: PaymentDelivery[];
-  deliveryCount: number;
-  deliveriesTruncated: boolean;
   problems: PaymentProblem[];
-  snapshotAt: string;
+}
+
+/** What a payment's own read shows of a NEAR Intents payment. */
+export interface PaymentCrossChain
+  extends Pick<
+    CrossChain,
+    | "blockchain"
+    | "symbol"
+    | "decimals"
+    | "amountIn"
+    | "status"
+    | "deposited"
+    | "refunded"
+    | "originTxs"
+    | "depositSeenAt"
+    | "convertedAt"
+  > {
+  destinationTxs: Pick<CrossChainTx, "hash">[];
 }
 
 /** A token and network the payer may pay with. */
-export interface PaymentOption extends OptionFees {
+export interface PaymentOption extends Omit<OptionFees, "netAmount"> {
   optionId: string;
   chainId: number;
   token: string;
   symbol: string;
   decimals: number;
   amount: string;
-  receiveAddress: string;
-  closesAt: string;
-  paymentStatus: PaymentStatus;
   settlementStatus: SettlementStatus;
-  refundStatus: RefundStatus;
-  amounts: PaymentAmounts | null;
-  coverage: PaymentCoverage;
+  amounts: { payable: string; settled: string; refunded: string } | null;
   settlement: PaymentSettlement | null;
   /** Held money sent back to the payer, in chain order. */
   returns: PaymentReturn[];
-  deposits: Deposit[];
-  /** More transfers reached the address than deposits lists. */
-  depositsTruncated: boolean;
-}
-
-/** How far the scan of an option's address got, and what it could not book yet. */
-export interface PaymentCoverage {
-  /** False once the scan stops reading the address's deposits. */
-  historyComplete: boolean;
-  verifiedBlock: number | null;
-  verifiedHash: string | null;
-  verifiedTime: string | null;
-  observedBalance: string | null;
-  balanceDifference: string | null;
-  reconciliationError: string | null;
-  bookingError: string | null;
-  retryAt: string | null;
-  updatedAt: string;
-  chainFinalizedBlock: number | null;
-  pendingDeposits: number;
-  unbookedDeposits: number;
-  /** 1 when the balance exceeds every recorded deposit: the scan missed one. */
-  unprovedDeposits: number;
-  unbookedOutflows: number;
+  deposits: Omit<Deposit, "from" | "blockNumber">[];
 }
 
 /** The move of an option's money to the profile wallet. */
 export interface PaymentSettlement {
   status: string;
   wait: string | null;
-  attempts: number;
-  createdAt: string;
-  nextAttemptAt: string;
   signedAt: string | null;
   txHash: string | null;
   /** The settlement seen to succeed, a mined replacement too; display only. */
   receiptTxHash: string | null;
-  blockNumber: number | null;
   /** Null before a successful receipt. */
   blocksLeft: number | null;
   secondsLeft: number | null;
@@ -316,19 +367,6 @@ export interface DepositSummary {
   pendingAmount: string;
 }
 
-export interface PaymentDelivery {
-  endpointId: string;
-  eventId: string;
-  eventType: WebhookEventType;
-  status: string;
-  enabled: boolean;
-  attempts: number;
-  lastStatusCode: number | null;
-  lastAttemptAt: string | null;
-  nextAttemptAt: string;
-  canManage: boolean;
-}
-
 export const PAYMENT_PROBLEM_CODES = [
   "verification_pending",
   "reconciliation_required",
@@ -354,7 +392,7 @@ export interface PaymentProblem {
   code: (typeof PAYMENT_PROBLEM_CODES)[number];
   action: (typeof PAYMENT_PROBLEM_ACTIONS)[number];
   amount: string | null;
-  asset: { chainId: number; token: string; symbol: string; decimals: number } | null;
+  asset: { symbol: string; decimals: number } | null;
   optionId: string | null;
   endpointId: string | null;
   eventId: string | null;
@@ -374,10 +412,22 @@ export interface Store {
   updatedAt: string;
 }
 
+/** A checkout session as checkoutSessions.create returns it. */
 export interface CheckoutSession {
   sessionId: string;
+  payment: CheckoutPayment;
+}
+
+/** What checkoutSessions.get returns: what your server checks before it ships an order. */
+export interface CheckoutSessionRead {
+  payment: Pick<PaymentSummary, "paymentStatus" | "reference">;
+}
+
+/** A checkout session as checkoutSessions.list returns it. */
+export interface CheckoutSessionItem {
+  sessionId: string;
   status: CheckoutState;
-  payment: Payment;
+  payment: CheckoutSessionPayment;
 }
 
 export interface CreateCheckoutSession {
