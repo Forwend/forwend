@@ -178,6 +178,10 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   up with the header.
   - The bar is the page ground at 88% with a blur, over a hairline.
   - The search field reads "Search or jump to"; the bell's unread dot is the olive mark.
+  - In Developer mode a small warning badge, "Test mode" with a flask icon, follows the breadcrumb.
+    - Its tooltip says test networks only and that tokens have no value; for owners and Admins it opens Developer mode.
+    - Phones show it in the header beside search, and in the bar of a full-screen phone flow. No strip runs under
+      the header.
   - Send is a secondary button with a send icon, only for the profile's owner; Receive is the lime button with a QR
     icon.
 - On desktop a page does not repeat the breadcrumb's last step as a visible heading; its h1 is for screen readers
@@ -837,7 +841,8 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - Request money's Your name keeps one column of the two.
   - A note, an address, an invoice's return link, a choice row or a list of rows takes the whole row.
   - A lone date keeps one column, in line with the dates above it. Phones keep one column.
-- New invoice and Request money are steps: Customer, Items, Details, Review (a request has no Customer step).
+- Below large screens New invoice and Request money are steps: Customer, Items, Details, Review (a request has no
+  Customer step). From large screens they are the editor described below, with Create invoice in its bar.
   - A `Stepper` heads the form: a check on finished steps, which go back to them, the current one ringed.
   - Every step stays mounted, so Back keeps what was typed and the last submit reads every field.
   - Continue checks only its step (a customer name or email; the amount or items). Create invoice checks
@@ -859,19 +864,24 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - The main button names the next step: "Continue to Details". On Review it is Create invoice.
     - A failed check shows its error under the field and focuses it; the footer never counts errors.
     - Create opens the step that holds the first error and focuses that field.
-    - Below extra-large screens a Preview button sits before the main button.
+    - Below large screens a Preview button sits before the main button; from large screens the preview is always
+      beside the form and Review is not a step.
   - On a phone the form is the whole screen (R-252): the app's header and tab bar step aside.
     - Its own bar stays on top: Cancel (an X) on the first step, Back on the others, the page's name, "Step 2 of 4".
     - One short bar per step under it fills as the steps pass. The stepper itself shows from small screens up.
     - The footer stays at the bottom of the screen with Preview and the main button.
 - New invoice, clients, stores, payment links and jobs share the step form layout (`shared/components/step-form.tsx`):
-  - The form is one card: the stepper in its head, the step's fields, the footer with its buttons at its foot.
+  - Below large screens the form is one card: the stepper in its head, the step's fields, the footer with its
+    buttons at its foot. The page scrolls; the footer sticks to the bottom, above the phone tab bar.
+  - From large screens (1024px) the page is an editor that fills the screen; the sidebar and header step aside.
+    - A bar on top: Close (an X), the page's name, the Test mode badge, then Cancel and the main action.
+    - Every section shows at once, a hairline between them, in a 40rem column on the left; no stepper, no Continue.
+    - The preview fills the right column on the second surface. Each column scrolls on its own.
+    - Save checks every field and focuses the first error.
   - Inside it a field group is a titled section, not a panel of its own (`FlatFieldGroups`).
-  - From extra-large screens the card and the preview fill the screen under the intro: the fields and the preview
-    each scroll on their own, so the buttons never leave the screen.
-  - Narrower screens scroll the page; the footer sticks to the bottom, above the phone tab bar.
-  - The form takes 40rem; the preview takes the rest. A preview of a PDF (a client's Billed to) is light paper in both
-    themes; a preview of a page (the pay page, the quote) follows the theme, as the page does.
+  - While its data loads the page shows the editor's shape (`EditorSkeleton`), so nothing jumps when it arrives.
+  - A preview of a PDF (a client's Billed to) is light paper in both themes; a preview of a page (the pay page, the
+    quote) follows the theme, as the page does. The preview's own card is the only card: no panel around it.
   - Clients: Contact, Address and tax, On invoices; the preview is the Billed to block as invoices print it.
   - Stores: Store (name, checkout close, allowed origins), Brand, Accepted assets (when the profile has any).
     - A new store can pick its logo in Brand; it previews at once and uploads right after the store saves.

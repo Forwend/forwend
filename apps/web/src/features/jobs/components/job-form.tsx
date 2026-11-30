@@ -20,6 +20,7 @@ import type {
   PaymentDraft,
   PaymentField,
 } from "@/features/jobs/types/jobs";
+import { DeveloperModeBadge } from "@/features/profiles/components/developer-mode-badge";
 import { invalidValue, namedField } from "@/shared/api/api-error";
 import { FieldGroup } from "@/shared/components/field-group";
 import { StepForm } from "@/shared/components/step-form";
@@ -156,6 +157,8 @@ export function JobForm({ profileId, clientSearch }: JobFormProps) {
 
   return (
     <StepForm
+      title={JOBS_COPY.newTitle}
+      status={<DeveloperModeBadge />}
       label={COPY.stepsLabel}
       flow={flow}
       editing={false}

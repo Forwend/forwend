@@ -6,6 +6,11 @@ import { CheckoutForm } from "@/features/checkout/components/checkout-form";
 import { typeKey } from "@/features/checkout/lib/checkout";
 import { makeStore } from "@/store/store";
 
+// A live profile: the Developer mode badge, which reads the app session, draws nothing.
+vi.mock("@/features/profiles/hooks/use-app-session", () => ({
+  useAppSession: () => ({ profile: { livemode: true, permissions: [] } }),
+}));
+
 const PROFILE = "6f9619ff-8b86-4011-b42d-00c04fc964ff";
 const STORE = {
   storeId: "66666666-6666-4666-8666-666666666666",

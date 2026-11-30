@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Button, buttonClasses, Skeleton, TONES } from "@forwend/ui-web";
+import { Badge, Button, buttonClasses, TONES } from "@forwend/ui-web";
 import Link from "next/link";
 import { useGetLinkQuery } from "@/features/links/api/links-api";
 import { LinkForm } from "@/features/links/components/link-form";
@@ -9,6 +9,7 @@ import { PROFILE_KINDS } from "@/features/profiles/constants/profile";
 import { useAppSession } from "@/features/profiles/hooks/use-app-session";
 import { useListStoresQuery } from "@/features/stores/api/stores-api";
 import { PageTitle } from "@/shared/components/page-title";
+import { EditorSkeleton } from "@/shared/components/step-form";
 import { APP_ROUTES } from "@/shared/config/routes";
 
 export interface LinkFormScreenProps {
@@ -35,7 +36,7 @@ export function LinkFormScreen({ linkId }: LinkFormScreenProps) {
         <PageTitle className="break-words">
           {linkId ? (link?.title ?? COPY.editTitle) : COPY.newTitle}
         </PageTitle>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 lg:hidden">
           <p className="text-muted">{COPY.intro}</p>
           {link && !link.livemode ? <Badge tone={TONES.warning}>{COPY.testMode}</Badge> : null}
         </div>
@@ -55,7 +56,7 @@ export function LinkFormScreen({ linkId }: LinkFormScreenProps) {
           </Button>
         </div>
       ) : loading ? (
-        <Skeleton className="h-96" />
+        <EditorSkeleton />
       ) : merchant && stores.currentData?.length === 0 ? (
         <p role="status" className="text-sm text-muted">
           {COPY.noStores}

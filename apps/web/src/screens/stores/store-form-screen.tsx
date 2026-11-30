@@ -1,6 +1,6 @@
 "use client";
 
-import { buttonClasses, Skeleton } from "@forwend/ui-web";
+import { buttonClasses } from "@forwend/ui-web";
 import Link from "next/link";
 import { useGetProfileTokensQuery } from "@/features/profiles/api/profiles-api";
 import { PERMISSIONS } from "@/features/profiles/constants/profile";
@@ -14,6 +14,7 @@ import { notFound } from "@/shared/api/api-error";
 import { LoadError } from "@/shared/components/load-error";
 import { PageTitle } from "@/shared/components/page-title";
 import { RecordLink } from "@/shared/components/record-link";
+import { EditorSkeleton } from "@/shared/components/step-form";
 import { APP_ROUTES } from "@/shared/config/routes";
 
 export interface StoreFormScreenProps {
@@ -41,7 +42,7 @@ export function StoreFormScreen({ storeId }: StoreFormScreenProps) {
         <PageTitle className="break-words">
           {storeId ? (store?.name ?? COPY.editTitle) : COPY.newTitle}
         </PageTitle>
-        <p className="text-sm text-muted">{COPY.intro}</p>
+        <p className="text-sm text-muted lg:hidden">{COPY.intro}</p>
       </div>
       {!can(profile, PERMISSIONS.storesWrite) ? (
         <p className="text-muted">
@@ -53,7 +54,7 @@ export function StoreFormScreen({ storeId }: StoreFormScreenProps) {
       ) : tokens.isError ? (
         <LoadError message={COPY.tokensFailed} onRetry={() => void tokens.refetch()} />
       ) : !tokens.currentData ? (
-        <Skeleton className="h-64" />
+        <EditorSkeleton />
       ) : !storeId ? (
         <StoreForm key={profile.profileId} {...form} />
       ) : store ? (
@@ -62,7 +63,7 @@ export function StoreFormScreen({ storeId }: StoreFormScreenProps) {
       ) : read.isError && !notFound(read.error) ? (
         <LoadError message={COPY.failed} onRetry={() => void read.refetch()} />
       ) : !read.isError ? (
-        <Skeleton className="h-96" />
+        <EditorSkeleton />
       ) : (
         <div className="flex flex-col items-start gap-3 text-sm text-muted">
           {COPY.gone}

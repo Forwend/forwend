@@ -8,6 +8,11 @@ import type { Client } from "@/features/clients/types/clients";
 import { NewInvoiceForm } from "@/features/invoices/components/new-invoice-form";
 import { makeStore } from "@/store/store";
 
+// A live profile: the Developer mode badge, which reads the app session, draws nothing.
+vi.mock("@/features/profiles/hooks/use-app-session", () => ({
+  useAppSession: () => ({ profile: { livemode: true, permissions: [] } }),
+}));
+
 // Each test walks the steps and waits on the real 400 ms fee quote: 5 s was too short on CI.
 vi.setConfig({ testTimeout: 15_000 });
 

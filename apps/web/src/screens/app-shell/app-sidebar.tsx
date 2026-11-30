@@ -38,7 +38,7 @@ export function AppSidebar({ pathname, email, collapsed }: AppSidebarProps) {
 
   return (
     <aside
-      className={`fixed inset-y-0 left-0 hidden flex-col border-r border-line bg-surface lg:flex ${collapsed ? "w-16" : "w-64"}`}
+      className={`fixed inset-y-0 left-0 hidden flex-col border-r border-line bg-surface lg:flex lg:[body:has([data-editor])_&]:hidden ${collapsed ? "w-16" : "w-64"}`}
     >
       <div
         className={`flex h-16 shrink-0 items-center gap-2 border-b border-line ${collapsed ? "justify-center" : "px-3"}`}

@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Badge,
   ChoiceCard,
   DatePicker,
   SelectField,
@@ -30,6 +31,7 @@ import type {
   LinkField,
   Link as PaymentLink,
 } from "@/features/links/types/links";
+import { DeveloperModeBadge } from "@/features/profiles/components/developer-mode-badge";
 import { FEES_PAID_BY } from "@/features/profiles/constants/profile";
 import type { FeesPaidBy } from "@/features/profiles/types/profile";
 import type { Store } from "@/features/stores/types/stores";
@@ -180,6 +182,14 @@ export function LinkForm({
 
   return (
     <StepForm
+      title={link?.title ?? COPY.newTitle}
+      status={
+        !link ? (
+          <DeveloperModeBadge />
+        ) : link.livemode ? null : (
+          <Badge tone={TONES.warning}>{COPY.testMode}</Badge>
+        )
+      }
       label={COPY.stepsLabel}
       flow={flow}
       editing={Boolean(link)}

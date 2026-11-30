@@ -22,6 +22,7 @@ import type {
   ClientTextField,
   SavedClientBody,
 } from "@/features/clients/types/clients";
+import { DeveloperModeBadge } from "@/features/profiles/components/developer-mode-badge";
 import { namedField } from "@/shared/api/api-error";
 import { FieldGroup } from "@/shared/components/field-group";
 import { FormPreview, StepForm } from "@/shared/components/step-form";
@@ -125,6 +126,8 @@ export function ClientForm({ profileId, client }: ClientFormProps) {
 
   return (
     <StepForm
+      title={client?.name ?? COPY.newTitle}
+      status={<DeveloperModeBadge />}
       label={COPY.stepsLabel}
       flow={flow}
       editing={Boolean(client)}

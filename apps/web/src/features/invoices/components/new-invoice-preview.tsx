@@ -66,7 +66,7 @@ export function NewInvoicePreview({
   return (
     <section
       aria-label={COPY.title}
-      className={`flex h-full min-h-0 flex-col overflow-hidden ${inSheet ? "gap-2" : "fw-panel"}`}
+      className={`flex h-full min-h-0 flex-col overflow-hidden ${inSheet ? "gap-2" : "bg-bg"}`}
     >
       <div
         className={

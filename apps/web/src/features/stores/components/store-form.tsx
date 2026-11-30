@@ -11,6 +11,7 @@ import {
 import { useRouter } from "next/navigation";
 import { type FormEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { DeveloperModeBadge } from "@/features/profiles/components/developer-mode-badge";
 import type { TokenSwitch } from "@/features/profiles/types/tokens";
 import { useSaveStoreLogoMutation, useSaveStoreMutation } from "@/features/stores/api/stores-api";
 import { Payee } from "@/features/stores/components/payee";
@@ -144,6 +145,8 @@ export function StoreForm({
 
   return (
     <StepForm
+      title={store?.name ?? COPY.newTitle}
+      status={<DeveloperModeBadge />}
       label={COPY.stepsLabel}
       flow={flow}
       editing={Boolean(store)}

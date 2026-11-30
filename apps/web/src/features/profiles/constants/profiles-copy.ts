@@ -116,8 +116,8 @@ export const DEVELOPER_MODE_COPY = {
   noLive: "No live network is switched on yet, so this profile stays in Developer mode.",
   saved: (on: boolean) =>
     on ? "Developer mode on: test networks" : "Developer mode off: live networks",
-  strip: "Developer mode: test networks only. Tokens here have no value.",
-  stripAction: "Turn off",
+  badge: "Test mode",
+  badgeHint: "Test networks only. Tokens here have no value.",
   otherMode: (developer: boolean) =>
     developer
       ? "A live one shows only with Developer mode off."

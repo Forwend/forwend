@@ -1,6 +1,6 @@
 "use client";
 
-import { buttonClasses, Skeleton } from "@forwend/ui-web";
+import { buttonClasses } from "@forwend/ui-web";
 import Link from "next/link";
 import { useGetClientQuery } from "@/features/clients/api/clients-api";
 import { ClientForm } from "@/features/clients/components/client-form";
@@ -9,6 +9,7 @@ import { useAppSession } from "@/features/profiles/hooks/use-app-session";
 import { notFound } from "@/shared/api/api-error";
 import { LoadError } from "@/shared/components/load-error";
 import { PageTitle } from "@/shared/components/page-title";
+import { EditorSkeleton } from "@/shared/components/step-form";
 import { APP_ROUTES } from "@/shared/config/routes";
 
 export interface ClientFormScreenProps {
@@ -28,7 +29,7 @@ export function ClientFormScreen({ clientId }: ClientFormScreenProps) {
         <PageTitle className="break-words">
           {clientId ? (client?.name ?? COPY.editTitle) : COPY.newTitle}
         </PageTitle>
-        <p className="text-sm text-muted">{COPY.intro}</p>
+        <p className="text-sm text-muted lg:hidden">{COPY.intro}</p>
       </div>
       {!clientId ? (
         <ClientForm key={profile.profileId} profileId={profile.profileId} />
@@ -42,7 +43,7 @@ export function ClientFormScreen({ clientId }: ClientFormScreenProps) {
           retrying={read.isFetching}
         />
       ) : !read.isError ? (
-        <Skeleton className="h-96" />
+        <EditorSkeleton />
       ) : (
         <div className="flex flex-col items-start gap-3 text-sm text-muted">
           {COPY.gone}

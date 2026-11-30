@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Spinner, ToastProvider } from "@forwend/ui-web";
+import { Button, ToastProvider } from "@forwend/ui-web";
 import { usePrivy } from "@privy-io/react-auth";
 import { skipToken } from "@reduxjs/toolkit/query";
 import { usePathname, useRouter } from "next/navigation";
@@ -30,10 +30,10 @@ import type { SendMode } from "@/features/send/types/send";
 import { AppHeader } from "@/screens/app-shell/app-header";
 import { AppSidebar } from "@/screens/app-shell/app-sidebar";
 import { CommandMenu } from "@/screens/app-shell/command-menu";
-import { DeveloperModeStrip } from "@/screens/app-shell/developer-mode-strip";
 import { useCollapsedSidebar } from "@/screens/app-shell/hooks/use-collapsed-sidebar";
 import { firstPage, pageAllowed } from "@/screens/app-shell/lib/app-nav";
 import { PhoneTabBar } from "@/screens/app-shell/phone-tab-bar";
+import { ShellSkeleton } from "@/screens/app-shell/shell-skeleton";
 import { useRetryUnreachable, useServerUnreachable } from "@/shared/api/server-reach";
 import { ServerStrip } from "@/shared/components/server-strip";
 import { LIVE_QUERY } from "@/shared/config/refresh";
@@ -163,11 +163,7 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
     firstRun !== onOnboarding ||
     !allowed
   ) {
-    return (
-      <main className="grid min-h-dvh place-items-center bg-bg">
-        <Spinner label={SHELL_COPY.loading} />
-      </main>
-    );
+    return <ShellSkeleton pathname={pathname} collapsed={collapsed} label={SHELL_COPY.loading} />;
   }
 
   if (firstRun) {
@@ -212,9 +208,6 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
             {down ? (
               <ServerStrip className="sticky top-[calc(4rem+env(safe-area-inset-top,0px))] z-[var(--fw-z-nav)] rounded-none" />
             ) : null}
-            {active.livemode ? null : (
-              <DeveloperModeStrip canTurnOff={can(active, PERMISSIONS.tokensWrite)} />
-            )}
             <main
               id="app-content"
               tabIndex={-1}
