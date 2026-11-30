@@ -92,7 +92,7 @@ export function AppSidebar({ pathname, email, collapsed }: AppSidebarProps) {
                         </Link>,
                       )
                     : named(
-                        `${label} · ${AUTH_COPY.soon}`,
+                        AUTH_COPY.comingSoon(label),
                         <span
                           tabIndex={collapsed ? 0 : undefined}
                           className={`${ROW} text-subtle ${collapsed ? "w-9 justify-center" : "px-3"}`}

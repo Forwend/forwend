@@ -191,7 +191,7 @@ function NewRow({ kind, name }: { kind: ProfileKind; name: string }) {
         <span className="truncate text-sm font-medium text-ink">
           {name || PROFILE_KIND_LABELS[kind]}
         </span>
-        <span className="text-xs text-muted">{COPY.newWallet(PROFILE_KIND_LABELS[kind])}</span>
+        <span className="text-xs text-muted">{PROFILE_KIND_LABELS[kind]}</span>
       </span>
       <Badge tone="success">{COPY.newBadge}</Badge>
     </div>

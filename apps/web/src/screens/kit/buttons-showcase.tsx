@@ -104,7 +104,7 @@ export function ButtonsShowcase() {
           </RowButton>
           <RowButton>
             <Landmark aria-hidden className="size-[var(--fw-icon-md)]" />
-            <span className="min-w-0 flex-1 truncate">Merchant · Sample shop</span>
+            <span className="min-w-0 flex-1 truncate">Sample shop (Merchant)</span>
           </RowButton>
         </div>
       </KitGroup>

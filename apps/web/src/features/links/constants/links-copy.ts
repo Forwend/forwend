@@ -9,7 +9,6 @@ export const LINKS_COPY = {
   add: "New link",
   newTitle: "New payment link",
   editTitle: "Edit payment link",
-  intro: "An offer to share. Each purchase is its own payment.",
   columns: {
     link: "Link",
     address: "Address",
@@ -52,7 +51,8 @@ export const LINKS_COPY = {
   open: "Open",
   openName: "Open the payment link in a new tab",
   price: "Price",
-  meta: (created: string) => `Payment link · Created ${created}`,
+  kind: "Payment link",
+  created: (day: string) => `Created ${day}`,
   stats: { visits: "Visits", paid: "Paid", reserved: "Slots held" },
   paidRate: (percent: number) => `${percent}% of visits`,
   details: "Details",

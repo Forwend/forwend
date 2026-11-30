@@ -42,7 +42,6 @@ export function StoreFormScreen({ storeId }: StoreFormScreenProps) {
         <PageTitle className="break-words">
           {storeId ? (store?.name ?? COPY.editTitle) : COPY.newTitle}
         </PageTitle>
-        <p className="text-sm text-muted lg:hidden">{COPY.intro}</p>
       </div>
       {!can(profile, PERMISSIONS.storesWrite) ? (
         <p className="text-muted">

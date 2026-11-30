@@ -44,16 +44,19 @@ export function Figure({
   mark,
   amount,
   rest,
+  time,
 }: {
   mark: ReactNode;
   amount: string;
   rest: ReactNode;
+  time?: ReactNode;
 }) {
   return (
     <span className="flex items-center gap-2.5 pt-0.5">
       {mark}
       <span className="min-w-0">
         <span className="font-medium break-all text-ink tabular-nums">{amount}</span> {rest}
+        {time ? <span className="block">{time}</span> : null}
       </span>
     </span>
   );

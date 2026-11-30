@@ -2,6 +2,7 @@
 
 import { COPY_STATUS, IconButton, iconButtonClasses, useCopy } from "@forwend/ui-web";
 import { Check, Copy, ExternalLink } from "lucide-react";
+import { LineSkeleton } from "@/shared/components/rows-skeleton";
 import { COPY_VALUE_COPY as COPY } from "@/shared/constants/copy-value-copy";
 
 export interface CopyValueProps {
@@ -48,6 +49,19 @@ export function CopyValue({ label, value, hint, copyLabel, open }: CopyValueProp
       <p role="status" className="sr-only">
         {said}
       </p>
+    </div>
+  );
+}
+
+/** CopyValue while its value loads. */
+export function CopyValueSkeleton({ label }: { label: string }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <p className="text-sm font-medium text-ink">{label}</p>
+      <div className="flex h-10 items-center rounded-md border border-line bg-surface-2 px-3 pointer-coarse:h-11">
+        <LineSkeleton size="w-full text-sm" className="w-56 max-w-full" />
+      </div>
+      <LineSkeleton size="text-sm" className="w-48 max-w-full" />
     </div>
   );
 }

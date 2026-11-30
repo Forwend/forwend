@@ -19,7 +19,6 @@ export const STORES_COPY = {
   add: "Add store",
   newTitle: "New store",
   editTitle: "Edit store",
-  intro: "A store sets its checkout time and the sites a payer may return to.",
   columns: {
     store: "Store",
     projectId: "Project ID",

@@ -1,7 +1,6 @@
 "use client";
 
 import { BigAmount, Skeleton } from "@forwend/ui-web";
-import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { EstimateHint } from "@/features/balances/components/estimate-hint";
@@ -111,7 +110,6 @@ function PendingHeld({
               </span>{" "}
               {label}
             </span>
-            <ChevronRight aria-hidden className="size-3.5 shrink-0" />
           </Link>
         );
       })}

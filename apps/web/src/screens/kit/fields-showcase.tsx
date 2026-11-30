@@ -70,7 +70,7 @@ export function FieldsShowcase() {
             defaultValue="personal"
             options={[
               { value: "personal", label: "Personal" },
-              { value: "merchant", label: "Merchant · Studio Lumen" },
+              { value: "merchant", label: "Studio Lumen (Merchant)" },
             ]}
           />
           <SelectField

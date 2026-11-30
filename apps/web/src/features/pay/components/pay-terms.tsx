@@ -80,17 +80,18 @@ export function PayTerms({ invoice, linkToken }: { invoice: Invoice; linkToken: 
           </h2>
           <ul className="flex flex-col gap-1 text-muted">
             {invoice.updates.map((u) => (
-              <li key={`${u.at}-${u.field}-${u.from}-${u.to}`}>
+              <li key={`${u.at}-${u.field}-${u.from}-${u.to}`} className="flex flex-wrap gap-x-3">
                 <time dateTime={u.at}>{dateTime(u.at)}</time>
-                {" · "}
-                {u.field === HISTORY_FIELDS.dueDate
-                  ? COPY.updates.dueDate(
-                      u.from ? formatDueDate(u.from) : null,
-                      u.to ? formatDueDate(u.to) : null,
-                    )
-                  : u.field === HISTORY_FIELDS.note
-                    ? COPY.updates.note
-                    : COPY.updates.reference}
+                <span>
+                  {u.field === HISTORY_FIELDS.dueDate
+                    ? COPY.updates.dueDate(
+                        u.from ? formatDueDate(u.from) : null,
+                        u.to ? formatDueDate(u.to) : null,
+                      )
+                    : u.field === HISTORY_FIELDS.note
+                      ? COPY.updates.note
+                      : COPY.updates.reference}
+                </span>
               </li>
             ))}
           </ul>

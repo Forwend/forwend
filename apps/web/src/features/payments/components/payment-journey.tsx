@@ -127,6 +127,15 @@ const DOT = "block size-2.5 rounded-pill ring-4 ring-surface";
 const DISC = "grid place-items-center rounded-pill ring-4 ring-surface";
 const NOTE = `${DISC} size-6 border border-line-strong bg-surface text-muted [&_svg]:size-3`;
 
+function onAt(place: string, when: string | null) {
+  return (
+    <span className="flex flex-wrap gap-x-2">
+      <span>{COPY.journey.on(place)}</span>
+      {when ? <span>{when}</span> : null}
+    </span>
+  );
+}
+
 function rowOf(step: JourneyStep, payment: PaymentDetail): Row {
   const at = (iso: string) => timeNear(iso, payment.createdAt);
   const upcoming = step.state === TIMELINE_STATES.upcoming;
@@ -171,10 +180,7 @@ function rowOf(step: JourneyStep, payment: PaymentDetail): Row {
           </span>
         ),
         title: COPY.journey.sent,
-        sub: COPY.journey.on(
-          blockchainName(c.blockchain),
-          c.depositSeenAt ? at(c.depositSeenAt) : null,
-        ),
+        sub: onAt(blockchainName(c.blockchain), c.depositSeenAt ? at(c.depositSeenAt) : null),
         amount: (
           <PaymentAmount
             amount={c.deposited ?? c.amountIn}
@@ -233,7 +239,7 @@ function rowOf(step: JourneyStep, payment: PaymentDetail): Row {
             {step.paid ? <StatusPill status={PAYMENT_STATUS.paid} /> : null}
           </>
         ),
-        sub: COPY.journey.on(chainName(option.chainId), at(deposit.blockTime)),
+        sub: onAt(chainName(option.chainId), at(deposit.blockTime)),
         status: <DepositState deposit={deposit} />,
         amount: (
           <PaymentAmount
@@ -301,10 +307,7 @@ function rowOf(step: JourneyStep, payment: PaymentDetail): Row {
       return {
         node,
         title: settled ? COPY.sum.cells.wallet : COPY.toWallet,
-        sub: COPY.journey.on(
-          chainName(option.chainId),
-          settlement?.signedAt ? at(settlement.signedAt) : null,
-        ),
+        sub: onAt(chainName(option.chainId), settlement?.signedAt ? at(settlement.signedAt) : null),
         status: settled ? null : (
           <span role="status" className="mt-1 inline-flex items-center gap-1">
             <TransferState settlement={settlement} />
@@ -331,7 +334,7 @@ function rowOf(step: JourneyStep, payment: PaymentDetail): Row {
           </span>
         ),
         title: COPY.returned,
-        sub: COPY.journey.on(chainName(step.option.chainId), at(step.sent.blockTime)),
+        sub: onAt(chainName(step.option.chainId), at(step.sent.blockTime)),
         amount: (
           <>
             −{" "}

@@ -36,10 +36,11 @@ export function LinkFormScreen({ linkId }: LinkFormScreenProps) {
         <PageTitle className="break-words">
           {linkId ? (link?.title ?? COPY.editTitle) : COPY.newTitle}
         </PageTitle>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 lg:hidden">
-          <p className="text-muted">{COPY.intro}</p>
-          {link && !link.livemode ? <Badge tone={TONES.warning}>{COPY.testMode}</Badge> : null}
-        </div>
+        {link && !link.livemode ? (
+          <div className="lg:hidden">
+            <Badge tone={TONES.warning}>{COPY.testMode}</Badge>
+          </div>
+        ) : null}
       </header>
       {failed ? (
         <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-muted">

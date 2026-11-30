@@ -100,7 +100,7 @@ export const INVOICES_COPY = {
       [overdue > 0 ? `${overdue} overdue` : null, partly > 0 ? `${partly} partially paid` : null]
         .filter(Boolean)
         .join(", "),
-    dueDate: (date: string) => `due ${date}`,
+    dueDate: (date: string) => `Due ${date}`,
   },
   baseUnits: (token: string) => `base units of ${token}`,
 } as const;
@@ -131,7 +131,7 @@ export const NEW_INVOICE_COPY = {
   reviewGroup: "Review",
   review: {
     items: "Items",
-    itemsValue: (n: number, total: string) => `${n === 1 ? "1 item" : `${n} items`} · ${total}`,
+    itemCount: (n: number) => (n === 1 ? "1 item" : `${n} items`),
     clientPays: "Client pays",
     closes: "Checkout closes",
     afterCreated: (span: string) => `${span} after it is created`,
@@ -441,14 +441,14 @@ export const INVOICE_COPY = {
     const estimate = left ? `${left[0]?.toUpperCase()}${left.slice(1)} left` : null;
     return [blocks != null ? `${blocks.toLocaleString("en-US")} blocks remaining` : null, estimate]
       .filter(Boolean)
-      .join(" · ");
+      .join(". ");
   },
   settling: {
     [SETTLEMENT_WAITS.signing]: () => "Sending to your wallet",
     [SETTLEMENT_WAITS.finalizing]: (network: string, seconds: number) =>
-      `Sending to your wallet · waiting for ${network} to finalize, ${timeLeft(seconds)} left`,
+      `Sending to your wallet. Waiting for ${network} to finalize, ${timeLeft(seconds)} left`,
     [SETTLEMENT_WAITS.retrying]: (_network: string, _seconds: number, at: string) =>
-      `Sending to your wallet · trying again at ${at}`,
+      `Sending to your wallet. Trying again at ${at}`,
     [SETTLEMENT_WAITS.dailyLimit]: (_network: string, _seconds: number, at: string) =>
       `Paused: your profile's settlements for today are used up. Next try at ${at}`,
     [SETTLEMENT_WAITS.refused]: () =>
@@ -696,8 +696,8 @@ export const INVOICE_COPY = {
       count === 1
         ? "Pay link opened once"
         : `Pay link opened ${count.toLocaleString("en-US")} times`,
-    first: "first",
-    last: "last",
+    first: "First",
+    last: "Last",
   },
 } as const;
 export const STOP_REMINDERS_COPY = {

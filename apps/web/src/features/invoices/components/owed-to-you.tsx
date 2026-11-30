@@ -95,7 +95,9 @@ export function OwedToYou({ profileId }: { profileId: string }) {
                         {name ?? (o.number ? invoiceNumber(o.number) : COPY.checkout)}
                       </span>
                       <span className="block truncate text-xs text-muted">
-                        {name && o.number ? `${invoiceNumber(o.number)} · ` : null}
+                        {name && o.number ? (
+                          <span className="mr-2">{invoiceNumber(o.number)}</span>
+                        ) : null}
                         <span
                           className={o.kind === OWED_KINDS.overdue ? "text-warning" : undefined}
                         >

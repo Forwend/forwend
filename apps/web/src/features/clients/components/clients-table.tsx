@@ -130,7 +130,7 @@ export function ClientsTable({ profileId }: ClientsTableProps) {
             phone={(client) => ({
               leading: <InitialsAvatar name={client.name} fallback={<ClientIcon />} />,
               title: client.name,
-              detail: [client.email, client.taxId].filter(Boolean).join(" · ") || undefined,
+              detail: client.email || client.taxId || undefined,
               value: client.country ? (
                 <span className="text-muted">{countryName(client.country)}</span>
               ) : undefined,

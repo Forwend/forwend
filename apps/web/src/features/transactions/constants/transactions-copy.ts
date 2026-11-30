@@ -17,9 +17,6 @@ export const TRANSACTIONS_COPY = {
   ownTransferTo: "Own transfer to",
   setType: "Set type",
   transaction: "Transaction",
-  intro: "Every transfer in and out of this profile's wallet.",
-  introBusiness:
-    "Every transfer in and out of the profile's wallet, across all stores. Payments has each customer payment.",
   recentTransactions: "Recent transactions",
   viewAll: "View all",
   received: "Received",
@@ -74,7 +71,7 @@ export const TRANSACTIONS_COPY = {
     [TRANSACTION_CLASSES.other]: "Other",
   } satisfies Record<TransactionClass, string>,
   invoicePaid: (number: string, client: string | null) =>
-    client ? `${number} · ${client}` : number,
+    client ? `${number} for ${client}` : number,
   typeOf: (amount: string, counterparty: string) => `Type of ${amount} in from ${counterparty}`,
   typeRefused: "This transaction takes no type any more.",
   typeFailed: "We could not save the type. Try again.",

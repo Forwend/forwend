@@ -22,7 +22,7 @@ async function openRequest(page: Page) {
   if (await sheet.getByRole("radio", { name: "One token" }).count())
     await sheet.getByText("One token", { exact: true }).click();
   await sheet.getByRole("combobox", { name: "Network and token" }).click();
-  await page.getByRole("option", { name: "USDC · Base Sepolia" }).click();
+  await page.getByRole("option", { name: "USDC on Base Sepolia" }).click();
   return true;
 }
 

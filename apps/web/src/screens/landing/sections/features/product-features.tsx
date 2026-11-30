@@ -1,4 +1,4 @@
-import { ArrowRight, Check } from "lucide-react";
+import { Check } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { docsPath } from "@/shared/config/docs-routes";
@@ -86,7 +86,7 @@ function FeatureArticle({ feature, number }: { feature: Feature; number: number 
           ))}
         </ul>
         <Link prefetch={false} href={docsPath(feature.link.slug)} className={styles.link}>
-          {feature.link.label} <ArrowRight aria-hidden className="size-4" />
+          {feature.link.label}
         </Link>
       </div>
       <div className={`${styles.visual} fw-reveal fw-reveal-late`} aria-hidden="true">

@@ -140,7 +140,11 @@ function PasskeyItem({
           {name}
           {passkey.twoStep ? <Badge>{COPY.twoStepBadge}</Badge> : null}
         </p>
-        <p className="text-sm text-muted">{meta.join(" · ")}</p>
+        <p className="flex flex-wrap gap-x-3 text-sm text-muted">
+          {meta.map((part) => (
+            <span key={part}>{part}</span>
+          ))}
+        </p>
         {blocked ? (
           <p id={reasonId} className="text-sm text-muted">
             {blocked}

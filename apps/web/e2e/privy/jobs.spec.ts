@@ -8,7 +8,7 @@ import { session } from "./session";
 async function chooseFreelancer(page: Page, open: () => Promise<void>) {
   await open();
   const existing = page
-    .getByRole("menuitemradio", { name: "Freelancer · E2E studio" })
+    .getByRole("menuitemradio", { name: "E2E studio (Freelancer)" })
     .or(page.getByRole("dialog", { name: "Profiles" }).getByRole("button", { name: /E2E studio/ }));
   if (await existing.count()) return existing.click();
   await page.getByRole("menuitem", { name: "New profile" }).click();
@@ -179,7 +179,7 @@ test("a freelancer writes a quote, opens the job with the client's link, and del
   await expect(page.getByRole("region", { name: "Record" })).toContainText(
     "Accepted by Jane Doe (jane@client.example)",
   );
-  await expect(payments).toContainText("Change · Waiting for the client to accept.");
+  await expect(payments).toContainText("Change Waiting for the client to accept.");
   await expect(payments).toContainText("1,000.50 USD");
   await expect(payments.getByRole("button", { name: "Withdraw" })).toBeVisible();
   await expect(payments.getByRole("button", { name: "Mark done" })).toHaveCount(0);

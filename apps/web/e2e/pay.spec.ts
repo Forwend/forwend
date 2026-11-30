@@ -430,7 +430,7 @@ test.describe("pay page", () => {
     );
     await page.getByRole("button", { name: "Check status" }).click();
     await expect(page.getByRole("status").filter({ hasText: /did not answer/ })).toHaveText(
-      "Nothing on Base Sepolia yet. · Arbitrum Sepolia did not answer.",
+      "Nothing on Base Sepolia yet. Arbitrum Sepolia did not answer.",
     );
   });
 
@@ -484,7 +484,7 @@ test.describe("pay page", () => {
 
     // R-68: once the full amount is on its way, no address invites a second payment.
     await page.clock.runFor(POLL_MS);
-    await expect(status(page)).toContainText("0 of 12 blocks · about 3 min left · final around ");
+    await expect(status(page)).toContainText("0 of 12 blocks, about 3 min left, final around ");
     await expect(page.getByText(RECEIVE)).toHaveCount(0);
     await expect(page.locator("[data-status]")).toHaveCount(0);
     // The answer to "do I need to do anything?" leads; the first step names the token and network, so no row repeats

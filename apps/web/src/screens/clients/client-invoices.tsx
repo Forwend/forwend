@@ -115,12 +115,16 @@ export function ClientInvoices({ profileId, client }: ClientInvoicesProps) {
           ]}
           phone={(inv) => ({
             title: inv.title ?? invoiceNumber(inv.number),
-            detail: [
-              inv.title ? invoiceNumber(inv.number) : null,
-              inv.dueDate ? INVOICES_COPY.due(formatDueDateShort(inv.dueDate, new Date())) : null,
-            ]
-              .filter(Boolean)
-              .join(" · "),
+            detail: (
+              <>
+                {inv.title ? invoiceNumber(inv.number) : null}
+                {inv.dueDate ? (
+                  <span className={inv.title ? "ml-3" : undefined}>
+                    {INVOICES_COPY.due(formatDueDateShort(inv.dueDate, new Date()))}
+                  </span>
+                ) : null}
+              </>
+            ),
             value: (
               <InvoiceAmount
                 invoice={inv}

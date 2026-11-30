@@ -30,7 +30,7 @@ export function DocsHome() {
             payment.
           </p>
           <Link href={docsPath("start/first-test-payment")} className={buttonClasses()}>
-            Start the quickstart <ArrowRight aria-hidden className="size-4" />
+            Start the quickstart
           </Link>
         </div>
         <ol>
@@ -52,23 +52,15 @@ export function DocsHome() {
             <FileText aria-hidden className="size-5" />
             <h3>Collect without code</h3>
             <p>Invoice a client or share a link. Start from the app, with no API setup.</p>
-            <Link href={docsPath("collect/invoices")}>
-              Invoices <ArrowRight aria-hidden className="size-4" />
-            </Link>
-            <Link href={docsPath("collect/payment-links")}>
-              Payment links <ArrowRight aria-hidden className="size-4" />
-            </Link>
+            <Link href={docsPath("collect/invoices")}>Invoices</Link>
+            <Link href={docsPath("collect/payment-links")}>Payment links</Link>
           </div>
           <div>
             <Code2 aria-hidden className="size-5" />
             <h3>Connect your checkout</h3>
             <p>Create a payment for an order. Keep its price and fulfillment on your server.</p>
-            <Link href={docsPath("collect/hosted-checkout")}>
-              Hosted checkout <ArrowRight aria-hidden className="size-4" />
-            </Link>
-            <Link href={docsPath("collect/embedded-checkout")}>
-              Embedded checkout <ArrowRight aria-hidden className="size-4" />
-            </Link>
+            <Link href={docsPath("collect/hosted-checkout")}>Hosted checkout</Link>
+            <Link href={docsPath("collect/embedded-checkout")}>Embedded checkout</Link>
           </div>
         </div>
       </section>
@@ -115,7 +107,7 @@ export function DocsHome() {
         <div>
           {Object.entries(LEGACY_DOCS_ANCHORS).map(([id, target]) => (
             <Link id={id} key={id} href={docsPath(target.slug, target.heading)}>
-              {id.replaceAll("-", " ")} <ArrowRight aria-hidden className="size-3" />
+              {id.replaceAll("-", " ")}
             </Link>
           ))}
         </div>

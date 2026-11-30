@@ -72,7 +72,7 @@ function forParts(item: ActivityItem): { who: string | null; ref: string | null 
 function rowTitle(item: ActivityItem): string {
   const { who, ref } = forParts(item);
   const what = isSplit(item) ? ACTIVITY_COPY.partHeld : eventName(item);
-  return [what, who, ref].filter(Boolean).join(" · ");
+  return [what, who, ref].filter(Boolean).join(", ");
 }
 
 const rowHref = (item: ActivityItem) =>
@@ -99,7 +99,7 @@ const COLUMNS: DataColumn<Row>[] = [
     key: "for",
     header: ACTIVITY_COPY.columns.for,
     className: "w-48",
-    title: ({ item }) => Object.values(forParts(item)).filter(Boolean).join(" · ") || null,
+    title: ({ item }) => Object.values(forParts(item)).filter(Boolean).join(", ") || null,
     cell: ({ item }) => <For item={item} />,
   },
   {
@@ -162,9 +162,6 @@ function ProfileActivity({ profileId, emptyAction }: ActivityListProps) {
       className="flex flex-col gap-4"
     >
       <PageTitle id="activity-title">{ACTIVITY_COPY.activity}</PageTitle>
-      {!noActivity ? (
-        <p className="-mt-2 text-sm text-muted lg:mt-0">{ACTIVITY_COPY.intro}</p>
-      ) : null}
       {!noActivity ? (
         <ListToolbar
           search={
@@ -270,7 +267,7 @@ function NetworkWords({ item }: { item: ActivityItem }) {
   return hasChainBadge(item.chainId) ? (
     <span className="sr-only">, {chainName(item.chainId)}</span>
   ) : (
-    <span className="font-normal text-muted"> · {chainName(item.chainId)}</span>
+    <span className="ml-2 font-normal text-muted">{chainName(item.chainId)}</span>
   );
 }
 
@@ -280,7 +277,7 @@ function For({ item }: { item: ActivityItem }) {
   return who ? (
     <>
       <span className="text-ink">{who}</span>
-      {ref ? <span className="text-muted"> · {ref}</span> : null}
+      {ref ? <span className="ml-2 text-muted">{ref}</span> : null}
     </>
   ) : (
     <span className="text-ink">{ref}</span>
@@ -322,7 +319,7 @@ function phoneRow(item: ActivityItem) {
       who || ref ? (
         <>
           <For item={item} />
-          {isSplit(item) ? ` · ${ACTIVITY_COPY.extraHeldNote}` : null}
+          {isSplit(item) ? <span className="ml-2">{ACTIVITY_COPY.extraHeldNote}</span> : null}
         </>
       ) : undefined,
     meta: status === PAYMENT_STATUS.confirmed ? undefined : <StatusPill status={status} />,

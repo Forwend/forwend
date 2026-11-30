@@ -7,7 +7,6 @@ export const ACTIVITY_COPY = {
     amount: "Amount",
   },
   activity: "Activity",
-  intro: "What happened, newest first. Status is where each payment stands now.",
   emptyTitle: "No activity yet",
   emptyText: "Payments and invoices show here as they happen.",
   noMatchTitle: "No events match",

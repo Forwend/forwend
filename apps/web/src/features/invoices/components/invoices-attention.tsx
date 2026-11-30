@@ -45,8 +45,9 @@ export function InvoicesAttention({ profileId }: { profileId: string }) {
           <TriangleAlert aria-hidden className="size-[var(--fw-icon-md)] shrink-0 text-warning" />
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-semibold text-ink">{COPY.count(items.length)}</span>
-            <span className="block text-xs text-muted">
-              {[COPY.leftToPay(total), COPY.kinds(overdue, items.length - overdue)].join(" · ")}
+            <span className="flex flex-wrap gap-x-3 text-xs text-muted">
+              <span>{COPY.leftToPay(total)}</span>
+              <span>{COPY.kinds(overdue, items.length - overdue)}</span>
             </span>
           </span>
           <ChevronDown
@@ -91,7 +92,9 @@ function Row({ owed: o, className = "" }: { owed: Owed; className?: string }) {
           <span className="font-medium text-warning">
             {late ? COPY.overdue(OWED_COPY.kinds.overdue(o.daysLate)) : COPY.partlyPaid}
           </span>
-          {o.dueDate ? ` · ${COPY.dueDate(formatDueDateShort(o.dueDate, new Date()))}` : null}
+          {o.dueDate ? (
+            <span className="ml-2">{COPY.dueDate(formatDueDateShort(o.dueDate, new Date()))}</span>
+          ) : null}
         </span>
       </span>
       <span className="flex shrink-0 flex-col items-end">

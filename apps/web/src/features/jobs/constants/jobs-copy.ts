@@ -21,7 +21,7 @@ export const JOBS_COPY = {
   clearSearch: "Clear search",
   columns: { job: "Job", client: "Client", total: "Total", state: "State", created: "Created" },
   waiting: "Waiting for acceptance",
-  accepted: (paid: number, payments: number) => `Accepted · ${paid} of ${payments} paid`,
+  accepted: (paid: number, payments: number) => `Accepted, ${paid} of ${payments} paid`,
   empty: "No jobs yet",
   emptyText: "Write a quote with a deposit and milestones, then send the client its link.",
   failed: "We could not load your jobs.",
@@ -100,7 +100,8 @@ export const JOBS_COPY = {
     },
   },
   detail: {
-    meta: (client: string, day: string) => `For ${client} · Made ${day}`,
+    forClient: (client: string) => `For ${client}`,
+    made: (day: string) => `Made ${day}`,
     acceptedBadge: "Accepted",
     paidCount: (paid: number, payments: number) => `${paid} of ${payments} paid`,
     linkGroup: "Client's link",

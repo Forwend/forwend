@@ -3,6 +3,7 @@ import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode, Ref } from "react";
 import { LineSkeleton } from "@/shared/components/rows-skeleton";
+import { PANEL_TITLE } from "@/shared/constants/panel";
 
 export interface DetailHeaderProps {
   back?: { href: string; label: string };
@@ -50,7 +51,9 @@ export function DetailHeader({
               </h1>
               {badges}
             </div>
-            {meta ? <p className="mt-1 text-sm text-muted">{meta}</p> : null}
+            {meta ? (
+              <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">{meta}</p>
+            ) : null}
           </div>
         </div>
         {figure || actions ? (
@@ -78,7 +81,7 @@ export function DetailHeader({
 export function DetailHeaderSkeleton({
   back,
   icon,
-  meta = <LineSkeleton className="w-64 max-w-full" />,
+  meta = <LineSkeleton size="w-full" className="w-64 max-w-full" />,
   figure,
   actions = <Skeleton className="h-10 w-72 max-w-full" />,
 }: Pick<DetailHeaderProps, "back" | "icon" | "meta" | "actions"> & { figure?: string }) {
@@ -104,6 +107,26 @@ export function DetailHeaderSkeleton({
           }
           actions={actions}
         />
+      </div>
+    </div>
+  );
+}
+
+/** A record's details panel while it loads: a row per detail, each as tall as a `DetailRow`. */
+export function DetailsPanelSkeleton({ title, rows }: { title: string; rows: number }) {
+  return (
+    <div className="fw-panel min-w-0">
+      <p className={PANEL_TITLE}>{title}</p>
+      <div className="divide-y divide-line">
+        {Array.from({ length: rows }, (_, i) => i).map((row) => (
+          <div
+            key={row}
+            className="flex min-h-10 items-center justify-between gap-4 px-4 py-2.5 sm:px-5"
+          >
+            <LineSkeleton size="text-sm" className="w-20" />
+            <LineSkeleton size="text-sm" className={row % 2 ? "w-24" : "w-32"} />
+          </div>
+        ))}
       </div>
     </div>
   );

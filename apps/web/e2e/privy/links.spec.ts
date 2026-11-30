@@ -169,7 +169,9 @@ test("the payment links list fits a phone", async ({ browser }) => {
   const page = await context.newPage();
   await mockLinks(page);
   await page.goto("/app/links");
-  await expect(page.getByRole("main").getByText("50.00 USD · 12 visits, 3 paid")).toBeVisible();
+  await expect(
+    page.getByRole("main").getByRole("link", { name: /12 visits, 3 paid/ }),
+  ).toBeVisible();
   expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
   expect(await blockingViolations(page)).toEqual([]);
   await context.close();

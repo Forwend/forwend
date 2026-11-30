@@ -104,7 +104,7 @@ export function formatAgreed(agreed: AgreedValue): string {
 
 export function currencyOptions(codes: readonly string[]): { value: string; label: string }[] {
   const names = new Intl.DisplayNames(undefined, { type: "currency" });
-  return codes.map((code) => ({ value: code, label: `${code} · ${names.of(code) ?? code}` }));
+  return codes.map((code) => ({ value: code, label: `${names.of(code) ?? code} (${code})` }));
 }
 
 /** A plain decimal, as the API reads amountUsd: 12500000 at 6 is "12.5". */

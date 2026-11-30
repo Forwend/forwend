@@ -222,7 +222,7 @@ export function PaymentsShowcase() {
                 state: TIMELINE_STATES.current,
                 working: true,
                 progress: 0.25,
-                description: "3 of 12 blocks · about 2 min left",
+                description: "3 of 12 blocks, about 2 min left",
               },
               { id: "paid", title: "Sample shop is paid", state: TIMELINE_STATES.upcoming },
             ]}

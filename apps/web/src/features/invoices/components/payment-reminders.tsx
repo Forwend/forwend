@@ -62,9 +62,11 @@ export function PaymentReminders({
       {reminders.emails.length > 0 ? (
         <ul className="flex flex-col gap-1 pb-1 text-sm text-muted">
           {reminders.emails.map((r) => (
-            <li key={r.requestedAt} className="break-words">
-              {COPY.steps[r.step as ReminderStep] ?? r.step} ·{" "}
-              {r.sentAt ? COPY.sent(dateTime(r.sentAt)) : r.failedAt ? COPY.failed : COPY.sending}
+            <li key={r.requestedAt} className="flex flex-wrap gap-x-3 break-words">
+              <span>{COPY.steps[r.step as ReminderStep] ?? r.step}</span>
+              <span>
+                {r.sentAt ? COPY.sent(dateTime(r.sentAt)) : r.failedAt ? COPY.failed : COPY.sending}
+              </span>
             </li>
           ))}
         </ul>

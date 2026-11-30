@@ -57,8 +57,7 @@ export function PaymentProblems({ problems }: PaymentProblemsProps) {
             {problemLabel(problem)}
             {problem.amount && problem.asset ? (
               <>
-                {" "}
-                · <PaymentAmount amount={problem.amount} {...problem.asset} />
+                : <PaymentAmount amount={problem.amount} {...problem.asset} />
               </>
             ) : null}
             .

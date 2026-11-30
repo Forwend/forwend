@@ -17,20 +17,23 @@ import { LINKS_COPY as COPY } from "@/features/links/constants/links-copy";
 import { amountLabel, linkAddress, linkState } from "@/features/links/lib/links";
 import { ExportPayments } from "@/features/payments/components/export-payments";
 import { PaymentList } from "@/features/payments/components/payment-list";
+import { PaymentsTableSkeleton } from "@/features/payments/components/payments-table";
 import { PAYMENT_PARAMS } from "@/features/payments/constants/payments";
 import { paymentsHref } from "@/features/payments/lib/payments";
 import { PERMISSIONS } from "@/features/profiles/constants/profile";
 import { useAppSession } from "@/features/profiles/hooks/use-app-session";
 import { can } from "@/features/profiles/lib/profile";
 import { notFound } from "@/shared/api/api-error";
-import { CopyValue } from "@/shared/components/copy-value";
+import { CopyValue, CopyValueSkeleton } from "@/shared/components/copy-value";
 import {
   DetailHeader,
   DetailHeaderSkeleton,
+  DetailsPanelSkeleton,
   RECORD_COLUMNS,
 } from "@/shared/components/detail-header";
 import { LoadError } from "@/shared/components/load-error";
 import { RecordLink } from "@/shared/components/record-link";
+import { LineSkeleton } from "@/shared/components/rows-skeleton";
 import { APP_ROUTES } from "@/shared/config/routes";
 import { PANEL_TITLE } from "@/shared/constants/panel";
 import { dateTime, formatDueDate, shortDate } from "@/shared/lib/dates";
@@ -60,9 +63,42 @@ export function LinkScreen({ linkId }: LinkScreenProps) {
           back={{ href: APP_ROUTES.links, label: COPY.backToList }}
           icon={<Link2 aria-hidden />}
           figure={COPY.price}
-          actions={<Skeleton className="h-10 w-16" />}
+          actions={<Skeleton className="size-10" />}
         />
-        <Skeleton className="h-64" />
+        <div aria-hidden className={RECORD_COLUMNS}>
+          <div className="flex min-w-0 flex-col gap-5">
+            <div className="fw-panel grid grid-cols-3 divide-x divide-line">
+              {[COPY.stats.visits, COPY.stats.paid, COPY.stats.reserved].map((term) => (
+                <div key={term} className="flex min-w-0 flex-col gap-1 px-4 py-4 sm:px-5">
+                  <p className="text-sm text-muted">{term}</p>
+                  <LineSkeleton size="text-2xl" className="w-10" />
+                </div>
+              ))}
+            </div>
+            <div className="flex min-w-0 flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-base font-semibold text-ink">{COPY.purchases}</p>
+                <div className="flex items-center gap-2">
+                  <Skeleton className="h-8 w-28" />
+                  <Skeleton className="size-10 sm:w-24" />
+                </div>
+              </div>
+              <PaymentsTableSkeleton />
+            </div>
+          </div>
+          <div className="flex min-w-0 flex-col gap-5 max-xl:-order-1">
+            <div className="fw-panel min-w-0">
+              <p className={PANEL_TITLE}>{COPY.share}</p>
+              <div className="flex flex-col gap-4 px-4 py-4 sm:px-5">
+                <CopyValueSkeleton label={COPY.offer} />
+                <div className="flex rounded-md bg-surface-2 p-3">
+                  <Skeleton className="size-24" />
+                </div>
+              </div>
+            </div>
+            <DetailsPanelSkeleton title={COPY.details} rows={3} />
+          </div>
+        </div>
       </div>
     );
   }
@@ -85,7 +121,12 @@ export function LinkScreen({ linkId }: LinkScreenProps) {
             {link.livemode ? null : <Badge tone={TONES.warning}>{COPY.testMode}</Badge>}
           </>
         }
-        meta={COPY.meta(shortDate(link.createdAt))}
+        meta={
+          <>
+            <span>{COPY.kind}</span>
+            <span>{COPY.created(shortDate(link.createdAt))}</span>
+          </>
+        }
         figure={{ label: COPY.price, value: amountLabel(link) }}
         actions={
           can(profile, PERMISSIONS.invoicesWrite) ? (
@@ -161,9 +202,8 @@ export function LinkScreen({ linkId }: LinkScreenProps) {
                 hint={COPY.shareHint}
                 open={{ label: COPY.open, name: COPY.openName }}
               />
-              <div className="flex items-center gap-4 rounded-md bg-surface-2 p-3">
+              <div className="flex rounded-md bg-surface-2 p-3">
                 <QrCode value={address} label={COPY.scan} className="w-24 p-1.5" />
-                <p className="text-sm text-muted">{COPY.scan}</p>
               </div>
             </div>
           </section>

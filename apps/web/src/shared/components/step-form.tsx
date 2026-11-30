@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, buttonClasses, Form, Skeleton, Stepper } from "@forwend/ui-web";
-import { ArrowLeft, ArrowRight, X } from "lucide-react";
+import { ArrowLeft, X } from "lucide-react";
 import Link from "next/link";
 import { type FormEvent, type ReactNode, useId } from "react";
 import { FlatFieldGroups } from "@/shared/components/field-group";
@@ -108,7 +108,6 @@ export function StepForm({
       }}
     >
       {copy.continue}
-      <ArrowRight aria-hidden className="size-[var(--fw-icon-sm)]" />
     </Button>
   );
   return (

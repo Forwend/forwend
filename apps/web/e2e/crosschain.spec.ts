@@ -277,7 +277,7 @@ test.describe("pay with another token (R-236 to R-238)", () => {
     // The token that fits comes first; the other stays listed with what it needs.
     await expect(rows.nth(0)).toContainText("TRX");
     const usdt = rows.nth(1).getByRole("button");
-    await expect(usdt).toContainText("Tron · Needs at least 2,000.00 USDC");
+    await expect(usdt).toContainText("Needs at least 2,000.00 USDC");
     await expect(usdt).toBeDisabled();
     await rows.nth(0).getByRole("button").click();
     await expect(picker).toHaveCount(0);
@@ -420,7 +420,7 @@ test.describe("pay with another token (R-236 to R-238)", () => {
       );
       // What was sent, with 1Click's own link where no known explorer takes the hash.
       await expect(steps.nth(0)).toContainText("1,263.00 USDT");
-      await expect(steps.nth(0)).toContainText("on Tron · ");
+      await expect(steps.nth(0)).toContainText("on Tron");
       await expect(
         steps.nth(0).getByRole("link", { name: "View transaction on Tron" }),
       ).toHaveAttribute("href", "https://tronscan.org/#/transaction/abc123");
@@ -478,19 +478,19 @@ test.describe("pay with another token (R-236 to R-238)", () => {
     await expect(steps.nth(2)).toHaveAttribute("aria-current", "step");
     await expect(steps.nth(2)).toContainText("Base is confirming the transfer");
     await expect(steps.nth(2)).toContainText(
-      "3,200 of 4,400 blocks · about 10 min left · final around ",
+      "3,200 of 4,400 blocks, about 10 min left, final around ",
     );
     await expect(page.getByRole("status").filter({ hasText: "3,200 of 4,400 blocks" })).toHaveCount(
       1,
     );
     await expect(steps.nth(2).locator('[style*="--fw-share"]')).toHaveCount(1);
     await expect(steps.nth(0)).toContainText("0.583161106420370517 ETH");
-    await expect(steps.nth(0)).toContainText("on Ethereum · ");
+    await expect(steps.nth(0)).toContainText("on Ethereum");
     await expect(
       steps.nth(0).getByRole("link", { name: "View transaction on Etherscan" }),
     ).toHaveAttribute("href", `https://etherscan.io/tx/${ethTx}`);
     await expect(steps.nth(1)).toContainText("1,250.00 USDC");
-    await expect(steps.nth(1)).toContainText("arrived on Base · ");
+    await expect(steps.nth(1)).toContainText("arrived on Base");
     await expect(
       steps.nth(1).getByRole("link", { name: "View transaction on Basescan" }),
     ).toHaveAttribute("href", `https://basescan.org/tx/${baseTx}`);

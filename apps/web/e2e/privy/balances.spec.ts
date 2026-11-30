@@ -80,7 +80,7 @@ test("a profile shows its balance, networks, receive address and activity; a new
 
     // Made once for the test account, then reused: each profile gets a real Privy wallet.
     await sidebar.getByRole("button", { name: /^Switch profile/ }).click();
-    const existing = page.getByRole("menuitemradio", { name: "Merchant · E2E shop" });
+    const existing = page.getByRole("menuitemradio", { name: "E2E shop (Merchant)" });
     if (await existing.count()) {
       await existing.click();
     } else {
@@ -98,7 +98,7 @@ test("a profile shows its balance, networks, receive address and activity; a new
     await expect(sidebar.getByText("Checkout")).toBeVisible();
     await expect(sidebar.getByText("Developers")).toBeVisible();
     await expect(
-      page.getByRole("heading", { level: 1, name: "Merchant · E2E shop overview" }),
+      page.getByRole("heading", { level: 1, name: "E2E shop (Merchant) overview" }),
     ).toBeVisible();
     await expect(page.getByRole("region", { name: "Received" })).toBeVisible();
     await expect(page.getByRole("region", { name: "Latest payments" })).toBeVisible();

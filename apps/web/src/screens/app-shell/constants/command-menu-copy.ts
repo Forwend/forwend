@@ -10,4 +10,5 @@ export const COMMAND_COPY = {
   hint: "to open",
   darkOn: "Turn on dark mode",
   darkOff: "Turn off dark mode",
+  transfer: (counterparty: string, network: string) => `${counterparty} on ${network}`,
 } as const;

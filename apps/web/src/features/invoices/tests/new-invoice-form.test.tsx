@@ -518,7 +518,7 @@ describe("new invoice form", () => {
     fireEvent.change(screen.getByRole("combobox", { name: /Agreed in/ }), {
       target: { value: "yen" },
     });
-    fireEvent.click(await screen.findByRole("option", { name: /^JPY/ }));
+    fireEvent.click(await screen.findByRole("option", { name: /\(JPY\)$/ }));
     fireEvent.change(screen.getByLabelText("Agreed amount"), { target: { value: "1.5" } });
     await create();
     await waitFor(() => expect(screen.getByText("Enter a whole amount above 0.")).toBeTruthy());
@@ -636,8 +636,8 @@ it("reviews who is billed, what the client pays and what the owner receives", as
       .getAllByText(term)
       .filter((element) => element.tagName === "DT")
       .at(-1)?.nextElementSibling?.textContent;
-  expect(row("Customer")).toContain("Mara Ilić · mara@example.com");
-  expect(row("Items")).toContain("1 item · 100.00 USDC");
+  expect(row("Customer")).toContain("Mara Ilićmara@example.com");
+  expect(row("Items")).toContain("100.00 USDC1 item");
   expect(row("Client pays")).toContain("100.00 USDC on Base Sepolia");
   expect(row("You receive")).toContain("100.00 USDC");
   expect(form().getByText(/email to mara@example.com/)).toBeTruthy();

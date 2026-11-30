@@ -46,7 +46,16 @@ export function ReceivedCard({
     <Card
       id="received-title"
       title={COPY.receivedTitle}
-      description={transfers === null ? rangeName : `${COPY.transfersIn(transfers)} · ${rangeName}`}
+      description={
+        transfers === null ? (
+          rangeName
+        ) : (
+          <>
+            {COPY.transfersIn(transfers)}
+            <span className="ml-3">{rangeName}</span>
+          </>
+        )
+      }
       action={
         <SegmentedControl
           label={BALANCES_COPY.chartRange}

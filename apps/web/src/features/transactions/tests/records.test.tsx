@@ -198,7 +198,7 @@ describe("records", () => {
     const field = () => screen.getByRole("combobox", { name: "Records currency" });
     await waitFor(() => expect((field() as HTMLButtonElement).disabled).toBe(false));
     expect(field().textContent).toContain("USD only");
-    await choose("EUR · Euro");
+    await choose("Euro (EUR)");
     await waitFor(() => expect((field() as HTMLButtonElement).disabled).toBe(false));
     expect(calls.filter((c) => c.method === "PUT")).toEqual([
       {
@@ -259,7 +259,7 @@ describe("records", () => {
       finishRead?.();
       await waitFor(() => expect(download().disabled).toBe(false));
       pickRange("2026-10-01", "2026-10-31");
-      await choose("EUR · Euro");
+      await choose("Euro (EUR)");
       await waitFor(() => expect(writes).toBe(1));
       expect(download().disabled).toBe(true);
       expect((screen.getByRole("combobox") as HTMLButtonElement).disabled).toBe(true);
@@ -273,7 +273,7 @@ describe("records", () => {
       finishSave?.(false);
       expect(await screen.findByText("We could not save the currency. Try again.")).toBeTruthy();
       expect(download().disabled).toBe(true);
-      await choose("EUR · Euro");
+      await choose("Euro (EUR)");
       await waitFor(() => expect(writes).toBe(2));
       finishSave?.(true);
       await waitFor(() => expect(download().disabled).toBe(false));
@@ -301,7 +301,7 @@ describe("records", () => {
     );
     renderExport();
     await openExport();
-    await choose("EUR · Euro");
+    await choose("Euro (EUR)");
     expect(await screen.findByText("We could not save the currency. Try again.")).toBeTruthy();
     await waitFor(() => expect(button("Download CSV").disabled).toBe(true));
     holdRead = true;

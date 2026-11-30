@@ -7,7 +7,6 @@ const keyText = (last4: string, livemode: boolean) =>
 
 export const API_KEYS_COPY = {
   title: "Developers",
-  intro: "Keys for your server. Never put one in a web page or an app.",
   notPersonal: "A personal profile has no API keys. A freelancer or merchant profile makes them.",
   keys: "API keys",
   profileId: "Profile ID",

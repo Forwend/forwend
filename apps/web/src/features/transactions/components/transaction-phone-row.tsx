@@ -80,14 +80,13 @@ export function TransactionPhoneRow({ t, typed, onOpen }: TransactionPhoneRowPro
           <span className={status === PAYMENT_STATUS.confirmed ? "" : "font-medium text-ink"}>
             {PAYMENT_STATUSES[status].label}
           </span>
-          <span aria-hidden>·</span>
-          <time dateTime={t.at} className="whitespace-nowrap">
+          <time dateTime={t.at} className="ml-1.5 whitespace-nowrap">
             {timeOfDay(t.at)}
           </time>
           {hasChainBadge(t.chainId) ? (
             <span className="sr-only">, {chainName(t.chainId)}</span>
           ) : (
-            <span>· {chainName(t.chainId)}</span>
+            <span className="ml-1.5">{chainName(t.chainId)}</span>
           )}
         </span>
         {untyped ? (

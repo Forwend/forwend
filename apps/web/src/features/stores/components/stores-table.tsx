@@ -7,7 +7,6 @@ import { useListStoresQuery } from "@/features/stores/api/stores-api";
 import { STORES_COPY as COPY } from "@/features/stores/constants/stores-copy";
 import type { Store } from "@/features/stores/types/stores";
 import { DataTable, DataTableSkeleton } from "@/shared/components/data-table";
-import { ListToolbar } from "@/shared/components/list-toolbar";
 import { LoadError } from "@/shared/components/load-error";
 import { PageTitle } from "@/shared/components/page-title";
 import { APP_ROUTES } from "@/shared/config/routes";
@@ -49,10 +48,7 @@ export function StoresTable({ profileId, closeLabel, canAdd }: StoresTableProps)
         <PageTitle id="stores-title">{COPY.title}</PageTitle>
         {canAdd ? <AddStoreLink size="sm" className="lg:hidden" /> : null}
       </div>
-      <ListToolbar
-        search={<p className="flex-1 text-sm text-muted">{COPY.intro}</p>}
-        actions={canAdd ? <AddStoreLink className="max-lg:hidden" /> : null}
-      />
+      {canAdd ? <AddStoreLink className="self-end max-lg:hidden" /> : null}
 
       {list.isError && !list.currentData ? (
         <LoadError

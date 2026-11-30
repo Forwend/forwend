@@ -87,7 +87,7 @@ export function PaymentReceived({ payment, compact }: PaymentReceivedProps) {
               symbol={receipt.symbol}
             />
             {receipts.length > 1 ? (
-              <span className="text-xs text-muted"> · {chainName(receipt.chainId)}</span>
+              <span className="ml-2 text-xs text-muted">{chainName(receipt.chainId)}</span>
             ) : null}
           </span>
           {BigInt(receipt.pending) > 0n ? (

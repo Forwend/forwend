@@ -110,7 +110,7 @@ export function useCommands(open: boolean, close: () => void) {
     return {
       id: transactionKey(t),
       label: `${incoming ? TRANSACTIONS_COPY.received : TRANSACTIONS_COPY.sent} ${amount} ${t.symbol}`,
-      detail: `${shortAddress(t.counterparty)} · ${chainName(t.chainId)} · ${shortAddress(t.txHash)}`,
+      detail: COPY.transfer(shortAddress(t.counterparty), chainName(t.chainId)),
       keywords: `${t.counterparty} ${t.txHash}`,
       icon: incoming ? ArrowDownLeft : ArrowUpRight,
       run: go(`${APP_ROUTES.transactions}?${SEARCH_PARAM}=${t.txHash}`),

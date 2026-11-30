@@ -63,11 +63,8 @@ export function PayReceived({
         <Figure
           mark={<PayTokenMark chainId={invoice.chainId} symbol={token.symbol} />}
           amount={money(BigInt(d.amount))}
-          rest={
-            <time dateTime={d.blockTime}>
-              {COPY.receivedOn(network, timeNear(d.blockTime, today))}
-            </time>
-          }
+          rest={COPY.on(network)}
+          time={<time dateTime={d.blockTime}>{timeNear(d.blockTime, today)}</time>}
         />
       ),
     })),

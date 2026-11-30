@@ -234,7 +234,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - Security lists the sign-in methods (email, Google), the passkeys, two-step and this device, from its user agent.
     - Under them: Sign out, and Sign out of all devices with its dialog.
   - Passkeys (R-217) have rows of their own, newest first, each with a fingerprint mark and Remove.
-    - A row names the password manager, or Passkey, then "Safari, macOS · Last used Nov 5" (Added before first use).
+    - A row names the password manager, or Passkey, then "Safari, macOS" and "Last used Nov 5" side by side (Added before first use).
     - Each Remove is named apart: a passkey with no name adds where it was made.
     - Add a passkey stays under them, for each device the owner signs in on.
     - Remove asks in a small dialog, Keep it or Remove. Adding or removing first confirms it's you, in place.
@@ -340,6 +340,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - My assets' placeholder is the share bar and two rows, in a body with its empty state's minimum height.
   - Row 3: Latest payments beside Unpaid; each sizes to its rows instead of matching the other's height.
   - Latest payments: six rows from the Payments list's first page, with a source icon (the payment always comes in).
+    - A row is the payment and its day, then the customer under it; the source is the icon.
   - Phones stack the cards in that order. Filters, search and CSV export live on Transactions.
   - A range with nothing received draws a flat line at zero, as a real zero should.
   - A failed or missing history keeps the chart's frame and dates, faded, under a centered error or note.
@@ -377,7 +378,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - The placeholder is two rows of that shape, under the column titles on wide screens.
 - Invoices and Activity: the shared status filter (below) and a search; an Invoices row opens its
   invoice. An Activity row is a past-tense event ("Invoice created", "Payment received", "Held for the customer");
-  its status column is headed Status, and the intro says it is where the payment stands now, not what the event did. Activity and Transactions page through the API's cursor, so their history reaches its start.
+  its status column is headed Status: where the payment stands now, not what the event did. Activity and Transactions page through the API's cursor, so their history reaches its start.
   Transactions has a direction filter (All, In, Out) and a search. The API filters and searches the whole list, and the
   URL keeps both. A confirmed transfer shows its status as a green dot and plain text; only one still confirming gets
   a pill. Transactions phone rows always name the status: a green dot and Confirmed, or a turning icon and the pending state. A filter or search with no rows says nothing matched, with a button to clear them. A transaction hash links to the chain's block explorer in a new tab (Transactions, Activity,
@@ -421,6 +422,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - A record page's header placeholder (`DetailHeaderSkeleton`) keeps the header's parts in place, so the panels stay put.
     - Its back link already works; the title, line, figure and actions are placeholders.
     - Status badges are left out: they depend on the record, so on a phone they can still wrap under the title.
+  - Below it, each panel keeps its title, rows and list placeholders: the link, store, client and job pages.
   - Error and empty share one shape: `LoadError` (danger tile, Try again) and `EmptyState compact` (grey tile).
   - When the state is the page's whole content (a list with nothing yet, nothing matching, or a failed read), it has
     no frame and fills the workspace under the toolbar (`page`), so no shallow box sits above empty space.
@@ -527,7 +529,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - Delete sits in the client page's More actions and asks to confirm in a dialog, as Cancel does on an invoice.
 - Stores (R-134) sits in a merchant's Get paid group after Clients. It is laid out like Clients, without search.
   A store's page is a record page (project ID with Copy, Edit for stores.write) with its payments:
-  - The toolbar holds a one-line intro, with Add store at its end (beside the title on phones).
+  - Add store sits at the right above the table (beside the title on phones). No intro line.
   - The table shows the store, its project ID, when its checkout closes and its allowed origins.
   - New store and Edit store are step forms, as New client is (see the step form layout).
   - The store's page shows the project ID with a Copy button; the form does not. A store has no delete.
@@ -643,11 +645,12 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - The Payments CSV has one row per movement: network, token contract and the signed receiver, payable and held changes.
     - An allocation row never implies another token transfer.
   - Unused pending history creates no merchant warning. Conflicting evidence shows a short explanation and the required action.
-  - Transactions' intro names its profile-wide scope: every transfer of the wallet, across all stores.
+  - Transactions lists every transfer of the wallet, across all stores.
   - Reconciliation follows recorded UTC periods; opening, changes and closing remain separate per store and token.
     - One row per token and store: Asset, Store, Status (a dot and Verified, Still checking or Needs review), the
       closing balance of each account, and Moved to wallet in the period. It shows no read time.
     - Once there is a row, a search and a status segmented control with counts show. Rows show 20 at a time.
+    - While it loads, the column titles show over four rows of cell placeholders.
     - A row is Verified only while its network's scan is current; a lagging scan reads Still checking and the breakdown says so.
     - A row's button opens its breakdown: each account's opening, changes and closing, then the checks.
     - The period is one `DateRangePicker`, as on both exports (Payments, Transactions).
@@ -657,17 +660,17 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - Invoices name a customer by name or email; business tax fields are optional, and personal requests keep a shorter form.
   - Failed store, billing or token loads show explicit retry actions; empty acceptance never restores disabled tokens.
 - Payment links (R-140) sits after Invoices in the Get paid group of a merchant or freelancer.
-  - It is laid out like Stores: a one-line intro with New link at its end (for roles that can make links), then a table.
+  - It is laid out like Stores: New link above the table at its right (for roles that can make links).
   - The table shows the link with its `/l/<slug>`, the amount, a status badge and visits, paid purchases and reserved slots.
   - The status is On, Off, Ended, Limit reached or Setup needed; only On is green.
   - Test links keep their mode label in lists and details; public checkout shows Testnet beside the payee.
-  - The link form's intro and its Test mode badge share one line, so the form still fits the screen.
+  - On phones the link form shows its Test mode badge under the title.
   - The link page reads one link (`GET /links/{id}`) and opens with `DetailHeader`: a link icon tile, the title with
-    status and mode badges, "Payment link · Created …", the price as the figure and More actions.
+    status and mode badges, "Payment link" and "Created …", the price as the figure and More actions.
   - More actions holds Edit payment link and Turn off or Turn on, which saves at once with a toast.
   - Main column: Visits, Paid (with its share of visits) and Slots held, then the purchases.
   - Side column (first on narrower screens): Share, with the address in a `CopyValue` (Open in a new tab, Copy) and a
-    QR code; then Details with the store, last day, payment limit and last update.
+    QR code with no caption; then Details with the store, last day, payment limit and last update.
   - Open in Payments shows the same purchases on the Payments page with search and filters.
   - New and Edit use the step form layout; `/app/links/<id>/edit` edits the offer, and `/app/links/<id>` stays its page.
   - Amount has two choice cards: A fixed amount, or The payer enters it with an optional min and max.
@@ -683,7 +686,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - The last token on can't be turned off; a quiet line under it says one stays on.
   - New invoice offers only the tokens on for the profile and the picked store.
 - Developers (R-145) is in the sidebar's Build group for a freelancer's or merchant's owner and Admins.
-  - An intro line says keys belong on a server, with a Read the API docs link to `/docs`.
+  - A Read the API docs link to `/docs` sits under the title.
   - The profile ID follows, with Copy: the API's routes name it. API keys is a panel with a table, New key (lime) in its head.
   - Columns: Name, Key (`fw_live_…` or `fw_test_…` and the last 4), Store (merchants), Access, Last used.
   - The list is the profile's mode; in Developer mode Test mode shows once, on the panel.
@@ -720,14 +723,14 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - The toolbar searches the title and client, with New job at its end (beside the title on phones).
   - The table shows the job, client, total, state and created day.
   - Below xl the rows stack, as on Clients: the title, then the client and state, with the total on the right.
-  - The state is "Waiting for acceptance" or "Accepted · 1 of 3 paid".
+  - The state is "Waiting for acceptance" or "Accepted, 1 of 3 paid".
 - New job is a step form under Jobs: Work, Client and Payments, with the client's quote as its preview.
   - Client works as on New invoice: a saved client fills the fields, and Name and Billing email are required.
   - Payments are rows like an invoice's items: title, Amount in USD and Days to pay, with a remove button each.
   - Add payment and the total follow the rows; a checkbox makes the first payment the deposit.
   - Without billing details it shows the same empty state as New invoice, which comes back here.
 - A job's page opens with `DetailHeader`, as payments and invoices do: a briefcase tile, the title with Waiting for
-  acceptance (neutral) or Accepted (success), "For <client> · Made <day>", the total as the figure and, until the client
+  acceptance (neutral) or Accepted (success), "For <client>" and "Made <day>", the total as the figure and, until the client
   accepts, Delete job in the More actions menu. It has no next-step sentence: each payment's row says what to do.
   - From extra-large screens, Payments and Scope take two thirds; Client's link, Record and Billed to take the rest.
   - A delete the client's acceptance beat says so in a toast, and focus moves to the heading.
@@ -738,7 +741,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - Once accepted, a secondary Propose a change button sits under the total while no change waits (R-106).
   - It is gone once the job is finished: the last agreed payment is done. A deposit-only job keeps it.
   - It opens a dialog: what the change is for, Amount in USD, Days to pay, then Cancel and Propose change.
-  - A change's line adds "Change ·" and either that it waits for the client, out of the total, or who accepted it.
+  - A change's line starts with "Change" in ink, then either that it waits for the client, out of the total, or who accepted it.
   - A waiting change the client was emailed about adds where its link was sent.
   - A waiting change has a small secondary Withdraw instead of Mark done; focus moves to it once proposed.
   - Withdrawn, a toast says so and focus moves to the Payments heading.
@@ -767,9 +770,9 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - From wide panels it is one card: the total, then the two most urgent invoices, each opening its page.
     - Narrower, it is one warning-tinted strip that opens to every invoice it counts.
     - Nothing shows while it loads or when nothing needs attention. Requests have none.
-  - Phone rows: "INV-0012 · Mara Ilić" over the status pill, and the amount over "Due Nov 20" on the right.
+  - Phone rows: "INV-0012" and "Mara Ilić" over the status pill, and the amount over "Due Nov 20" on the right.
     - No avatar. A request names its note after the number.
-- Activity rows name what happened in Event, and who and what for in For ("Mara Ilić · INV-0012", "order-1042").
+- Activity rows name what happened in Event, and who and what for in For ("Mara Ilić" then a quiet "INV-0012", or "order-1042").
   - So two invoices for one client never read the same.
   - A deposit split between the owner and the payer reads "Payment received" with an "Extra held" label.
   - Pages follow the API's cursor.
@@ -784,7 +787,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - An invoice in several tokens leaves out "Any network": its USD amount says so.
 - Invoice detail on phones reads like an app screen (see the invoice page under Checkout).
   - Back and More actions share the first row. More actions opens a sheet: Edit, Check status and the menu's items.
-  - A small quiet line "INV-0008 · title" sits over the large title: the client, or the number without one.
+  - A small quiet line, "INV-0008" and the title, sits over the large title: the client, or the number without one.
   - The amount card stacks its money line under the money.
   - While the checkout takes money, a group of rows follows: Show QR code and Open pay page.
     - Show QR code opens a sheet with the pay link's QR.
@@ -1069,7 +1072,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
       - "Base is confirming the transfer", then "Base confirmed the transfer"; the network's own name shows.
       - "<Payee> is paid" comes last. While more is due it reads "Partially paid" and waits with a still ring.
     - The step in progress carries the one status line. A hidden live region that stays mounted announces it.
-      - Confirming shows "6 of 12 blocks · about 2 min left · final around 2:41 PM"; a part never breaks in two.
+      - Confirming shows "6 of 12 blocks, about 2 min left, final around 2:41 PM"; a part never breaks in two.
       - Its ring fills as blocks pass, and turns until the first block passes. No bar repeats it.
       - It stays current until the API books the money: final on chain but not booked is still confirming.
       - A delay changes the line, never the steps: "Confirmation is taking longer than usual." No time is promised.
@@ -1103,7 +1106,8 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
         - One with neither, or whose image fails to load, shows its first letter in the logo's place.
         - "About" rounds up as You send does and adds 1Click's 1% slippage, so the two read alike (R-244).
       - A token NEAR Intents needs more from than is due is greyed and can't be picked (R-242).
-        - Its row says "Tron · Needs at least 100.00 USDC" and drops "About …"; it sits under the tokens that fit.
+        - Its row says "Tron", then "Needs at least 100.00 USDC" on its own line, and drops "About …".
+        - It sits under the tokens that fit.
         - The row's own line is the whole explanation: no note under the list repeats it.
     - A price NEAR Intents refuses says it can't convert this token now; a refund-address line is only for a quote.
     - After a pick: the token row with Change, You send, the refund address field, then Show address.
@@ -1206,7 +1210,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
 - A test-mode invoice's page (R-143) has a warning Testnet badge beside its number, before the status.
 - The invoice page (R-60) uses few words and says each fact once.
   - The header: the file tile, the number, the status badges (the confirming count while confirming).
-  - One quiet line under it: "<title> · Billed to <client>".
+  - One quiet line under it: "<title>" and "Billed to <client>".
   - At its right, the next step, then Edit (R-127) and one More actions menu.
     - While the checkout can take money: Show QR code and Open pay page as outlined icon buttons, then Copy link (lime).
     - Show QR code opens a sheet with the pay link's QR. The page never prints the link itself.
@@ -1311,11 +1315,12 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - Payments list how each is invoiced, its due days and amount, with the total under them.
   - Right half, in the middle of the screen's height: Accept this quote (what accepting agrees to, Your name, Your
     email, Accept quote), then the Record.
+  - While it loads, both halves show placeholders of these parts, with two payment steps.
   - Once accepted, Quote accepted takes the form's place and focus: who accepted and when.
   - Pay the deposit is then the page's main button.
   - Another made payment shows a small Pay button while it takes money, else its number and status pill.
   - A delivered step links "See the delivered work" under its line.
-  - A change's line adds "Change ·" and either that it waits, out of the total, or who accepted it and when.
+  - A change's line starts with "Change" in ink, then either that it waits, out of the total, or who accepted it and when.
   - A waiting change has its own bordered form under its line: what accepting agrees to, the name, email, Accept change.
   - Accepted, focus moves to the change's line, which now says who accepted it.
   - A change withdrawn before the accept: a notice in danger text opens the Payments panel and takes focus.
@@ -1399,6 +1404,11 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - A failed refresh's notice stays while its retry runs, with its button busy.
   - Only a read that works removes it.
   - Plain words, never blame: say what happened and what to do, not whose money it is.
+- Facts never share one line joined by " · ". Each gets its own span, column, badge or line.
+  - Invoice and receipt PDFs keep theirs: their layout is fixed.
+- A page title has no subtitle unless the subtitle adds a fact.
+- No arrow or chevron after link or button text. Only a link that leaves the site ends with ↗.
+  - A row that opens a page keeps its chevron at its end.
 
 - Apply the saved theme, otherwise the system choice, before first paint using `data-theme` on `<html>`.
   A part can force its theme with its own `data-theme`: invoice paper and logo boxes stay light, the landing's code

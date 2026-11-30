@@ -122,9 +122,9 @@ export function InvoiceHistory({ invoice, history, views }: InvoiceHistoryProps)
                     <Time at={line.row.at} />
                   </span>
                 </span>
-                <span className="pl-4 text-xs text-muted">
-                  {line.by}
-                  {line.details ? <> · {line.details}</> : null}
+                <span className="flex flex-wrap gap-x-3 pl-4 text-xs text-muted">
+                  <span>{line.by}</span>
+                  {line.details ? <span>{line.details}</span> : null}
                 </span>
               </li>
             ))}
@@ -132,18 +132,19 @@ export function InvoiceHistory({ invoice, history, views }: InvoiceHistoryProps)
         </>
       )}
       {views && invoice.payToken ? (
-        <p className="border-t border-line px-4 py-3 text-sm text-muted sm:px-5">
+        <p className="flex flex-wrap gap-x-4 gap-y-1 border-t border-line px-4 py-3 text-sm text-muted sm:px-5">
           {views.firstAt && views.lastAt ? (
             <>
-              {COPY.opened(views.count)}
-              {" · "}
-              {views.count > 1 ? `${COPY.first} ` : null}
-              <Time at={views.firstAt} />
+              <span>{COPY.opened(views.count)}</span>
+              <span>
+                {views.count > 1 ? `${COPY.first} ` : null}
+                <Time at={views.firstAt} />
+              </span>
               {views.count > 1 ? (
-                <>
-                  {` · ${COPY.last} `}
+                <span>
+                  {`${COPY.last} `}
                   <Time at={views.lastAt} />
-                </>
+                </span>
               ) : null}
             </>
           ) : (

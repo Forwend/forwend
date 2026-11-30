@@ -8,7 +8,7 @@ import { session } from "./session";
 async function chooseMerchant(page: Page, open: () => Promise<void>) {
   await open();
   const existing = page
-    .getByRole("menuitemradio", { name: "Merchant · E2E shop" })
+    .getByRole("menuitemradio", { name: "E2E shop (Merchant)" })
     .or(page.getByRole("dialog", { name: "Profiles" }).getByRole("button", { name: /E2E shop/ }));
   if (await existing.count()) return existing.click();
   await page.getByRole("menuitem", { name: "New profile" }).click();
@@ -77,7 +77,7 @@ async function fixUsdcOnBase(page: Page) {
   const fixed = page.getByRole("radio", { name: "One token" });
   if (await fixed.count()) await page.getByText("One token", { exact: true }).click();
   await page.getByRole("combobox", { name: "Network and token" }).click();
-  await page.getByRole("option", { name: "USDC · Base Sepolia" }).click();
+  await page.getByRole("option", { name: "USDC on Base Sepolia" }).click();
 }
 
 // A bug a user hit: Continue on the step before Review also submitted the form, as React reused its button.
@@ -844,7 +844,8 @@ test("the overview lists what clients owe, with the total left to pay, and fits 
   const links = owed.getByRole("link");
   await expect(links).toHaveCount(5);
   await expect(links.first()).toContainText("Client 1");
-  await expect(links.first()).toContainText("INV-9001 · 12 days late");
+  await expect(links.first()).toContainText("INV-9001");
+  await expect(links.first()).toContainText("12 days late");
   await expect(links.first()).toContainText("450.50 USDC");
   await expect(links.first()).toHaveAttribute("href", `/app/invoices/0x${"1".repeat(64)}`);
   await expect(links.nth(1)).toContainText("1 day late");

@@ -158,7 +158,7 @@ test("a Developer sees only its pages, and lands on Payments", async ({ browser 
   // Only an Admin manages the team.
   await expect(page.getByRole("heading", { name: "Members" })).toHaveCount(0);
   await page.getByRole("button", { name: "Leave team" }).click();
-  await expect(page.getByRole("dialog", { name: "Leave Merchant · Sample shop?" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Leave Sample shop (Merchant)?" })).toBeVisible();
   expect(await blockingViolations(page)).toEqual([]);
   // Nothing the role can't read was asked for, not even by a poll.
   expect(forbidden).toEqual([]);

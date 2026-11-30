@@ -10,8 +10,9 @@ export function BalanceChange({ series }: { series: HistorySeries }) {
   const rangeName = BALANCES_COPY.rangeNames[DEFAULT_RANGE];
   if (change === 0n) {
     return (
-      <p className="text-sm text-muted">
-        {BALANCES_COPY.noChange} · {rangeName}
+      <p className="flex items-center gap-1.5 text-sm text-muted">
+        <span>{BALANCES_COPY.noChange}</span>
+        <span>{rangeName}</span>
       </p>
     );
   }

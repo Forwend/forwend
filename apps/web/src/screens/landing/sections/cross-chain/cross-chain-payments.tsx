@@ -1,4 +1,4 @@
-import { ArrowRight, ReceiptText, ToggleRight, Undo2 } from "lucide-react";
+import { ReceiptText, ToggleRight, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { NearIntents } from "@/shared/components/chains/near-intents";
 import { docsPath } from "@/shared/config/docs-routes";
@@ -58,7 +58,7 @@ export function CrossChainPayments({ number }: { number: string }) {
           href={docsPath("payments/cross-chain")}
           className={`${features.link} ${styles.docs}`}
         >
-          How cross-chain payments work <ArrowRight aria-hidden className="size-4" />
+          How cross-chain payments work
         </Link>
       </div>
     </section>

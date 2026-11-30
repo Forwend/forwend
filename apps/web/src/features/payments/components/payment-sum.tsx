@@ -44,7 +44,10 @@ export function PaymentSum({ payment, money }: PaymentSumProps) {
     platformFee: COPY.sum.feeNote,
     wallet:
       settled && signedAt && place ? (
-        COPY.sum.at(place, timeNear(signedAt, payment.createdAt))
+        <>
+          <span className="block">{place}</span>
+          <span className="block">{timeNear(signedAt, payment.createdAt)}</span>
+        </>
       ) : moving && paidWith ? (
         <>
           <span className="lg:hidden">{COPY.sum.expectedOnce(chainName(paidWith.chainId))}</span>

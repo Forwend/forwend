@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, buttonClasses, EmptyState, SearchField, SegmentedControl } from "@forwend/ui-web";
-import { ArrowLeftRight, ChevronRight } from "lucide-react";
+import { ArrowLeftRight } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useId, useState } from "react";
 import { ExportTransactions } from "@/features/transactions/components/export-transactions";
@@ -24,7 +24,6 @@ import { dayName } from "@/shared/lib/dates";
 interface TransactionsTableProps {
   profileId: string;
   title: string;
-  intro?: string;
   preview?: number;
   emptyAction?: ReactNode;
 }
@@ -34,13 +33,7 @@ export function TransactionsTable(props: TransactionsTableProps) {
   return <ProfileTransactions key={props.profileId} {...props} />;
 }
 
-function ProfileTransactions({
-  profileId,
-  title,
-  intro,
-  preview,
-  emptyAction,
-}: TransactionsTableProps) {
+function ProfileTransactions({ profileId, title, preview, emptyAction }: TransactionsTableProps) {
   const { filters, list, paged, data, rows, stale } = useTransactionRows(profileId, preview);
   const page = !preview;
   const days = groupByDay(rows);
@@ -95,11 +88,9 @@ function ProfileTransactions({
             className={`${buttonClasses({ variant: "ghost", size: "sm" })} -mr-2`}
           >
             {TRANSACTIONS_COPY.viewAll}
-            <ChevronRight aria-hidden className="size-[var(--fw-icon-sm)]" />
           </Link>
         ) : null}
       </div>
-      {intro && !none ? <p className="-mt-2 text-sm text-muted lg:mt-0">{intro}</p> : null}
       {preview || none ? null : (
         <ListToolbar
           wideFilter

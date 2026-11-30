@@ -51,12 +51,6 @@
   text-decoration: underline;
   text-underline-offset: 0.3em;
 }
-.link svg {
-  transition: translate var(--fw-duration-base) var(--fw-ease-out);
-}
-.link:hover svg {
-  translate: 0.25rem 0;
-}
 .copy ul {
   display: flex;
   flex-direction: column;

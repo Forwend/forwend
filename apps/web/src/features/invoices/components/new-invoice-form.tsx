@@ -14,7 +14,7 @@ import {
   TextAreaField,
   TextField,
 } from "@forwend/ui-web";
-import { ArrowLeft, ArrowRight, Eye, Plus, X } from "lucide-react";
+import { ArrowLeft, Eye, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
@@ -42,6 +42,7 @@ import {
   STEP_IDS,
 } from "@/features/invoices/constants/invoices";
 import {
+  INVOICE_COPY,
   INVOICES_COPY,
   NEW_INVOICE_COPY,
   NEW_REQUEST_COPY,
@@ -536,14 +537,26 @@ export function NewInvoiceForm({
           {
             step: STEP_IDS.customer,
             term: COPY.client,
-            value: [typed.client, typed.clientEmail].filter(Boolean).join(" · "),
+            value: (
+              <>
+                {typed.client ? <span className="block">{typed.client}</span> : null}
+                {typed.clientEmail ? (
+                  <span className="block text-muted">{typed.clientEmail}</span>
+                ) : null}
+              </>
+            ),
           },
         ]),
     items.length > 0
       ? {
           step: STEP_IDS.items,
           term: COPY.review.items,
-          value: COPY.review.itemsValue(items.length, money(total)),
+          value: (
+            <>
+              <span className="block">{money(total)}</span>
+              <span className="block text-muted">{COPY.review.itemCount(items.length)}</span>
+            </>
+          ),
         }
       : { step: STEP_IDS.items, term: COPY.items.amount, value: money(total) },
     {
@@ -706,7 +719,7 @@ export function NewInvoiceForm({
                           options={tokens.map((t) => ({
                             value: tokenKey(t),
                             icon: <AssetIcon chainId={t.chainId} symbol={t.symbol} />,
-                            label: `${t.symbol} · ${chainName(t.chainId)}`,
+                            label: INVOICE_COPY.onNetwork(t.symbol, chainName(t.chainId)),
                           }))}
                         />
                       )}
@@ -991,7 +1004,6 @@ export function NewInvoiceForm({
                     }}
                   >
                     {COPY.continueTo(nextStep.label)}
-                    <ArrowRight aria-hidden className="size-[var(--fw-icon-sm)]" />
                   </Button>
                 )}
               </div>

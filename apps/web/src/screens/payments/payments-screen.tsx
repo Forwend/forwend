@@ -198,14 +198,11 @@ export function PaymentsScreen() {
   return (
     // No payments, nothing to export: the empty state hides the phone's Export too.
     <div className="flex flex-col gap-4 [&:has([data-page-empty])_[data-phone-export]]:hidden">
-      <div className="flex flex-col gap-1">
-        <div className="flex items-center justify-between gap-3">
-          <PageTitle>{COPY.title}</PageTitle>
-          <div data-phone-export className="sm:hidden">
-            {exportButton}
-          </div>
+      <div className="flex items-center justify-between gap-3">
+        <PageTitle>{COPY.title}</PageTitle>
+        <div data-phone-export className="sm:hidden">
+          {exportButton}
         </div>
-        <p className="text-sm text-muted">{COPY.intro}</p>
       </div>
       {unknownSource || unknownSettlement || unknownStore ? (
         <>

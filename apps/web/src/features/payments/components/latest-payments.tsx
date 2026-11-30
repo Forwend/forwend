@@ -8,7 +8,7 @@ import {
   Skeleton,
   StatusPill,
 } from "@forwend/ui-web";
-import { ArrowDownLeft, ChevronRight } from "lucide-react";
+import { ArrowDownLeft } from "lucide-react";
 import Link from "next/link";
 import { useGetPaymentsInfiniteQuery } from "@/features/payments/api/payments-api";
 import { PaymentAmount } from "@/features/payments/components/payment-amount";
@@ -43,7 +43,6 @@ export function LatestPayments({ profileId }: { profileId: string }) {
           className={`${buttonClasses({ variant: "ghost", size: "sm" })} -mt-1.5 -mr-2`}
         >
           {COPY.viewAll}
-          <ChevronRight aria-hidden className="size-[var(--fw-icon-sm)]" />
         </Link>
       }
     >
@@ -78,19 +77,20 @@ export function LatestPayments({ profileId }: { profileId: string }) {
                 >
                   <span className="flex min-w-0 items-center gap-2">
                     <span className="truncate text-sm font-medium text-ink">{paymentLabel(p)}</span>
+                    <span className="sr-only">, {SOURCE_LABELS[p.source]}</span>
                     {p.livemode ? null : <Badge tone="neutral">{COPY.testnet}</Badge>}
                     {p.crossChain ? (
                       <Badge tone="neutral">{PAYMENT_DETAIL_COPY.crossChain.tag}</Badge>
                     ) : null}
+                    <time
+                      dateTime={p.createdAt}
+                      className="shrink-0 text-xs text-subtle tabular-nums"
+                    >
+                      {shortDate(p.createdAt)}
+                    </time>
                   </span>
                   <span className="block truncate text-xs text-muted">
-                    {[
-                      p.customerName || p.customerEmail,
-                      SOURCE_LABELS[p.source],
-                      shortDate(p.createdAt),
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
+                    {p.customerName || p.customerEmail}
                   </span>
                 </Link>
                 <span className="flex shrink-0 flex-col items-end gap-1">

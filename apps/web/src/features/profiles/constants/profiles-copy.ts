@@ -30,7 +30,6 @@ export const NEW_PROFILE_COPY = {
   count: (owned: number, max: number) => `${owned} of ${max} profiles`,
   listTitle: "In your profile list",
   newBadge: "New",
-  newWallet: (kind: string) => `${kind} · new wallet`,
   gets: [
     { title: "Its own wallet.", text: "A new address, apart from your other profiles." },
     { title: "Its own books.", text: "Balances, activity and clients stay in this profile." },

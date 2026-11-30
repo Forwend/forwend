@@ -177,17 +177,18 @@ function DeliveryRow({
           <span className="block truncate text-sm font-medium text-ink">
             {name}
             {d.invoiceId && d.number !== null ? (
-              <>
-                {" · "}
+              <span className="ml-2">
                 <RecordLink href={`${APP_ROUTES.invoices}/${d.invoiceId}`}>
                   {invoiceNumber(d.number)}
                 </RecordLink>
-              </>
+              </span>
             ) : null}
           </span>
           <span className="block text-xs text-muted tabular-nums">
             {WHEN.format(new Date(d.createdAt))}
-            {d.nextAttemptAt ? ` · ${COPY.nextTry(WHEN.format(new Date(d.nextAttemptAt)))}` : null}
+            {d.nextAttemptAt ? (
+              <span className="ml-3">{COPY.nextTry(WHEN.format(new Date(d.nextAttemptAt)))}</span>
+            ) : null}
           </span>
         </span>
         <DeliveryStatusBadge status={d.status} />

@@ -81,10 +81,13 @@ export function CrossChainProgress({
         <Figure
           mark={originMark}
           amount={amountText(sent, crossChain)}
-          rest={
-            crossChain.depositSeenAt
-              ? PAY_COPY.receivedOn(chain, timeNear(crossChain.depositSeenAt, today))
-              : PAY_COPY.on(chain)
+          rest={PAY_COPY.on(chain)}
+          time={
+            crossChain.depositSeenAt ? (
+              <time dateTime={crossChain.depositSeenAt}>
+                {timeNear(crossChain.depositSeenAt, today)}
+              </time>
+            ) : null
           }
         />
       ),
@@ -106,7 +109,8 @@ export function CrossChainProgress({
               <Figure
                 mark={targetMark}
                 amount={amountText(BigInt(crossChain.delivered), CROSS_CHAIN_TARGET)}
-                rest={COPY.arrived(base, time(crossChain.convertedAt))}
+                rest={COPY.arrived(base)}
+                time={time(crossChain.convertedAt)}
               />
             ) : null
           ) : (
