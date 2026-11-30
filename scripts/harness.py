@@ -601,9 +601,21 @@ def unmerged(state, task):
     return merged is not None and merged.get(task.get('id')) != 'passing'
 
 
+STOP_WORDS = frozenset({'a', 'an', 'the', 'is', 'are', 'was', 'were', 'be', 'to', 'of', 'in', 'on', 'for', 'with',
+                        'and', 'or', 'gets', 'get', 'has', 'have', 'that', 'this', 'it', 'its', 's'})
+
+
 def branch_name(task):
-    slug = re.sub(r'[^a-z0-9]+', '-', str(task.get('behavior') or '').lower()).strip('-')[:40].strip('-') or 'task'
-    return f'{task.get("type") or "feat"}/{str(task.get("id")).lower()}-{slug}'
+    words = re.findall(r'[a-z0-9]+', str(task.get('behavior') or '').lower())
+    slug = '-'.join(words)
+    if len(slug) > 32:
+        words = [word for word in words if word not in STOP_WORDS] or words
+        slug = words[0][:32]
+        for word in words[1:3]:
+            if len(slug) + 1 + len(word) > 32:
+                break
+            slug += f'-{word}'
+    return f'{task.get("type") or "feat"}/{str(task.get("id")).lower()}-{slug or "task"}'
 
 
 def branches_elsewhere(state):
@@ -1245,37 +1257,24 @@ def task_commits(root, base, branch):
 
 
 def pr_title(task, commits):
-    if not commits:
-        return f'{task.get("type") or "feat"}: {shorten(task.get("behavior"), 60)} ({task["id"]})'
-    subject, tag = commits[0][0], f'({task["id"]})'
-    return subject if subject.endswith(tag) else f'{subject} {tag}'
+    title = commits[0][0] if commits else f'{task.get("type") or "feat"}: {task.get("behavior") or task["id"]}'
+    return shorten(title, 72)
 
 
 def pr_body(task, commits, head):
-    """Written for the person who reviews and merges: the agent's commit text first, then the evidence in short."""
-    evidence = task.get('evidence') or {}
-    proof = evidence.get('proof') or {}
-    lines = ['## Summary', '', '\n\n'.join(body for _, body in commits if body) or task.get('behavior') or '']
+    """Summary from the commit bodies, then a short test plan; proof and review notes stay in the task record."""
+    summary = '\n\n'.join(body for _, body in commits if body) or shorten(task.get('behavior') or '', 200)
+    lines = ['## Summary', '', summary]
     if len(commits) > 1:
-        lines += ['', '## Commits', ''] + [f'- {subject}' for subject, _ in commits]
-    if task.get('acceptance'):
-        lines += ['', '## Acceptance', '']
-        for index, item in enumerate(task['acceptance'], 1):
-            named = proof.get(str(index))
-            lines.append(f'- [x] {item}: `{named.split(":", 1)[0].strip()}`' if named else f'- [ ] {item}: no proof named')
-    checks = evidence.get('checks') or []
-    passed = ', '.join(check.get('id') for check in checks if check.get('outcome') == 'passed') or 'none'
-    other = ''.join(f'; {check.get("id")} {check.get("outcome")}' for check in checks if check.get('outcome') != 'passed')
-    lines += ['', '## Verification', '', f'Checks passed on {head[:7]}: {passed}{other}.']
-    review = evidence.get('review')
-    if review:
-        result = {'pass': 'passed', 'fail': 'failed'}.get(review.get('result'), review.get('result'))
-        lines += ['', f'Review {result} by {review.get("by")}.', '', '<details><summary>Review notes</summary>', '',
-                  review.get('summary') or '', '', '</details>']
-    if task.get('keep'):
-        lines += ['', 'Must not change: ' + '; '.join(task['keep'])]
-    if task.get('refs'):
-        lines += ['', 'Refs: ' + ', '.join(task['refs'])]
+        lines += ['', '## Changes', ''] + [f'- {subject}' for subject, _ in commits]
+    checks = (task.get('evidence') or {}).get('checks') or []
+    passed = [check.get('id') for check in checks if check.get('outcome') == 'passed']
+    if checks:
+        lines += ['', '## Test plan', '']
+        if passed:
+            lines.append(f'- [x] `{"`, `".join(passed)}` passed (`{head[:7]}`)')
+        lines += [f'- [ ] {check.get("id")} ({check.get("outcome")})' for check in checks
+                  if check.get('outcome') != 'passed']
     return '\n'.join(lines) + '\n'
 
 

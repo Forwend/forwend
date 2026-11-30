@@ -7,6 +7,11 @@
   - The harness tests fail when the workflow's lane list differs from the registry's lanes.
   There is no additional PR-triggered run. CI deploys nothing; the Dokploy environment below is configured separately.
 - Each staging job allows 30 minutes for setup, all fresh checks and cleanup. Individual check limits remain in the check registry.
+- Jobs restore only tool and compiler caches, never check results. Every check still runs.
+  - Bun packages, keyed by `bun.lock`.
+  - Go modules and build cache, one cache per lane, keyed by `go.mod` and `go.sum`.
+  - The Next.js build cache of web and the example merchant, in the `main` lane, keyed by `bun.lock`.
+- A new push to staging cancels the run still in progress.
 - PostgreSQL uses the official `postgres:17` image directly from Docker Hub. GitHub-hosted runners are
   [exempt from its public-image pull rate limit](https://docs.github.com/en/enterprise-cloud%40latest/actions/reference/limits).
   Avoid the AWS public mirror here: its data limit can fail service startup before any repository check runs.

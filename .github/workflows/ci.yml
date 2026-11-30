@@ -51,7 +51,16 @@ jobs:
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: apps/backend/go.mod
-          cache-dependency-path: apps/backend/go.sum
+          cache: false
+      # One Go cache per lane: unit compiles with -race and vet tags, main without, so a shared cache fits only one.
+      # These are compiler caches; every check still runs.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-${{ runner.os }}-${{ matrix.lane }}-${{ hashFiles('apps/backend/go.mod', 'apps/backend/go.sum') }}
+          restore-keys: go-${{ runner.os }}-${{ matrix.lane }}-
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
@@ -63,11 +72,23 @@ jobs:
         with:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
       - run: bun install --frozen-lockfile
+      # Turbopack's build cache: the build and e2e checks still run next build, from warm compile state.
+      - if: matrix.lane == 'main'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            apps/web/.next/cache
+            apps/example-merchant/.next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: next-${{ runner.os }}-
       # Both lanes: web e2e in main, and the canary's pay-page check in the Go tests of unit.
+      # Both launch Chromium headless, which needs only the headless shell. The lighthouse check needs full
+      # Chromium and does not run in CI.
       - name: Install Playwright browser
         working-directory: apps/web
-        run: bun x --no-install playwright install --with-deps chromium
+        run: bun x --no-install playwright install --with-deps --only-shell chromium
       - name: Repository checks
         run: python3 scripts/harness.py check --ci --lane ${{ matrix.lane }}
         env:

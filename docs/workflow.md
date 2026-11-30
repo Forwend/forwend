@@ -20,7 +20,8 @@ Runner tests live in `tests/test_harness.py` and `tests/test_verification.py`. T
    PROJECT.md or the runner source for ordinary task work.
 2. For new work, add a requirement in [PROJECT.md](PROJECT.md), then `add "behavior" --type fix --accept "..." --check CHECK --ref R-N --keep "path/*"`.
    Define unclear scope before coding. Split independent changes into tasks. Do not start unrelated queued product work.
-3. `start ID` creates the task branch from the latest base. Finish a pending PR before another task.
+3. `start ID` creates the task branch from the latest base. Its name keeps at most 32 characters of the behavior.
+   Finish a pending PR before another task.
    On the task branch, run `archive` to move merged and dropped tasks out of the queue; `archive ID ...` selects
    specific tasks. Commit `tasks.json`; keep `archive/` local and ignored. Unfinished and unmerged tasks stay in the queue.
    `show ID` reads archived records, `list --all` lists them, and `reopen ID --reason "..."` restores work to the queue.
@@ -36,11 +37,11 @@ Runner tests live in `tests/test_harness.py` and `tests/test_verification.py`. T
 7. With commit/push/merge authorization, commit the verified files and run `done ID`. It pushes, opens the PR,
    checks the delivery policy ([staging.md](staging.md)) and merges.
    - No GitHub checks run on PRs into `main`, so `done` merges on the recorded local verification.
-   - The PR title is the first task commit's subject, plus ` (ID)` unless the subject already ends with it.
+   - The PR title is the first task commit's subject, cut to 72 characters.
    - The PR summary is the commit bodies. Write them for a reader who has not seen the task.
      - Subject: `type: what changed`, under 70 characters.
      - Body: why and what changed, in plain words.
-     - Don't repeat acceptance lines or proof. The runner adds each line with its proving check, then the checks and the review.
+     - The runner adds a test plan with the check results. Acceptance proof and review notes stay in the task record.
    - Pending CI: repeat `done ID`. Failed CI: fix, verify, review and commit again. Approval or closed PR: ask the owner.
 8. Before stopping: `wrapup --note "result; next step"` reports verification status and cleanup without running tests. Resolve failures or report the exact remaining blocker.
 
