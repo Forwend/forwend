@@ -10,7 +10,7 @@ import type { HistoryRange, HistorySeries } from "@/features/balances/types/bala
 import { BUSINESS_COPY as COPY } from "@/screens/dashboard/constants/business-copy";
 import { LoadError } from "@/shared/components/load-error";
 import { MONEY_COPY } from "@/shared/constants/money-copy";
-import { formatUsd } from "@/shared/lib/money";
+import { shortUsd } from "@/shared/lib/money";
 
 export interface ReceivedCardProps {
   range: HistoryRange;
@@ -62,7 +62,7 @@ export function ReceivedCard({
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
         {receivedNow ? (
           <p className="text-3xl font-medium tracking-tight text-ink tabular-nums">
-            {formatUsd(seriesTotal(receivedNow))}{" "}
+            {shortUsd(seriesTotal(receivedNow))}{" "}
             <span className="text-sm font-normal tracking-normal text-subtle">
               {MONEY_COPY.usd}
             </span>
@@ -74,7 +74,7 @@ export function ReceivedCard({
         )}
         {sentNow ? (
           <p className="text-sm text-muted tabular-nums">
-            {COPY.sent(formatUsd(seriesTotal(sentNow)))}
+            {COPY.sent(shortUsd(seriesTotal(sentNow)))}
           </p>
         ) : loading ? (
           <Skeleton className="h-5 w-28" />

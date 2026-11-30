@@ -14,7 +14,7 @@ import { LoadError } from "@/shared/components/load-error";
 import { APP_ROUTES } from "@/shared/config/routes";
 import { MONEY_COPY } from "@/shared/constants/money-copy";
 import { API_PAYMENT_STATES, API_SETTLEMENT_STATUSES } from "@/shared/constants/payment-state";
-import { formatUsd } from "@/shared/lib/money";
+import { shortUsd } from "@/shared/lib/money";
 import { STATE_STATUS } from "@/shared/lib/payment-state";
 
 // Surest first. Only "settling" matches its Payments list; the others follow ledger bookings.
@@ -73,7 +73,7 @@ export function OnItsWayCard({ balances, prices, failed, onRetry }: OnItsWayCard
               ) : total === null ? (
                 "—"
               ) : (
-                formatUsd(total)
+                shortUsd(total)
               )}
             </span>
             <span className="text-sm text-muted">{MONEY_COPY.usd}</span>
@@ -108,7 +108,7 @@ export function OnItsWayCard({ balances, prices, failed, onRetry }: OnItsWayCard
               <ShieldCheck aria-hidden className="size-[var(--fw-icon-sm)] shrink-0 text-muted" />
               <span className="min-w-0 flex-1">
                 <span className="block font-medium text-ink tabular-nums">
-                  {COPY.onHold(formatUsd(held))}
+                  {COPY.onHold(shortUsd(held))}
                 </span>
                 <span className="block text-xs text-muted">{COPY.heldNote}</span>
               </span>
@@ -148,7 +148,7 @@ function Part({
         <Skeleton className="h-4 w-16" />
       ) : (
         <span className="tabular-nums">
-          {cents === null ? "—" : formatUsd(cents)}
+          {cents === null ? "—" : shortUsd(cents)}
           <span className="sr-only"> {MONEY_COPY.usd}</span>
         </span>
       )}
