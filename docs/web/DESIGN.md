@@ -1369,35 +1369,46 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
 
 ## Emails
 
-- Every email is one layout (`apps/backend/internal/notify/layout.html.tmpl`) in the Signal look.
-  - Transactional mail stays plain: no hero image. Images can be blocked, dark mode can invert them, and they load slowly.
+- Every email is one layout (`apps/backend/internal/notify/layout.html.tmpl`): a header image, a white card, a quiet footer.
   - The page is 600px wide, built from tables with inline styles.
-  - The logo and name sit above one white card with a hairline and 16px corners, on the light grey ground.
-  - The logo is `apps/web/public/email/logo-mark.png`: the mark in ink on a lime tile, 96px shown at 32px.
-    - The lime tile reads on light and dark grounds; a near-black tile would vanish on dark ones.
-    - It is decorative (`alt=""`): the live "Forwend" beside it reads with images off. No fact lives in an image.
-    - Mail clients don't show SVG, so the logo is a PNG.
-  - A test-mode email starts with an amber band: "Test mode: testnet tokens have no value." (R-143).
-  - A status mark is drawn in HTML, never an image: a 40px circle with ✓ (success) or ! (warning).
-    - An email with no status to report, such as an invoice to a client, has no mark.
-  - Then the title (24px, semibold, line height 1.25, slightly tight tracking).
-  - Then the amount (40px semibold, 30px on phones, line height 1.1, tabular figures).
-  - Then one or two short sentences (16px, line height 1.6) that add what the title and amount don't say.
-    - They never repeat the title, the amount, the network or the invoice number.
-  - Detail rows (14px) only for facts not shown above, ruled like a statement. Links are underlined ink.
-  - One action: the lime button with its olive edge and 10px corners, 48px tall, full width below 620px.
-    - Its padding sits on the link, so the whole button is the target. It is text, never an image.
-    - A second useful action, such as the invoice PDF, is a plain link under it.
-  - The footer is quiet (12px, muted): why it was sent with its settings or stop link, support, then "Forwend · address".
-  - Type is the system stack: mail clients don't load Hanken Grotesk.
-  - Colors are the token values for both schemes, with `[data-ogsc]` rules for the Outlook app's dark mode.
-  - Dates read "30 Nov 2026", as in the PDFs. `html/template` drops HTML comments, so no Outlook conditionals.
-  - Invoice numbers, dates and amounts never break across lines, so "USDC" never sits alone.
-- Email copy is plain and short.
+  - The card has a hairline and 16px corners, on the light grey ground.
+- The header is `apps/web/public/email/header.jpg`: a misty olive valley with the logo in ink at its center.
+  - It is 1200x300, shown at 600x150, and scales down on phones.
+  - Mail clients don't show WebP or SVG, so it is a JPEG. The art is logged in [images.md](images.md#email-header).
+  - The logo, mark and name, is set on the art in code, so it stays sharp and dark on the light mist.
+  - Its `alt` is "Forwend", styled like the logo, on a mist-colored cell: the header still reads with images off.
+  - It links to the site. It is the only image, and no fact lives in it.
+- A test-mode email starts the card with an amber band: "Test mode: testnet tokens have no value." (R-143).
+- The body reads like a short letter: 16px, line height 1.6.
+  - It opens with "Hi <name>,": the client's name on invoices and reminders, the name typed accepting a quote on changes.
+  - Without a name it says "Hi there,". Forwend keeps no person's name for an account.
+  - Then a few short paragraphs. The first says what happened; the others say what it means and what to do.
+  - The amount follows the first paragraph: 30px semibold, 26px on phones, tabular figures. A sign-in code takes its place.
+  - There is no title and no status mark: the subject and the first sentence carry them.
+- Detail rows (14px) only for facts the sentences don't give, ruled like a statement.
+- A note, such as why money is held, sits in a soft grey box.
+- One action: a soft button with a light grey fill (`--fw-sunken`), olive text (`--fw-accent`) and 10px corners.
+  - Its padding sits on the link, so the whole button is the target. It is full width below 620px.
+  - It is text, never an image.
+  - A second useful action, such as the invoice PDF, is a plain link under it.
+- Links are underlined olive, the button's color; lime in dark mode.
+- The card ends with "Best," and **The Forwend team** in bold.
+  - Emails sent for an issuer sign the same way: Forwend sends them, and a typed sender name is not checked.
+- The footer sits under the card, left-aligned, quiet (13px, muted).
+  - "Any questions? Contact <support email>" comes first, at 14px, when `SUPPORT_EMAIL` is set.
+  - Then why it was sent, with its Email settings or Stop reminders link, then "Forwend · address".
+- Type is the system stack: mail clients don't load Hanken Grotesk.
+- Colors are the token values for both schemes, with `[data-ogsc]` rules for the Outlook app's dark mode.
+  - In dark mode the card, text and button turn dark; the header image stays light.
+- Dates read "30 Nov 2026", as in the PDFs. `html/template` drops HTML comments, so no Outlook conditionals.
+- Invoice numbers, dates and amounts never break across lines, so "USDC" never sits alone.
+- Email copy is plain and short: most readers know English as a second language.
+  - Short sentences, common words, one fact per sentence. "We" is Forwend.
+  - Money facts stay exact: amounts, tokens, networks, due dates, held money and refunds.
   - The subject starts with the event, such as "INV-0001 paid: 1,250.00 USDC".
   - The preheader adds what the subject lacks, such as the network or the due date. It never copies the body.
   - Copy uses real typographic characters: ’ “ ” – ·.
-  - The plain-text part follows the HTML: title, amount, sentences, details, note, actions, footer.
+  - The plain-text part follows the HTML: greeting, paragraphs with the amount, details, note, actions, sign-off, footer.
 - Invoice and receipt PDFs (`apps/backend/internal/document`) keep Noto Sans: it covers Greek and Cyrillic names.
   - Labels are sentence case, never tracked capitals; dates read "28 Oct 2026, 13:00 UTC".
 

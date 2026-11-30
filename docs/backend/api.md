@@ -297,12 +297,15 @@ R-80, D-65; the full schema is in openapi.yaml. The owner's alone (`notification
   - Its Idempotency-Key is `forwend-user-<userId>-<eventId>-<address hash>`.
 - Every email has an HTML part from one layout and a plain text part built from the same content, with the same links.
   - The layout is `internal/notify/layout.html.tmpl`, run by `html/template`, so typed names are escaped.
-  - The parts: the logo (`PUBLIC_WEB_URL/email/logo-mark.png`), a test-mode band, a status mark, the title, the amount.
-  - Then one or two sentences, a details table, one button, and an optional link such as the invoice PDF.
-  - The footer says why it was sent, links email settings on owner emails, and shows `SUPPORT_EMAIL` and `EMAIL_POSTAL_ADDRESS` when set.
+  - The parts: the header image (`PUBLIC_WEB_URL/email/header.jpg`), a test-mode band, "Hi <name>,", short paragraphs.
+  - The amount follows the first paragraph. Then a details table, a note, one button and an optional link such as the PDF.
+  - The greeting names the invoice's client on invoice and reminder emails, and the accepting name on change emails.
+  - It ends with "Best, The Forwend team".
+  - The footer shows `SUPPORT_EMAIL` when set, says why it was sent, links email settings on owner emails, and shows
+    `EMAIL_POSTAL_ADDRESS` when set.
   - Tables, inline styles and a dark-mode block; no scripts or tracking pixels.
-  - The logo is the one remote file. Its `alt` is empty: the name beside it is text, so the email reads with images off.
-  - A test checks that the logo file is in `apps/web/public`; the look is in [DESIGN.md](../web/DESIGN.md#emails).
+  - The header is the one remote file. Its `alt` is "Forwend", so the email reads with images off.
+  - A test checks that the header file is in `apps/web/public`; the look is in [DESIGN.md](../web/DESIGN.md#emails).
 - `GET /v1/profiles/{profileId}/events?limit=` (R-81, at most 50): the same events for the bell, newest first.
   - Each has the document number when present, the option's chain, symbol and decimals, and the amount.
   - The amount is what was newly held for `invoice.held`, and what reached the wallet, less any fees, for `invoice.settled`.

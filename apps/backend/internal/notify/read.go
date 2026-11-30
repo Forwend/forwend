@@ -108,7 +108,7 @@ func invoiceEmail(ctx context.Context, tx pgx.Tx, e event, webURL string) (view,
 		symbol, amount, hash string
 		issuer, typed        string
 		client, replyTo, due string
-		pay                  string
+		clientName, pay      string
 		decimals, options    int
 		chainID              uint64
 		live                 bool
@@ -120,7 +120,8 @@ func invoiceEmail(ctx context.Context, tx pgx.Tx, e event, webURL string) (view,
 		              JOIN ledger_transactions x ON x.chain_transfer_id = d.id AND x.kind IN `+ledger.DepositKindsSQL+`
 		              JOIN ledger_entries e ON e.transaction_id = x.id AND e.account = 'recipient_payable'
 		              WHERE d.invoice_id = o.id ORDER BY d.block_number DESC, d.log_index DESC LIMIT 1), ''),
-		    coalesce(m.client_email, ''), coalesce(m.issuer_email, ''), coalesce(m.due_date::text, ''),
+		    coalesce(m.client_email, ''), coalesce(m.client_name, ''), coalesce(m.issuer_email, ''),
+		    coalesce(m.due_date::text, ''),
 		    (SELECT count(*) FROM invoices x WHERE coalesce(x.main_id, x.id) = m.id), coalesce(m.pay_token, ''),
 		    (SELECT livemode FROM chains c WHERE c.chain_id = o.chain_id),
 		    (SELECT ARRAY[q.origin_symbol, q.origin_blockchain, coalesce(q.deposited_amount, q.amount_in)::text,
@@ -129,7 +130,7 @@ func invoiceEmail(ctx context.Context, tx pgx.Tx, e event, webURL string) (view,
 		FROM invoices m JOIN profiles p ON p.id = m.profile_id JOIN users u ON u.id = p.user_id
 		JOIN invoices o ON o.id = $2 JOIN tokens t ON t.chain_id = o.chain_id AND t.contract = o.token_contract
 		WHERE m.id = $1`, e.invoice, p.Option).Scan(&on, &to, &payer, &number, &issuer, &typed, &symbol, &decimals,
-		&chainID, &amount, &hash, &client, &replyTo, &due, &options, &pay, &live, &paidWith); err != nil {
+		&chainID, &amount, &hash, &client, &clientName, &replyTo, &due, &options, &pay, &live, &paidWith); err != nil {
 		return view{}, nil, false, fmt.Errorf("invoice: %w", err)
 	}
 	// An invoice without a pay token has no pay link: the client's and the payer's emails would link nowhere.
@@ -155,7 +156,7 @@ func invoiceEmail(ctx context.Context, tx pgx.Tx, e event, webURL string) (view,
 		if options > 1 { // the client chooses the token and network, each at 1 USD
 			symbol, network = "USD", ""
 		}
-		return marked(sent(reference, document.Amount(units, decimals, symbol), network, issuer, typed,
+		return marked(sent(reference, document.Amount(units, decimals, symbol), network, issuer, typed, clientName,
 				document.DateText(due), replyTo, invoice.PayURL(webURL, pay), webURL+"/api/v1/invoices/"+pay+"/invoice.pdf"), live),
 			&client, true, nil
 	}
@@ -185,6 +186,7 @@ func reminderEmail(ctx context.Context, tx pgx.Tx, id string, p outbox.Payload, 
 	var (
 		on, locked                       bool
 		to, issuer, sender, replyTo, due string
+		client                           string
 		symbol, left, token, pay         string
 		number                           int64
 		decimals, options                int
@@ -194,14 +196,15 @@ func reminderEmail(ctx context.Context, tx pgx.Tx, id string, p outbox.Payload, 
 	if err := tx.QueryRow(ctx, `SELECT r.enabled AND r.stopped_at IS NULL
 		        AND (SELECT `+invoice.StatusFilterSQL+` FROM invoices_current invoices WHERE invoices.id = m.id) = 'open',
 		    coalesce(m.client_email, ''), coalesce(m.issuer_name, ''), coalesce(m.sender_name, ''),
-		    coalesce(m.issuer_email, ''), coalesce(to_char(m.due_date, 'YYYY-MM-DD'), ''), m.number, t.symbol, t.decimals,
+		    coalesce(m.client_name, ''), coalesce(m.issuer_email, ''), coalesce(to_char(m.due_date, 'YYYY-MM-DD'), ''),
+		    m.number, t.symbol, t.decimals,
 		    o.chain_id, (o.amount - `+ledger.OwedSQL("o.id")+`)::text,
 		    (SELECT count(*) FROM invoices c WHERE c.id = m.id OR c.main_id = m.id), m.chosen_id IS NOT NULL, r.stop_token,
 		    coalesce(m.pay_token, ''), (SELECT livemode FROM chains c WHERE c.chain_id = o.chain_id)
 		FROM invoices m JOIN invoice_reminders r ON r.invoice_id = m.id JOIN invoices o ON o.id = $2
 		JOIN tokens t ON t.chain_id = o.chain_id AND t.contract = o.token_contract
-		WHERE m.id = $1`, id, p.Option).Scan(&on, &to, &issuer, &sender, &replyTo, &due, &number, &symbol, &decimals,
-		&chainID, &left, &options, &locked, &token, &pay, &live); err != nil {
+		WHERE m.id = $1`, id, p.Option).Scan(&on, &to, &issuer, &sender, &client, &replyTo, &due, &number, &symbol,
+		&decimals, &chainID, &left, &options, &locked, &token, &pay, &live); err != nil {
 		return view{}, nil, false, fmt.Errorf("reminder: %w", err)
 	}
 	units, _ := new(big.Int).SetString(left, 10)
@@ -213,7 +216,8 @@ func reminderEmail(ctx context.Context, tx pgx.Tx, id string, p outbox.Payload, 
 		symbol, network = "USD", ""
 	}
 	v := marked(reminder(p.Step, document.Number(number), document.Amount(units, decimals, symbol), network, issuer, sender,
-		document.DateText(due), replyTo, invoice.PayURL(webURL, pay), webURL+"/api/v1/invoices/"+pay+"/invoice.pdf"), live)
+		client, document.DateText(due), replyTo, invoice.PayURL(webURL, pay),
+		webURL+"/api/v1/invoices/"+pay+"/invoice.pdf"), live)
 	v.Stop, v.Unsubscribe = webURL+"/reminders/"+token, webURL+"/api/v1/reminders/"+token+"/stop"
 	return v, &to, on, nil
 }
@@ -221,23 +225,23 @@ func reminderEmail(ctx context.Context, tx pgx.Tx, id string, p outbox.Payload, 
 // changeEmail sends only while the change still waits for the client.
 func changeEmail(ctx context.Context, tx pgx.Tx, e event, webURL string) (view, *string, bool, error) {
 	var (
-		to                                   *string
-		title, token, issuer, replyTo, named string
-		cents                                int64
-		days                                 int
+		to                                         *string
+		title, token, issuer, replyTo, named, name string
+		cents                                      int64
+		days                                       int
 	)
-	err := tx.QueryRow(ctx, `SELECT j.accepted_email, j.title, j.token, j.issuer_name, j.issuer_email, c.title,
-		    c.amount_cents, c.due_days
+	err := tx.QueryRow(ctx, `SELECT j.accepted_email, coalesce(j.accepted_name, ''), j.title, j.token, j.issuer_name,
+		    j.issuer_email, c.title, c.amount_cents, c.due_days
 		FROM jobs j JOIN job_payments c ON c.job_id = j.id
-		WHERE j.id = $1 AND c.change_key = $2 AND c.accepted_at IS NULL`, e.job, e.payload.Change).Scan(&to, &title, &token,
-		&issuer, &replyTo, &named, &cents, &days)
+		WHERE j.id = $1 AND c.change_key = $2 AND c.accepted_at IS NULL`, e.job, e.payload.Change).Scan(&to, &name, &title,
+		&token, &issuer, &replyTo, &named, &cents, &days)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return view{}, nil, false, nil
 	} else if err != nil {
 		return view{}, nil, false, fmt.Errorf("job change: %w", err)
 	}
-	return change(issuer, title, named, document.Amount(big.NewInt(cents), 2, "USD"), days, replyTo, webURL+"/w/"+token),
-		to, true, nil
+	return change(issuer, title, named, document.Amount(big.NewInt(cents), 2, "USD"), days, name, replyTo,
+		webURL+"/w/"+token), to, true, nil
 }
 
 // inviteEmail sends only while the invite is open: it may have been revoked or accepted since it was queued.

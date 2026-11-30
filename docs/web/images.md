@@ -41,6 +41,24 @@ Delivery files use WebP quality 82; footer mobile crops keep the central horizon
 | Sign-in daylight horizon, 1774 × 887 | `images/sign-in-day.webp` | Original low olive terrain along the bottom edge. Keep the upper eighty percent and broad center white, clear and quiet. | 2026-11-02 |
 | Sign-in evening horizon, 1774 × 887 | `images/sign-in-night.webp` | Relight the low horizon with dark olive-gray ridges and near-black green open sky. Keep all detail below the form. | 2026-11-02 |
 
+## Email header
+
+The emails' header ([DESIGN.md](DESIGN.md#emails)) lives in `apps/web/public/email/`, outside this folder's check.
+It is a JPEG: Outlook doesn't show WebP. At the owner's request the art came from the Grok CLI's image tool, run
+headless with `grok -p`, not from Codex. The generator's widest shape is 20:9, so the band is a crop.
+
+Steps used to make the file:
+
+1. Grok made a 1280 × 576 JPEG from the prompt below.
+2. `sips` cropped a 1280 × 320 band from 170 px down and scaled it to 1200 × 300.
+3. Playwright set the logo at the center: the `LOGO_MARK` path at 66 px and "Forwend" in Hanken Grotesk
+   600 at 52 px, both ink `#0e0e0e`.
+4. `sips -s format jpeg -s formatOptions 86` saved it (68 KB).
+
+| Slot | File | Prompt | Date |
+|---|---|---|---|
+| Email header, 1200 × 300, shown at 600 × 150 | `email/header.jpg` | Original wide panoramic banner, 4:1 aspect ratio (1200x300). A soft, misty mountain valley in early morning light. Low layered mountain ridges fade into pale haze in the distance. Gentle olive-green grassland hills along the bottom edge, with a few small touches of fresh lime green in the grass. Painterly digital illustration, restrained texture, calm and quiet. Palette: warm off-white and pale mist sky, soft grey-green distant ridges, muted olive greens, small lime accents, low contrast. The center of the image is very light and empty (pale sky and mist), so a dark logo placed in the middle stays readable. No text, no letters, no logos, no people, no animals, no buildings, no sun disc, no border. | 2026-12-01 |
+
 ## Logo
 
 Source: the owner's hand-drawn draft (2026-10-08). Steps used to make the files:
@@ -56,8 +74,8 @@ Source: the owner's hand-drawn draft (2026-10-08). Steps used to make the files:
    - `apps/web/public/brand/forwend-icon.svg` and `apps/web/src/app/icon.svg`: tile, `--fw-primary`
      with the mark in `--fw-on-primary`, mark at 62% of the tile
    - `apps/web/src/app/favicon.ico` (16, 32, 48), `apps/web/src/app/apple-icon.png` (180, square)
-   - `apps/web/public/email/logo-mark.png` (96, the emails' header logo): `forwend-icon.svg` with a lime
-     `#c9ef5f` tile and an ink `#0e0e0e` mark, rasterized with macOS `sips -s format png -z 96 96`
+   - `apps/web/public/email/logo-mark.png` (96; unused, the emails' header image holds the logo): `forwend-icon.svg`
+     with a lime `#c9ef5f` tile and an ink `#0e0e0e` mark, rasterized with macOS `sips -s format png -z 96 96`
    - `apps/web/public/icon-192.png`, `icon-512.png`, `icon-maskable-512.png` (mark at 50% for the
      maskable safe zone)
 

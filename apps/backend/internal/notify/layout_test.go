@@ -24,16 +24,16 @@ func samples() map[string]view {
 		"receipt-typed": receipt("INV-0003", "40.00 USDC", "Base Sepolia", "", "MaraIlicDesignStudioInvoicesForInternationalClientsLimited", "", web+"/api/v1/invoices/0xdef/receipt.pdf"),
 		"welcome":       welcome(web + "/app"),
 		"code":          confirm(web+"/app", "042517", 10*time.Minute),
-		"sent": marked(sent("INV-0004", "1,250.00 USDC", "Base Sepolia", "Alice Design GmbH", "", "30 Nov 2026",
+		"sent": marked(sent("INV-0004", "1,250.00 USDC", "Base Sepolia", "Alice Design GmbH", "", "Bob Ltd", "30 Nov 2026",
 			"billing@alice.example", web+"/pay/0xabc", web+"/api/v1/invoices/0xabc/invoice.pdf"), false),
-		"sent-any": sent("INV-0005", "12.50 USD", "", "", "", "", "", web+"/pay/0xdef", web+"/api/v1/invoices/0xdef/invoice.pdf"),
+		"sent-any": sent("INV-0005", "12.50 USD", "", "", "", "", "", "", web+"/pay/0xdef", web+"/api/v1/invoices/0xdef/invoice.pdf"),
 		"reminder-before": withStop(reminder(invoice.ReminderBefore, "INV-0006", "500.00 USDC", "Base Sepolia",
-			"Alice Design GmbH", "", "30 Nov 2026", "billing@alice.example", web+"/pay/0xabc", web+"/api/v1/invoices/0xabc/invoice.pdf")),
+			"Alice Design GmbH", "", "Bob Ltd", "30 Nov 2026", "billing@alice.example", web+"/pay/0xabc", web+"/api/v1/invoices/0xabc/invoice.pdf")),
 		"reminder-due": withStop(reminder(invoice.ReminderDue, "INV-0006", "500.00 USDC", "Base Sepolia",
-			"Alice Design GmbH", "", "30 Nov 2026", "billing@alice.example", web+"/pay/0xabc", web+"/api/v1/invoices/0xabc/invoice.pdf")),
-		"reminder-after": withStop(reminder(invoice.ReminderAfter, "INV-0007", "12.50 USD", "", "", "Mara", "30 Nov 2026",
+			"Alice Design GmbH", "", "Bob Ltd", "30 Nov 2026", "billing@alice.example", web+"/pay/0xabc", web+"/api/v1/invoices/0xabc/invoice.pdf")),
+		"reminder-after": withStop(reminder(invoice.ReminderAfter, "INV-0007", "12.50 USD", "", "", "Mara", "", "30 Nov 2026",
 			"", web+"/pay/0xdef", web+"/api/v1/invoices/0xdef/invoice.pdf")),
-		"change": change("Alice Design GmbH", "Logo design", "Extra page", "150.00 USD", 7, "billing@alice.example",
+		"change": change("Alice Design GmbH", "Logo design", "Extra page", "150.00 USD", 7, "Jane Doe", "billing@alice.example",
 			web+"/w/"+strings.Repeat("cd", 32)),
 		"invite":          invitation("Alice Shop", "Developer", "alice@example.com", web+"/invite/"+strings.Repeat("ef", 32)),
 		"outflow":         outflow("250.00 USDC", "0x"+strings.Repeat("4a", 20), "Base Sepolia", tx, web+"/app/settings"),
@@ -102,9 +102,9 @@ func TestKeepHoldsNumbersDatesAndAmountsTogether(t *testing.T) {
 func TestHeldEmailNamesEveryReasonMoneyIsHeld(t *testing.T) {
 	note := samples()["held"].Note
 	for _, reason := range []string{
-		"over the amount due",
-		"part of a payment when checkout closed",
-		"after checkout closed",
+		"more than the amount due",
+		"only part of the amount was paid when checkout closed",
+		"arrives after checkout closed",
 		"canceled",
 		"another payment option",
 	} {
@@ -120,22 +120,23 @@ func TestFooterNamesTheConfiguredSupportAddress(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(m.HTML, `href="mailto:help@example.test"`) || !strings.Contains(m.Text, "Questions? help@example.test") {
+		if !strings.Contains(m.HTML, `href="mailto:help@example.test"`) ||
+			!strings.Contains(m.Text, "Any questions? Contact help@example.test") {
 			t.Fatalf("%s: the footer lacks the configured support address", v.Subject)
 		}
 		m, err = message(Site{WebURL: "https://forwend.com"}, v)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if strings.Contains(m.HTML, "Questions?") || strings.Contains(m.Text, "Questions?") {
+		if strings.Contains(m.HTML, "questions?") || strings.Contains(m.Text, "questions?") {
 			t.Fatalf("%s: a footer with no support address still asks for questions", v.Subject)
 		}
 	}
 }
 
-// The header's logo is a file the web app serves, so moving it would break every email's header.
-func TestTheLogoIsInTheWebApp(t *testing.T) {
-	if _, err := os.Stat(webPublic + logo); err != nil {
+// The header image is a file the web app serves, so moving it would break every email's header.
+func TestTheHeaderIsInTheWebApp(t *testing.T) {
+	if _, err := os.Stat(webPublic + header); err != nil {
 		t.Fatal(err)
 	}
 }
