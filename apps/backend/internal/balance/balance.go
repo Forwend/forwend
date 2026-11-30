@@ -99,7 +99,8 @@ func (s *Service) of(ctx context.Context, profileID string, records bool) (Balan
 		query = `SELECT ` + tokenColumns + `, '0', '0', '0', '0' FROM tokens t JOIN chains c ON c.chain_id = t.chain_id
 			WHERE ` + profileTokens
 	}
-	rows, err := s.pool.Query(ctx, query, args...)
+	// Planned for this profile on every call: a cached generic plan reads a big profile's invoices one by one.
+	rows, err := s.pool.Query(ctx, query, append([]any{pgx.QueryExecModeCacheDescribe}, args...)...)
 	if err != nil {
 		return Balances{}, fmt.Errorf("read profile balances: %w", err)
 	}

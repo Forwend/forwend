@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -290,5 +291,27 @@ func TestListMarksHeldDeposits(t *testing.T) {
 				t.Fatalf("held deposit of %s under %s", it.InvoiceID, filter)
 			}
 		}
+	}
+}
+
+func TestListReadsDepositBookingsThroughTheirIndex(t *testing.T) {
+	pool := open(t)
+	var profile string
+	if err := pool.QueryRow(context.Background(), `
+		WITH c AS (INSERT INTO chains (chain_id, chain_family, name, enabled) VALUES (84532, 'evm', 'base-sepolia', true) ON CONFLICT (chain_id) DO UPDATE SET enabled = true),
+		     tk AS (INSERT INTO tokens (chain_id, chain_family, contract, symbol, decimals, enabled)
+		            VALUES (84532, 'evm', $1, 'USDC', 6, true)),
+		     u AS (INSERT INTO users (privy_user_id) VALUES ('did:privy:alice') RETURNING id)
+		INSERT INTO profiles (user_id, kind) SELECT id, 'personal' FROM u RETURNING id::text`, usdc).Scan(&profile); err != nil {
+		t.Fatal(err)
+	}
+	addDeposit(t, pool, addInvoice(t, pool, profile, 1, 0), 11, 1, "confirmed")
+	plans := databasetest.Plans(t, pool.Config().ConnString(), func(p *pgxpool.Pool) {
+		if _, err := NewService(p).List(context.Background(), profile, "", DefaultLimit, "", "", search.Query{}); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if !strings.Contains(plans, "ledger_transactions_transfer_deposits ") {
+		t.Fatalf("activity doesn't read deposit bookings through ledger_transactions_transfer_deposits:\n%s", plans)
 	}
 }

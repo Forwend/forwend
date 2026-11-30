@@ -12,22 +12,22 @@ import (
 	"github.com/forwend/forwend/apps/backend/internal/profile"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // Callers check access to the profile; every query also filters by it.
 
-// A link's paid count is its invoices paid or settled.
+// A link's paid count is its invoices paid or settled. One record reads its usage once, not once per count.
 const linkColumns = `l.id::text, coalesce(l.store_id::text, ''), l.slug, l.title, coalesce(l.amount_cents, 0),
 	coalesce(l.min_cents, 0), coalesce(l.max_cents, 0), l.ends_at, coalesce(l.max_payments, 0), l.active, l.visits,
-	(SELECT paid FROM payment_link_usage u WHERE u.link_id = l.id),
-	(SELECT reserved FROM payment_link_usage u WHERE u.link_id = l.id),
+	(SELECT (paid, reserved) FROM payment_link_usage u WHERE u.link_id = l.id),
 	l.created_at, l.updated_at, l.livemode, l.revision, coalesce(l.fees_paid_by, '')`
 
 // fields must follow linkColumns' order.
 func (l *Link) fields() []any {
 	return []any{&l.ID, &l.StoreID, &l.Slug, &l.Title, &l.AmountCents, &l.MinCents, &l.MaxCents, &l.EndsAt,
-		&l.MaxPayments, &l.Active, &l.Visits, &l.Paid, &l.Reserved, &l.CreatedAt, &l.UpdatedAt, &l.Livemode, &l.Revision,
-		&l.FeesPaidBy}
+		&l.MaxPayments, &l.Active, &l.Visits, pgtype.CompositeFields{&l.Paid, &l.Reserved}, &l.CreatedAt, &l.UpdatedAt,
+		&l.Livemode, &l.Revision, &l.FeesPaidBy}
 }
 
 func scanLink(row pgx.CollectableRow) (Link, error) {

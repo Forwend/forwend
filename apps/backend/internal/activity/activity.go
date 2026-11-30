@@ -150,6 +150,7 @@ func (s *Service) List(ctx context.Context, profileID, cursor string, limit int,
 			token("invoices.chain_id", "invoices.token_contract", "invoices.amount") + ")"
 		deposits += " AND (t.tx_hash ILIKE " + like + " OR " + token("t.chain_id", "t.token_contract", "t.amount") + ")"
 	}
+	// Planned for this profile on every call: a cached generic plan reads a big profile's invoices one by one.
 	rows, err := s.pool.Query(ctx, `
 		SELECT a.kind, a.at, a.key, a.invoice_id, a.chain_id, a.token, tk.symbol, tk.decimals, a.amount::text, a.status,
 		    CASE a.kind WHEN 'invoice' THEN `+settleTxSQL+` ELSE t.tx_hash END,
@@ -173,7 +174,7 @@ func (s *Service) List(ctx context.Context, profileID, cursor string, limit int,
 		) a JOIN tokens tk ON tk.chain_id = a.chain_id AND tk.contract = a.token
 		JOIN invoices_current invoices ON invoices.id = a.invoice_id
 		LEFT JOIN chain_transfers t ON t.id = a.transfer_id LEFT JOIN invoices i ON i.id = t.invoice_id
-		ORDER BY a.at DESC, a.kind, a.key DESC LIMIT $2`, args...)
+		ORDER BY a.at DESC, a.kind, a.key DESC LIMIT $2`, append([]any{pgx.QueryExecModeCacheDescribe}, args...)...)
 	if err != nil {
 		return Page{}, fmt.Errorf("read activity: %w", err)
 	}

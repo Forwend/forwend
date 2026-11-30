@@ -61,6 +61,7 @@ func (s *Service) Owed(ctx context.Context, profileID string, stores []string, l
 		where += fmt.Sprintf(" AND (SELECT livemode FROM chains c WHERE c.chain_id = invoices.chain_id) = $%d", len(args))
 	}
 	// MATERIALIZED: the status filter, not the costlier amount left, picks the rows first.
+	// Planned for this profile on every call: a cached generic plan reads a big profile's invoices one by one.
 	rows, err := s.pool.Query(ctx, `WITH owed AS MATERIALIZED (
 		SELECT CASE WHEN invoices.due_date < (now() AT TIME ZONE 'UTC')::date THEN 'overdue' ELSE 'partlyPaid' END AS kind,
 		    invoices.id, invoices.number, coalesce(invoices.reference, ''),
@@ -74,7 +75,7 @@ func (s *Service) Owed(ctx context.Context, profileID string, stores []string, l
 		WHERE `+where+`)
 		SELECT * FROM owed WHERE amount > 0
 		ORDER BY CASE kind WHEN 'overdue' THEN 0 ELSE 1 END, days_late DESC, number DESC NULLS LAST, created_at DESC, id`,
-		args...)
+		append([]any{pgx.QueryExecModeCacheDescribe}, args...)...)
 	if err != nil {
 		return OwedPage{}, fmt.Errorf("read owed: %w", err)
 	}

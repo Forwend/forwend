@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/forwend/forwend/apps/backend/internal/database/databasetest"
 	"github.com/forwend/forwend/apps/backend/internal/search"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -20,6 +22,32 @@ func addTransfer(t *testing.T, pool *pgxpool.Pool, wallet string, n int, blockTi
 		VALUES (84532, 'evm', $1, $2, $3, $4, $5, 0, $5, $6, $7, 1000000, $8)`,
 		usdc, wallet, direction, payer, hash, n, blockTime, status)
 	return hash
+}
+
+func TestTransfersReadSendsThroughTheirIndex(t *testing.T) {
+	pool := open(t)
+	const mine = "0x000000000000000000000000000000000000000a"
+	var profile string
+	if err := pool.QueryRow(context.Background(), `
+		WITH c AS (INSERT INTO chains (chain_id, chain_family, name, enabled) VALUES (84532, 'evm', 'base-sepolia', true) ON CONFLICT (chain_id) DO UPDATE SET enabled = true),
+		     tk AS (INSERT INTO tokens (chain_id, chain_family, contract, symbol, decimals, enabled)
+		            VALUES (84532, 'evm', $1, 'USDC', 6, true)),
+		     u AS (INSERT INTO users (privy_user_id) VALUES ('did:privy:alice') RETURNING id),
+		     p AS (INSERT INTO profiles (user_id, kind) SELECT id, 'personal' FROM u RETURNING id),
+		     w AS (INSERT INTO profile_wallets (profile_id, provider, provider_wallet_id, chain_family, address)
+		           SELECT id, 'privy', 'w1', 'evm', $2 FROM p)
+		SELECT id::text FROM p`, usdc, mine).Scan(&profile); err != nil {
+		t.Fatal(err)
+	}
+	addTransfer(t, pool, mine, 1, 100, "out", "confirmed")
+	plans := databasetest.Plans(t, pool.Config().ConnString(), func(p *pgxpool.Pool) {
+		if _, err := NewService(p).Transfers(context.Background(), profile, "", DefaultLimit, "", search.Query{}); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if !strings.Contains(plans, "sends_wallet ") {
+		t.Fatalf("transfers don't read sends through sends_wallet:\n%s", plans)
+	}
 }
 
 func TestTransfersNewestFirstInPages(t *testing.T) {
