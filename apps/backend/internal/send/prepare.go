@@ -343,13 +343,14 @@ const userOpGas = 400_000
 // paymasterFee estimates Privy's paymaster fee in token base units, rounded up; Privy quotes none (FeePaid records it).
 func paymasterFee(ctx context.Context, client *ethclient.Client, chainID uint64, from, token, to string,
 	amount *big.Int, decimals int) (*big.Int, error) {
-	gas, _, _, err := feeFor(ctx, client, chainID, from, token, to, amount, decimals)
-	if err != nil {
-		return nil, err
-	}
+	// The price first, so feeFor's estimate stays the last call.
 	price, err := chain.EthPrice(ctx, client, chainID)
 	if err != nil {
 		return nil, errors.Join(ErrUnavailable, err)
+	}
+	gas, _, _, err := feeFor(ctx, client, chainID, from, token, to, amount, decimals)
+	if err != nil {
+		return nil, err
 	}
 	units := new(big.Int).Mul(gas.MaxFeePerGas, new(big.Int).SetUint64(gas.Limit+userOpGas))
 	units.Mul(units, price)
@@ -364,6 +365,11 @@ func paymasterFee(ctx context.Context, client *ethclient.Client, chainID uint64,
 // feeFor is the transfer's gas plus a fifth at the fee cap: gas to sign, fee in token units (rounded up) and in wei.
 func feeFor(ctx context.Context, client *ethclient.Client, chainID uint64, from, token, to string, amount *big.Int,
 	decimals int) (Gas, *big.Int, *big.Int, error) {
+	// The estimate last: the RPC budget holds each call for the cost of those before it, and an estimate costs most.
+	tip, feeCap, err := chain.Fees(ctx, client, chainID)
+	if err != nil {
+		return Gas{}, nil, nil, errors.Join(ErrUnavailable, err)
+	}
 	tokenAddr := common.HexToAddress(token)
 	data := transferCall(to, amount)
 	gas, err := client.EstimateGas(ctx, ethereum.CallMsg{From: common.HexToAddress(from), To: &tokenAddr, Data: data})
@@ -373,10 +379,6 @@ func feeFor(ctx context.Context, client *ethclient.Client, chainID uint64, from,
 	// Priced as if every amount byte were non-zero, so the fee shown before the amount is known still covers Max.
 	gas += 12 * uint64(bytes.Count(data[36:], []byte{0}))
 	gas = gas * 6 / 5
-	tip, feeCap, err := chain.Fees(ctx, client, chainID)
-	if err != nil {
-		return Gas{}, nil, nil, errors.Join(ErrUnavailable, err)
-	}
 	wei := new(big.Int).Mul(feeCap, new(big.Int).SetUint64(gas))
 	fee := ceilDiv(wei, gasScale(decimals))
 	if fee.Sign() == 0 { // a chain quoting no fee at all: a wallet-paid send still shows one unit, never Free

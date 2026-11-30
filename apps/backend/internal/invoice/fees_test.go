@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"math/big"
+	"sync"
 	"testing"
 )
 
@@ -65,6 +66,36 @@ func TestPayerChoosesDropsANetworkWhoseFeeItsPriceCantCarry(t *testing.T) {
 	}
 	if _, err := s.withFees(context.Background(), options(90_000, 1, 2), true, false); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("a price no network's fee fits: %v, want ErrInvalid", err)
+	}
+}
+
+// slowQuotes answers no chain until every chain has asked, as slow RPCs answer late; a chain asked alone times out.
+type slowQuotes struct{ asked sync.WaitGroup }
+
+func (q *slowQuotes) NetworkFee(ctx context.Context, _ uint64) (*big.Rat, error) {
+	q.asked.Done()
+	all := make(chan struct{})
+	go func() { q.asked.Wait(); close(all) }()
+	select {
+	case <-all:
+		return big.NewRat(1, 100), nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+func TestNetworksArePricedAtOnce(t *testing.T) {
+	q := &slowQuotes{}
+	q.asked.Add(3)
+	s := &Service{}
+	s.SetPricing(Pricing{Quotes: q})
+	var options []accepted
+	for _, id := range []uint64{1, 2, 3} {
+		options = append(options, accepted{chainID: id, decimals: 6, amount: big.NewInt(3_000_000)})
+	}
+	got, err := s.withFees(context.Background(), options, true, false)
+	if err != nil || len(got) != 3 {
+		t.Fatalf("options %+v (%v), want all three priced", got, err)
 	}
 }
 

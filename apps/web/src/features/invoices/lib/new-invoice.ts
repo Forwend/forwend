@@ -127,6 +127,7 @@ export function feeFigures(
   quote: FeeQuote | undefined,
   decimals: number,
   clientPays: boolean,
+  newPrice?: bigint, // the last quote's fee over a new price, while that price is priced
 ): {
   fee: bigint;
   pays: bigint;
@@ -136,7 +137,7 @@ export function feeFigures(
   const option = quote?.options.find((o) => o.decimals === decimals);
   if (!option) return null;
   const fee = BigInt(option.networkFee) + BigInt(option.platformFee);
-  const price = BigInt(option.price);
+  const price = newPrice ?? BigInt(option.price);
   return {
     fee,
     pays: clientPays ? price + fee : price,

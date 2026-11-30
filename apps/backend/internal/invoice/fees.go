@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math/big"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/forwend/forwend/apps/backend/internal/profile"
@@ -54,11 +55,18 @@ func (s *Service) networkFee(ctx context.Context, chainID uint64) (*big.Rat, err
 
 // withFees gives each option the highest network fee; payer-chooses drops a network it can't price or carry.
 func (s *Service) withFees(ctx context.Context, options []accepted, chooses, clientPays bool) ([]accepted, error) {
+	// All networks at once, so a slow RPC costs one quoteWait, not one per network.
+	quotes, errs := make([]*big.Rat, len(options)), make([]error, len(options))
+	var reads sync.WaitGroup
+	for i, o := range options {
+		reads.Go(func() { quotes[i], errs[i] = s.networkFee(ctx, o.chainID) })
+	}
+	reads.Wait()
 	var feeErr error
 	var top *big.Rat
 	kept := options[:0]
-	for _, o := range options {
-		usd, err := s.networkFee(ctx, o.chainID)
+	for i, o := range options {
+		usd, err := quotes[i], errs[i]
 		if err == nil {
 			_, err = s.priced(o, usd, clientPays)
 		}

@@ -451,6 +451,55 @@ describe("new invoice form", () => {
     expect(screen.getByRole("button", { name: /^Continue/ }).hasAttribute("disabled")).toBe(false);
   });
 
+  it("keeps the last fee, dimmed, while a new price is priced", async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (request: Request) => {
+        const price = new URL(request.url).searchParams.get("amount") ?? "";
+        if (price === "200000000") await held;
+        return new Response(
+          JSON.stringify({
+            options: [
+              {
+                decimals: TOKEN.decimals,
+                price,
+                networkFee: price === "200000000" ? "70000" : "50000",
+                platformFee: "0",
+              },
+            ],
+          }),
+          { headers: { "Content-Type": "application/json" } },
+        );
+      }),
+    );
+    render(
+      <Provider store={makeStore({ getAccessToken: async () => "token" })}>
+        <NewInvoiceForm profileId={PROFILE} testnet tokens={[TOKEN]} />
+      </Provider>,
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: /^(Legal|Full) name$/ }), {
+      target: { value: "Mara Ilić" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^Continue/ }));
+    fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: "100" } });
+    await form().findByText("− 0.05 USDC", undefined, { timeout: 2000 });
+    const row = (term: string) => form().getByText(term).nextElementSibling?.textContent;
+    const totals = () => form().getByText("Subtotal").closest("dl");
+    fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: "200" } });
+    expect(row("Network fee")).toContain("− 0.05 USDC");
+    expect(row("You receive")).toBe("199.95 USDC");
+    expect(totals()?.getAttribute("aria-busy")).toBe("true");
+    expect(screen.getByRole("button", { name: /^Continue/ }).hasAttribute("disabled")).toBe(true);
+    release();
+    await form().findByText("− 0.07 USDC", undefined, { timeout: 2000 });
+    expect(row("You receive")).toBe("199.93 USDC");
+    expect(totals()?.hasAttribute("aria-busy")).toBe(false);
+  });
+
   it("sends a copied invoice's amount, items and details as they were", async () => {
     const bodies: Record<string, unknown>[] = [];
     stubFetch(

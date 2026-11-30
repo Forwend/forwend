@@ -79,7 +79,14 @@ export function FeeSummary({
   const failed = quote.isError && asked === price;
   const pricing = price !== "" && !current && !failed;
   useEffect(() => onPricing?.(pricing), [pricing, onPricing]);
-  const figures = feeFigures(current, decimals, clientPays);
+  // While a new price is priced, the last quote's fee stays over it, dimmed, so the figures don't blink.
+  const figures = current
+    ? feeFigures(current, decimals, clientPays)
+    : pricing
+      ? feeFigures(last, decimals, clientPays, units)
+      : null;
+  const stale = figures !== null && !current;
+  const dim = stale ? "opacity-60 transition-opacity duration-[var(--fw-duration-fast)]" : "";
   // A refused price says why in its own field; only a quote that can't be had now is said here.
   const waiting =
     price === "" || current
@@ -97,7 +104,7 @@ export function FeeSummary({
       <Skeleton className={`inline-block h-4 align-middle ${width}`} />
     );
     return (
-      <dl className="flex flex-col bg-surface-2 text-sm">
+      <dl aria-busy={stale || undefined} className="flex flex-col bg-surface-2 text-sm">
         <div className={ROW}>
           <dt className="text-muted">{COPY.subtotal}</dt>
           <dd className={VALUE}>{money(units)}</dd>
@@ -119,7 +126,7 @@ export function FeeSummary({
           </dt>
           <dd className="text-right text-muted tabular-nums">
             {figures ? (
-              <span className="whitespace-nowrap">
+              <span className={`whitespace-nowrap ${dim}`}>
                 {(clientPays ? COPY.feeAdded : COPY.feeTaken)(money(figures.fee))}
               </span>
             ) : pricingNow ? (
@@ -129,13 +136,15 @@ export function FeeSummary({
             )}
             {/* Always mounted, so a screen reader hears the line when it appears. */}
             <span role="status" className={pricingNow ? "sr-only" : "block text-xs"}>
-              {figures ? null : waiting}
+              {waiting}
             </span>
           </dd>
         </div>
         <div className={`${ROW} border-t border-line`}>
           <dt className="font-semibold text-ink">{COPY.clientPaysTotal}</dt>
-          <dd className="text-right text-lg font-semibold whitespace-nowrap text-ink tabular-nums">
+          <dd
+            className={`text-right text-lg font-semibold whitespace-nowrap text-ink tabular-nums ${dim}`}
+          >
             {/* With the fee on the client's side and no quote, what the client pays is not known yet. */}
             {figures
               ? money(figures.pays)
@@ -148,7 +157,7 @@ export function FeeSummary({
         </div>
         <div className={ROW}>
           <dt className="text-muted">{COPY.youReceive}</dt>
-          <dd className={VALUE}>
+          <dd className={`${VALUE} ${dim}`}>
             {figures ? money(figures.receives) : pricingNow ? later("w-20") : "—"}
           </dd>
         </div>
@@ -164,7 +173,7 @@ export function FeeSummary({
         className="w-full flex-row-reverse justify-between font-medium text-ink"
       />
       {figures ? (
-        <dl className="flex flex-col gap-1.5 text-sm">
+        <dl aria-busy={stale || undefined} className={`flex flex-col gap-1.5 text-sm ${dim}`}>
           {[
             [figures.platform ? COPY.fees : COPY.networkFee, money(figures.fee)],
             ...(feeOnly

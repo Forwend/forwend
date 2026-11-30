@@ -485,6 +485,30 @@ func TestAWalletPaysItsOwnGas(t *testing.T) {
 	}
 }
 
+func TestASendFeeAsksItsGasEstimateLast(t *testing.T) {
+	e := newEnv(t)
+	proxy := e.anvil.Proxy()
+	client, err := ethclient.Dial(proxy.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(client.Close)
+	sends := NewService(e.pool, func(uint64) (*ethclient.Client, error) { return client, nil }, nil)
+	for _, paymaster := range []bool{false, true} {
+		if paymaster {
+			e.paymaster(t)
+		}
+		before := len(proxy.Calls())
+		if _, err := sends.Fee(context.Background(), e.profile, chaintest.ChainID, e.token, outsider); err != nil {
+			t.Fatal(err)
+		}
+		calls := proxy.Calls()[before:]
+		if len(calls) < 2 || calls[len(calls)-1].Method != "eth_estimateGas" {
+			t.Errorf("paymaster %v: calls %v, want the estimate last", paymaster, calls)
+		}
+	}
+}
+
 func TestMaxFitsTheFeeShown(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()

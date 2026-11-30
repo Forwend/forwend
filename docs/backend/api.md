@@ -115,10 +115,14 @@ R-227, D-122; the full schema is in openapi.yaml.
   - ETH/USD prices it on Base and Arbitrum; Tempo's gas unit and Arc's native USDC are already dollars.
   - A price older than its feed's heartbeat plus 10 minutes fails the read (`chain.EthUSD`).
   - So does one read while the L2 sequencer is down, or back for under an hour (`chain.SequencerUptime`).
-  - One quote serves a chain's new invoices for a minute (`settlement.QuoteAge`).
-  - A read that fails falls back on the chain's last quote for an hour (`settlement.QuoteStale`).
   - The api and the worker read every chain's quote at start and every 5 minutes (`settlement.QuoteRefresh`).
+    - They read all chains at once, so one slow chain holds back no other.
     - So that quote is there after a restart or a quiet hour, and a slow RPC doesn't stop a checkout.
+  - One quote serves a chain's new invoices until the next read is done: 5 minutes 30 seconds (`settlement.QuoteAge`).
+    - So a fee quote or a create reads no RPC while those reads work, and answers at once.
+    - The fee pays for a settle days later, so a quote minutes old prices it as well as a new one.
+  - A read that fails falls back on the chain's last quote for an hour (`settlement.QuoteStale`).
+  - A quote or create that must read prices all its networks at once, each within 3 seconds.
   - A quote over 5.00 USD (`settlement.NetworkFeeMax`) is a lying RPC or feed and is refused.
   - The platform fee is `PLATFORM_FEE_BPS` (0 to 500) of the price, within `PLATFORM_FEE_MIN_USD` and `PLATFORM_FEE_CAP_USD`.
     - Unset, the rate is 0 and there is no cap. The api and the worker read the same values.
@@ -1247,6 +1251,8 @@ A send moves a token out of a profile wallet (R-211, R-212, D-119). The schema i
     - A transactions row of an outgoing transfer carries it as `feePaid`.
   - `GET .../sends/fee?chainId=&token=&to=` answers that fee now as `{amount}`, for the amount step's fee and Max.
     - It prices every amount byte as non-zero, so it covers a send of any amount, Max too.
+    - It reads the gas price (and ETH/USD) before the gas estimate.
+      - The RPC budget holds each call for the cost of the calls before it, and the estimate costs most.
 - `POST .../sends/{sendId}/approve` needs a fresh sign-in (D-49) and approves a `prepared` send once: it answers `approved`.
   - A user whose MFA methods Forwend recorded passes without one: Privy asks for one as it signs.
   - Recorded means each of Privy's `mfa_methods`, as `type:verified_at`, is in `users.two_step_methods`.

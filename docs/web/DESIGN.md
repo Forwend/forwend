@@ -929,7 +929,8 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - A row's price counts toward the subtotal at once; Continue asks for its description.
     - Removing the last item leaves its total as the amount.
   - The amount's hint is "Min 1 USD", or the token's symbol for one token.
-  - While the fee is priced, the fee, You receive and an unknown Client pays show placeholders, not words.
+  - While the first fee is priced, the fee, You receive and an unknown Client pays show placeholders, not words.
+    - A new price keeps the last fee over it, dimmed and busy, until its own fee arrives; Continue waits for that.
   - From small screens up the rows sit under one quiet header: Item, Qty, Price and Amount, each naming the unit.
     - The field labels are for screen readers only there, and an X at the row's end removes it.
   - On phones each item is a block: its description, Qty beside Price, then "Amount 1.00 USDC" and a red Remove.
