@@ -10,7 +10,6 @@ export const CHECKOUT_COPY = {
   details: "Add a reference or note",
   detailsTitle: "Reference and note",
   reference: "Order reference",
-  referenceHint: "Names this sale in your payments list.",
   what: "What it's for",
   done: "Done",
   newSale: "New sale",

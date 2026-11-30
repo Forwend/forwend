@@ -62,7 +62,7 @@ export function DocsSearch({ index }: DocsSearchProps) {
         <p className={styles.searchHint} role="status">
           {query.trim()
             ? `${results.length} ${results.length === 1 ? "result" : "results"}`
-            : "Try “webhook signature” or “amountUsd”. Use Tab or arrow keys to explore results."}
+            : "Try “webhook signature” or “amountUsd”."}
         </p>
         {query.trim() && !results.length ? (
           <p className={styles.emptyResults}>

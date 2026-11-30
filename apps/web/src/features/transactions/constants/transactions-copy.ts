@@ -36,8 +36,7 @@ export const TRANSACTIONS_COPY = {
   export: "Export",
   csvFile: "forwend-transactions.csv",
   exportTitle: "Export transactions",
-  exportText:
-    "Every transaction in the days you choose (UTC), with its USD value, type, invoice and client. Leave a day empty for no limit; a statement of income needs both.",
+  exportText: "Leave a day empty for no limit. A statement needs both days.",
   exportPeriod: "Period",
   clearPeriod: "Clear period",
   periodNote: "Days are in UTC.",
@@ -53,8 +52,7 @@ export const TRANSACTIONS_COPY = {
   tooManyTransactions:
     "These days have too many transactions for one file. Choose a shorter period.",
   recordsCurrency: "Records currency",
-  recordsCurrencyHint:
-    "Saved for this profile: each amount also shows in it, and the export adds it.",
+  recordsCurrencyHint: "Amounts also show in this currency, and the export adds it.",
   usdOnly: "USD only",
   recordsCurrencyFailed: "We could not save the currency. Try again.",
   recordsCurrencyLoadFailed: "We could not load the saved currency. Close and open this again.",

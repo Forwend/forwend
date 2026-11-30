@@ -166,7 +166,7 @@ export function StoreForm({
       onSubmit={submit}
       error={formError}
       preview={
-        <FormPreview title={COPY.preview.title} note={COPY.preview.note}>
+        <FormPreview title={COPY.preview.title}>
           <div className="flex flex-col gap-4 rounded-md bg-surface p-5 shadow-sm ring-1 ring-line">
             <Payee
               as="p"
@@ -236,7 +236,6 @@ export function StoreForm({
             autoComplete="off"
             spellCheck={false}
             maxLength={7}
-            hint={COPY.colorHint}
             error={errors.brandColor}
             action={
               // The kit has no color picker (docs/web/structure.md).

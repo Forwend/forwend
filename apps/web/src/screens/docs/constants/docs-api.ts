@@ -43,7 +43,7 @@ const ERRORS: DocsSection = {
   id: "errors",
   title: "Errors",
   paragraphs: [
-    "Responses use {error: {code, message}}. Missing or invalid credentials return 401; missing scope or a different profile returns 403. Objects outside the caller’s store or mode are hidden with 404.",
+    "Responses use {error: {code, message}}. Missing or invalid credentials return 401; missing scope or a different profile returns 403. An object in another store or mode returns 404.",
     "Invalid values return 422 invalid_value. Rate limiting returns 429 rate_limited with Retry-After. A starting network can return 503 network_not_ready; an unexpected server error returns 500 internal.",
   ],
   links: [{ label: "All error handling rules", slug: "reference/errors" }],
@@ -54,7 +54,7 @@ export const API_PAGES: readonly DocsArticle[] = [
     slug: "api/invoices",
     group: "API reference",
     title: "Invoices",
-    description: "Create, read and list billing invoices using a profile-scoped server key.",
+    description: "Create, read and list invoices with your server key.",
     sections: [
       {
         id: "create",
@@ -64,7 +64,7 @@ export const API_PAGES: readonly DocsArticle[] = [
         scope: "invoices.write",
         paragraphs: [
           "Returns 201 for a new invoice, or 200 for an exact replay. Save billing details first; otherwise the response is 409 billing_details_required.",
-          "Choose amountUsd, or the complete chainId + token + amount set. Do not send both pricing forms. Store and profile token switches apply.",
+          "Send amountUsd, or chainId, token and amount together, never both. The store’s and profile’s token switches apply.",
         ],
         fields: PATH,
         fieldLabel: "Path parameters",
@@ -138,7 +138,7 @@ export const API_PAGES: readonly DocsArticle[] = [
             name: "returnUrl",
             type: "string · optional",
             description:
-              "HTTPS return URL, without userinfo. For a merchant, it must use a store allowed origin. HTTP return URLs are not accepted.",
+              "HTTPS URL without userinfo. For a merchant, it must use one of the store’s allowed origins.",
           },
           {
             name: "reminders",
@@ -161,7 +161,7 @@ export const API_PAGES: readonly DocsArticle[] = [
             name: "replaces",
             type: "string · optional",
             description:
-              "Invoice being revised. Cancellation checks apply; the replaced invoice must belong to the profile.",
+              "The invoice this one replaces. It must belong to the profile, and the cancel rules apply.",
           },
           {
             name: "senderName",
@@ -186,7 +186,7 @@ export const API_PAGES: readonly DocsArticle[] = [
           },
         ],
         paragraphs: [
-          "Returns 200 with the invoice detail. No request body. An unknown or inaccessible invoice returns 404 invoice_not_found.",
+          "Returns 200 with the whole invoice. No request body. An unknown invoice, or one the key can’t read, returns 404 invoice_not_found.",
         ],
       },
       {
@@ -213,8 +213,7 @@ export const API_PAGES: readonly DocsArticle[] = [
           {
             name: "q",
             type: "query · string",
-            description:
-              "Optional search text. Omit when unused; a present but blank q is rejected.",
+            description: "Optional search text. A blank q is rejected; leave it out instead.",
           },
         ],
         paragraphs: [
@@ -309,10 +308,10 @@ export const API_PAGES: readonly DocsArticle[] = [
           },
         ],
         paragraphs: [
-          "Responses can add fields. Ignore unknown fields and read paymentStatus independently from settlementStatus.",
+          "Responses can gain fields; ignore the ones you don’t know. Read paymentStatus and settlementStatus separately.",
           "Create conflicts include 409 idempotency_conflict and billing_details_required. Invalid JSON or headers return 400 malformed_request.",
         ],
-        links: [{ label: "Payment-state semantics", slug: "integrate/payment-status" }],
+        links: [{ label: "Payment status", slug: "integrate/payment-status" }],
       },
       ERRORS,
     ],
@@ -362,7 +361,7 @@ export const API_PAGES: readonly DocsArticle[] = [
           {
             name: "reference",
             type: "string · optional",
-            description: "Immutable order reference; up to 100 characters.",
+            description: "Order reference, up to 100 characters. It can’t be changed.",
           },
           {
             name: "title",
@@ -410,7 +409,7 @@ export const API_PAGES: readonly DocsArticle[] = [
         ],
         paragraphs: [
           "Returns 200 with {payment: {paymentStatus, reference}}: what your server checks before it fulfills the order. No request body.",
-          "Another store’s or mode’s session is hidden with 404.",
+          "A session in another store or mode returns 404.",
         ],
       },
       {
@@ -448,8 +447,8 @@ export const API_PAGES: readonly DocsArticle[] = [
           },
         ],
         paragraphs: [
-          "No request body. Returns 204 and is idempotent once expired. Payment already seen or confirming returns 409.",
-          "Later funds remain held for the payer. Expiration does not erase receive addresses or financial records.",
+          "No request body. Returns 204, also when the session has already expired. If a payment was already seen or is confirming, it returns 409.",
+          "Money sent later is held for the payer. Expiring keeps the receive addresses and payment records.",
         ],
       },
       {
@@ -511,7 +510,7 @@ export const API_PAGES: readonly DocsArticle[] = [
     slug: "api/tokens",
     group: "API reference",
     title: "Tokens",
-    description: "Read enabled assets and the profile’s acceptance settings.",
+    description: "Read the enabled tokens and which ones the profile accepts.",
     sections: [
       {
         id: "list",
@@ -523,7 +522,7 @@ export const API_PAGES: readonly DocsArticle[] = [
         fieldLabel: "Path parameters",
         paragraphs: [
           "No query parameters or body. Send Authorization: Bearer with your server key. Returns 200 with {tokens: […]}.",
-          "The response includes globally enabled tokens. on indicates the profile switch; a merchant store can further restrict these choices.",
+          "It lists every enabled token. on is the profile’s switch; a merchant store can turn more off.",
         ],
       },
       {
@@ -562,7 +561,7 @@ export const API_PAGES: readonly DocsArticle[] = [
     slug: "api/stores",
     group: "API reference",
     title: "Stores",
-    description: "Read store identity, branding and accepted-origin settings.",
+    description: "Read each store’s name, branding and allowed origins.",
     sections: [
       {
         id: "list",
@@ -583,8 +582,7 @@ export const API_PAGES: readonly DocsArticle[] = [
           {
             name: "storeId, name",
             type: "UUID, string",
-            description:
-              "Public project identity and display name. The ID does not authorize access.",
+            description: "The store’s ID and name. The ID alone gives no access.",
           },
           {
             name: "defaultExpiresIn",
@@ -610,7 +608,7 @@ export const API_PAGES: readonly DocsArticle[] = [
         ],
         paragraphs: [
           "Manage stores in the app. A secret API key has stores.read only and cannot create or edit stores.",
-          "Stores in one merchant profile share the profile wallet. They do not provide seller-specific settlement.",
+          "Stores in one merchant profile share its wallet. They do not pay out to separate sellers.",
         ],
       },
       ERRORS,
@@ -620,7 +618,7 @@ export const API_PAGES: readonly DocsArticle[] = [
     slug: "api/webhook-events",
     group: "API reference",
     title: "Webhook events",
-    description: "Recover recent events and understand the signed delivery envelope.",
+    description: "List recent events and read the signed event format.",
     sections: [
       {
         id: "list",
@@ -639,7 +637,7 @@ export const API_PAGES: readonly DocsArticle[] = [
         ],
         paragraphs: [
           "Send Authorization: Bearer. No request body. Returns 200 with {items, nextCursor}, newest first, covering the last 30 days.",
-          "Items contain the invoice as it is when listed. The endpoint excludes webhook.test events, not test-mode payment events. Store and mode boundaries still apply.",
+          "Each item holds the invoice as it is now. webhook.test events are left out; test-mode payment events are not. Store and mode limits still apply.",
         ],
       },
       {
@@ -689,12 +687,13 @@ export const API_PAGES: readonly DocsArticle[] = [
           {
             name: "invoice.paid",
             type: "payment",
-            description: "Payment is complete. Verify canonical state before fulfillment.",
+            description:
+              "Payment is complete. Read the current state from the API before you fulfill.",
           },
           {
             name: "invoice.settled",
             type: "settlement",
-            description: "Funds settled into the profile wallet.",
+            description: "The money reached the profile wallet.",
           },
           {
             name: "invoice.expired, invoice.canceled",

@@ -9,17 +9,12 @@ import { SIGN_OUT_EVERYWHERE_COPY } from "@/features/auth/constants/auth-copy";
 import { useAppSession } from "@/features/profiles/hooks/use-app-session";
 import { SETTINGS_COPY } from "@/screens/settings/constants/settings-copy";
 import { deviceName } from "@/screens/settings/lib/device";
+import { signInMethods } from "@/screens/settings/lib/sign-in-methods";
 import { Passkeys } from "@/screens/settings/passkeys";
 import { TwoStep } from "@/screens/settings/two-step";
 import { SETTINGS_ROW, SETTINGS_TITLE, SettingsGroup } from "@/shared/components/settings-group";
 
 const COPY = SETTINGS_COPY.account;
-
-interface SignInMethod {
-  key: string;
-  name: string;
-  detail: string | null;
-}
 
 /** Privy can't list sessions or end one alone, so this offers only ending every session. */
 export function SettingsScreen() {
@@ -30,13 +25,7 @@ export function SettingsScreen() {
   // The browser's description exists only in the browser, after the first render.
   useEffect(() => setDevice(deviceName(navigator.userAgent)), []);
 
-  const methods = (user?.linkedAccounts ?? []).flatMap((account): SignInMethod[] => {
-    if (account.type === "email")
-      return [{ key: account.address, name: COPY.methods.email, detail: account.address }];
-    if (account.type === "google_oauth")
-      return [{ key: `google:${account.email}`, name: COPY.methods.google, detail: account.email }];
-    return [];
-  });
+  const methods = signInMethods(user?.linkedAccounts ?? []);
   const endAll = async () => {
     try {
       await everywhere().unwrap();

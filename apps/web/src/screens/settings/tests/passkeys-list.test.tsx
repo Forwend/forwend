@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { ToastProvider } from "@forwend/ui-web";
+import { ToastProvider, TooltipProvider } from "@forwend/ui-web";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -24,16 +24,30 @@ const passkey = {
   credentialId: "cred-1",
   authenticatorName: "iCloud Keychain",
   createdWithBrowser: "Safari",
-  createdWithOs: "macOS",
+  createdWithOs: "Mac OS",
   firstVerifiedAt: new Date("2026-10-27T10:00:00Z"),
   latestVerifiedAt: new Date("2026-11-05T10:00:00Z"),
 };
 const email = { type: "email", address: "owner@example.com" };
 
-const wrap = ({ children }: { children: ReactNode }) => <ToastProvider>{children}</ToastProvider>;
+const wrap = ({ children }: { children: ReactNode }) => (
+  <ToastProvider>
+    <TooltipProvider>{children}</TooltipProvider>
+  </ToastProvider>
+);
+const REMOVE = { name: "Remove iCloud Keychain, Safari on macOS" };
 
 const signal = vi.fn(async (_: { rpId: string; credentialId: string }) => {});
 vi.stubGlobal("PublicKeyCredential", { signalUnknownCredential: signal });
+// jsdom has no ResizeObserver; the tooltip measures its trigger with one.
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  },
+);
 
 afterEach(() => {
   cleanup();
@@ -44,9 +58,7 @@ describe("passkeys in Security", () => {
   it("removes a passkey only after the dialog, once the api says the session is fresh", async () => {
     privy.accounts = [email, passkey];
     render(<Passkeys />, { wrapper: wrap });
-    fireEvent.click(
-      screen.getByRole("button", { name: "Remove iCloud Keychain made on Safari, macOS" }),
-    );
+    fireEvent.click(screen.getByRole("button", REMOVE));
     const dialog = screen.getByRole("dialog", { name: "Remove this passkey?" });
     expect(privy.unlink).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
@@ -61,41 +73,28 @@ describe("passkeys in Security", () => {
     privy.accounts = [email, passkey];
     privy.check.mockRejectedValueOnce({ status: 500 });
     render(<Passkeys />, { wrapper: wrap });
-    fireEvent.click(
-      screen.getByRole("button", { name: "Remove iCloud Keychain made on Safari, macOS" }),
-    );
+    fireEvent.click(screen.getByRole("button", REMOVE));
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Remove" }));
     expect(await screen.findByText("The passkey was not removed. Try again.")).toBeTruthy();
     expect(privy.unlink).not.toHaveBeenCalled();
   });
 
-  it("keeps the only way to sign in, and says why", () => {
-    privy.accounts = [passkey];
+  it("names where the passkey was made and when it was last used, on one line", () => {
+    privy.accounts = [email, passkey];
     render(<Passkeys />, { wrapper: wrap });
-    expect(
-      (
-        screen.getByRole("button", {
-          name: "Remove iCloud Keychain made on Safari, macOS",
-        }) as HTMLButtonElement
-      ).disabled,
-    ).toBe(true);
-    const reason = screen.getByText("It's your only way to sign in. Add another first.");
-    expect(
-      screen
-        .getByRole("button", { name: "Remove iCloud Keychain made on Safari, macOS" })
-        .getAttribute("aria-describedby"),
-    ).toBe(reason.id);
+    expect(screen.getByText("Safari on macOS, last used Nov 5")).toBeTruthy();
   });
 
-  it("keeps the passkey that is two-step's, and says why", () => {
+  it("keeps the only way to sign in, and says why in a tooltip", async () => {
+    privy.accounts = [passkey];
+    render(<Passkeys />, { wrapper: wrap });
+    await expectBlocked("It's your only way to sign in. Add another first.");
+  });
+
+  it("keeps the passkey that is two-step's, and says why in a tooltip", async () => {
     privy.accounts = [email, { ...passkey, enrolledInMfa: true }];
     render(<Passkeys />, { wrapper: wrap });
-    const remove = screen.getByRole("button", {
-      name: "Remove iCloud Keychain made on Safari, macOS",
-    }) as HTMLButtonElement;
-    expect(remove.disabled).toBe(true);
-    const reason = screen.getByText("Remove it from two-step first.");
-    expect(remove.getAttribute("aria-describedby")).toBe(reason.id);
+    await expectBlocked("Two-step uses this passkey. Remove it from two-step first.");
     expect(screen.getByText("Two-step")).toBeTruthy();
   });
 
@@ -107,3 +106,15 @@ describe("passkeys in Security", () => {
     expect(privy.check).toHaveBeenCalledBefore(privy.link);
   });
 });
+
+async function expectBlocked(reason: string) {
+  const remove = screen.getByRole("button", REMOVE);
+  expect(remove.getAttribute("aria-disabled")).toBe("true");
+  expect(document.getElementById(remove.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
+    reason,
+  );
+  fireEvent.click(remove);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  fireEvent.focus(remove);
+  expect((await screen.findByRole("tooltip")).textContent).toBe(reason);
+}

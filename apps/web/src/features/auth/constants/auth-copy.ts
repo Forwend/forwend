@@ -9,8 +9,7 @@ export const AUTH_COPY = {
   soon: "Soon",
   comingSoon: (label: string) => `${label} is coming soon`,
   settings: "Settings",
-  passkeyOnDevice:
-    "You already have a passkey for this account here: your device or password manager has it.",
+  passkeyOnDevice: "This device or your password manager already has a passkey for this account.",
 } as const;
 
 export const FRESH_SIGN_IN_COPY = {
@@ -45,7 +44,7 @@ export const TWO_STEP_COPY = {
   copyKey: "Copy key",
   copied: "Copied",
   copyFailed: "Couldn't copy. Select the key instead.",
-  saveKey: "Keep this key somewhere safe: with it you can add the app again on a new phone.",
+  saveKey: "Keep this key safe. With it you can add the app again on a new phone.",
   enterSetupCode: "Enter the 6-digit code the app shows.",
   turnOn: "Turn on",
   starting: "Getting your QR code…",
@@ -87,7 +86,7 @@ export const TWO_STEP_COPY = {
 
 export const SIGN_OUT_EVERYWHERE_COPY = {
   title: "Sign out everywhere?",
-  body: "This signs you out on every device and browser, this one too. You sign in again with your email.",
+  body: "This signs you out on every device and browser, this one too.",
   keep: "Keep me signed in",
   confirm: "Sign out everywhere",
   failed: "We could not sign you out everywhere. Try again.",

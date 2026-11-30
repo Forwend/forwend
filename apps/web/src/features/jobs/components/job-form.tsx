@@ -187,7 +187,6 @@ export function JobForm({ profileId, clientSearch }: JobFormProps) {
             name="title"
             autoComplete="off"
             maxLength={JOB_LIMITS.title}
-            hint={COPY.jobTitleHint}
             error={errors[JOB_FIELDS.title]}
             onChange={() => clear(JOB_FIELDS.title)}
           />
@@ -248,7 +247,6 @@ export function JobForm({ profileId, clientSearch }: JobFormProps) {
                 defaultValue={fill.client.email}
                 autoComplete="off"
                 maxLength={CLIENT_LIMITS.email}
-                hint={COPY.clientEmailHint}
                 error={errors[JOB_FIELDS.clientEmail]}
               />
             </div>

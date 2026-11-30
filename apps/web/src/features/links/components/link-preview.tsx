@@ -37,7 +37,7 @@ export function LinkPreview({ typed, kind, store, endsAt, reusable, active }: Li
         : null,
   ].filter(Boolean);
   return (
-    <FormPreview title={COPY.preview.title} note={COPY.preview.note}>
+    <FormPreview title={COPY.preview.title}>
       <div className="flex flex-col gap-4 rounded-md bg-surface p-5 shadow-sm ring-1 ring-line">
         <Payee
           as="p"

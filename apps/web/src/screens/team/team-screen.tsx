@@ -24,12 +24,9 @@ export function TeamScreen() {
         <>
           {profile.role === ROLES.owner ? null : (
             <div className={`fw-panel ${SETTINGS_ROW}`}>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-ink">
-                  {COPY.yourRole(ROLE_LABELS[profile.role])}
-                </p>
-                <p className="mt-0.5 text-sm text-muted">{COPY.yourRoleHint}</p>
-              </div>
+              <p className="min-w-0 flex-1 text-sm font-medium text-ink">
+                {COPY.yourRole(ROLE_LABELS[profile.role])}
+              </p>
               <LeaveTeam profileId={profile.profileId} team={profileLabel(profile)} />
             </div>
           )}

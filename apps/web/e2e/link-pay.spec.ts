@@ -309,7 +309,7 @@ test.describe("payment link page", () => {
       }),
     );
     await page.goto(`/l/${SLUG}`);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("This path ends here.");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Page not found");
   });
 
   test("fits a 390 px phone without sideways scrolling", async ({ page }) => {

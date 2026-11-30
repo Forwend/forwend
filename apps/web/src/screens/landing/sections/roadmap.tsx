@@ -8,9 +8,8 @@ export function Roadmap() {
       <div className={`${layout.content} ${styles.roadmapGrid}`}>
         <div className={styles.roadmapIntro}>
           <h2 id="roadmap-title" className={layout.sectionTitle}>
-            Payments today. More ways to move money next.
+            Roadmap
           </h2>
-          <p>What works now, and what we are building after it.</p>
         </div>
         <ol className={styles.timeline}>
           <li className={styles.done}>
@@ -19,7 +18,6 @@ export function Roadmap() {
             </span>
             <span className={styles.status}>Done</span>
             <h3>Payments</h3>
-            <p>Create invoices, share payment links, and accept checkout payments.</p>
             <ul className={styles.shipped} aria-label="Available now">
               <li>Invoices and PDFs</li>
               <li>Payment links</li>
@@ -33,7 +31,7 @@ export function Roadmap() {
             <span className={styles.status}>Coming next</span>
             <h3>Agentic payments</h3>
             <p>
-              x402 payments for AI agents: an agent pays for an API or content per request, in
+              x402 payments for AI agents. An agent pays per request for an API or content, in
               stablecoins.
             </p>
           </li>
@@ -41,15 +39,14 @@ export function Roadmap() {
             <span className={styles.dot} aria-hidden="true" />
             <span className={styles.status}>Planned</span>
             <h3>Bank withdrawals</h3>
-            <p>Move stablecoin funds to a bank account. Availability and details will follow.</p>
+            <p>Move stablecoins to a bank account.</p>
           </li>
           <li className={styles.planned}>
             <span className={styles.dot} aria-hidden="true" />
             <span className={styles.status}>Planned</span>
             <h3>Card and wallet payments</h3>
             <p>
-              Customers pay with a card, Apple Pay or Google Pay, with no crypto knowledge. You
-              still receive stablecoins.
+              Customers pay with a card, Apple Pay or Google Pay. You still receive stablecoins.
             </p>
           </li>
         </ol>

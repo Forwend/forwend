@@ -11,7 +11,7 @@ export const REFERENCE_PAGES: readonly DocsArticle[] = [
         id: "shape",
         title: "Error response",
         paragraphs: [
-          "Errors have an HTTP status and {error: {code, message}}. The message explains the issue to a person and can change. Branch on the code.",
+          "Errors have an HTTP status and {error: {code, message}}. The message is for people and can change. Act on the code.",
         ],
         code: {
           language: "JSON",
@@ -41,14 +41,13 @@ export const REFERENCE_PAGES: readonly DocsArticle[] = [
           {
             name: "404 invoice_not_found / payment_not_found / store_not_found",
             type: "check identity",
-            description:
-              "The object does not exist within the caller’s permitted profile, store and mode.",
+            description: "No such object in the profile, store and mode the key can read.",
           },
           {
             name: "409 idempotency_conflict",
             type: "resolve conflict",
             description:
-              "A reused key has different purchase terms. Do not blindly issue a new key.",
+              "A reused key came with different purchase terms. Don’t just switch to a new key.",
           },
           {
             name: "409 billing_details_required",
@@ -58,7 +57,7 @@ export const REFERENCE_PAGES: readonly DocsArticle[] = [
           {
             name: "422 invalid_value",
             type: "fix value",
-            description: "A field, token choice or store violates the operation’s rules.",
+            description: "A field, token choice or store breaks the operation’s rules.",
           },
           {
             name: "429 rate_limited",
@@ -74,7 +73,7 @@ export const REFERENCE_PAGES: readonly DocsArticle[] = [
           {
             name: "503 network_not_ready",
             type: "retry later",
-            description: "Network setup or readiness is incomplete.",
+            description: "The network is not ready yet.",
           },
         ],
       },
@@ -82,8 +81,8 @@ export const REFERENCE_PAGES: readonly DocsArticle[] = [
         id: "retries",
         title: "Retry without duplicating an order",
         paragraphs: [
-          "Keep your original idempotency key after a timeout or retryable failure. Read an existing order’s stored session before deciding to create another attempt.",
-          "Do not retry validation failures unchanged. Do not expose server secrets in logs or error messages.",
+          "After a timeout or a failure you can retry, reuse the original idempotency key. Before you create another attempt for an order, read its saved session.",
+          "Don’t retry a validation failure unchanged. Keep server secrets out of logs and error messages.",
         ],
         links: [{ label: "Idempotency rules", slug: "reference/request-rules" }],
       },
@@ -93,15 +92,15 @@ export const REFERENCE_PAGES: readonly DocsArticle[] = [
     slug: "reference/request-rules",
     group: "Reference",
     title: "Idempotency, pages and metadata",
-    description: "Shared request rules for predictable retries and exact data.",
+    description: "Rules for safe retries, pages, metadata and money.",
     sections: [
       {
         id: "idempotency",
         title: "Idempotency",
         paragraphs: [
-          "Idempotency prevents duplicate operations when the same request is retried. Creates require an Idempotency-Key header between 1 and 255 UTF-8 bytes.",
+          "Idempotency stops a retried request from making a duplicate. Create requests need an Idempotency-Key header of 1 to 255 UTF-8 bytes.",
           "The same profile, key and normalized request return the existing object with HTTP 200. A changed body returns 409 idempotency_conflict. New objects return 201.",
-          "Save one key for each purchase attempt. A random key created anew on every retry defeats duplicate protection.",
+          "Save one key for each purchase attempt. A new random key on every retry turns this protection off.",
         ],
       },
       {
@@ -110,7 +109,7 @@ export const REFERENCE_PAGES: readonly DocsArticle[] = [
         paragraphs: [
           "Invoice, checkout-session and webhook-event lists return {items, nextCursor}, newest first. limit accepts 1–100 and defaults to 50.",
           "Pass nextCursor as cursor for the next request. A null nextCursor means there are no more pages. Keep any filters the same while paging.",
-          "The store and token endpoints return their complete scoped lists instead of cursor pages.",
+          "The store and token endpoints return the whole list at once, without pages.",
         ],
         code: { language: "JSON", code: '{\n  "items": [],\n  "nextCursor": null\n}' },
       },
@@ -119,8 +118,8 @@ export const REFERENCE_PAGES: readonly DocsArticle[] = [
         title: "Metadata",
         paragraphs: [
           "Attach your own order identifier with metadata at create time. You can set up to 20 keys, each 1–40 letters, digits, underscores or hyphens.",
-          "Values are single-line plain text up to 500 characters. Metadata is immutable, appears in owner reads and webhooks, and defaults to {}.",
-          "Public pay pages and PDFs do not show metadata. Keep credentials, personal secrets and payment authorization out of it.",
+          "Values are one line of plain text, up to 500 characters. Metadata can’t be changed later. It shows in owner reads and webhooks, and defaults to {}.",
+          "Pay pages and PDFs don’t show metadata. Keep credentials, secrets and payment authorizations out of it.",
         ],
       },
       {
@@ -128,8 +127,8 @@ export const REFERENCE_PAGES: readonly DocsArticle[] = [
         title: "Money representation",
         paragraphs: [
           "amountUsd is an exact decimal string such as 1250.00. amount is an integer string in token base units. Never use floating-point math for money.",
-          "A token with six decimals represents 1250 tokens as 1250000000 base units. Use bigint for arithmetic and preserve strings across JSON.",
-          "Identify a token by chainId and contract address together. A ticker or icon does not identify an enabled payment asset.",
+          "With six decimals, 1250 tokens are 1250000000 base units. Use bigint for math and keep amounts as strings in JSON.",
+          "Identify a token by chainId and contract address together, never by its symbol or icon.",
         ],
         links: [{ label: "Tokens reference", slug: "api/tokens" }],
       },
@@ -151,25 +150,24 @@ export const REFERENCE_PAGES: readonly DocsArticle[] = [
           {
             name: "Base · 8453",
             type: "USDC · 6 decimals",
-            description: "Live network. USDC at 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913.",
+            description: "USDC at 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913.",
           },
           {
             name: "Arbitrum · 42161",
             type: "USDC · 6 decimals",
             description:
-              "Live network. Native USDC at 0xaf88d065e77c8cC2239327C5EDb3A432268e5831; bridged USDC.e is not accepted.",
+              "Native USDC at 0xaf88d065e77c8cC2239327C5EDb3A432268e5831. Bridged USDC.e is not accepted.",
           },
           {
             name: "Arc · 5042",
             type: "USDC · 6 decimals",
-            description:
-              "Live network. USDC at 0x3600000000000000000000000000000000000000, also Arc’s gas.",
+            description: "USDC at 0x3600000000000000000000000000000000000000, also Arc’s gas.",
           },
           {
             name: "Tempo · 4217",
             type: "OUSD · 6 decimals",
             description:
-              "Live network. OUSD at 0x20c0000000000000000000006a37da5c996874be; it starts off for profiles.",
+              "OUSD at 0x20c0000000000000000000006a37da5c996874be. Off by default for profiles.",
           },
         ],
       },
@@ -181,23 +179,22 @@ export const REFERENCE_PAGES: readonly DocsArticle[] = [
           {
             name: "Base Sepolia · 84532",
             type: "USDC · 6 decimals",
-            description: "Test network. Read enabled token contracts from the API.",
+            description: "Read the enabled token contracts from the API.",
           },
           {
             name: "Arbitrum Sepolia · 421614",
             type: "USDC · 6 decimals",
-            description: "Test network. Read enabled token contracts from the API.",
+            description: "Read the enabled token contracts from the API.",
           },
           {
             name: "Arc Testnet · 5042002",
             type: "USDC · 6 decimals",
-            description: "Test network. Read enabled token contracts from the API.",
+            description: "Read the enabled token contracts from the API.",
           },
           {
             name: "Tempo Moderato · 42431",
             type: "OUSD · 6 decimals",
-            description:
-              "Test network. OUSD starts off for profiles and must be enabled deliberately.",
+            description: "OUSD is off by default for profiles. Turn it on to use it.",
           },
         ],
       },
@@ -205,9 +202,9 @@ export const REFERENCE_PAGES: readonly DocsArticle[] = [
         id: "enabled",
         title: "Check what your integration accepts",
         paragraphs: [
-          "Read GET /v1/profiles/{profileId}/tokens with tokens.read. The response includes globally enabled assets and the profile’s on switch.",
-          "A store can further turn assets off. Use the payment’s returned options as the source for its actual token/network combinations.",
-          "USDT artwork or metadata does not establish enabled USDT payments.",
+          "Call GET /v1/profiles/{profileId}/tokens with tokens.read. It lists the enabled tokens, each with the profile’s on switch.",
+          "A store can turn more tokens off. A payment’s options list the token and network pairs it really accepts.",
+          "A USDT logo or metadata does not mean USDT payments are on.",
         ],
         links: [
           { label: "Token API", slug: "api/tokens" },
@@ -243,7 +240,7 @@ export const REFERENCE_PAGES: readonly DocsArticle[] = [
             description: "Checkout, PaymentElement and PayButton.",
           },
         ],
-        paragraphs: ["Versions and exports were checked against published registry packages."],
+        paragraphs: ["Checked against the packages published on npm."],
       },
       {
         id: "policy",

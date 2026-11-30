@@ -23,7 +23,7 @@ export function FeesPaidBySetting({ profile }: { profile: Profile }) {
     }
   };
   return (
-    <SettingsGroup title={COPY.title} note={allowed ? COPY.kept : COPY.ownersOnly}>
+    <SettingsGroup title={COPY.title} note={allowed ? null : COPY.ownersOnly}>
       <div className="flex flex-col gap-3">
         <fieldset disabled={isLoading || !allowed} className="grid gap-3 sm:grid-cols-2">
           <legend className="sr-only">{COPY.legend}</legend>

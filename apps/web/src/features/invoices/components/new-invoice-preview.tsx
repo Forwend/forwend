@@ -132,10 +132,7 @@ export function NewInvoicePreview({
         </div>
       </div>
       {view === VIEWS.invoice && !inSheet ? (
-        <p className="flex justify-between gap-3 border-t border-line px-3 py-2 text-xs text-muted">
-          <span>{COPY.pages(pages)}</span>
-          <span>{COPY.live}</span>
-        </p>
+        <p className="border-t border-line px-3 py-2 text-xs text-muted">{COPY.pages(pages)}</p>
       ) : null}
     </section>
   );

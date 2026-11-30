@@ -230,7 +230,6 @@ export function LinkForm({
               autoComplete="off"
               defaultValue={link?.title}
               maxLength={LINK_LIMITS.title}
-              hint={COPY.titleHint}
               error={errors.title}
             />
             {stores.length > 0 ? (
@@ -266,7 +265,6 @@ export function LinkForm({
               onChange={() => setKind(AMOUNT_KINDS.fixed)}
               icon={Tag}
               title={COPY.fixedKind}
-              hint={COPY.fixedHint}
             />
             <ChoiceCard
               type="radio"
@@ -276,7 +274,6 @@ export function LinkForm({
               onChange={() => setKind(AMOUNT_KINDS.open)}
               icon={PencilLine}
               title={COPY.openKind}
-              hint={COPY.openHint}
             />
           </fieldset>
           {kind === AMOUNT_KINDS.fixed ? (
@@ -373,7 +370,6 @@ export function LinkForm({
           <SwitchCard
             icon={<Power />}
             title={COPY.active}
-            description={COPY.activeHint}
             checked={active}
             onCheckedChange={setActive}
           />

@@ -25,12 +25,9 @@ export function ClientFormScreen({ clientId }: ClientFormScreenProps) {
   const client = read.currentData;
   return (
     <div className="flex max-w-6xl flex-col gap-6">
-      <div className="flex min-w-0 flex-col gap-2">
-        <PageTitle className="break-words">
-          {clientId ? (client?.name ?? COPY.editTitle) : COPY.newTitle}
-        </PageTitle>
-        <p className="text-sm text-muted lg:hidden">{COPY.intro}</p>
-      </div>
+      <PageTitle className="min-w-0 break-words">
+        {clientId ? (client?.name ?? COPY.editTitle) : COPY.newTitle}
+      </PageTitle>
       {!clientId ? (
         <ClientForm key={profile.profileId} profileId={profile.profileId} />
       ) : client ? (

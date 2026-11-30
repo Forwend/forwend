@@ -85,7 +85,6 @@ export function BillingDetailsForm({ profileId, saved, next, business }: Billing
         <div className="grid gap-5 sm:grid-cols-2">
           <TextField
             label={business ? COPY.businessName : COPY.name}
-            hint={business ? COPY.businessNameHint : COPY.nameHint}
             name="name"
             autoComplete={business ? "organization" : "name"}
             defaultValue={saved?.name}
@@ -128,7 +127,6 @@ export function BillingDetailsForm({ profileId, saved, next, business }: Billing
           />
           <TextField
             label={COPY.taxId}
-            hint={COPY.taxIdHint}
             name="taxId"
             defaultValue={saved?.taxId ?? ""}
             maxLength={BILLING_LIMITS.taxId}

@@ -31,7 +31,7 @@ export default function OpengraphImage() {
         {SITE.name}
       </div>
       <div style={{ display: "flex", fontSize: 76, lineHeight: 1.04, maxWidth: 900 }}>
-        {HERO.title} {HERO.titleSub}
+        {HERO.title}
       </div>
       <div
         style={{

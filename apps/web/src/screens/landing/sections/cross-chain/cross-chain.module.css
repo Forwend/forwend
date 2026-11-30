@@ -9,7 +9,6 @@
   text-align: center;
 }
 .head h2 {
-  margin-top: 1rem;
   font-size: clamp(2.125rem, 4.2vw, 3.5rem);
   line-height: 1.06;
   letter-spacing: -0.04em;

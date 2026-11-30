@@ -206,7 +206,6 @@ function Loaded({ link, onClosed }: { link: PublicLink; onClosed: () => void }) 
                 token="USD"
                 className="text-amount-lg text-ink"
               />
-              <p className="text-sm text-muted">{COPY.purchaseHelp}</p>
               <div className="flex flex-col gap-2 sm:flex-row sm:gap-3">
                 <Button size="lg" loading={busy} onClick={() => void startPurchase(purchase)}>
                   {COPY.continue}

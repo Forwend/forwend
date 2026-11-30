@@ -123,7 +123,7 @@ export function StoreLogo({ profileId, store, pending, onPending }: StoreLogoPro
         {error}
       </p>
       <p id={hintId} className="text-sm text-muted">
-        {store ? COPY.logoHint : COPY.logoHintNew}
+        {COPY.logoHint}
       </p>
     </div>
   );

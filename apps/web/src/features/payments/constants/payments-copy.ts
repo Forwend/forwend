@@ -64,9 +64,7 @@ export const PAYMENTS_COPY = {
     title: "Export payment records",
     trigger: "Export payments",
     short: "Export",
-    rows: "One row per booked movement, plus separate unbooked observations. Includes the current store, source and status filters.",
-    dates:
-      "Dates use when Forwend recorded the movement, in UTC. Observations do not count toward booked totals. USD uses $1 per accepted stablecoin.",
+    note: "Uses the current filters. USD counts each accepted stablecoin as $1.",
     download: "Download CSV",
     badRange: "Choose a To day on or after From.",
     tooMany: "This period has more than 10,000 records. Choose a shorter period.",

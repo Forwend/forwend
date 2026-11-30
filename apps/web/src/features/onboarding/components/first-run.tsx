@@ -1,7 +1,6 @@
 "use client";
 
 import { Button } from "@forwend/ui-web";
-import { ArrowLeft } from "lucide-react";
 import { useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { useAddPasskey } from "@/features/auth/hooks/use-add-passkey";
@@ -209,7 +208,6 @@ export function FirstRun({
   const backButton =
     at > 0 && !(saving.made && steps[at - 1] === ONBOARDING_STEPS.use) ? (
       <Button size="lg" variant="secondary" onClick={back} disabled={busy !== null}>
-        <ArrowLeft aria-hidden className="size-[var(--fw-icon-sm)]" />
         {COPY.back}
       </Button>
     ) : undefined;

@@ -44,15 +44,12 @@ export const BILLING_DETAILS_COPY = {
   contactGroup: "Contact",
   addressGroup: "Address and tax",
   name: "Name or business name",
-  nameHint: "Your own name, or your business's if you invoice as one.",
   businessName: "Business name",
-  businessNameHint: "The legal name invoices and receipts show.",
   address: "Address",
   country: "Country",
   countryPlaceholder: "Choose a country",
   searchCountries: "Search countries",
   taxId: "Tax ID (optional)",
-  taxIdHint: "A VAT or tax number, if you have one.",
   email: "Contact email",
   save: "Save details",
   cancel: "Cancel",
@@ -74,7 +71,6 @@ export const BILLING_DETAILS_COPY = {
 
 export const TOKENS_COPY = {
   title: "Accepted assets",
-  note: "For new invoices and requests. Sent ones keep theirs.",
   lastOn: "One stays on, so this profile can still be paid.",
   loadFailed: "We could not load the accepted assets.",
   saveFailed: "We could not save this setting. Try again.",
@@ -82,8 +78,7 @@ export const TOKENS_COPY = {
   savedAll: "Changes saved.",
   crossChain: "Accept other tokens",
   crossChainHint:
-    "Clients pay a live invoice with a token from another chain. NEAR Intents converts it to USDC on Base, " +
-    "which stays on. Clients cover the cost.",
+    "Payers can use a token on another chain, and you get the full amount as USDC on Base.",
 } as const;
 
 export const FEES_COPY = {
@@ -93,9 +88,8 @@ export const FEES_COPY = {
   ownerHint: "Taken from what you receive.",
   client: "Your client",
   clientHint: "Added to the price. You receive it all.",
-  kept: "For new invoices and links. Each one can choose otherwise.",
   ownersOnly: "Only the owner or an Admin can change it.",
-  saved: "Saved: new invoices follow it",
+  saved: "Network fee setting saved",
   saveFailed: "We could not save who pays the fees. Try again.",
 } as const;
 
@@ -104,12 +98,10 @@ export const DEVELOPER_MODE_COPY = {
   toggle: "Developer mode",
   on: "Test networks with free test tokens",
   off: "Live networks and real money",
-  kept: "Only this profile. What you already made keeps its mode.",
   ownersOnly: "Only the owner or an Admin can change it.",
   saveFailed: "We could not change the mode. Try again.",
   noLive: "No live network is switched on yet, so this profile stays in Developer mode.",
-  saved: (on: boolean) =>
-    on ? "Developer mode on: test networks" : "Developer mode off: live networks",
+  saved: (on: boolean) => (on ? "Developer mode on" : "Developer mode off"),
   badge: "Test mode",
   badgeHint: "Test networks only. Tokens here have no value.",
   otherMode: (developer: boolean) =>

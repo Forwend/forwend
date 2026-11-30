@@ -24,7 +24,6 @@ export const TEAM_COPY = {
   email: "Email",
   role: "Role",
   stores: "Stores",
-  storesHint: "A Developer or Finance member works only with the stores you choose.",
   roleHints: {
     [ROLES.admin]: "Everything but sending and withdrawing money, the team included.",
     [ROLES.developer]: "Their stores and those stores' invoices.",
@@ -56,7 +55,6 @@ export const TEAM_COPY = {
   rollOpen: "Open Developers",
   removeFailed: "Could not remove them. Try again.",
   yourRole: (role: string) => `You are ${role} on this profile.`,
-  yourRoleHint: "An Admin changes roles and which stores each person works with.",
   leave: "Leave team",
   leaveTitle: (team: string) => `Leave ${team}?`,
   leaveBody: "You lose access to this profile at once. An Admin can invite you again.",

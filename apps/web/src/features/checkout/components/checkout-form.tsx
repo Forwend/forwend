@@ -227,7 +227,6 @@ export function CheckoutForm({ profileId, stores, onStarted }: CheckoutFormProps
           <TextField
             label={COPY.reference}
             name="reference"
-            hint={COPY.referenceHint}
             autoComplete="off"
             enterKeyHint="done"
             value={reference}

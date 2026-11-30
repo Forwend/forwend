@@ -42,7 +42,7 @@ Read only the sections your change touches. Any new control also needs
   - Phones show only Total balance and Latest payments, at 90% size, so the text stays readable.
 - A logo strip under the hero names the enabled tokens and networks, then NEAR Intents, without a heading.
   - It loops slowly and pauses on hover. With reduced motion it is a still, wrapped row.
-- Five numbered sections follow: invoices, payment links, checkout, cross-chain payments, payment status.
+- Five sections follow, with no numbers: invoices, payment links, checkout, cross-chain payments, payment status.
   - The ways to ask for money come first; cross-chain payments says how a customer can pay any of them.
   - Each other section has a heading, one paragraph, three checked points, a docs link and a drawn product fragment.
   - Drawings sit on a flat panel with the landscape's ridge at its foot; no lime glow.
@@ -218,8 +218,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - A destructive action, such as Sign out of all devices, is a row in the danger color that confirms first.
   - The page column is at most 48rem wide.
   - Developer mode (R-221): one switch in a panel, like Notifications. A line under it says what On or Off means.
-    - The group's note says only this profile changes and nothing already made does; a role that can't turn it reads
-      Only the owner or an Admin.
+    - A role that can't turn it reads Only the owner or an Admin under it; otherwise there is no note.
     - While it is on, the header (and a phone flow's bar) shows the Test mode badge, which opens this setting.
     - The app then reads every page again in the new mode, without reloading.
     - With no mainnet on, turning it off is refused, and a line says the profile stays in Developer mode.
@@ -232,13 +231,14 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - The warning closes first, so no dialog sits under Privy's.
   - Each section shows only to a role that can open it (D-93). The pages keep their addresses.
   - Security lists the sign-in methods (email, Google), the passkeys, two-step and this device, from its user agent.
+    - An email and a Google account with the same address are one row, Email and Google.
     - Under them: Sign out, and Sign out of all devices with its dialog.
   - Passkeys (R-217) have rows of their own, newest first, each with a fingerprint mark and Remove.
-    - A row names the password manager, or Passkey, then "Safari, macOS" and "Last used Nov 5" side by side (Added before first use).
+    - A row names the password manager, or Passkey, then one line: "Safari on macOS, last used Nov 5" ("added" before first use).
     - Each Remove is named apart: a passkey with no name adds where it was made.
     - Add a passkey stays under them, for each device the owner signs in on.
     - Remove asks in a small dialog, Keep it or Remove. Adding or removing first confirms it's you, in place.
-    - The only way to sign in can't be removed: its Remove is off, and the row says why.
+    - The only way to sign in, and a passkey two-step uses, can't be removed: Remove is off and its tooltip says why.
     - Once a passkey is removed, the focus goes to Add a passkey.
   - Two-step verification (R-219) sits between the sign-in methods and the sessions: one row per method.
     - Passkey (fingerprint mark) and Authenticator app (phone mark), each with a one-line hint.
@@ -346,7 +346,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - A failed or missing history keeps the chart's frame and dates, faded, under a centered error or note.
 - My assets' rows each carry their step's dot from the share bar and their share in percent ("<1%" for a sliver).
 - Unpaid (R-95, D-114) is a card on the overview's last row. It lists only what customers still owe.
-  - The title, a one-line description and, when something is left, the USD total at its right.
+  - The title and, when something is left, the USD total at its right.
   - Rows: the client (or title, or number), then the number and "12 days late" (warning color) or "Partially paid".
   - The amount sits on the right with "left to pay" under it. A checkout row opens its payment, an invoice row its invoice.
   - Money on hold shows as Overpaid on its payment and as On hold in My assets, never here.
@@ -679,7 +679,8 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
 - Settings opens from the account menu, and on phones from More (see App shell); its sections share one frame.
   - Developers is a sidebar page, not a Settings section, so its tables keep the full content width.
 - Accepted assets (R-136) uses the accepted-assets selector: one row per asset, its networks under it.
-  - Under it, a `SwitchCard` "Accept other tokens" (R-240), on by default; its line names NEAR Intents.
+  - Under it, a `SwitchCard` "Accept other tokens" (R-240), on by default; its line says payers can use a token on
+    another chain and the full amount arrives as USDC on Base.
     - It follows the box rules below, with its own status line, and saves only the switch.
   - A change saves at once; one quiet status line says Saving or Changes saved, never a toast per box.
   - A box changes the moment it is pressed, and every box stays usable while it saves. A refused save puts it back.
@@ -818,7 +819,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     The preview's client, items and total are an example, said under it.
     Building with the API also asks an optional website.
     Skip makes the profile unnamed; its billing details wait for the setup guide.
-  - Getting paid: one "Test money only" notice with Circle's faucet, then `AssetSelection` with the profile's defaults.
+  - Getting paid: one "Test networks only" notice with Circle's faucet, then `AssetSelection` with the profile's defaults.
     Skip keeps each profile's own defaults.
   - Passkey: a large mark, the question and the points centered; Back, Not now and Add a passkey.
     Left out when one is linked.
@@ -877,6 +878,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - One short bar per step under it fills as the steps pass. The stepper itself shows from small screens up.
     - The footer stays at the bottom of the screen with Preview and the main button.
 - New invoice, clients, stores, payment links and jobs share the step form layout (`shared/components/step-form.tsx`):
+  - No intro line under the page title, and no note under the preview's title.
   - Below large screens the form is one card: the stepper in its head, the step's fields, the footer with its
     buttons at its foot. The page scrolls; the footer sticks to the bottom, above the phone tab bar.
   - From large screens (1024px) the page is an editor that fills the screen; the sidebar and header step aside.
@@ -946,7 +948,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - Payer page shows the pay page's first screen; Email shows the invoice email's layout.
   - The preview is one panel: the three views as a small switch, then Zoom out, the level, Zoom in and Fit page.
     - Fit page shows a whole A4 page; the levels are 50, 75, 100 and 125%. The page sits on a sunken canvas that scrolls.
-    - Under the invoice a quiet line says the page count and "Updates as you type".
+    - Under the invoice a quiet line says the page count.
     - The form's card takes 35rem here, so the page beside it stays readable.
   - Below extra-large screens the footer's Preview button opens it as a sheet over the form.
     - In the sheet the three views span its width; zoom out, the level, zoom in and Fit sit on a row under them.
@@ -1410,8 +1412,9 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
 - Facts never share one line joined by " · ". Each gets its own span, column, badge or line.
   - Invoice and receipt PDFs keep theirs: their layout is fixed.
 - A page title has no subtitle unless the subtitle adds a fact.
-- No arrow or chevron after link or button text. Only a link that leaves the site ends with ↗.
-  - A row that opens a page keeps its chevron at its end.
+- No arrow icon or glyph (→, ↓) after button or link text anywhere: forms, dialogs, onboarding, the docs and the landing.
+  - A link that leaves the site ends with ↗.
+  - A row that opens a page keeps its chevron at its end, and an icon-only Back button keeps its arrow.
 
 - Apply the saved theme, otherwise the system choice, before first paint using `data-theme` on `<html>`.
   A part can force its theme with its own `data-theme`: invoice paper and logo boxes stay light, the landing's code

@@ -42,7 +42,6 @@ export function OwedToYou({ profileId }: { profileId: string }) {
     <Card
       id="owed-title"
       title={COPY.title}
-      description={COPY.description}
       action={
         total > 0n ? (
           <p className="text-sm font-semibold whitespace-nowrap text-ink tabular-nums">

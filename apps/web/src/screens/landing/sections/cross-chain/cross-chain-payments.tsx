@@ -25,12 +25,11 @@ const FACTS = [
   },
 ] as const;
 
-export function CrossChainPayments({ number }: { number: string }) {
+export function CrossChainPayments() {
   return (
     <section id="cross-chain" className={styles.section} aria-labelledby="cross-chain-title">
       <div className={layout.content}>
         <div className={`${styles.head} fw-reveal`}>
-          <span className={features.number}>{number}</span>
           <h2 id="cross-chain-title">Cross-chain payments</h2>
           <p className={styles.powered}>
             Powered by <NearIntents />

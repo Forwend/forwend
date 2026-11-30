@@ -145,7 +145,6 @@ export function EndpointDialog({ profileId, stores, endpoint, trigger }: Endpoin
             onChange={(event) => set({ description: event.target.value })}
             autoComplete="off"
             maxLength={DESCRIPTION_MAX}
-            hint={COPY.descriptionHint}
             error={errors.description}
           />
           {stores && stores.length > 0 ? (

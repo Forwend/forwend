@@ -11,6 +11,14 @@ export interface PasskeyRow {
 }
 
 const SIGN_IN_TYPES: readonly string[] = ["email", "google_oauth", PRIVY_PASSKEY];
+// Privy says "Mac OS"; rows read "Chrome on macOS", as Sessions names this device.
+const SYSTEM_NAMES: Record<string, string> = { "Mac OS": "macOS" };
+
+function madeOn(browser?: string, os?: string): string | null {
+  const system = os ? (SYSTEM_NAMES[os] ?? os) : undefined;
+  if (browser && system) return `${browser} on ${system}`;
+  return browser || system || null;
+}
 
 export function passkeysOf(accounts: readonly LinkedAccountWithMetadata[]): PasskeyRow[] {
   return accounts
@@ -20,7 +28,7 @@ export function passkeysOf(accounts: readonly LinkedAccountWithMetadata[]): Pass
             {
               credentialId: a.credentialId,
               name: a.authenticatorName ?? null,
-              madeOn: [a.createdWithBrowser, a.createdWithOs].filter(Boolean).join(", ") || null,
+              madeOn: madeOn(a.createdWithBrowser, a.createdWithOs),
               added: a.firstVerifiedAt,
               lastUsed: a.latestVerifiedAt,
               twoStep: a.enrolledInMfa,

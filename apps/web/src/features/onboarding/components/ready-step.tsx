@@ -1,6 +1,5 @@
 import { SuccessCheck } from "@forwend/ui-web";
 import {
-  ArrowRight,
   BookOpen,
   Droplet,
   FilePlus2,
@@ -63,7 +62,7 @@ export interface ReadyStepProps {
 }
 
 const CARD =
-  "group flex items-center gap-3 rounded-lg border bg-surface p-4 text-left sm:gap-4 sm:p-5 text-ink transition-colors duration-[var(--fw-duration-fast)] hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+  "flex items-center gap-3 rounded-lg border bg-surface p-4 text-left sm:gap-4 sm:p-5 text-ink transition-colors duration-[var(--fw-duration-fast)] hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 const TILE =
   "grid size-10 shrink-0 place-items-center rounded-md bg-surface-2 text-accent sm:size-11";
@@ -93,10 +92,6 @@ export function ReadyStep({ picked, onAction, testnet }: ReadyStepProps) {
             <span className="text-base leading-snug font-medium sm:text-lg">{main.title}</span>
             <span className="text-sm text-muted">{main.hint}</span>
           </span>
-          <ArrowRight
-            aria-hidden
-            className="size-5 shrink-0 transition-transform duration-[var(--fw-duration-fast)] group-hover:translate-x-0.5 max-sm:hidden"
-          />
         </button>
       ) : null}
       <div className="grid gap-3 sm:grid-cols-2">

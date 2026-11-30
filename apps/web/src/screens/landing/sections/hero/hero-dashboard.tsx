@@ -202,11 +202,7 @@ export function HeroDashboard() {
                 </Card>
               </div>
               <div className={styles.row}>
-                <Card
-                  title={OWED_COPY.title}
-                  description={OWED_COPY.description}
-                  className={styles.unpaid}
-                >
+                <Card title={OWED_COPY.title} className={styles.unpaid}>
                   <ul className={styles.list}>
                     {DASHBOARD.unpaid.map((row) => (
                       <li key={row.client}>

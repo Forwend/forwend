@@ -251,7 +251,6 @@ export const LINK_PAY_COPY = {
     `Min ${min ?? "1.00"} USD${max ? `, max ${max} USD` : ""}`,
   pay: "Pay",
   previous: "Your previous payment",
-  purchaseHelp: "Continue this payment, or start a separate purchase.",
   continue: "Continue payment",
   another: "Start another purchase",
   next: "You pick the token and network on the next page.",

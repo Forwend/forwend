@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, buttonClasses, Form, Skeleton, Stepper } from "@forwend/ui-web";
-import { ArrowLeft, X } from "lucide-react";
+import { X } from "lucide-react";
 import Link from "next/link";
 import { type FormEvent, type ReactNode, useId } from "react";
 import { FlatFieldGroups } from "@/shared/components/field-group";
@@ -144,7 +144,6 @@ export function StepForm({
               <div className={STEP_FOOTER_CLASSES}>
                 {step > 0 && !editing ? (
                   <Button variant="secondary" onClick={() => setStep(step - 1)}>
-                    <ArrowLeft aria-hidden className="size-[var(--fw-icon-sm)]" />
                     {copy.back}
                   </Button>
                 ) : (
@@ -176,19 +175,15 @@ const PREVIEW_CLASSES =
 
 export interface FormPreviewProps {
   title: string;
-  note: string;
   paper?: boolean; // a PDF: white in both themes
   children: ReactNode;
 }
 
-export function FormPreview({ title, note, paper = false, children }: FormPreviewProps) {
+export function FormPreview({ title, paper = false, children }: FormPreviewProps) {
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users scroll a preview longer than the screen
     <section aria-label={title} tabIndex={0} className={PREVIEW_CLASSES}>
-      <div className="flex flex-col gap-0.5">
-        <h2 className="text-sm font-semibold text-ink">{title}</h2>
-        <p className="text-sm text-muted">{note}</p>
-      </div>
+      <h2 className="text-sm font-semibold text-ink">{title}</h2>
       <div data-theme={paper ? "light" : undefined} className="text-ink">
         {children}
       </div>

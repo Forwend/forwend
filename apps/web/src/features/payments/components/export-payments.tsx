@@ -72,8 +72,7 @@ export function ExportPayments({
         </Button>
       )}
     >
-      <p className="text-sm text-muted">{COPY.rows}</p>
-      <p className="mt-2 text-sm text-muted">{COPY.dates}</p>
+      <p className="text-sm text-muted">{COPY.note}</p>
       <form
         ref={form}
         onSubmit={(event) => {

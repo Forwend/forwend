@@ -1192,7 +1192,7 @@ test.describe("pay page", () => {
       }),
     );
     await page.goto(`/pay/${PAY}`);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("This path ends here.");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Page not found");
   });
 
   test("the address stays on one line once copied, and Copy keeps its width", async ({ page }) => {

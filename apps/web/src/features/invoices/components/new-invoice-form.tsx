@@ -872,7 +872,6 @@ export function NewInvoiceForm({
                             }}
                             autoComplete="off"
                             maxLength={INVOICE_LIMITS.reference}
-                            hint={COPY.referenceHint}
                             error={errors[INVOICE_FIELDS.reference]}
                           />
                         </>
@@ -963,7 +962,6 @@ export function NewInvoiceForm({
                     className="max-sm:hidden"
                     onClick={() => setStep(step - 1)}
                   >
-                    <ArrowLeft aria-hidden className="size-[var(--fw-icon-sm)]" />
                     {COPY.back}
                   </Button>
                 ) : request ? null : (

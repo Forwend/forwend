@@ -7,8 +7,7 @@ export const RECEIVE_COPY = {
   network: "Network",
   networks: (n: number) => (n === 1 ? "1 network" : `${n} networks`),
   receiveQrLabel: "QR code of this profile's receive address",
-  receiveFailed:
-    "We could not load which network and token this address takes, so it stays hidden.",
+  receiveFailed: "We could not load the networks for this address, so it stays hidden.",
   receiveNoTokens: "No networks are enabled yet, so there is nothing to receive.",
   minimum: "Minimum deposit",
   minimumAmount: "0.10 USD",
