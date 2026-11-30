@@ -14,7 +14,7 @@ export const BALANCES_COPY = {
   noneThatDay: "Nothing received that day",
   chartRange: "Chart range",
   rangeNames: { "1W": "past week", "1M": "past month", "3M": "past 3 months", "1Y": "past year" },
-  noChange: "No change",
+  noChange: (range: string) => `No change in the ${range}`,
   historyFailed: "We could not load the balance history.",
   historyUnavailable: "The history shows once every balance and market price can be read.",
   balanceTitle: "Balance",
