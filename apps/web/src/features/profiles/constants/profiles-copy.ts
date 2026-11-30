@@ -10,7 +10,6 @@ export const PROFILES_COPY = {
 
 export const NEW_PROFILE_COPY = {
   title: "Add a profile",
-  intro: "Its own wallet, balances, activity and team. Switch profiles from the sidebar.",
   kindLegend: "What is it for?",
   kinds: {
     [PROFILE_KINDS.freelancer]: {
@@ -30,11 +29,7 @@ export const NEW_PROFILE_COPY = {
   count: (owned: number, max: number) => `${owned} of ${max} profiles`,
   listTitle: "In your profile list",
   newBadge: "New",
-  gets: [
-    { title: "Its own wallet.", text: "A new address, apart from your other profiles." },
-    { title: "Its own books.", text: "Balances, activity and clients stay in this profile." },
-    { title: "Billing details next.", text: "The setup guide asks for what its invoices print." },
-  ],
+  gets: ["Its own wallet address", "Its own balances and clients", "You add billing details next"],
   errors: {
     name: `Use at most ${PROFILE_NAME_MAX} characters, with no hidden characters. The name can't be Forwend.`,
     cap: "You have the most profiles an account can have.",
