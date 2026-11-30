@@ -834,7 +834,10 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
 - New profile: "Add a profile" over the form (37.5rem), beside a preview (22.5rem) from lg up, centered in the page.
   - The heading shows at every width; the header's breadcrumb still names the page.
   - Two type cards side by side, each with what it includes (hidden on phones), then the optional name.
+  - No intro line under the heading.
   - The preview lists the user's profiles with the new one marked New; phones show only the new row.
+    - A row shows the kind under the name only when the name is not the kind itself.
+    - Three one-line notes follow: its own wallet address, its own balances and clients, billing details next.
   - The footer: Cancel on the left; the owned count ("5 of 10 profiles") and Create profile on the right.
   - At the cap Create is off and the cap message shows before any try.
   - In Billing details each field group is a full-width panel with its title ruled off: Contact, then Address and tax.
