@@ -41,44 +41,44 @@ func newSlug() string {
 }
 
 // Save creates or fully replaces the profile's link with the caller's id; its slug never changes.
-func (s *Service) Save(ctx context.Context, profileID, id string, d Details) (l Link, created bool, err error) {
+func (s *Service) Save(ctx context.Context, profileID, id string, d Details) error {
 	d.Title = strings.TrimSpace(d.Title)
 	if !lowercaseUUID.MatchString(id) {
-		return Link{}, false, fmt.Errorf("%w: linkId must be a lowercase UUID", ErrInvalid)
+		return fmt.Errorf("%w: linkId must be a lowercase UUID", ErrInvalid)
 	}
 	if d.FeesPaidBy != "" && d.FeesPaidBy != invoice.FeesPaidByOwner && d.FeesPaidBy != invoice.FeesPaidByClient {
-		return Link{}, false, fmt.Errorf("%w: feesPaidBy must be owner, client or null", ErrInvalid)
+		return fmt.Errorf("%w: feesPaidBy must be owner, client or null", ErrInvalid)
 	}
 	if d.Title == "" || !profile.ValidText(d.Title, invoice.MaxTitle, false) {
-		return Link{}, false, fmt.Errorf("%w: title must be 1 to %d characters of plain text", ErrInvalid, invoice.MaxTitle)
+		return fmt.Errorf("%w: title must be 1 to %d characters of plain text", ErrInvalid, invoice.MaxTitle)
 	}
 	amount, err := cents("amountUsd", d.AmountUSD)
 	if err != nil {
-		return Link{}, false, err
+		return err
 	}
 	low, err := cents("minUsd", d.MinUSD)
 	if err != nil {
-		return Link{}, false, err
+		return err
 	}
 	high, err := cents("maxUsd", d.MaxUSD)
 	if err != nil {
-		return Link{}, false, err
+		return err
 	}
 	if amount > 0 && (low > 0 || high > 0) {
-		return Link{}, false, fmt.Errorf("%w: a fixed amountUsd has no minUsd or maxUsd", ErrInvalid)
+		return fmt.Errorf("%w: a fixed amountUsd has no minUsd or maxUsd", ErrInvalid)
 	}
 	if low > 0 && high > 0 && low > high {
-		return Link{}, false, fmt.Errorf("%w: minUsd must be at most maxUsd", ErrInvalid)
+		return fmt.Errorf("%w: minUsd must be at most maxUsd", ErrInvalid)
 	}
 	maxPayments := 0
 	if d.MaxPayments != nil {
 		if *d.MaxPayments < 1 || *d.MaxPayments > MaxPayments {
-			return Link{}, false, fmt.Errorf("%w: maxPayments must be from 1 to %d, or left out", ErrInvalid, MaxPayments)
+			return fmt.Errorf("%w: maxPayments must be from 1 to %d, or left out", ErrInvalid, MaxPayments)
 		}
 		maxPayments = *d.MaxPayments
 	}
 	slug := newSlug()
-	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		var kind string
 		if err := tx.QueryRow(ctx, "SELECT kind FROM profiles WHERE id = $1 FOR NO KEY UPDATE", profileID).Scan(&kind); err != nil {
 			return fmt.Errorf("read profile: %w", err)
@@ -130,8 +130,8 @@ func (s *Service) Save(ctx context.Context, profileID, id string, d Details) (l 
 				return ErrNotReady
 			}
 		}
-		// An id of another profile's link neither inserts (the conflict) nor updates (the WHERE): no row comes back.
-		err := tx.QueryRow(ctx, `
+		// An id of another profile's link neither inserts (the conflict) nor updates (the WHERE): no row changes.
+		tag, err := tx.Exec(ctx, `
 			INSERT INTO payment_links (id, profile_id, store_id, slug, title, amount_cents, min_cents, max_cents, ends_at,
 			    max_payments, active, livemode, fees_paid_by)
 			VALUES ($1, $2, nullif($3, '')::uuid, $4, $5, nullif($6, 0), nullif($7, 0), nullif($8, 0), $9, nullif($10, 0), $11, $12,
@@ -141,20 +141,14 @@ func (s *Service) Save(ctx context.Context, profileID, id string, d Details) (l 
 			    ends_at = excluded.ends_at, max_payments = excluded.max_payments, active = excluded.active,
 			    fees_paid_by = excluded.fees_paid_by, updated_at = now()
 			    WHERE payment_links.profile_id = excluded.profile_id
-			      AND ($13::boolean IS NULL OR payment_links.livemode = $13)
-			RETURNING xmax = 0`, id, profileID, store, slug, d.Title, amount, low, high, d.EndsAt, maxPayments,
-			d.Active, live, d.Livemode, d.FeesPaidBy).Scan(&created)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrNotFound
-		}
+			      AND ($13::boolean IS NULL OR payment_links.livemode = $13)`, id, profileID, store, slug, d.Title, amount,
+			low, high, d.EndsAt, maxPayments, d.Active, live, d.Livemode, d.FeesPaidBy)
 		if err != nil {
 			return fmt.Errorf("save payment link: %w", err)
 		}
+		if tag.RowsAffected() == 0 {
+			return ErrNotFound
+		}
 		return nil
 	})
-	if err != nil {
-		return Link{}, false, err
-	}
-	l, err = s.Get(ctx, profileID, id)
-	return l, created, err
 }

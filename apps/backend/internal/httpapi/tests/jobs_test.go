@@ -86,19 +86,19 @@ func TestJobs(t *testing.T) {
 	const alice = "did:privy:alice"
 	jobs := "/v1/profiles/" + e.aliceProfile + "/jobs"
 	r := e.call(t, "POST", jobs, alice, "job-1", jobBody)
-	if r.status != http.StatusCreated || r.body["totalUsd"] != "1000.50" ||
-		r.body["issuer"].(map[string]any)["name"] != "Alice Design GmbH" ||
+	// The issuer and the pay links are the client's quote page's; the owner's pages don't read them.
+	if _, issuer := r.body["issuer"]; r.status != http.StatusCreated || r.body["totalUsd"] != "1000.50" || issuer ||
 		r.body["client"].(map[string]any)["email"] != "ap@bob.example" || r.body["acceptedAt"] != nil {
 		t.Fatalf("create: %d %v", r.status, r.body)
 	}
 	id, token := r.body["jobId"].(string), r.body["token"].(string)
 	payments := []any{
 		map[string]any{"position": float64(1), "title": "Deposit", "amountUsd": "300.00", "dueDays": float64(7),
-			"onAccept": true, "invoiceId": nil, "payToken": nil, "number": nil, "status": nil, "doneAt": nil, "deliveryLink": nil,
+			"onAccept": true, "invoiceId": nil, "number": nil, "status": nil, "doneAt": nil, "deliveryLink": nil,
 			"invoicedAt": nil, "paidAt": nil, "proposedAt": nil, "acceptedName": nil, "acceptedAt": nil,
 			"acceptedEmail": nil, "clientEmailed": false},
 		map[string]any{"position": float64(2), "title": "Final delivery", "amountUsd": "700.50", "dueDays": float64(14),
-			"onAccept": false, "invoiceId": nil, "payToken": nil, "number": nil, "status": nil, "doneAt": nil, "deliveryLink": nil,
+			"onAccept": false, "invoiceId": nil, "number": nil, "status": nil, "doneAt": nil, "deliveryLink": nil,
 			"invoicedAt": nil, "paidAt": nil, "proposedAt": nil, "acceptedName": nil, "acceptedAt": nil,
 			"acceptedEmail": nil, "clientEmailed": false},
 	}
@@ -142,6 +142,9 @@ func TestJobs(t *testing.T) {
 			t.Fatalf("public read: %d, has %s: %v", public.status, owner, public.body)
 		}
 	}
+	if public.body["issuer"].(map[string]any)["name"] != "Alice Design GmbH" {
+		t.Fatalf("public read's issuer: %v", public.body["issuer"])
+	}
 	for _, bad := range []string{strings.Repeat("0", 64), "not-a-token"} {
 		if r := e.call(t, "GET", "/v1/jobs/"+bad, "", "", ""); r.status != http.StatusNotFound || errorCode(r) != "job_not_found" {
 			t.Fatalf("token %s: %d %v, want 404", bad, r.status, r.body)
@@ -156,14 +159,17 @@ func TestJobs(t *testing.T) {
 		t.Fatalf("bad email: %d %v", r.status, r.body)
 	}
 	for range 2 {
-		r := accept(`{"name": "Jane Doe", "email": "jane@bob.example"}`)
+		if r := accept(`{"name": "Jane Doe", "email": "jane@bob.example"}`); r.status != http.StatusNoContent || r.body != nil {
+			t.Fatalf("accept: %d %v", r.status, r.body)
+		}
+		r := e.call(t, "GET", "/v1/jobs/"+token, "", "", "")
 		deposit := r.body["payments"].([]any)[0].(map[string]any)
 		if r.status != http.StatusOK || r.body["acceptedName"] != "Jane Doe" || r.body["acceptedAt"] == nil ||
 			deposit["invoiceId"] == nil || deposit["number"] != float64(1) || deposit["status"] != "open" {
-			t.Fatalf("accept: %d %v", r.status, r.body)
+			t.Fatalf("the quote after accept: %d %v", r.status, r.body)
 		}
 		if _, ok := r.body["acceptedEmail"]; ok {
-			t.Fatalf("accept answers the typed email: %v", r.body)
+			t.Fatalf("the quote shows the typed email: %v", r.body)
 		}
 		if pay, _ := deposit["payToken"].(string); e.get(t, pay).body["invoiceId"] != deposit["invoiceId"] {
 			t.Fatalf("deposit payToken %v opens no invoice %v", deposit["payToken"], deposit["invoiceId"])
@@ -210,11 +216,13 @@ func TestJobs(t *testing.T) {
 	if r := acceptChange(1); r.status != http.StatusNotFound {
 		t.Fatalf("accept a payment of the quote as a change: %d %v, want 404", r.status, r.body)
 	}
-	changed := acceptChange(3)
-	changeRead := changed.body["payments"].([]any)[2].(map[string]any)
-	_, emailed := changeRead["clientEmailed"]
-	if _, ok := changeRead["acceptedEmail"]; changed.status != http.StatusOK || ok || emailed || changeRead["acceptedName"] != "Jane Doe" {
+	if changed := acceptChange(3); changed.status != http.StatusNoContent || changed.body != nil {
 		t.Fatalf("accept the change: %d %v", changed.status, changed.body)
+	}
+	changeRead := e.call(t, "GET", "/v1/jobs/"+token, "", "", "").body["payments"].([]any)[2].(map[string]any)
+	_, emailed := changeRead["clientEmailed"]
+	if _, ok := changeRead["acceptedEmail"]; ok || emailed || changeRead["acceptedName"] != "Jane Doe" {
+		t.Fatalf("the quote after accepting the change: %v", changeRead)
 	}
 	owner := e.call(t, "GET", jobs+"/"+id, alice, "", "").body["payments"].([]any)[2].(map[string]any)
 	if owner["acceptedEmail"] != "jane@bob.example" {

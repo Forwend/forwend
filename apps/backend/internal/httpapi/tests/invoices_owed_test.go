@@ -81,8 +81,8 @@ func TestOwedToYou(t *testing.T) {
 		for _, it := range r.body["items"].([]any) {
 			o := it.(map[string]any)
 			got = append(got, fmt.Sprintf("%s %s %v %s", o["kind"], o["invoiceId"], o["daysLate"], o["amount"]))
-			if o["symbol"] != "USDC" || o["decimals"] != float64(6) || o["optionCount"] != float64(1) ||
-				o["purpose"] != "invoice" || o["documentKind"] != "invoice" || o["number"] == nil {
+			if o["symbol"] != "USDC" || o["decimals"] != float64(6) || o["optionCount"] != float64(1) || o["number"] == nil ||
+				o["purpose"] != nil || o["documentKind"] != nil {
 				t.Fatalf("item %v", o)
 			}
 		}
@@ -92,7 +92,7 @@ func TestOwedToYou(t *testing.T) {
 		}
 		totals := fmt.Sprint(r.body["totals"])
 		if r.body["count"] != float64(3) ||
-			totals != "[map[amount:12500000 chainId:84532 decimals:6 symbol:USDC token:"+usdc+"]]" {
+			totals != "[map[amount:12500000 decimals:6]]" {
 			t.Fatalf("limit %d: count %v, totals %s", limit, r.body["count"], totals)
 		}
 	}
@@ -137,8 +137,8 @@ func TestOwedListsOpenPartlyPaidCheckoutSessions(t *testing.T) {
 		t.Fatalf("owed: %d %v; want only the open, partly paid session", r.status, r.body)
 	}
 	o := items[0].(map[string]any)
-	if o["kind"] != "partlyPaid" || o["invoiceId"] != partly || o["number"] != nil || o["purpose"] != "checkout" ||
-		o["documentKind"] != "none" || o["reference"] != "order-1" || o["clientName"] != "Bea Buyer" ||
+	if o["kind"] != "partlyPaid" || o["invoiceId"] != partly || o["number"] != nil ||
+		o["reference"] != "order-1" || o["clientName"] != "Bea Buyer" ||
 		o["dueDate"] != nil || o["amount"] != "1500000" {
 		t.Fatalf("checkout row %v", o)
 	}

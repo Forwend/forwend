@@ -77,7 +77,7 @@ test.describe("job quote page", () => {
     await page.route(`**/api/v1/jobs/${TOKEN}/accept`, async (route) => {
       accepts.push(route.request().postDataJSON());
       await page.route(`**/api/v1/jobs/${TOKEN}`, (r) => r.fulfill({ json: accepted }));
-      return route.fulfill({ json: accepted });
+      return route.fulfill({ status: 204 });
     });
     await page.goto(`/w/${TOKEN}`);
     await expect(page.getByRole("heading", { level: 1, name: "Brand identity" })).toBeVisible();
@@ -141,7 +141,7 @@ test.describe("job quote page", () => {
     await page.route(`**/api/v1/jobs/${TOKEN}/payments/3/accept`, async (route) => {
       posts.push(route.request().postDataJSON());
       body = done;
-      return route.fulfill({ json: done });
+      return route.fulfill({ status: 204 });
     });
     await page.goto(`/w/${TOKEN}`);
     const payments = page.getByRole("region", { name: "Payments" });

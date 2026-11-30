@@ -58,8 +58,7 @@ function stubFetch(send: (request: Request) => unknown) {
         : (url.searchParams.get("amount") ?? "0");
       return new Response(
         JSON.stringify({
-          feesPaidBy: "owner",
-          options: [{ ...TOKEN, price, networkFee: "0", platformFee: "0" }],
+          options: [{ decimals: TOKEN.decimals, price, networkFee: "0", platformFee: "0" }],
         }),
         { headers: { "Content-Type": "application/json" } },
       );
@@ -132,8 +131,14 @@ describe("new invoice form", () => {
         if (request.method === "GET" && new URL(request.url).pathname.endsWith("/fees"))
           return new Response(
             JSON.stringify({
-              feesPaidBy: "owner",
-              options: [{ ...TOKEN, price: "100000000", networkFee: "50000", platformFee: "0" }],
+              options: [
+                {
+                  decimals: TOKEN.decimals,
+                  price: "100000000",
+                  networkFee: "50000",
+                  platformFee: "0",
+                },
+              ],
             }),
             { headers: { "Content-Type": "application/json" } },
           );
@@ -414,8 +419,14 @@ describe("new invoice form", () => {
           );
         return new Response(
           JSON.stringify({
-            feesPaidBy: "client",
-            options: [{ ...TOKEN, price: "100000000", networkFee: "50000", platformFee: "0" }],
+            options: [
+              {
+                decimals: TOKEN.decimals,
+                price: "100000000",
+                networkFee: "50000",
+                platformFee: "0",
+              },
+            ],
           }),
           { headers: { "Content-Type": "application/json" } },
         );

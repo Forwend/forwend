@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import type { Invoice } from "@/features/invoices/types/invoices";
+import type { PublicInvoice } from "@/features/invoices/types/invoices";
 import { FACTORY, IMPLEMENTATION, KNOWN_FACTORIES } from "@/features/pay/constants/receive-address";
 import {
   checkedReceiveAddress,
@@ -110,11 +110,10 @@ describe("checkedReceiveAddress", () => {
     chainId: 84532,
     livemode: false,
   };
-  const invoice: Invoice = {
+  const invoice: PublicInvoice = {
     ...terms,
     factory: `0x${FACTORY}`,
     closesAt: terms.expiresAt,
-    payToken,
     optionId: terms.invoiceId,
     optionLocked: false,
     optionCount: 1,
@@ -128,7 +127,6 @@ describe("checkedReceiveAddress", () => {
     networkFee: "0",
     platformFee: "0",
     feesPaidBy: "owner",
-    purpose: "invoice",
     documentKind: "invoice",
     receiveAddress: receiveAddress({
       ...terms,
@@ -141,7 +139,6 @@ describe("checkedReceiveAddress", () => {
     title: null,
     note: null,
     dueDate: null,
-    supplyDate: null,
     reference: null,
     agreedValue: null,
     issuer: null,
@@ -149,11 +146,8 @@ describe("checkedReceiveAddress", () => {
     returnUrl: null,
     paymentStatus: "open",
     settlementStatus: "none",
-    settlementTxHash: null,
     createdAt: "2026-10-10T10:00:00Z",
     paidAt: null,
-    settledAt: null,
-    canceledAt: null,
     deposits: [],
   };
 
@@ -192,7 +186,7 @@ describe("checkedReceiveAddress", () => {
   });
 
   it("gives none when any term or the address changed", () => {
-    const changed: Partial<Invoice>[] = [
+    const changed: Partial<PublicInvoice>[] = [
       { invoiceId: `0x${"ac".repeat(32)}` },
       { optionId: `0x${"ac".repeat(32)}` },
       { recipient: "0x2222222222222222222222222222222222222222" },
@@ -212,7 +206,7 @@ describe("checkedReceiveAddress", () => {
   });
 
   it("computes the address with the option's fees, and refuses fees over a tenth of the amount", () => {
-    const withFees = (networkFee: bigint, platformFee: bigint): Invoice => ({
+    const withFees = (networkFee: bigint, platformFee: bigint): PublicInvoice => ({
       ...invoice,
       networkFee: networkFee.toString(),
       platformFee: platformFee.toString(),
@@ -262,7 +256,7 @@ describe("checkedReceiveAddress", () => {
   it("gives none for another invoice than the link names, even one whose terms are real", () => {
     const otherToken = "cd".repeat(32);
     const other = { ...terms, invoiceId: invoiceIdOf(otherToken) };
-    const served: Invoice = {
+    const served: PublicInvoice = {
       ...invoice,
       ...other,
       optionId: other.invoiceId,
@@ -298,7 +292,7 @@ describe("checkedReceiveAddress", () => {
     const linkToken = "ef".repeat(32);
     const link = invoiceIdOf(linkToken);
     const optionId = optionIdOf(link, BigInt(terms.chainId), terms.token);
-    const option: Invoice = {
+    const option: PublicInvoice = {
       ...invoice,
       invoiceId: link,
       optionId,
@@ -316,7 +310,7 @@ describe("checkedReceiveAddress", () => {
   });
 
   it("gives none for terms the API would never create, even when they compute to the address", () => {
-    const broken: Partial<Invoice>[] = [
+    const broken: Partial<PublicInvoice>[] = [
       { amount: "0" },
       { settleDeadline: "2026-10-18T10:00:01Z" },
       { settleDeadline: "2026-10-19T10:00:00Z" },

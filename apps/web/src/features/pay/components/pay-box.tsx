@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PaymentAmountsNotice } from "@/features/invoices/components/payment-amounts-notice";
 import { invoiceNumber } from "@/features/invoices/lib/invoices";
-import type { Invoice } from "@/features/invoices/types/invoices";
+import type { PublicInvoice } from "@/features/invoices/types/invoices";
 import { CrossChainPay } from "@/features/pay/components/crosschain-pay";
 import { CrossChainEnded, CrossChainProgress } from "@/features/pay/components/crosschain-progress";
 import { HeldNote } from "@/features/pay/components/held-note";
@@ -36,7 +36,7 @@ import { addressLink, chainName, crossChainEnded, lookalikeOf } from "@/shared/l
 import { amountText } from "@/shared/lib/money";
 
 export interface PayBoxProps {
-  invoice: Invoice;
+  invoice: PublicInvoice;
   linkToken: string;
   address: string;
   token: PayToken;

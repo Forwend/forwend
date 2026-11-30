@@ -202,22 +202,25 @@ func TestPaymentLinksStayInTheirMode(t *testing.T) {
 	path := "/v1/profiles/" + e.aliceProfile
 	const testID = "aaaaaaaa-0000-4000-8000-000000000031"
 	const liveID = "aaaaaaaa-0000-4000-8000-000000000032"
-	test := e.call(t, "PUT", path+"/links/"+testID, alice, "", `{"title": "Test", "amountUsd": "5"}`)
-	if test.status != http.StatusCreated || test.body["livemode"] != false {
+	test := saveLink(t, e, alice, path+"/links/"+testID, `{"title": "Test", "amountUsd": "5"}`)
+	if test.status != http.StatusOK || test.body["livemode"] != false {
 		t.Fatalf("test link: %d %v", test.status, test.body)
 	}
 	e.enableArbUSDC(t)
 	e.exec(t, "UPDATE chains SET livemode = true WHERE chain_id = 421614")
 	e.exec(t, "UPDATE profiles SET livemode = true WHERE id = $1", e.aliceProfile)
-	live := e.call(t, "PUT", path+"/links/"+liveID, alice, "", `{"title": "Live", "amountUsd": "5"}`)
-	if live.status != http.StatusCreated || live.body["livemode"] != true {
+	live := saveLink(t, e, alice, path+"/links/"+liveID, `{"title": "Live", "amountUsd": "5"}`)
+	if live.status != http.StatusOK || live.body["livemode"] != true {
 		t.Fatalf("live link: %d %v", live.status, live.body)
 	}
 	e.exec(t, "UPDATE profiles SET livemode = false WHERE id = $1", e.aliceProfile)
 	key := e.call(t, "POST", path+"/keys", alice, "", `{"name": "Test server", "scopes": ["invoices.read", "invoices.write"]}`).body["secret"].(string)
 	const byKeyID = "aaaaaaaa-0000-4000-8000-000000000033"
-	if r := e.withKey(t, "PUT", path+"/links/"+byKeyID, key, `{"title": "Key test", "amountUsd": "5"}`); r.status != http.StatusCreated || r.body["livemode"] != false {
+	if r := e.withKey(t, "PUT", path+"/links/"+byKeyID, key, `{"title": "Key test", "amountUsd": "5"}`); r.status != http.StatusNoContent {
 		t.Fatalf("test key creates beside live networks: %d %v", r.status, r.body)
+	}
+	if r := e.withKey(t, "GET", path+"/links/"+byKeyID, key, ""); r.status != http.StatusOK || r.body["livemode"] != false {
+		t.Fatalf("the test key's link: %d %v", r.status, r.body)
 	}
 	for _, method := range []string{"GET", "PUT"} {
 		body := ""
@@ -234,7 +237,7 @@ func TestPaymentLinksStayInTheirMode(t *testing.T) {
 		links[1].(map[string]any)["linkId"] != testID {
 		t.Fatalf("test key's links: %d %v", list.status, list.body)
 	}
-	if r := e.call(t, "PUT", path+"/links/"+testID, alice, "", `{"title": "Still test", "amountUsd": "5"}`); r.status != http.StatusOK || r.body["livemode"] != false {
+	if r := saveLink(t, e, alice, path+"/links/"+testID, `{"title": "Still test", "amountUsd": "5"}`); r.status != http.StatusOK || r.body["livemode"] != false {
 		t.Fatalf("edited test link: %d %v", r.status, r.body)
 	}
 	for _, l := range []reply{test, live} {

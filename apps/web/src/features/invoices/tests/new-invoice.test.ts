@@ -33,17 +33,12 @@ describe("dueCheckoutDate", () => {
 
 describe("feeFigures", () => {
   const option = (networkFee: string, decimals = 6) => ({
-    chainId: 84532,
-    token: `0x${"1".repeat(40)}`,
     decimals,
     price: "5000000",
     networkFee,
     platformFee: "0",
   });
-  const quote = {
-    feesPaidBy: "owner" as const,
-    options: [option("9", 18), option("50000"), option("50000")],
-  };
+  const quote = { options: [option("9", 18), option("50000"), option("50000")] };
 
   it("adds the fees to what the client pays, or takes them from what the owner receives", () => {
     expect(feeFigures(quote, 6, true)).toEqual({

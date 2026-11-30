@@ -1,5 +1,5 @@
 import { sha256 } from "@noble/hashes/sha2.js";
-import type { Invoice } from "@/features/invoices/types/invoices";
+import type { PublicInvoice } from "@/features/invoices/types/invoices";
 import {
   ONECLICK_KEY,
   ONECLICK_SLIPPAGE_BPS,
@@ -21,7 +21,7 @@ export interface CrossChainTarget {
   closesAt: number;
 }
 
-export function crossChainTarget(inv: Invoice, payToken: string): CrossChainTarget | null {
+export function crossChainTarget(inv: PublicInvoice, payToken: string): CrossChainTarget | null {
   const base = inv.options.find(isCrossChainTarget);
   if (!inv.livemode || !base) return null;
   const shown = withOption(inv, base.optionId);

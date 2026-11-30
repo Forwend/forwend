@@ -7,7 +7,7 @@ import { useListLinksInfiniteQuery } from "@/features/links/api/links-api";
 import { LINK_STATES } from "@/features/links/constants/links";
 import { LINKS_COPY as COPY } from "@/features/links/constants/links-copy";
 import { amountLabel, linkState } from "@/features/links/lib/links";
-import type { Link as PaymentLink } from "@/features/links/types/links";
+import type { LinkRow as PaymentLink } from "@/features/links/types/links";
 import { DataTable, DataTableSkeleton } from "@/shared/components/data-table";
 import { LoadError } from "@/shared/components/load-error";
 import { PageTitle } from "@/shared/components/page-title";

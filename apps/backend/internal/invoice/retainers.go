@@ -185,24 +185,28 @@ func (s *Service) retainerFailed(ctx context.Context, id string, due time.Time) 
 }
 
 // StopRetainer keeps invoices already made and answers the same when already stopped.
-func (s *Service) StopRetainer(ctx context.Context, profileID, id string) (Invoice, error) {
+func (s *Service) StopRetainer(ctx context.Context, profileID, id string) error {
 	id = strings.ToLower(id)
-	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `UPDATE retainers SET stopped_at = now()
 			WHERE id = (SELECT retainer_id FROM retainer_invoices WHERE invoice_id = $1) AND profile_id = $2
 			  AND stopped_at IS NULL`, id, profileID)
 		if err != nil {
 			return fmt.Errorf("stop retainer of invoice %s: %w", id, err)
 		}
-		if tag.RowsAffected() == 0 {
-			return nil
+		if tag.RowsAffected() > 0 {
+			return history.Add(ctx, tx, id, history.RepeatStopped, history.Owner, history.Data{})
 		}
-		return history.Add(ctx, tx, id, history.RepeatStopped, history.Owner, history.Data{})
+		var found bool
+		if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM invoices WHERE id = $1 AND profile_id = $2)", id,
+			profileID).Scan(&found); err != nil {
+			return fmt.Errorf("read invoice %s: %w", id, err)
+		}
+		if !found {
+			return ErrNotFound
+		}
+		return nil
 	})
-	if err != nil {
-		return Invoice{}, err
-	}
-	return s.GetOfProfile(ctx, profileID, id)
 }
 
 func (s *Service) retainer(ctx context.Context, id string) (*Retainer, error) {

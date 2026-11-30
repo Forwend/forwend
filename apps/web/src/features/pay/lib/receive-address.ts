@@ -1,6 +1,6 @@
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
-import type { Invoice } from "@/features/invoices/types/invoices";
+import type { PublicInvoice } from "@/features/invoices/types/invoices";
 import { FACTORY, KNOWN_FACTORIES } from "@/features/pay/constants/receive-address";
 import type { InvoiceTerms } from "@/features/pay/types/receive-address";
 
@@ -51,7 +51,7 @@ export function optionIdOf(invoiceId: string, chainId: bigint, token: string): s
 }
 
 // Null: show no address. Money sent to terms the API would never make could only be refunded.
-export function checkedReceiveAddress(inv: Invoice, payToken: string): string | null {
+export function checkedReceiveAddress(inv: PublicInvoice, payToken: string): string | null {
   try {
     if (inv.invoiceId.toLowerCase() !== invoiceIdOf(payToken)) return null;
     // Never another invoice's option: only this one's own terms or one derived from its id.

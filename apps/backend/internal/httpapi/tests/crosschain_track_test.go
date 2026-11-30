@@ -16,6 +16,7 @@ import (
 	"github.com/forwend/forwend/apps/backend/internal/intents"
 	"github.com/forwend/forwend/apps/backend/internal/intents/intentstest"
 	"github.com/forwend/forwend/apps/backend/internal/invoice"
+	"github.com/jackc/pgx/v5"
 )
 
 const originTx = "4d1b2c3a9f8e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c5b4a39281706f5e4"
@@ -30,7 +31,21 @@ func tracked(t *testing.T) (invoiceEnv, *intentstest.Fake, *invoice.Service, str
 	if r.status != http.StatusCreated {
 		t.Fatalf("quote: %d %v", r.status, r.body)
 	}
-	return e, fake, worker, pay, r.body
+	quote := r.body
+	quote["depositAddress"], quote["deadline"] = keptQuote(t, e, quote["quoteId"].(string))
+	return e, fake, worker, pay, quote
+}
+
+// keptQuote reads the deposit address and deadline the answer leaves to 1Click's signed quote.
+func keptQuote(t *testing.T, e invoiceEnv, id string) (string, string) {
+	t.Helper()
+	var address string
+	var deadline time.Time
+	if err := e.pool.QueryRow(context.Background(), "SELECT deposit_address, deadline FROM crosschain_quotes WHERE id = $1",
+		id).Scan(&address, &deadline); err != nil {
+		t.Fatal(err)
+	}
+	return address, deadline.UTC().Format(time.RFC3339)
 }
 
 func listTagged(t *testing.T, e invoiceEnv) int {
@@ -57,14 +72,23 @@ func checkAt(t *testing.T, e invoiceEnv, worker *invoice.Service, quote string, 
 	return next
 }
 
+// historyKinds reads each kind's first recorded data: the owner's answer leaves out amounts, assets and hashes.
 func historyKinds(t *testing.T, e invoiceEnv, pay string) map[string]map[string]any {
 	t.Helper()
 	main := e.get(t, pay).body["invoiceId"].(string)
-	r := e.call(t, "GET", "/v1/profiles/"+e.aliceProfile+"/invoices/"+main, "did:privy:alice", "", "")
+	rows, err := e.pool.Query(context.Background(), `SELECT kind, data FROM history_events WHERE invoice_id = $1
+		ORDER BY id DESC`, main)
+	if err != nil {
+		t.Fatal(err)
+	}
 	kinds := map[string]map[string]any{}
-	for _, h := range r.body["history"].([]any) {
-		event := h.(map[string]any)
-		kinds[event["kind"].(string)] = event
+	var kind string
+	var data map[string]any
+	if _, err := pgx.ForEachRow(rows, []any{&kind, &data}, func() error {
+		kinds[kind], data = data, nil
+		return nil
+	}); err != nil {
+		t.Fatal(err)
 	}
 	return kinds
 }
@@ -199,24 +223,23 @@ func TestWorkerFollowsAQuoteFromDepositToConversion(t *testing.T) {
 		!reflect.DeepEqual(c["destinationTxs"], []any{map[string]any{"hash": baseTx}}) {
 		t.Fatalf("payment crossChain %v", c)
 	}
-	for name, r := range map[string]reply{
-		"public": e.get(t, pay),
-		"owner":  e.call(t, "GET", "/v1/profiles/"+e.aliceProfile+"/invoices/"+main, "did:privy:alice", "", ""),
-	} {
-		c, _ := r.body["crossChain"].(map[string]any)
-		if c == nil || c["provider"] != "near_intents" || c["status"] != "SUCCESS" || c["symbol"] != "USDT" ||
-			c["blockchain"] != "tron" || c["deposited"] != "101120000" || c["delivered"] != "100000000" ||
-			c["refunded"] != "1000000" || c["refundReason"] != "SLIPPAGE_SURPLUS" || c["quoteId"] != id ||
-			c["depositSeenAt"] == nil || c["convertedAt"] == nil {
-			t.Fatalf("%s crossChain %v", name, c)
-		}
-		origin := c["originTxs"].([]any)[0].(map[string]any)
-		destination := c["destinationTxs"].([]any)[0].(map[string]any)
-		// An explorer link that isn't https never reaches a page.
-		if origin["hash"] != originTx || origin["explorerUrl"] != "https://tronscan.org/#/transaction/"+originTx ||
-			destination["hash"] != baseTx || destination["explorerUrl"] != "" {
-			t.Fatalf("%s transactions %v %v", name, origin, destination)
-		}
+	public, _ := e.get(t, pay).body["crossChain"].(map[string]any)
+	if public == nil || public["status"] != "SUCCESS" || public["symbol"] != "USDT" || public["blockchain"] != "tron" ||
+		public["deposited"] != "101120000" || public["delivered"] != "100000000" || public["refunded"] != "1000000" ||
+		public["quoteId"] != id || public["depositSeenAt"] == nil || public["convertedAt"] == nil {
+		t.Fatalf("public crossChain %v", public)
+	}
+	origin := public["originTxs"].([]any)[0].(map[string]any)
+	destination := public["destinationTxs"].([]any)[0].(map[string]any)
+	// An explorer link that isn't https never reaches a page; the pay page gets no destination link at all.
+	if origin["hash"] != originTx || origin["explorerUrl"] != "https://tronscan.org/#/transaction/"+originTx ||
+		destination["hash"] != baseTx || destination["explorerUrl"] != nil {
+		t.Fatalf("public transactions %v %v", origin, destination)
+	}
+	owner := e.call(t, "GET", "/v1/profiles/"+e.aliceProfile+"/invoices/"+main, "did:privy:alice", "", "")
+	if c, want := owner.body["crossChain"], (map[string]any{"blockchain": "tron", "symbol": "USDT", "decimals": float64(6),
+		"amountIn": "101120000", "deposited": "101120000", "status": "SUCCESS"}); !reflect.DeepEqual(c, want) {
+		t.Fatalf("owner crossChain %v, want %v", c, want)
 	}
 }
 
@@ -586,7 +609,7 @@ func TestADeliveryOfAnotherAmountAlertsAndLeavesTheRestPayable(t *testing.T) {
 		}
 	}
 	baseTransfer(t, e, base, baseTx, "99000000")
-	if r := another(); r.status != http.StatusCreated || r.body["amountOut"] != "1000000" {
+	if r := another(); r.status != http.StatusCreated || signedQuote(r)["amountOut"] != "1000000" {
 		t.Fatalf("a quote for the rest: %d %v", r.status, r.body)
 	}
 }

@@ -59,7 +59,6 @@ export const sampleInvoice = (
     {
       optionId: `0x${String(number).padStart(4, "0")}${"a".repeat(60)}`,
       chainId: 84532,
-      network: "base-sepolia",
       token: USDC,
       symbol: "USDC",
       decimals: 6,
@@ -89,7 +88,6 @@ export const sampleInvoice = (
   networkFee: "0",
   platformFee: "0",
   feesPaidBy: "owner",
-  purpose: "invoice",
   documentKind: "invoice",
   recipient: `0x${"7a21".repeat(10)}`,
   factory: "0xf93da73f1308a9b34aab78bf6d84f0bacc600dd2",
@@ -99,7 +97,6 @@ export const sampleInvoice = (
   settleDeadline: new Date(NOW + 2 * 86_400_000).toISOString(),
   paymentStatus,
   settlementStatus,
-  settlementTxHash: settlementStatus === "settled" ? hash("f") : null,
   createdAt: new Date(NOW - number * 3_600_000).toISOString(),
   // The detail read's own fields; a list answer leaves them out.
   paidAt:
@@ -138,7 +135,6 @@ const INVOICES = [
 const sampleDeposit = (inv: typeof CONFIRMING_INVOICE, status: string, blocksLeft: number) => ({
   txHash: hash(status === "detected" ? "d" : "e"),
   logIndex: 0,
-  from: `0x${"c".repeat(40)}`,
   amount: inv.amount,
   blockNumber: 1000,
   blockTime: "2026-10-09T08:30:00Z",

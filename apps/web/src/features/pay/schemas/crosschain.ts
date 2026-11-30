@@ -6,7 +6,6 @@ export const crossTokenSchema = z.object({
   blockchain: z.string(),
   symbol: z.string(),
   decimals: count,
-  contract: z.string().nullable(),
   priceUsd: z.string(),
   estimate: baseUnits.nullable(),
   minimum: baseUnits.nullable().optional(),
@@ -23,20 +22,17 @@ export const crossTokensSchema = z.object({
   tokens: z.array(crossTokenSchema),
 });
 
-export const crossQuoteSchema = z.object({
-  quoteId: z.string().nullable(),
-  token: crossTokenSchema,
-  depositAddress: z.string().nullable(),
+export const crossPriceSchema = z.object({
   amountIn: baseUnits,
   minAmountIn: baseUnits,
-  amountOut: baseUnits,
   amountInUsd: z.string(),
   amountOutUsd: z.string(),
   refundFee: z.string(),
   timeEstimate: z.number().nonnegative(),
-  refundTo: z.string().nullable(),
+});
+
+export const crossQuoteSchema = z.object({
+  quoteId: z.string().nullable(),
   shownUntil: z.string().nullable(),
-  deadline: z.string().nullable(),
-  createdAt: z.string().nullable(),
   signed: z.unknown(),
 });

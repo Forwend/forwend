@@ -10,7 +10,7 @@ import {
   useGetInvoiceQuery,
   usePickOptionMutation,
 } from "@/features/invoices/api/invoices-api";
-import type { Invoice } from "@/features/invoices/types/invoices";
+import type { PublicInvoice } from "@/features/invoices/types/invoices";
 import { Backdrop } from "@/features/pay/components/backdrop";
 import { Closes } from "@/features/pay/components/closes";
 import { LoadFailed } from "@/features/pay/components/load-failed";
@@ -94,7 +94,7 @@ function Loaded({
   readAt,
   embed,
 }: {
-  invoice: Invoice;
+  invoice: PublicInvoice;
   linkToken: string;
   option?: string;
   preview: boolean;

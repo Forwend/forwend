@@ -23,15 +23,19 @@ func TestOwnerEditsMemoClientEmailAndReturnLink(t *testing.T) {
 	}
 	edit := `{"memo": "Split in two", "clientEmail": "pay@bob.example", "returnUrl": "https://shop.example/done"}`
 	for range 2 {
-		r := put(e.aliceProfile, edit)
-		if r.status != http.StatusOK || r.body["memo"] != "Split in two" ||
-			r.body["client"].(map[string]any)["email"] != "pay@bob.example" || r.body["returnUrl"] != "https://shop.example/done" {
+		if r := put(e.aliceProfile, edit); r.status != http.StatusNoContent || r.body != nil {
 			t.Fatalf("edit: %d %v", r.status, r.body)
 		}
+		if r := e.aliceInvoice(t, id); r.body["memo"] != "Split in two" ||
+			r.body["client"].(map[string]any)["email"] != "pay@bob.example" || r.body["returnUrl"] != "https://shop.example/done" {
+			t.Fatalf("after the edit: %v", r.body)
+		}
 	}
-	if r := put(e.aliceProfile, `{"memo": null, "clientEmail": "pay@bob.example"}`); r.status != http.StatusOK ||
-		r.body["memo"] != nil || r.body["returnUrl"] != nil {
+	if r := put(e.aliceProfile, `{"memo": null, "clientEmail": "pay@bob.example"}`); r.status != http.StatusNoContent {
 		t.Fatalf("clear: %d %v", r.status, r.body)
+	}
+	if r := e.aliceInvoice(t, id); r.body["memo"] != nil || r.body["returnUrl"] != nil {
+		t.Fatalf("after the clear: %v", r.body)
 	}
 	want := []string{"invoice.created by owner", `invoice.edited by owner {"field": "memo"}`,
 		`invoice.edited by owner {"field": "clientEmail"}`, `invoice.edited by owner {"field": "memo"}`,
@@ -79,9 +83,11 @@ func TestOwnerEditsReferenceNoteAndDueDateBeforePayment(t *testing.T) {
 	put := func(body string) reply {
 		return e.call(t, "PUT", "/v1/profiles/"+e.aliceProfile+"/invoices/"+id+"/details", alice, "", body)
 	}
-	if r := put(`{"reference": "PO-9", "note": "Thanks", "dueDate": "` + day(10) + `"}`); r.status != http.StatusOK ||
-		r.body["reference"] != "PO-9" || r.body["note"] != "Thanks" || r.body["dueDate"] != day(10) {
+	if r := put(`{"reference": "PO-9", "note": "Thanks", "dueDate": "` + day(10) + `"}`); r.status != http.StatusNoContent {
 		t.Fatalf("edit: %d %v", r.status, r.body)
+	}
+	if r := e.aliceInvoice(t, id); r.body["reference"] != "PO-9" || r.body["note"] != "Thanks" || r.body["dueDate"] != day(10) {
+		t.Fatalf("after the edit: %v", r.body)
 	}
 	want := []string{"invoice.created by owner", `invoice.edited by owner {"field": "reference"}`,
 		`invoice.edited by owner {"field": "note"}`,
@@ -111,8 +117,8 @@ func TestOwnerEditsReferenceNoteAndDueDateBeforePayment(t *testing.T) {
 		errorCode(r) != "invoice_not_editable" {
 		t.Fatalf("after money: %d %v, want 409 invoice_not_editable", r.status, r.body)
 	}
-	if r := put(`{"memo": "Paid in part", "reference": "PO-9", "note": "Thanks", "dueDate": "` + day(10) + `"}`); r.status != http.StatusOK ||
-		r.body["memo"] != "Paid in part" {
+	if r := put(`{"memo": "Paid in part", "reference": "PO-9", "note": "Thanks", "dueDate": "` + day(10) + `"}`); r.status != http.StatusNoContent ||
+		e.aliceInvoice(t, id).body["memo"] != "Paid in part" {
 		t.Fatalf("memo after money: %d %v", r.status, r.body)
 	}
 	if _, err := e.pool.Exec(t.Context(), "UPDATE invoices SET note = 'x' WHERE id = $1", id); err == nil {

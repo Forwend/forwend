@@ -10,7 +10,6 @@ afterEach(cleanup);
 const token = (t: Partial<CrossToken> & Pick<CrossToken, "blockchain" | "symbol">): CrossToken => ({
   assetId: `${t.blockchain}:${t.symbol}`,
   decimals: 6,
-  contract: null,
   priceUsd: "1",
   estimate: null,
   ...t,

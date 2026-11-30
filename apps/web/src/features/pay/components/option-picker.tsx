@@ -2,18 +2,18 @@
 
 import { ComboboxField, type ComboboxOption, SelectField, shortAddress } from "@forwend/ui-web";
 import { useState } from "react";
-import type { InvoiceOption } from "@/features/invoices/types/invoices";
+import type { PublicInvoice } from "@/features/invoices/types/invoices";
 import { PAY_COPY as COPY } from "@/features/pay/constants/pay-copy";
 import { AssetIcon } from "@/shared/components/chains/asset-icon";
 import { chainName, TOKEN_SEARCH_FROM } from "@/shared/lib/chains";
 
 export interface Choice {
-  options: readonly InvoiceOption[];
+  options: PublicInvoice["options"];
   picked: string | undefined;
   onPick: (optionId: string | undefined) => void;
 }
 
-function onlyOptionOn(options: readonly InvoiceOption[], chainId: number): string | undefined {
+function onlyOptionOn(options: PublicInvoice["options"], chainId: number): string | undefined {
   const on = options.filter((o) => o.chainId === chainId);
   return on.length === 1 ? on[0]?.optionId : undefined;
 }

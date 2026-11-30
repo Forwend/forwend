@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { INVOICE_STEPS, INVOICE_TIMELINE } from "@/features/invoices/constants/invoices";
 import { INVOICE_COPY } from "@/features/invoices/constants/invoices-copy";
 import { confirmingProgress, invoiceProgress } from "@/features/invoices/lib/invoices";
-import type { Invoice } from "@/features/invoices/types/invoices";
+import type { PublicInvoice } from "@/features/invoices/types/invoices";
 import { PAY_COPY as COPY } from "@/features/pay/constants/pay-copy";
 import { useFinalTime } from "@/features/pay/hooks/use-final-time";
 import { ExplorerLink } from "@/shared/components/chains/explorer-link";
@@ -76,7 +76,7 @@ export function LiveLine({ children }: { children: string }) {
 }
 
 export interface LastStepsProps {
-  invoice: Invoice;
+  invoice: PublicInvoice;
   network: string;
   payee: string | undefined;
   readAt: number | null;

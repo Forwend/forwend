@@ -64,13 +64,12 @@ export const jobsApi = apiSlice
         responseSchema: publicJobSchema,
         providesTags: [PUBLIC_JOB_TAG],
       }),
-      acceptJob: build.mutation<PublicJob, { token: string; name: string; email: string }>({
+      acceptJob: build.mutation<void, { token: string; name: string; email: string }>({
         query: ({ token, name, email }) => ({
           url: `/v1/jobs/${encodeURIComponent(token)}/accept`,
           method: "POST",
           body: { name, email },
         }),
-        responseSchema: publicJobSchema,
         invalidatesTags: [PUBLIC_JOB_TAG],
       }),
       markPaymentDone: build.mutation<
@@ -111,7 +110,7 @@ export const jobsApi = apiSlice
         invalidatesTags: [JOBS_TAG],
       }),
       acceptChange: build.mutation<
-        PublicJob,
+        void,
         { token: string; position: number; proposedAt: string; name: string; email: string }
       >({
         query: ({ token, position, proposedAt, name, email }) => ({
@@ -119,7 +118,6 @@ export const jobsApi = apiSlice
           method: "POST",
           body: { name, email, proposedAt },
         }),
-        responseSchema: publicJobSchema,
         invalidatesTags: [PUBLIC_JOB_TAG],
       }),
       deleteJob: build.mutation<void, { profileId: string; jobId: string }>({

@@ -11,7 +11,7 @@ import { JobRecord, JobRecordSkeleton } from "@/features/jobs/components/job-rec
 import { PaymentStep, PaymentStepsSkeleton } from "@/features/jobs/components/payment-step";
 import { QUOTE_COPY as COPY } from "@/features/jobs/constants/jobs-copy";
 import { isPendingChange } from "@/features/jobs/lib/jobs";
-import type { JobPayment, JobPaymentStatus } from "@/features/jobs/types/jobs";
+import type { JobPaymentStatus, PublicJob } from "@/features/jobs/types/jobs";
 import { Backdrop } from "@/features/pay/components/backdrop";
 import { LEFT_PAD, RIGHT_PAD } from "@/features/pay/constants/pay";
 import { Payee } from "@/features/stores/components/payee";
@@ -25,20 +25,20 @@ import { dateTime } from "@/shared/lib/dates";
 import { formatUsd, usdCents, usdText } from "@/shared/lib/money";
 
 const PANEL = "fw-panel";
-const payHref = (p: JobPayment) => `/pay/${p.payToken}`;
-const payable = (p: JobPayment) => p.payToken !== null && p.status === PAYMENT_STATUS.open;
+type QuotePayment = PublicJob["payments"][number];
+const payHref = (p: QuotePayment) => `/pay/${p.payToken}`;
+const payable = (p: QuotePayment) => p.payToken !== null && p.status === PAYMENT_STATUS.open;
 
 export function JobQuote({ token }: { token: string }) {
   const query = useGetPublicJobQuery(token);
   const [accept, accepted] = useAcceptJobMutation();
   const heading = useRef<HTMLHeadingElement>(null);
   const [justAccepted, setJustAccepted] = useState(false);
-  const job = query.currentData?.acceptedAt
-    ? query.currentData
-    : (accepted.data ?? query.currentData);
+  const job = query.currentData;
+  const shownAccepted = Boolean(job?.acceptedAt);
   useEffect(() => {
-    if (justAccepted) heading.current?.focus();
-  }, [justAccepted]);
+    if (justAccepted && shownAccepted) heading.current?.focus();
+  }, [justAccepted, shownAccepted]);
   const [focusChange, setFocusChange] = useState<number | null>(null);
   const changeAccepted = focusChange ? Boolean(job?.payments[focusChange - 1]?.acceptedAt) : false;
   useEffect(() => {

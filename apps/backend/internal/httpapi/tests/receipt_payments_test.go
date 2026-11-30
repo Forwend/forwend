@@ -17,7 +17,8 @@ func TestReceiptListsEveryDepositAndOnlyPaidMoneyAsApplied(t *testing.T) {
 	ctx := context.Background()
 	made := e.post(t, "did:privy:alice", e.aliceProfile, "key-1",
 		`{"chainId": 84532, "token": "`+usdc+`", "amount": "2000000"}`).body
-	id, receive := made["invoiceId"].(string), made["receiveAddress"].(string)
+	id := made["invoiceId"].(string)
+	receive := e.get(t, id).body["receiveAddress"].(string)
 	expires, _ := time.Parse(time.RFC3339, made["expiresAt"].(string))
 	at := time.Unix(expires.Unix()-100, 0).UTC() // before the checkout closes
 	e.exec(t, `UPDATE chain_cursors SET last_scanned_block = 100, last_finalized_block = 100,

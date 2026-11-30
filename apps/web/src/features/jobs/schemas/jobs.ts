@@ -7,6 +7,7 @@ import { apiTime, hash32, openEnum, pageOf } from "@/shared/schemas/api";
 
 const usdCents = z.string().regex(/^\d+\.\d{2}$/);
 
+/** What the owner and the client both read of a payment. */
 export const jobPaymentSchema = z.object({
   position: z.number().int().positive(),
   title: z.string(),
@@ -14,7 +15,6 @@ export const jobPaymentSchema = z.object({
   dueDays: z.number().int().nonnegative(),
   onAccept: z.boolean(),
   invoiceId: hash32.nullable(),
-  payToken: z.string().regex(PAY_TOKEN_PATTERN).nullable(),
   number: z.number().int().positive().nullable(),
   status: openEnum<JobPaymentStatus>().nullable(),
   doneAt: apiTime.nullable(),
@@ -36,14 +36,16 @@ export const publicJobSchema = z.object({
     taxId: z.string().nullable(),
     email: z.string(),
   }),
-  payments: z.array(jobPaymentSchema),
+  payments: z.array(
+    jobPaymentSchema.extend({ payToken: z.string().regex(PAY_TOKEN_PATTERN).nullable() }),
+  ),
   totalUsd: usdCents,
   acceptedName: z.string().nullable(),
   acceptedAt: apiTime.nullable(),
   createdAt: apiTime,
 });
 
-export const jobSchema = publicJobSchema.extend({
+export const jobSchema = publicJobSchema.omit({ issuer: true }).extend({
   payments: z.array(
     jobPaymentSchema.extend({ acceptedEmail: z.string().nullable(), clientEmailed: z.boolean() }),
   ),

@@ -33,7 +33,6 @@ const payment = (position: number, title: string, more: object = {}) => ({
   dueDays: 14,
   onAccept: false,
   invoiceId: null,
-  payToken: null,
   number: null,
   status: null,
   doneAt: null,
@@ -49,7 +48,6 @@ const payment = (position: number, title: string, more: object = {}) => ({
 });
 const invoiced = (number: number) => ({
   invoiceId: `0x${String(number).repeat(64)}`,
-  payToken: String(number).repeat(64),
   number,
   status: "open",
   invoicedAt: "2026-10-18T10:00:00Z",
@@ -66,13 +64,6 @@ const accepted: Job = {
     address: null,
     country: null,
     taxId: null,
-  },
-  issuer: {
-    name: "Alice",
-    address: "Main St 1",
-    country: "DE",
-    taxId: null,
-    email: "a@x.example",
   },
   payments: [
     deposit,

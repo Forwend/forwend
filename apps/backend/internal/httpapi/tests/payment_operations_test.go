@@ -33,8 +33,8 @@ func TestMerchantPaymentFiltersSeparateSourcesAndKeepUnpaidAttempts(t *testing.T
 		t.Fatalf("checkout: %d %v", checkout.status, checkout.body)
 	}
 	linkID := "33000000-0000-4000-8000-000000000001"
-	link := e.call(t, "PUT", base+"/links/"+linkID, alice, "", `{"storeId":"`+storeB+`","title":"Coffee","amountUsd":"2"}`)
-	if link.status != http.StatusCreated {
+	link := saveLink(t, e, alice, base+"/links/"+linkID, `{"storeId":"`+storeB+`","title":"Coffee","amountUsd":"2"}`)
+	if link.status != http.StatusOK {
 		t.Fatalf("link: %d %v", link.status, link.body)
 	}
 	purchase := e.call(t, "POST", "/v1/links/"+link.body["slug"].(string)+"/pay", "", "buyer-1", `{}`)
@@ -159,7 +159,7 @@ func TestPaymentAttentionShowsNetFundsAndDeliveryWithoutChangingPaymentTruth(t *
 	} else {
 		for _, entry := range events.body["items"].([]any) {
 			event := entry.(map[string]any)
-			if event["number"] != nil || event["documentKind"] != "none" || event["invoiceId"] != paid {
+			if _, kind := event["documentKind"]; event["number"] != nil || kind || event["invoiceId"] != paid {
 				t.Errorf("checkout notification identity: %v", event)
 			}
 		}

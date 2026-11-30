@@ -81,34 +81,42 @@ export type WalletState = (typeof WALLET_STATES)[number];
 
 export const RECONCILIATION_STATUSES = ["verified", "pending", "review"] as const;
 export type ReconciliationStatus = (typeof RECONCILIATION_STATUSES)[number];
-export interface PaymentAmounts {
+/** The balances an invoice read carries. */
+export interface InvoiceAmounts {
   reconciliationStatus: ReconciliationStatus;
-  receiver: string;
   payable: string;
   held: string;
-  /** What settlement paid the recipient: the amount less the fees. */
-  settled: string;
-  fees: string;
-  refunded: string;
   observedRefunded: string;
   lastReturnTxHash: string | null;
   unreconciled: boolean;
   hasPolicyException: boolean;
 }
 
+export interface PaymentAmounts extends InvoiceAmounts {
+  receiver: string;
+  /** What settlement paid the recipient: the amount less the fees. */
+  settled: string;
+  fees: string;
+  refunded: string;
+}
+
 export const FEES_PAID_BY = ["owner", "client"] as const;
 /** owner: the fees are deducted at settlement. client: they are added on top of the price. */
 export type FeesPaidBy = (typeof FEES_PAID_BY)[number];
 
-/** An option's fees, in its token's base units. */
-export interface OptionFees {
+/** An invoice option's fees, in its token's base units; the owner receives the amount less both. */
+export interface InvoiceFees {
   /** Paid at settlement to the settler for its gas. */
   networkFee: string;
   /** Paid at settlement to Forwend. */
   platformFee: string;
+  feesPaidBy: FeesPaidBy;
+}
+
+/** An option's fees, in its token's base units. */
+export interface OptionFees extends InvoiceFees {
   /** The amount less both fees. */
   netAmount: string;
-  feesPaidBy: FeesPaidBy;
 }
 
 export interface PaymentReceipt {
@@ -339,14 +347,9 @@ export interface PaymentReturn {
 export const DEPOSIT_STATUSES = ["detected", "confirmed"] as const;
 export type DepositStatus = (typeof DEPOSIT_STATUSES)[number];
 
-/** A transfer to an option's receive address, in its token's base units. */
-export interface Deposit {
-  txHash: string;
-  logIndex: number;
-  from: string;
+/** A transfer's amount and progress, in its token's base units, as an invoice read gives it. */
+export interface InvoiceDeposit {
   amount: string;
-  blockNumber: number;
-  blockTime: string;
   /** confirmed once its block is final. */
   status: DepositStatus;
   /** Sent after the close: held for the payer unless the owner reopens the invoice. */
@@ -356,6 +359,15 @@ export interface Deposit {
   blocksLeft: number;
   blocksTotal: number;
   secondsLeft: number;
+}
+
+/** A transfer to an option's receive address, in its token's base units. */
+export interface Deposit extends InvoiceDeposit {
+  txHash: string;
+  logIndex: number;
+  from: string;
+  blockNumber: number;
+  blockTime: string;
 }
 
 /** Totals of every transfer, beyond the deposits a read lists. */
@@ -465,19 +477,9 @@ export interface ListCheckoutSessions {
 }
 
 /** An invoice in its owner's list; its terms are the first-paid option's, else the first option's. */
-export interface Invoice extends OptionFees {
-  amounts?: PaymentAmounts;
-  purpose: PaymentPurpose;
-  documentKind: DocumentKind;
-  linkId?: string;
+export interface Invoice {
   invoiceId: string;
   payToken: string | null;
-  /** The option the terms are in; invoiceId for a fixed invoice. */
-  optionId: string;
-  /** Final payments here reached 1.00 USD: money sent to other options is held. */
-  optionLocked: boolean;
-  /** The option the payer last picked; only payments decide the option. */
-  pickedOptionId: string | null;
   optionCount: number;
   /** A payment before the close is not final yet: show partially_paid as confirming. */
   confirming: boolean;
@@ -488,73 +490,50 @@ export interface Invoice extends OptionFees {
   title: string | null;
   note: string | null;
   dueDate: string | null;
-  supplyDate: string | null;
-  reference: string | null;
-  /** A price agreed in fiat; amount is in the currency's minor units. */
-  agreedValue: { currency: string; amount: string; decimals: number; date: string } | null;
-  client: {
-    name: string | null;
-    email: string | null;
-    address: string | null;
-    country: string | null;
-    taxId: string | null;
-  };
-  store?: { storeId: string; name: string };
+  client: { name: string | null; email: string | null };
+  store?: { name: string };
   metadata: Record<string, string>;
-  brand: { storeId: string; color: string | null; logoAt: string | null } | null;
-  /** The profile's billing details when the invoice was made. */
-  issuer: {
-    name: string;
-    address: string;
-    country: string;
-    taxId: string | null;
-    email: string;
-  } | null;
-  senderName: string | null;
-  returnUrl: string | null;
   chainId: number;
-  livemode: boolean;
   token: string;
   amount: string;
-  /** The profile wallet that settlement pays. */
-  recipient: string;
-  factory: string;
-  receiveAddress: string;
-  expiresAt: string;
   closesAt: string;
-  settleDeadline: string;
   paymentStatus: PaymentStatus;
-  settlementStatus: SettlementStatus;
-  refundStatus: RefundStatus;
   /** The list's state filter matches it. */
   state: PaymentState;
-  wallet: WalletState;
-  settlementTxHash: string | null;
-  createdAt: string;
 }
 
-/** A token and network an invoice accepts, with its own id, amount and receive address. */
-export interface InvoiceOption extends OptionFees {
+/** A token and network an invoice accepts, with its own id and amount. */
+export interface InvoiceOption extends InvoiceFees {
   optionId: string;
   chainId: number;
-  /** The chain's name, such as base-sepolia. */
-  network: string;
   token: string;
   symbol: string;
   decimals: number;
   amount: string;
+  amounts?: InvoiceAmounts;
+  /** On an option other than the shown one, they are held for the payer. */
+  deposits: InvoiceDeposit[];
+}
+
+/** An invoice option as a webhook carries it, with its receive address. */
+export interface WebhookInvoiceOption extends InvoiceOption, OptionFees {
+  /** The chain's name, such as base-sepolia. */
+  network: string;
   receiveAddress: string;
   closesAt: string;
   amounts?: PaymentAmounts;
   depositSummary?: DepositSummary;
-  /** On an option other than the shown one, they are held for the payer. */
   deposits: Deposit[];
 }
 
-/** The other invoice of a Revise; payToken is the replacement's pay link, null otherwise. */
-export interface Revision {
+/** The other invoice of a Revise. */
+export interface InvoiceRevision {
   invoiceId: string;
   number: number;
+}
+
+/** The other invoice of a Revise, as a webhook carries it; payToken is the replacement's pay link, null otherwise. */
+export interface Revision extends InvoiceRevision {
   payToken: string | null;
 }
 
@@ -590,41 +569,77 @@ export interface InvoiceHistory {
   kind: string;
   actor: HistoryActor;
   at: string;
+  step: ReminderStep | null;
+  field: EditedField | null;
+  from: string | null;
+  to: string | null;
+  until: string | null;
+  related: { number: number } | null;
+}
+
+/** A change to an invoice as a webhook carries it. */
+export interface WebhookInvoiceHistory extends InvoiceHistory {
   optionId: string | null;
   /** In asset's base units when asset is set, else in the option's token. */
   amount: string | null;
   /** The 1Click asset a cross-chain amount is in. */
   asset: string | null;
   txHash: string | null;
-  step: ReminderStep | null;
-  field: EditedField | null;
-  from: string | null;
-  to: string | null;
-  until: string | null;
   related: Revision | null;
 }
 
-/** One invoice, as create, get, cancel, reopen, send and webhooks return it. */
-export interface InvoiceDetails extends Invoice {
+/** One invoice, as create, get, cancel, reopen and send return it. */
+export interface InvoiceDetails extends Invoice, InvoiceFees {
+  amounts?: InvoiceAmounts;
+  linkId?: string;
+  /** The option the terms are in; invoiceId for a fixed invoice. */
+  optionId: string;
+  /** Final payments here reached 1.00 USD: money sent to other options is held. */
+  optionLocked: boolean;
+  supplyDate: string | null;
+  reference: string | null;
+  /** A price agreed in fiat; amount is in the currency's minor units. */
+  agreedValue: { currency: string; amount: string; decimals: number; date: string } | null;
+  client: {
+    name: string | null;
+    email: string | null;
+    address: string | null;
+    country: string | null;
+    taxId: string | null;
+  };
+  store?: { storeId: string; name: string };
+  /** The profile's billing details when the invoice was made. */
+  issuer: {
+    name: string;
+    address: string;
+    country: string;
+    taxId: string | null;
+    email: string;
+  } | null;
+  senderName: string | null;
+  returnUrl: string | null;
+  livemode: boolean;
+  expiresAt: string;
+  settlementStatus: SettlementStatus;
+  createdAt: string;
   paidAt: string | null;
   settledAt: string | null;
   canceledAt: string | null;
-  depositSummary?: DepositSummary;
+  depositSummary?: Pick<DepositSummary, "onTimeAmount" | "lateAmount">;
   /** At most 100 transfers, in chain order; depositSummary has the totals. */
-  deposits: Deposit[];
+  deposits: InvoiceDeposit[];
   options: InvoiceOption[];
   /** Base units of the invoiceId option's token. */
   lines: PaymentDetails["items"];
   /** When Check status may run again; null when it may now. */
   nextCheckAt: string | null;
-  /** The edits the payer sees, newest first; from and to are a due date's. */
-  updates: { at: string; field: UpdateField; from: string | null; to: string | null }[];
-  replacedBy: Revision | null;
-  replaces: Revision | null;
-  /** A NEAR Intents payment. */
-  crossChain: CrossChain | null;
-  /** The payee takes payments from other chains. */
-  crossChainOn: boolean;
+  replacedBy: InvoiceRevision | null;
+  replaces: InvoiceRevision | null;
+  /** A NEAR Intents payment: what the payer sends on its chain, and 1Click's status. */
+  crossChain: Pick<
+    CrossChain,
+    "blockchain" | "symbol" | "decimals" | "amountIn" | "deposited" | "status"
+  > | null;
   /** Why paid money has not reached the profile wallet yet; null when it is not waiting. */
   settlementWait: { kind: SettlementWait; until: string | null; secondsLeft: number | null } | null;
   sends: InvoiceSend[];
@@ -647,6 +662,36 @@ export interface InvoiceDetails extends Invoice {
   memo: string | null;
   /** The close a reopen would give now; null when it can't reopen. */
   reopenUntil: string | null;
+}
+
+/** An invoice as a webhook carries it: the owner's read, the payment terms and the full records. */
+export interface WebhookInvoice extends InvoiceDetails, OptionFees {
+  amounts?: PaymentAmounts;
+  purpose: PaymentPurpose;
+  documentKind: DocumentKind;
+  /** The option the payer last picked; only payments decide the option. */
+  pickedOptionId: string | null;
+  brand: { storeId: string; color: string | null; logoAt: string | null } | null;
+  /** The profile wallet that settlement pays. */
+  recipient: string;
+  factory: string;
+  receiveAddress: string;
+  settleDeadline: string;
+  refundStatus: RefundStatus;
+  wallet: WalletState;
+  settlementTxHash: string | null;
+  depositSummary?: DepositSummary;
+  deposits: Deposit[];
+  options: WebhookInvoiceOption[];
+  /** The edits the payer sees, newest first; from and to are a due date's. */
+  updates: { at: string; field: UpdateField; from: string | null; to: string | null }[];
+  replacedBy: Revision | null;
+  replaces: Revision | null;
+  /** A NEAR Intents payment. */
+  crossChain: CrossChain | null;
+  /** The payee takes payments from other chains. */
+  crossChainOn: boolean;
+  history: WebhookInvoiceHistory[];
 }
 
 /** What a create takes; the API checks each value. */
@@ -714,7 +759,7 @@ export interface WebhookEvent {
   /** The invoice's events in order, from 1. */
   sequence: number;
   timestamp: string;
-  data: { invoice: InvoiceDetails; held: Held | null };
+  data: { invoice: WebhookInvoice; held: Held | null };
 }
 
 /** The owner's check of an endpoint: it names no invoice. */

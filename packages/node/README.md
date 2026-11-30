@@ -39,11 +39,12 @@ if (payment.paymentStatus === "paid") fulfil();
   added on top of the price.
   - Left out, the profile's choice applies.
   - `GET /v1/profiles/{profileId}/fees` previews the fees for a price; the package has no method for it.
-- Invoices and their options carry `networkFee`, `platformFee` and `netAmount`, in the token's base units.
-  - `netAmount` is the amount less both fees: what you receive.
-  - A payment's options carry `networkFee` and `platformFee`.
+- An invoice read, payments and each option carry `networkFee` and `platformFee`, in the token's base units.
+  - Checkout-session payments and webhooks also carry `netAmount`: the amount less both fees, what you receive.
+- `invoices.list` returns short rows (`Invoice`); `invoices.get` returns the whole invoice (`InvoiceDetails`).
+- A webhook's `data.invoice` is a `WebhookInvoice`: `InvoiceDetails` plus the payment terms, `netAmount` and full records.
 - In `payments.list`, `amounts.settled` is what reached your wallet, net of fees; `amounts.fees` is what settlement paid.
-  - An invoice's `observedRefunded` and `lastReturnTxHash` show held money sent back to the payer.
+  - An invoice read's `observedRefunded` and `lastReturnTxHash` show held money sent back to the payer.
 - A payment's own read carries `crossChain` for a payment through NEAR Intents: 1Click's status, what the payer sent and
   both chains' transactions. In `payments.list`, `crossChain` is `true` while that deposit pays the payment.
 - The baseUrl must be https, or http on localhost. The key never goes anywhere else, and a redirect is refused.

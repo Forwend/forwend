@@ -7,6 +7,7 @@ import {
   invoiceSchema,
   invoicesPageSchema,
   owedListSchema,
+  publicInvoiceSchema,
   recheckSchema,
   stoppedRemindersSchema,
 } from "@/features/invoices/schemas/invoices";
@@ -17,6 +18,7 @@ import type {
   InvoiceEvent,
   InvoicesPage,
   OwedList,
+  PublicInvoice,
   Recheck,
   StoppedReminders,
 } from "@/features/invoices/types/invoices";
@@ -53,9 +55,9 @@ export const invoicesApi = apiSlice
         providesTags: [INVOICES_TAG],
       }),
       /** Public, by the pay link's token; without the client. */
-      getInvoice: build.query<Invoice, string>({
+      getInvoice: build.query<PublicInvoice, string>({
         query: (payToken) => `/v1/invoices/${encodeURIComponent(payToken)}`,
-        responseSchema: invoiceSchema,
+        responseSchema: publicInvoiceSchema,
         providesTags: [INVOICES_TAG],
       }),
       /** With the client; 404 for another profile's invoice. */
@@ -131,18 +133,17 @@ export const invoicesApi = apiSlice
         invalidatesTags: [INVOICES_TAG],
       }),
       /** on is 409 once unpayable, without a due date or client email, or once the client stopped them. */
-      setReminders: build.mutation<Invoice, { profileId: string; invoiceId: string; on: boolean }>({
+      setReminders: build.mutation<void, { profileId: string; invoiceId: string; on: boolean }>({
         query: ({ profileId, invoiceId, on }) => ({
           url: `${profileInvoices(profileId)}/${encodeURIComponent(invoiceId)}/reminders`,
           method: "PUT",
           body: { on },
         }),
-        responseSchema: invoiceSchema,
         invalidatesTags: [INVOICES_TAG],
       }),
       /** The whole editable set; null clears a field. 409 when a locked one changes. */
       editInvoice: build.mutation<
-        Invoice,
+        void,
         {
           profileId: string;
           invoiceId: string;
@@ -161,16 +162,14 @@ export const invoicesApi = apiSlice
           method: "PUT",
           body,
         }),
-        responseSchema: invoiceSchema,
         invalidatesTags: [INVOICES_TAG],
       }),
       /** The same answer twice, also for an invoice that doesn't repeat. */
-      stopRepeat: build.mutation<Invoice, { profileId: string; invoiceId: string }>({
+      stopRepeat: build.mutation<void, { profileId: string; invoiceId: string }>({
         query: ({ profileId, invoiceId }) => ({
           url: `${profileInvoices(profileId)}/${encodeURIComponent(invoiceId)}/repeat/stop`,
           method: "POST",
         }),
-        responseSchema: invoiceSchema,
         invalidatesTags: [INVOICES_TAG],
       }),
       /** Public; the same answer twice; 404 for a link that is not one. */
@@ -241,7 +240,6 @@ export const invoicesApi = apiSlice
 export const {
   useGetInvoicesInfiniteQuery,
   useGetInvoiceQuery,
-  useLazyGetInvoiceQuery,
   useGetProfileInvoiceQuery,
   useCreateInvoiceMutation,
   useCancelInvoiceMutation,

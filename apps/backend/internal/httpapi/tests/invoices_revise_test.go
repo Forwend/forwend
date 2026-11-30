@@ -3,6 +3,7 @@ package tests
 import (
 	"fmt"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -25,16 +26,21 @@ func TestReviseReplacesTheInvoice(t *testing.T) {
 		t.Fatalf("revise: %d %v", r.status, r.body)
 	}
 	newID, token := r.body["invoiceId"].(string), r.body["payToken"].(string)
-	if replaces := r.body["replaces"].(map[string]any); replaces["invoiceId"] != oldID || replaces["payToken"] != nil {
+	if replaces := r.body["replaces"]; !reflect.DeepEqual(replaces, map[string]any{"invoiceId": oldID,
+		"number": old["number"]}) {
 		t.Fatalf("the new invoice replaces %v", replaces)
 	}
-	owner := e.call(t, "GET", "/v1/profiles/"+e.aliceProfile+"/invoices/"+oldID, alice, "", "").body
-	public := e.get(t, oldID).body
-	for _, read := range []map[string]any{owner, public} {
-		by := read["replacedBy"].(map[string]any)
-		if read["paymentStatus"] != "canceled" || by["invoiceId"] != newID || by["payToken"] != token ||
-			by["number"] != r.body["number"] {
-			t.Fatalf("the old invoice: %v replaced by %v", read["paymentStatus"], by)
+	// The owner's page links the new invoice; the pay page sends the payer to its pay link.
+	for name, c := range map[string]struct {
+		read map[string]any
+		want map[string]any
+	}{
+		"owner":  {e.aliceInvoice(t, oldID).body, map[string]any{"invoiceId": newID, "number": r.body["number"]}},
+		"public": {e.get(t, oldID).body, map[string]any{"payToken": token, "number": r.body["number"]}},
+	} {
+		if c.read["paymentStatus"] != "canceled" || !reflect.DeepEqual(c.read["replacedBy"], c.want) {
+			t.Fatalf("the old invoice's %s read: %v replaced by %v, want %v", name, c.read["paymentStatus"],
+				c.read["replacedBy"], c.want)
 		}
 	}
 	number := func(n any) string { return fmt.Sprint(int64(n.(float64))) }

@@ -35,9 +35,9 @@ type Reminders struct {
 
 var stopToken = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
-func (s *Service) SetReminders(ctx context.Context, profileID, id string, on bool) (Invoice, error) {
+func (s *Service) SetReminders(ctx context.Context, profileID, id string, on bool) error {
 	id = strings.ToLower(id)
-	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		// Changes take turns even before the reminders row exists; NO KEY lets the stop link's history row through.
 		if _, err := tx.Exec(ctx, "SELECT 1 FROM invoices WHERE id = $1 AND profile_id = $2 FOR NO KEY UPDATE", id,
 			profileID); err != nil {
@@ -85,10 +85,6 @@ func (s *Service) SetReminders(ctx context.Context, profileID, id string, on boo
 		}
 		return history.Add(ctx, tx, id, kind, history.Owner, history.Data{})
 	})
-	if err != nil {
-		return Invoice{}, err
-	}
-	return s.GetOfProfile(ctx, profileID, id)
 }
 
 func newStopToken() (string, error) {

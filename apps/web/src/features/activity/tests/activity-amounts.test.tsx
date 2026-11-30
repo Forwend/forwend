@@ -83,7 +83,6 @@ describe("Activity shows invoice amounts exactly, as the invoice list, detail, p
         kind: "invoice.paid",
         number: null,
         amount: "1500",
-        token: "0x036cbd53842c5426634e7929541ec2318f3dcf7e",
       },
     ];
     await act(() =>

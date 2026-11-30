@@ -32,7 +32,8 @@ Routes: `apps/backend/api/openapi.yaml`; each module mounts its own in `internal
 - Invoices and activity also take `?state=`, the Payments list's D-114 states. Another value is 422.
   - The states are waiting | confirming | partially_paid | paid | overpaid | expired | canceled.
   - A deposit takes its payment's state.
-  - The owner's invoice reads carry `state` and `wallet`, as payments do; the pay page's read has neither.
+  - The owner's invoice list and reads carry `state`, as payments do; the pay page's read doesn't.
+  - A webhook's invoice also carries `wallet`.
 - The owner's invoice, activity and transaction lists also take a filter and `?q=`.
   - Invoices and activity take `?status=` open | confirming | paid | settled | expired | canceled.
     A closed checkout (`closed`, R-77) counts as expired.
@@ -130,7 +131,7 @@ R-227, D-122; the full schema is in openapi.yaml.
   - A payer-chooses invoice leaves out such a network, and one whose own fee its price can't carry, as an unscanned one.
   - The highest fee is taken over the networks left. It fails only when no network is left.
 - `GET /v1/profiles/{profileId}/fees` takes a price as a create does (`chainId`, `token` and `amount`, or `amountUsd`).
-  - It gives the profile's `feesPaidBy` and each option's `price`, `networkFee` and `platformFee`, so a form shows them.
+  - It gives each option's `decimals`, `price`, `networkFee` and `platformFee`, so a form shows them.
   - `feesPaidBy` prices it as an invoice with that choice: a client's fees on top let a smaller price carry them.
   - `storeId` keeps a merchant store's tokens, as the create does; the first store serves when none is named.
   - It leaves out networks and takes the highest fee as the create does.
@@ -172,7 +173,7 @@ R-80, D-65; the full schema is in openapi.yaml. The owner's alone (`notification
   - The limit for everyone is spent only when the receipt goes out now (R-117).
   - A bad body or an unknown link answers before it, so junk can't block Send to client, which shares it.
 - `PUT /v1/invoices/{payToken}/pick` (R-57, public like the checkout) keeps the option the payer showed the address for.
-  - It is kept on the main row's `picked_id`, so the pay link opens on it again. The read returns it as `pickedOptionId`.
+  - It is kept on the main row's `picked_id`, so the pay link opens on it again. The pay page's read returns it as `pickedOptionId`.
   - It decides nothing: payments that add up to a tenth of the amount, at most 1.00 USD, still make an option the invoice's
     (R-56, R-119).
   - It is refused once an option is chosen, or a payment that can choose one is seen; dust doesn't stop it.
@@ -187,7 +188,7 @@ R-80, D-65; the full schema is in openapi.yaml. The owner's alone (`notification
     `crosschain_unavailable` with the reason. A payment still confirming refuses it too: what is due isn't known.
   - `GET .../crosschain/tokens` (R-232): 1Click's tokens from `intents_tokens`, without memo chains, Bitcoin (D-127), unpriced tokens,
     Base USDC or the invoice's other direct options; stablecoins first. Each has an `estimate` at its listed price.
-    - The `estimate` adds 1Click's 1% slippage, as a quote's `amountIn` does (R-244).
+    - The `estimate` adds 1Click's 1% slippage, as a price's `amountIn` does (R-244).
     - A token 1Click marks deprecated in its symbol, as `USDC(DEPRECATED)`, is left out, as left-out chains are.
       - The worker never stores it, so it can't be priced or quoted either.
     - A token whose last check 1Click answered "No liquidity" is left out until a check is answered (R-245).
@@ -200,10 +201,11 @@ R-80, D-65; the full schema is in openapi.yaml. The owner's alone (`notification
     - A check 1Click can't answer keeps it too and waits 2 minutes. Either way the next token follows.
     - Each has a `coingeckoId`: the token's CoinGecko id, as `usd-coin`, or null when 1Click names none (R-250).
       - The id only lets the web pick a logo file it ships; the api stores and serves no image.
-      - A price's and a quote's `token` carry it too.
   - `GET .../crosschain/price?originAsset=` (R-232): a dry quote, kept 30 s per token and amount in each replica.
-    - A quote carries `amountInUsd` and `amountOutUsd` at 1Click's prices; the pay page's fee comes from them (R-244).
+    - It answers `amountIn`, `minAmountIn`, `amountInUsd`, `amountOutUsd`, `refundFee` and `timeEstimate`.
+    - `amountInUsd` and `amountOutUsd` are at 1Click's prices; the pay page's fee comes from them (R-244).
   - `POST .../crosschain/quotes` (R-231, R-233): a quote with a deposit address, kept in `crosschain_quotes`.
+    - It answers `quoteId`, `shownUntil` and `signed`. The pay page reads the deposit address and amounts from `signed`.
     - It is `EXACT_OUTPUT` to the Base option's receive address, refunds go to the payer's `refundTo`.
     - Its deadline is the earlier of an hour and 10 minutes before the close; its price shows for 15 minutes (D-125).
       - A slow chain's (`intents.SlowChains`) is two hours. Its token is listed only while that leaves 90 minutes.
@@ -228,12 +230,15 @@ R-80, D-65; the full schema is in openapi.yaml. The owner's alone (`notification
     - A round reads up to 64 quotes, 8 at once, each answer within 5 s; deposits 1Click saw go first.
     - After a conversion, every 2 minutes for an hour: 1Click refunds the unused slippage afterwards.
     - History: `crosschain.deposit_seen`, `crosschain.converted`, `crosschain.refunded`, `crosschain.failed`.
-      - Each once. Its `txHash` is a Base transaction; the payer's chain's own is in `crossChain`.
+      - Each once. In a webhook, its `txHash` is a Base transaction; the payer's chain's own is in `crossChain`.
     - A seen deposit moves the pick to the Base option. While it converts, pick and cancel are 409 and edit is refused.
     - A delivery of another amount than the quote logs an `ALERT`.
   - Reads (R-235): the invoice's own reads, the payment's read and webhooks carry `crossChain`.
     - It is the newest quote 1Click saw a deposit for, else the newest: status, what was sent and refunded, both chains'
       transactions and the signed answer.
+    - The owner's invoice read carries only `blockchain`, `symbol`, `decimals`, `amountIn`, `deposited` and `status`.
+    - The pay page's read has no `provider`, `depositAddress`, `minAmountIn`, `amountOut`, `refundReason`, `createdAt`
+      or destination `explorerUrl`.
     - The payments list fills it only while the deposit pays the payment (converting or converted), so it can tag it.
       - Not once money on another option was booked first: 1Click's USDC is then held for the payer.
     - The receipt PDF, the owner's paid email and the payer's receipt email name what was paid with.
@@ -242,7 +247,7 @@ R-80, D-65; the full schema is in openapi.yaml. The owner's alone (`notification
       transaction".
   - A profile turns it off with `crossChain: false` on `PUT /v1/profiles/{profileId}/tokens` (R-240); `GET` returns it.
     - Off, new quotes for its invoices, links and checkouts are 422 `crosschain_unavailable`; an open quote finishes.
-    - The invoice read's `crossChainOn` tells the pay page whether to offer it.
+    - `crossChainOn` on the pay page's invoice read tells the page whether to offer it.
   - The api's `CROSSCHAIN_OFF=1` turns new quotes off for every profile: 422 `crosschain_unavailable`, `crossChainOn` false.
     - The worker still reads open quotes. Webhooks carry the profile's own switch.
 - Payment reminders (R-96): `invoice.QueueReminders` queues `invoice.reminder` rows.
@@ -298,9 +303,9 @@ R-80, D-65; the full schema is in openapi.yaml. The owner's alone (`notification
   - The logo is the one remote file. Its `alt` is empty: the name beside it is text, so the email reads with images off.
   - A test checks that the logo file is in `apps/web/public`; the look is in [DESIGN.md](../web/DESIGN.md#emails).
 - `GET /v1/profiles/{profileId}/events?limit=` (R-81, at most 50): the same events for the bell, newest first.
-  - Each has the document number when present, the option's token and the amount.
+  - Each has the document number when present, the option's chain, symbol and decimals, and the amount.
   - The amount is what was newly held for `invoice.held`, and what reached the wallet, less any fees, for `invoice.settled`.
-- Events include purpose, document kind and title; document-free checkout events have `number: null` and open payment details.
+- Events include the title; document-free checkout events have `number: null` and open payment details.
 - Invoice and request events carry their document number.
 - An owner email about a checkout opens Payments; the payer's receipt links stay public.
 
@@ -567,8 +572,9 @@ R-140, R-163, D-54, D-94; openapi.yaml owns the schema. Members use `invoices.re
   - `reserved` counts canonical detected and partly paid purchases.
   - It also counts open ones with a deposit seen or under 15 minutes old ([capacity](money-safety.md#reusable-link-capacity)).
   - `ready` requires billing details, a wallet and an accepted watched token in the link's mode.
+  - A row has no `storeId`, `feesPaidBy`, `createdAt` or `updatedAt`; the link's own read has them.
 - `GET /v1/profiles/{profileId}/links/{linkId}` reads one; another profile's or inaccessible store's link returns 404 `link_not_found`.
-- `PUT /v1/profiles/{profileId}/links/{linkId}` saves a caller-chosen lowercase UUID: 201 on creation, otherwise 200.
+- `PUT /v1/profiles/{profileId}/links/{linkId}` saves a caller-chosen lowercase UUID and answers 204, on creation and on replace.
   - `title` is 1–200 characters of plain text on one line.
   - Fixed links send `amountUsd`; open links omit it and may send `minUsd` and `maxUsd`. Each is at least 1.00.
   - USD amounts have at most two decimals, above zero; minimum cannot exceed maximum.
@@ -583,7 +589,8 @@ R-140, R-163, D-54, D-94; openapi.yaml owns the schema. Members use `invoices.re
   - Version changes with offer terms or availability settings; visits and identical saves leave it unchanged.
   - `POST /v1/links/{slug}/visits` counts a load and returns 204.
   - `POST /v1/links/{slug}/pay` creates document-free checkout: 201, or 200 when replaying the same request.
-  - Response includes `paymentId`, `sessionId` and `payToken`; `/pay/<token>` remains its hosted checkout.
+  - It answers the invoice as `GET /v1/invoices/{payToken}` reads it, plus `payToken`; `/pay/<token>` remains its hosted checkout.
+  - The pay page then opens without reading the invoice again.
   - Open links require `amountUsd` within limits; fixed links omit it. Invalid amounts return 422.
   - Optional `expectedAmountUsd` and `expectedVersion` bind a purchase to the displayed offer.
   - A changed quote returns 409 `link_changed`; an already committed request replays its original terms first.
@@ -670,7 +677,10 @@ R-147, D-97; the body is `WebhookEvent` under `webhooks` in openapi.yaml.
 - The body is `{id, type, livemode, sequence, timestamp, data: {invoice, held}}`.
   - `id` is `evt_` and 32 hex digits. It stays the same for every endpoint.
   - `sequence` counts the invoice's events from 1, in commit order. A receiver can skip a change older than one it has.
-  - `data.invoice` is the invoice as `GET /v1/profiles/{profileId}/invoices/{invoiceId}` answers when the event is sent.
+  - `data.invoice` is the invoice when the event is sent: `WebhookInvoice` in openapi.yaml.
+    - It has every field of the owner's read and of the pay page's read, and more.
+    - Such as `purpose`, `netAmount`, `refundStatus`, `wallet`, `settlementTxHash` and each deposit's `from`.
+    - Its types are apart from the API answers' (`invoiceapi/webhook.go`), so a changed answer never changes a delivery.
   - `data.held` is null except on `invoice.held`: `amount` in base units, `reason`, and `optionId` on a payer-chooses invoice.
   - A held `reason` is `overpaid` (more than the amount, or after paid), `late` (after the checkout closed), or `expired`.
   - It can also be `canceled`, or `other_option` (sent to an option the payer did not choose, D-76).
@@ -685,7 +695,7 @@ R-153, D-102. `GET /v1/profiles/{profileId}/webhook-events` needs `invoices.read
   - Pass `cursor` for the next page. A page never repeats an event.
   - An event that commits while you page can be missed: to catch it, start again from the first page.
 - `type` keeps one event type. A wrong `limit`, `type` or `cursor` is 422 `invalid_value`.
-- Each item is the body a webhook would carry now, with the invoice as the owner reads it.
+- Each item is the body a webhook would carry now, with the same full invoice.
 - A store's member or key sees only its stores' events. Test events are not listed.
 
 ### Delivery
@@ -735,8 +745,9 @@ R-149, D-99. These need the `webhooks` permission and no fresh sign-in: they sen
 
 R-19 and R-42; the full schema is in openapi.yaml.
 
-- Reads include immutable `purpose` (`invoice`, `checkout`, `request`) and `documentKind` (`invoice`, `request`, `none`).
-- Owner reads include `linkId` when a reusable link created the attempt.
+- Webhooks carry immutable `purpose` (`invoice`, `checkout`, `request`) and `documentKind` (`invoice`, `request`, `none`).
+  - The pay page's read carries `documentKind`.
+- The owner's invoice read includes `linkId` when a reusable link created the attempt.
 - Link attempts made as invoices keep their invoice documents and delayed numbering, unnumbered ones included.
 - Checkout operations create document-free attempts; deposits never assign them an invoice number.
 - `invoice.pdf` returns 404 for document-free checkout; paid receipts remain available.
@@ -782,6 +793,7 @@ R-19 and R-42; the full schema is in openapi.yaml.
   - `returnUrl` must start with one of the store's `allowedOrigins`; a store without origins takes no return link.
   - The idempotency hash has `storeId` only when sent, and 3600 for a missing `expiresIn`, whatever the store's default.
   - The store never changes (a trigger). The owner's reads return `store` `{storeId, name}`; others leave it out.
+  - The owner's list returns `store` `{name}`.
   - Edit checks a changed `returnUrl` against the store's origins; an unchanged link stays.
   - A retainer's later month keeps the first month's `returnUrl`, also after the store drops its origin.
 - Optional `reminders: true` (R-97) turns payment reminders on with the invoice, as the reminders route does.
@@ -810,20 +822,22 @@ R-19 and R-42; the full schema is in openapi.yaml.
   - Reads return them as `lines` in the base units of the invoice's first option, `quantity` with 2 decimals.
   - Postgres refuses a changed, removed or later line, and lines that don't add up to the invoice's amount at commit.
 - The number, these fields and `issuer` never change, like the terms: a database trigger rejects any update.
-- `settlementTxHash` identifies the actual booked receiver settlement, including an authority settlement outside the signer.
+- A webhook's `settlementTxHash` identifies the actual booked receiver settlement, including an authority settlement outside the signer.
   - Deposit activity preserves gross observed movements; net liabilities come from `amounts`.
 - An invoice carries `confirming` when an on-time transfer awaits finality or credit after confirmation. A
   `partially_paid` invoice keeps that status while the rest confirms, so readers show it as confirming (R-69).
-- An invoice read alone also has `paidAt` and `settledAt`, null until reached.
+- The owner's invoice read also has `paidAt` and `settledAt`, null until reached; the pay page's read has `paidAt`.
   - `paidAt` identifies the completed payment; `settledAt` uses the actual settlement block time.
   - Legacy settlement records without source evidence retain their recorded ledger time.
 - Invoices, payments and each option carry the option's fees (R-228), in its token's base units.
   - `networkFee` and `platformFee` are in its contract terms; settlement pays them out of `amount` (R-226).
   - `netAmount` is `amount` less both fees: what the owner receives.
+    - Payments, their options and webhooks carry it; the invoice reads leave it out.
   - `feesPaidBy` is `owner` (deducted at settlement) or `client` (added on top of the price, D-122).
 - Detail reads and payment reads expose `amounts` in the selected option's base units.
   - `receiver`, `payable` and `held` are current net balances; `settled`, `fees` and `refunded` are booked outflow totals.
   - `settled` is what the recipient got; `fees` is what settlement paid the settler and the refund authority.
+  - The invoice reads leave out `receiver`, `settled`, `fees` and `refunded`; payments and webhooks carry them.
   - `observedRefunded` and `lastReturnTxHash` expose confirmed returns, including returns still awaiting financial attribution.
   - `unreconciled` means a movement waits for booking, an outflow was refused, or a balance can't be explained.
   - Negative legacy balances remain visible.
@@ -833,30 +847,34 @@ R-19 and R-42; the full schema is in openapi.yaml.
   - Previews include 95 recent transfers and transfers needed for first-payment choice, confirmation progress, booking delays and receipt links.
   - `depositSummary` counts all transfers and sums `onTimeAmount`, `lateAmount` and `pendingAmount` in base units.
   - `pendingAmount` includes on-time transfers without a deposit or reopen booking.
+  - The owner's read has only `onTimeAmount` and `lateAmount`.
   - The summary is omitted when no transfers exist. Use summary totals, never preview sums, when it is present.
   - Checkout, owner pages and receipt PDFs identify incomplete transaction lists; their totals remain complete.
-- Each of its `deposits` has the sender `from` (lowercase hex, as stored) and `blockTime` (the block's time, RFC 3339
-  UTC), from the stored transfer.
+- Each of its `deposits` has the amount, `status`, `late`, the booked `paid` part and the blocks and seconds left.
+  - The pay page's read adds `txHash`, `logIndex`, `blockNumber` and `blockTime` (the block's time, RFC 3339 UTC).
+  - Payments and webhooks also add the sender `from` (lowercase hex, as stored).
 - `GET /v1/profiles/{profileId}/invoices?limit=&cursor=&status=&state=&q=`: the list format above, highest number (newest)
-  first; items have no `deposits`. Members reach it with `invoices.read`, Developer and Finance for their stores (D-93).
-- `GET /v1/profiles/{profileId}/invoices/{invoiceId}`: the public GET plus `client`, `settlementWait`, `history` and `views`.
-  Another profile's invoice is 404 (`invoice_not_found`), also when the same user owns both.
+  first. Members reach it with `invoices.read`, Developer and Finance for their stores (D-93).
+  - Each item is a short row; `InvoiceSummary` in openapi.yaml lists its fields.
+- `GET /v1/profiles/{profileId}/invoices/{invoiceId}`: the invoice with `client`, `settlementWait`, `history` and `views`,
+  but not the pay page's terms. Another profile's invoice is 404 (`invoice_not_found`), also when the same user owns both.
   - `history` (R-124) is every `history_events` row of the invoice, newest first, also in create and the other
     owner answers.
-  - A row is `{id, kind, actor, at, optionId, amount, txHash, step, field, from, to, related}`; the last eight are null
-    when the row has none.
+  - A row is `{id, kind, actor, at, step, field, from, to, until, related}`; the last six are null when the row has none.
+  - A webhook's row also has `optionId`, `amount`, `asset` and `txHash`, and its `related` adds `invoiceId` and `payToken`.
   - The worker writes a row for each Send to client, reminder and receipt it sends or gives up on (R-126).
   - By is who asked: the owner for Send to client, `system` for a retainer month, reminders and receipts.
   - Reminders on and off, the client's stop link and Stop repeating write a row only when they change something.
-  - `amount` is in the token of `optionId`, or of the shown option when `optionId` is null.
+  - A webhook's `amount` is in the token of `optionId`, or of the shown option when `optionId` is null.
 - `PUT /v1/profiles/{profileId}/invoices/{invoiceId}/details` (R-127, R-128) replaces what the owner may edit:
   `memo`, `clientEmail` and `returnUrl` at any time; `reference`, `note` and `dueDate` before any payment.
+  - It answers 204.
   - A change to the last three needs every option open, the checkout open and no transfer seen; else 409
     `invoice_not_editable`. It locks the rows the ledger locks, in its order and mode, as cancel does.
   - A new `dueDate` lies between today and the day the checkout closes (UTC).
   - A due date's history row has `from` and `to`.
   - The database refuses these changes once money was seen.
-  - Both invoice reads return `updates`, newest first: `{at, field, from, to}` for these three fields (the payer's
+  - The pay page's read returns `updates`, newest first: `{at, field, from, to}` for these three fields (the payer's
     view of them).
   - A missing, null or blank field clears it.
   - They are checked as on create; the memo is at most 2000 characters.
@@ -883,8 +901,9 @@ R-19 and R-42; the full schema is in openapi.yaml.
   - The old one is canceled with Cancel's checks and locks; otherwise 409 `invoice_not_cancelable` and nothing is made.
   - Another profile's or an unknown invoice is 404. `replaces` is part of the idempotency hash only when set.
   - The new invoice keeps the old one's mode (R-156): a token of the other mode is 422, and a key's other-mode invoice 404.
-  - Both reads of the old invoice return `replacedBy` `{invoiceId, number, payToken}`, the new one's pay link.
-  - The owner's reads of the new one return `replaces` `{invoiceId, number, payToken: null}`.
+  - The owner's read of the old invoice returns `replacedBy` `{invoiceId, number}`.
+  - The pay page's read of it returns `replacedBy` `{number, payToken}`, the new one's pay link.
+  - The owner's reads of the new one return `replaces` `{invoiceId, number}`.
   - History: `invoice.replaced` on the old one and the new one's `invoice.created` name each other in `related`.
 - `POST /v1/profiles/{profileId}/invoices/{invoiceId}/reopen` (R-130) reopens an invoice that closed partly paid.
   - Only once, and a day or more before its receiver's settle deadline.
@@ -919,9 +938,10 @@ R-19 and R-42; the full schema is in openapi.yaml.
   - After the client stopped them, on is 409 `reminders_stopped`. Off always works.
   - The first call, or a create with `reminders: true` (R-97), makes the row in `invoice_reminders`.
   - The row holds a random 32-byte stop token.
+  - It answers 204.
   - The owner's reads return `reminders`: `{on, stoppedAt, emails}`, each email with its `step`.
 - `POST /v1/profiles/{profileId}/invoices/{invoiceId}/repeat/stop` (R-98) stops the invoice's retainer.
-  - It answers the invoice, the same when already stopped or not repeating. Invoices already made stay.
+  - It answers 204, the same when already stopped or not repeating. Invoices already made stay.
   - The owner's reads return `retainer` on each of its invoices, else null.
   - `retainer` is `{endDate, nextDueDate, nextOn, stoppedAt}`; the next two are null once it ended or stopped.
 - `POST /v1/reminders/{token}/stop` is public: the client's stop link and one-click List-Unsubscribe-Post.
@@ -937,6 +957,7 @@ R-19 and R-42; the full schema is in openapi.yaml.
     - Balances show it as `held`, and each payment shows its own.
   - Order: overdue (most days late first), then partly paid.
   - `items` holds the first `limit` rows (1–100, default 50). `count` and per-token `totals` cover every row.
+  - A total is `{decimals, amount}`: what is left in one token, in its base units.
   - The read adds up every row. The open filter keeps them within three times `MaxOpen` receive addresses.
     - Invoices, link payments and checkout sessions each have their own `MaxOpen` ([errors](#errors)).
 - `settlementWait` (owner reads and create only) says why a paid invoice's money has not reached the profile wallet (R-54).
@@ -955,8 +976,9 @@ R-19 and R-42; the full schema is in openapi.yaml.
     - So the watcher, ledger and signer treat each option as any invoice.
   - The first row is the invoice: its token is the pay link, and its number and details are the invoice's.
   - Each option counts toward the profile's open and daily limits.
-  - Reads add `optionId` (the on-chain id in the shown terms), `optionLocked`, `optionCount` and, on a read alone, `options`.
-  - Each of `options` is `{optionId, chainId, network, token, symbol, decimals, amount, receiveAddress, deposits}`.
+  - Reads add `optionCount` and, on a read alone, `optionId` (the on-chain id in the shown terms), `optionLocked` and `options`.
+  - Each of `options` has `optionId`, `chainId`, `token`, `symbol`, `decimals`, `amount`, its fees and `deposits`.
+    - The pay page's read adds `receiveAddress` and `closesAt`; a webhook also adds `network`.
   - Deposits on an option other than the shown one are held for the payer.
   - Until an option has money the terms shown are the first option's.
   - The first option whose final payments add up to a tenth of the amount, at most 1.00 USD, becomes the invoice's for
@@ -971,7 +993,7 @@ R-19 and R-42; the full schema is in openapi.yaml.
   (`invoices.pay_token`). The invoice's `invoiceId` is keccak256 of it.
   - The chain shows `invoiceId` and option ids (`ReceiverDeployed`, `Settled`, the deploy calldata), so no public route
     takes them: an id there is 404 `invoice_not_found`.
-  - Create, the owner's reads and a job's payments give `payToken`.
+  - Create, the owner's list and reads, and a job's payments in the client's read give `payToken`.
   - An invoice without one (`null`) has no public route.
     - Its Send to client, reminder and receipt emails are dropped: they would link nowhere.
 - The public `GET /v1/invoices/{payToken}` has no `client`: the token is a bearer link (OWASP API Security Top 10 2023, API3).
@@ -1061,6 +1083,7 @@ R-100, D-81; the full schema is in openapi.yaml. A job is a quote with a payment
   - It reads one page: `limit` (1–100, default 50) and `cursor`, and `nextCursor` continues it.
   - `q` matches the title or the client's name in any letter case.
 - `GET /v1/profiles/{profileId}/jobs/{jobId}` reads one: the client, the token, and each payment's invoice.
+  - The owner's job answers have no `issuer`, and their payments no `payToken`; the client's read has both.
   - A payment's `invoiceId`, `number` and `status` (the invoice's status filter) are null until it is made.
   - For the job's record (R-104), `invoicedAt` is when its invoice was made.
   - `paidAt` is the invoice's `paidAt`: the block time of the transfer that completed it, null until paid.
@@ -1088,6 +1111,7 @@ R-100, D-81; the full schema is in openapi.yaml. A job is a quote with a payment
 - `POST /v1/jobs/{token}/payments/{position}/accept` is the client's accept of a change: `{name, email, proposedAt}`.
   - `proposedAt` is the change's, with its microseconds, so consent can't land on a change proposed after it.
   - It keeps the name, email and time once. Another change, or a payment that is not one, is 404 `job_not_found`.
+  - It answers 204; the page reads the job again.
 - `DELETE /v1/profiles/{profileId}/jobs/{jobId}/payments/{position}` withdraws the change waiting for the client.
   - It is always the last payment, so positions keep no gap. Anything else is 409 `payment_not_withdrawable`.
   - A position that doesn't exist is 404 `job_not_found`.
@@ -1096,12 +1120,12 @@ R-100, D-81; the full schema is in openapi.yaml. A job is a quote with a payment
   - The owner's read also adds `clientEmailed`: whether an email about the change was queued (R-107).
 - `GET /v1/jobs/{token}` is the client's read, public like the checkout: no client block, typed email, job id or token.
 - `POST /v1/jobs/{token}/accept` is public: `{name, email}`, typed by the client.
-  - It keeps them with the time, once; an accepted job answers the same, whoever accepts again.
+  - It keeps them with the time, once, and answers 204; an accepted job answers the same, whoever accepts again.
   - With a deposit it makes the deposit invoice in the same transaction, with the key `job:<jobId>:1`.
   - The invoice is payer chooses, with the job's title and client and one line for the payment.
   - It is due `dueDays` after the UTC day, and its checkout closes `dueDays` + 61 days after the accept (D-80).
   - Clicks the same UTC day send the same request, so they replay one invoice.
-  - A click just after midnight has another due date: its key is taken, so it answers the accepted job.
+  - A click just after midnight has another due date: its key is taken, so it makes no second invoice.
   - Nothing is emailed: the client is on the page, which links the invoice.
 
 ## Wallet transactions and balance history

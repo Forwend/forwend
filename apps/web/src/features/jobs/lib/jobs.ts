@@ -19,7 +19,9 @@ export function dueDays(text: string): number | null {
 const RECORD_ORDER = Object.values(RECORD_EVENTS);
 
 // Oldest first; an accept makes its invoice at the same time, so ties keep their order.
-export function jobRecord(job: PublicJob): RecordEvent[] {
+export function jobRecord(
+  job: Pick<PublicJob, "createdAt" | "acceptedAt"> & { payments: readonly JobPayment[] },
+): RecordEvent[] {
   const events: RecordEvent[] = [{ kind: RECORD_EVENTS.created, at: job.createdAt }];
   if (job.acceptedAt) events.push({ kind: RECORD_EVENTS.accepted, at: job.acceptedAt });
   for (const payment of job.payments) {

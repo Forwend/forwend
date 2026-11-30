@@ -3,7 +3,7 @@
 import { Button, Notice, Skeleton, TextField, TruncatedAddress } from "@forwend/ui-web";
 import { TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { Invoice } from "@/features/invoices/types/invoices";
+import type { PublicInvoice } from "@/features/invoices/types/invoices";
 import {
   useCreateCrossQuoteMutation,
   useGetCrossPriceQuery,
@@ -52,7 +52,7 @@ interface Shown {
 type Deposit = NonNullable<ReturnType<typeof signedDeposit>>;
 
 export interface CrossChainPayProps {
-  invoice: Invoice;
+  invoice: PublicInvoice;
   linkToken: string;
   receive: string;
   due: bigint; // exactly what the quote must deliver

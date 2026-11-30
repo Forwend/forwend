@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -196,6 +197,12 @@ func (e invoiceEnv) get(t *testing.T, id string) reply {
 	return e.do(t, req)
 }
 
+// aliceInvoice is Alice's read of her own invoice, as the owner's detail page loads it.
+func (e invoiceEnv) aliceInvoice(t *testing.T, id string) reply {
+	t.Helper()
+	return e.call(t, "GET", "/v1/profiles/"+e.aliceProfile+"/invoices/"+id, "did:privy:alice", "", "")
+}
+
 // link returns the invoice's pay token, or the id itself when it has none.
 func (e invoiceEnv) link(t *testing.T, id string) string {
 	t.Helper()
@@ -254,14 +261,13 @@ func TestCreateInvoice(t *testing.T) {
 	if !regexp.MustCompile(`^0x[0-9a-f]{64}$`).MatchString(b["invoiceId"].(string)) {
 		t.Fatalf("invoiceId %v is not 32 bytes of hex", b["invoiceId"])
 	}
-	if b["recipient"] != aliceWallet || b["amount"] != "5000000" || b["token"] != usdc || b["chainId"] != float64(84532) {
+	if b["amount"] != "5000000" || b["token"] != usdc || b["chainId"] != float64(84532) {
 		t.Fatalf("terms %v", b)
 	}
-	if b["networkFee"] != "0" || b["platformFee"] != "0" || b["netAmount"] != "5000000" || b["feesPaidBy"] != "owner" {
-		t.Fatalf("fees %v %v %v %v", b["networkFee"], b["platformFee"], b["netAmount"], b["feesPaidBy"])
+	if b["networkFee"] != "0" || b["platformFee"] != "0" || b["feesPaidBy"] != "owner" {
+		t.Fatalf("fees %v %v %v", b["networkFee"], b["platformFee"], b["feesPaidBy"])
 	}
-	if b["paymentStatus"] != "open" || b["settlementStatus"] != "none" || b["refundStatus"] != "none" ||
-		b["settlementTxHash"] != nil {
+	if b["paymentStatus"] != "open" || b["settlementStatus"] != "none" {
 		t.Fatalf("statuses %v", b)
 	}
 	if b["number"] != float64(1) || b["title"] != nil || b["note"] != nil || b["dueDate"] != nil || b["supplyDate"] != nil ||
@@ -269,8 +275,24 @@ func TestCreateInvoice(t *testing.T) {
 		!reflect.DeepEqual(b["client"], map[string]any{"name": nil, "email": nil, "address": nil, "country": nil, "taxId": nil}) {
 		t.Fatalf("number and details %v", b)
 	}
+	// The owner's answer leaves the pay page's terms to the pay page's read.
+	for _, k := range []string{"recipient", "factory", "receiveAddress", "settleDeadline", "purpose", "netAmount",
+		"refundStatus", "settlementTxHash", "brand", "updates"} {
+		if _, ok := b[k]; ok {
+			t.Fatalf("the owner's answer has %s: %v", k, b)
+		}
+	}
+
+	got := e.get(t, b["invoiceId"].(string))
+	if got.status != http.StatusOK {
+		t.Fatalf("GET: %d %v", got.status, got.body)
+	}
+	p := got.body
+	if p["recipient"] != aliceWallet {
+		t.Fatalf("recipient %v", p["recipient"])
+	}
 	expiresAt, _ := time.Parse(time.RFC3339, b["expiresAt"].(string))
-	settleDeadline, _ := time.Parse(time.RFC3339, b["settleDeadline"].(string))
+	settleDeadline, _ := time.Parse(time.RFC3339, p["settleDeadline"].(string))
 	if d := expiresAt.Sub(before); d < time.Hour || d > time.Hour+5*time.Second {
 		t.Fatalf("expiresAt %v is not now + 1h", expiresAt)
 	}
@@ -291,26 +313,25 @@ func TestCreateInvoice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := "0x" + hex.EncodeToString(receiver[:]); got != b["receiveAddress"] {
-		t.Fatalf("receiveAddress %v, stored terms compute %s", b["receiveAddress"], got)
+	if got := "0x" + hex.EncodeToString(receiver[:]); got != p["receiveAddress"] {
+		t.Fatalf("receiveAddress %v, stored terms compute %s", p["receiveAddress"], got)
 	}
-	if b["factory"] != "0x"+hex.EncodeToString(address.Factory[:]) {
-		t.Fatalf("factory %v", b["factory"])
+	if p["factory"] != "0x"+hex.EncodeToString(address.Factory[:]) {
+		t.Fatalf("factory %v", p["factory"])
 	}
-
-	got := e.get(t, b["invoiceId"].(string))
-	if got.status != http.StatusOK {
-		t.Fatalf("GET: %d %v", got.status, got.body)
-	}
+	// Both reads agree on every key they share; each page gets its own parts of the options, deposits and the rest.
+	shaped := map[string]bool{"options": true, "deposits": true, "issuer": true, "depositSummary": true,
+		"replacedBy": true, "crossChain": true}
 	for k, v := range b {
-		ownerOnly := k == "client" || k == "sends" || k == "reminders" || k == "history" || k == "views" ||
-			k == "reopenUntil" || k == "metadata" || k == "state" || k == "wallet"
-		if !reflect.DeepEqual(got.body[k], v) && !ownerOnly {
-			t.Fatalf("GET %s = %v, POST gave %v", k, got.body[k], v)
+		if pv, ok := p[k]; ok && !shaped[k] && !reflect.DeepEqual(pv, v) {
+			t.Fatalf("GET %s = %v, POST gave %v", k, pv, v)
 		}
 	}
-	if _, ok := got.body["client"]; ok {
-		t.Fatalf("the public GET shows the client: %v", got.body["client"])
+	for _, k := range []string{"client", "payToken", "supplyDate", "settledAt", "canceledAt", "netAmount", "purpose",
+		"refundStatus", "settlementTxHash"} {
+		if _, ok := p[k]; ok {
+			t.Fatalf("the public GET shows %s: %v", k, p)
+		}
 	}
 }
 
@@ -354,8 +375,9 @@ func TestCreateInvoiceStoresDetails(t *testing.T) {
 	if _, ok := public.body["client"]; public.status != http.StatusOK || ok {
 		t.Fatalf("public GET: %d %v; want 200 without the client", public.status, public.body)
 	}
+	// The pay page doesn't show the supply date: the PDF reads it from the invoice.
 	for k, v := range want {
-		if k != "client" && !reflect.DeepEqual(public.body[k], v) {
+		if k != "client" && k != "supplyDate" && !reflect.DeepEqual(public.body[k], v) {
 			t.Fatalf("public GET %s = %v, want %v", k, public.body[k], v)
 		}
 	}
@@ -379,16 +401,17 @@ func TestInvoiceKeepsItsIssuerCopy(t *testing.T) {
 	}
 
 	id := made.body["invoiceId"].(string)
-	if public := e.get(t, id); public.status != http.StatusOK || !reflect.DeepEqual(public.body["issuer"], old) {
-		t.Fatalf("public GET after the edit: %d issuer %v, want %v", public.status, public.body["issuer"], old)
+	// The pay page names the payee; the owner's page shows the whole copy.
+	if public := e.get(t, id); public.status != http.StatusOK ||
+		!reflect.DeepEqual(public.body["issuer"], map[string]any{"name": old["name"]}) {
+		t.Fatalf("public GET after the edit: %d issuer %v, want %v", public.status, public.body["issuer"], old["name"])
 	}
 	if again := e.post(t, alice, e.aliceProfile, "key-2", basicBody); again.status != http.StatusOK ||
 		again.body["invoiceId"] != id || !reflect.DeepEqual(again.body["issuer"], old) {
 		t.Fatalf("same key after the edit: %d %v; want the stored invoice with the old issuer", again.status, again.body)
 	}
-	items := e.call(t, "GET", "/v1/profiles/"+e.aliceProfile+"/invoices", alice, "", "").body["items"].([]any)
-	if got := items[0].(map[string]any)["issuer"]; !reflect.DeepEqual(got, old) {
-		t.Fatalf("list after the edit: issuer %v, want %v", got, old)
+	if got := e.aliceInvoice(t, id).body["issuer"]; !reflect.DeepEqual(got, old) {
+		t.Fatalf("owner read after the edit: issuer %v, want %v", got, old)
 	}
 	newer := e.post(t, alice, e.aliceProfile, "key-3", basicBody)
 	if want := map[string]any{"name": "Alice Studio", "address": "Rue 2, Paris", "country": "FR", "taxId": nil,
@@ -576,7 +599,8 @@ func TestGetInvoiceKeepsTheConfirmingTotal(t *testing.T) {
 	t.Parallel()
 	e := invoiceAPI(t)
 	created := e.post(t, "did:privy:alice", e.aliceProfile, "key-1", basicBody)
-	id, receive := created.body["invoiceId"].(string), created.body["receiveAddress"].(string)
+	id := created.body["invoiceId"].(string)
+	receive := e.get(t, id).body["receiveAddress"].(string)
 	ctx := context.Background()
 	_, err := e.pool.Exec(ctx, `
 		WITH cur AS (UPDATE chain_cursors SET last_scanned_block = 1000, last_finalized_block = 980, last_finalized_time = 1
@@ -629,7 +653,8 @@ func TestGetInvoiceListsDepositsWithProgress(t *testing.T) {
 	t.Parallel()
 	e := invoiceAPI(t)
 	created := e.post(t, "did:privy:alice", e.aliceProfile, "key-1", basicBody)
-	id, receive := created.body["invoiceId"].(string), created.body["receiveAddress"].(string)
+	id := created.body["invoiceId"].(string)
+	receive := e.get(t, id).body["receiveAddress"].(string)
 	expires, _ := time.Parse(time.RFC3339, created.body["expiresAt"].(string))
 	payer := "0x" + strings.Repeat("ab", 20)
 	_, err := e.pool.Exec(context.Background(), `
@@ -651,18 +676,27 @@ func TestGetInvoiceListsDepositsWithProgress(t *testing.T) {
 	}
 	final, pending := deposits[0].(map[string]any), deposits[1].(map[string]any)
 	if final["status"] != "confirmed" || final["amount"] != "2000000" || final["blocksLeft"] != float64(0) ||
-		final["secondsLeft"] != float64(0) || final["late"] != false || final["from"] != payer ||
+		final["secondsLeft"] != float64(0) || final["late"] != false ||
 		final["blockTime"] != time.Unix(expires.Unix()-120, 0).UTC().Format(time.RFC3339) {
 		t.Fatalf("final deposit %v", final)
 	}
 	if pending["status"] != "detected" || pending["blocksLeft"] != float64(20) || pending["secondsLeft"] != float64(40) ||
-		pending["txHash"] != "0x"+strings.Repeat("02", 32) || pending["late"] != false || pending["from"] != receive ||
+		pending["txHash"] != "0x"+strings.Repeat("02", 32) || pending["late"] != false || pending["from"] != nil ||
 		pending["blockTime"] != time.Unix(expires.Unix()-60, 0).UTC().Format(time.RFC3339) {
 		t.Fatalf("pending deposit %v", pending)
 	}
-	owner := e.call(t, "GET", "/v1/profiles/"+e.aliceProfile+"/invoices/"+id, "did:privy:alice", "", "")
-	if !reflect.DeepEqual(owner.body["deposits"], r.body["deposits"]) {
-		t.Fatalf("owner deposits %v, public %v", owner.body["deposits"], r.body["deposits"])
+	// The owner's page reads each transfer's amount and progress, without its chain details.
+	owner := e.aliceInvoice(t, id)
+	var progress []any
+	for _, d := range deposits {
+		d := maps.Clone(d.(map[string]any))
+		for _, k := range []string{"txHash", "logIndex", "blockNumber", "blockTime"} {
+			delete(d, k)
+		}
+		progress = append(progress, d)
+	}
+	if !reflect.DeepEqual(owner.body["deposits"], progress) {
+		t.Fatalf("owner deposits %v, want %v", owner.body["deposits"], progress)
 	}
 	list := e.call(t, "GET", "/v1/profiles/"+e.aliceProfile+"/invoices", "did:privy:alice", "", "")
 	items, _ := list.body["items"].([]any)
@@ -700,8 +734,8 @@ func TestListInvoices(t *testing.T) {
 		}
 		for _, it := range items {
 			item := it.(map[string]any)
-			if _, ok := item["deposits"]; ok || item["title"] != "Logo design" || item["senderName"] != "Alice Design" ||
-				item["client"].(map[string]any)["email"] != "bob@example.com" {
+			if _, ok := item["deposits"]; ok || item["title"] != "Logo design" || item["dueDate"] != "2099-11-01" ||
+				!reflect.DeepEqual(item["client"], map[string]any{"name": "Bob Ltd", "email": "bob@example.com"}) {
 				t.Fatalf("item %v", item)
 			}
 			got = append(got, item["number"], item["invoiceId"])
@@ -722,20 +756,24 @@ func TestListInvoices(t *testing.T) {
 		VALUES ($1, 'sent', 0, $2, '\x00')`, first, sent); err != nil {
 		t.Fatal(err)
 	}
-	hashes := func() (list, public any) {
-		items := e.call(t, "GET", path, "did:privy:alice", "", "").body["items"].([]any)
-		return items[2].(map[string]any)["settlementTxHash"], e.get(t, first).body["settlementTxHash"]
+	// Only a webhook carries the hash; it is the owner's read at send time.
+	hash := func() string {
+		inv, err := invoice.NewService(e.pool).GetOfProfile(context.Background(), e.aliceProfile, first)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return inv.SettlementTxHash
 	}
-	if list, public := hashes(); list != nil || public != nil {
-		t.Fatalf("sent: settlementTxHash %v in the list, %v in GET; want null", list, public)
+	if got := hash(); got != "" {
+		t.Fatalf("sent: settlementTxHash %v, want none", got)
 	}
 	if _, err := e.pool.Exec(context.Background(), `
 		WITH i AS (UPDATE settlement_intents SET status = 'confirmed', tx_hash = $2 WHERE invoice_id = $1)
 		UPDATE invoices SET settlement_status = 'settled' WHERE id = $1`, first, settled); err != nil {
 		t.Fatal(err)
 	}
-	if list, public := hashes(); list != settled || public != settled {
-		t.Fatalf("settled: settlementTxHash %v in the list, %v in GET; want %s", list, public, settled)
+	if got := hash(); got != settled {
+		t.Fatalf("settled: settlementTxHash %v, want %s", got, settled)
 	}
 
 	for _, c := range []struct {
@@ -834,9 +872,11 @@ func TestGetProfileInvoice(t *testing.T) {
 		t.Fatalf("owner: %d %v", r.status, r.body)
 	}
 	public := e.get(t, id)
+	shaped := map[string]bool{"options": true, "deposits": true, "issuer": true, "depositSummary": true,
+		"replacedBy": true, "crossChain": true}
 	for k, v := range public.body {
-		if !reflect.DeepEqual(r.body[k], v) {
-			t.Fatalf("%s = %v, public GET gives %v", k, r.body[k], v)
+		if ov, ok := r.body[k]; ok && !shaped[k] && !reflect.DeepEqual(ov, v) {
+			t.Fatalf("%s = %v, public GET gives %v", k, ov, v)
 		}
 	}
 	if want := map[string]any{"name": "Bob Ltd", "email": "bob@example.com", "address": "Main St 1\nBerlin",

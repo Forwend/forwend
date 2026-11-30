@@ -1,7 +1,7 @@
 import { Money } from "@forwend/ui-web";
 import { DOCUMENT_KINDS } from "@/features/invoices/constants/invoices";
 import { invoiceNumber, optionFees } from "@/features/invoices/lib/invoices";
-import type { Invoice } from "@/features/invoices/types/invoices";
+import type { PublicInvoice } from "@/features/invoices/types/invoices";
 import { TestnetBadge } from "@/features/pay/components/testnet-badge";
 import { PayTokenMark } from "@/features/pay/components/token-marks";
 import { PAY_STATES } from "@/features/pay/constants/pay";
@@ -14,7 +14,7 @@ import { chainName } from "@/shared/lib/chains";
 import { amountText, exactDigits } from "@/shared/lib/money";
 
 export interface PaySummaryProps {
-  invoice: Invoice;
+  invoice: PublicInvoice;
   token: PayToken;
   pay: PayStatus;
   picking: boolean;

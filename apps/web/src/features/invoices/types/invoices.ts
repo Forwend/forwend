@@ -24,7 +24,6 @@ import type {
 import type {
   agreedValueSchema,
   createInvoiceBodySchema,
-  depositSchema,
   feeQuoteSchema,
   invoiceClientSchema,
   invoiceEventSchema,
@@ -41,6 +40,7 @@ import type {
   invoiceViewsSchema,
   owedListSchema,
   owedSchema,
+  publicInvoiceSchema,
   recheckSchema,
   revisionSchema,
   stoppedRemindersSchema,
@@ -147,14 +147,16 @@ export type LineField = Exclude<keyof LineDraft, "id">;
 
 export type LineError = (typeof LINE_ERRORS)[keyof typeof LINE_ERRORS];
 
-export type Deposit = z.infer<typeof depositSchema>;
-
 export type InvoiceSummary = z.infer<typeof invoiceSummarySchema>;
 export type SettlementWaitKind = (typeof SETTLEMENT_WAITS)[keyof typeof SETTLEMENT_WAITS];
 
 export type InvoiceOption = z.infer<typeof invoiceOptionSchema>;
 
 export type Invoice = z.infer<typeof invoiceSchema>;
+export type PublicInvoice = z.infer<typeof publicInvoiceSchema>;
+
+/** The keys both invoice pages read; the pay page's transfers also carry their transaction. */
+export type Deposit = Invoice["deposits"][number];
 export type FeeQuote = z.infer<typeof feeQuoteSchema>;
 
 export type InvoiceSend = z.infer<typeof invoiceSendSchema>;

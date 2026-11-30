@@ -27,17 +27,17 @@ type Update struct {
 	Field, From, To string
 }
 
-func (s *Service) Edit(ctx context.Context, profileID, id string, e Editable) (Invoice, error) {
+func (s *Service) Edit(ctx context.Context, profileID, id string, e Editable) error {
 	e = Editable{strings.TrimSpace(e.Memo), strings.TrimSpace(e.ClientEmail), strings.TrimSpace(e.ReturnURL),
 		strings.TrimSpace(e.Reference), strings.TrimSpace(e.Note), strings.TrimSpace(e.DueDate)}
 	if !profile.ValidText(e.Memo, MaxMemo, true) {
-		return Invoice{}, fmt.Errorf("%w: memo must be at most %d characters of plain text", ErrInvalid, MaxMemo)
+		return fmt.Errorf("%w: memo must be at most %d characters of plain text", ErrInvalid, MaxMemo)
 	}
 	if err := (Details{ClientEmail: e.ClientEmail, ReturnURL: e.ReturnURL, Reference: e.Reference, Note: e.Note,
 		DueDate: e.DueDate}).check(); err != nil {
-		return Invoice{}, err
+		return err
 	}
-	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		// Options first, main row last, in the ledger's lock order; FOR UPDATE also holds off the watcher's inserts.
 		rows, err := tx.Query(ctx, `SELECT main_id IS NULL, payment_status = 'open' AND expires_at > $3, expires_at,
 			    id, coalesce(store_id::text, ''), coalesce(memo, ''), coalesce(client_email, ''), coalesce(return_url, ''),
@@ -124,10 +124,6 @@ func (s *Service) Edit(ctx context.Context, profileID, id string, e Editable) (I
 		}
 		return nil
 	})
-	if err != nil {
-		return Invoice{}, err
-	}
-	return s.GetOfProfile(ctx, profileID, id)
 }
 
 func (s *Service) memo(ctx context.Context, id string) (string, error) {

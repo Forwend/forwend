@@ -119,32 +119,30 @@ func (s *Service) priced(o accepted, usd *big.Rat, clientPays bool) (accepted, e
 }
 
 type OptionQuote struct {
-	ChainID                 uint64
-	Token                   string
 	Decimals                int
 	Price                   *big.Int
 	NetworkFee, PlatformFee *big.Int
 }
 
-func (s *Service) QuoteFees(ctx context.Context, profileID string, r Request) (string, []OptionQuote, error) {
+func (s *Service) QuoteFees(ctx context.Context, profileID string, r Request) ([]OptionQuote, error) {
 	token, amount, usd, _, _, err := r.normalize()
 	if err != nil {
-		return "", nil, err
+		return nil, err
 	}
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
 	if err != nil {
-		return "", nil, fmt.Errorf("quote fees: %w", err)
+		return nil, fmt.Errorf("quote fees: %w", err)
 	}
 	defer tx.Rollback(ctx)
 	var kind, paidBy string
 	var live bool
 	if err := tx.QueryRow(ctx, "SELECT kind, fees_paid_by, livemode FROM profiles WHERE id = $1", profileID).
 		Scan(&kind, &paidBy, &live); err != nil {
-		return "", nil, fmt.Errorf("read profile fees: %w", err)
+		return nil, fmt.Errorf("read profile fees: %w", err)
 	}
 	options, err := s.accepted(ctx, tx, r.ChainID, token, amount, usd)
 	if err != nil {
-		return "", nil, err
+		return nil, err
 	}
 	// The tokens a create keeps: one network more or less changes the highest fee every option carries.
 	var storeID string
@@ -152,18 +150,18 @@ func (s *Service) QuoteFees(ctx context.Context, profileID string, r Request) (s
 	case kind == profile.Merchant:
 		store, err := profile.InvoiceStore(ctx, tx, profileID, r.StoreID)
 		if errors.Is(err, profile.ErrStoreNotFound) {
-			return "", nil, fmt.Errorf("%w: storeId is not one of the profile's stores", ErrInvalid)
+			return nil, fmt.Errorf("%w: storeId is not one of the profile's stores", ErrInvalid)
 		}
 		if err != nil {
-			return "", nil, err
+			return nil, err
 		}
 		storeID = store.ID
 	case r.StoreID != "":
-		return "", nil, fmt.Errorf("%w: storeId: only a merchant profile has stores", ErrInvalid)
+		return nil, fmt.Errorf("%w: storeId: only a merchant profile has stores", ErrInvalid)
 	}
 	off, err := profile.TokensOff(ctx, tx, profileID, storeID)
 	if err != nil {
-		return "", nil, err
+		return nil, err
 	}
 	shown := []accepted{}
 	for _, o := range options {
@@ -175,7 +173,7 @@ func (s *Service) QuoteFees(ctx context.Context, profileID string, r Request) (s
 	// As a create prices them, so the form shows the fees the invoice gets.
 	priced, err := s.withFees(ctx, shown, usd != nil, clientPays)
 	if err != nil {
-		return "", nil, err
+		return nil, err
 	}
 	quotes := []OptionQuote{}
 	for _, o := range priced {
@@ -183,8 +181,8 @@ func (s *Service) QuoteFees(ctx context.Context, profileID string, r Request) (s
 		if clientPays {
 			price = new(big.Int).Sub(o.amount, new(big.Int).Add(o.networkFee, o.platformFee))
 		}
-		quotes = append(quotes, OptionQuote{ChainID: o.chainID, Token: o.token, Decimals: o.decimals, Price: price,
+		quotes = append(quotes, OptionQuote{Decimals: o.decimals, Price: price,
 			NetworkFee: o.networkFee, PlatformFee: o.platformFee})
 	}
-	return paidBy, quotes, nil
+	return quotes, nil
 }

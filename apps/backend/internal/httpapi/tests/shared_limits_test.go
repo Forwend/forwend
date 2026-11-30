@@ -18,7 +18,7 @@ func TestJunkSpendsNoSharedLimit(t *testing.T) {
 	}
 	const typed = `{"name": "Jane Doe", "email": "jane@bob.example"}`
 	accepted := e.call(t, "POST", "/v1/profiles/"+e.aliceProfile+"/jobs", alice, "job-0", jobBody).body["token"].(string)
-	if r := e.call(t, "POST", "/v1/jobs/"+accepted+"/accept", "", "", typed); r.status != http.StatusOK {
+	if r := e.call(t, "POST", "/v1/jobs/"+accepted+"/accept", "", "", typed); r.status != http.StatusNoContent {
 		t.Fatalf("accept: %d %v", r.status, r.body)
 	}
 	for range 40 {
@@ -37,7 +37,7 @@ func TestJunkSpendsNoSharedLimit(t *testing.T) {
 		t.Fatalf("Send to client after junk: %d %v, want 201", r.status, r.body)
 	}
 	job := e.call(t, "POST", "/v1/profiles/"+e.aliceProfile+"/jobs", alice, "job-1", jobBody).body["token"].(string)
-	if r := e.call(t, "POST", "/v1/jobs/"+job+"/accept", "", "", `{"name": "Jane Doe", "email": "jane@bob.example"}`); r.status != http.StatusOK {
-		t.Fatalf("a real accept after junk: %d %v, want 200", r.status, r.body)
+	if r := e.call(t, "POST", "/v1/jobs/"+job+"/accept", "", "", `{"name": "Jane Doe", "email": "jane@bob.example"}`); r.status != http.StatusNoContent {
+		t.Fatalf("a real accept after junk: %d %v, want 204", r.status, r.body)
 	}
 }

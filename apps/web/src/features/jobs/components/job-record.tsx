@@ -14,7 +14,7 @@ const number = (event: RecordEvent) => invoiceNumber(event.payment?.number ?? 0)
 const acceptedEmail = (read: object) =>
   "acceptedEmail" in read ? (read.acceptedEmail as string | null) : null;
 
-function describeEvent(event: RecordEvent, job: PublicJob): string {
+function describeEvent(event: RecordEvent, job: PublicJob | Job): string {
   const title = event.payment?.title ?? "";
   switch (event.kind) {
     case RECORD_EVENTS.created:

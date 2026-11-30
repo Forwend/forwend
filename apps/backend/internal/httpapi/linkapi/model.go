@@ -21,11 +21,11 @@ type linkBody struct {
 	FeesPaidBy  *string    `json:"feesPaidBy"` // nil: the profile's choice
 }
 
-type linkJSON struct {
+// linkRowJSON is a link in the owner's list.
+type linkRowJSON struct {
 	LinkID      string  `json:"linkId"`
 	Slug        string  `json:"slug"`
 	Title       string  `json:"title"`
-	StoreID     *string `json:"storeId"` // null for a freelancer
 	AmountUSD   *string `json:"amountUsd"`
 	MinUSD      *string `json:"minUsd"`
 	MaxUSD      *string `json:"maxUsd"`
@@ -33,13 +33,18 @@ type linkJSON struct {
 	MaxPayments *int    `json:"maxPayments"`
 	Active      bool    `json:"active"`
 	Livemode    bool    `json:"livemode"`
-	FeesPaidBy  *string `json:"feesPaidBy"` // null: the profile's choice
 	Visits      int64   `json:"visits"`
 	Paid        int64   `json:"paid"`
 	Reserved    int64   `json:"reserved"`
 	Ready       bool    `json:"ready"`
-	CreatedAt   string  `json:"createdAt"`
-	UpdatedAt   string  `json:"updatedAt"`
+}
+
+type linkJSON struct {
+	linkRowJSON
+	StoreID    *string `json:"storeId"`    // null for a freelancer
+	FeesPaidBy *string `json:"feesPaidBy"` // null: the profile's choice
+	CreatedAt  string  `json:"createdAt"`
+	UpdatedAt  string  `json:"updatedAt"`
 }
 
 // usd is cents as a two-place decimal; nil for 0.
@@ -51,14 +56,10 @@ func usd(cents int64) *string {
 	return &s
 }
 
-func toLinkJSON(l link.Link) linkJSON {
-	out := linkJSON{LinkID: l.ID, Slug: l.Slug, Title: l.Title, AmountUSD: usd(l.AmountCents), MinUSD: usd(l.MinCents),
-		MaxUSD: usd(l.MaxCents), Active: l.Active, Visits: l.Visits, Paid: l.Paid, Reserved: l.Reserved, Ready: l.Ready, Livemode: l.Livemode,
-		CreatedAt: l.CreatedAt.UTC().Format(time.RFC3339), UpdatedAt: l.UpdatedAt.UTC().Format(time.RFC3339),
-		FeesPaidBy: httpio.OrNull(l.FeesPaidBy)}
-	if l.StoreID != "" {
-		out.StoreID = &l.StoreID
-	}
+func toLinkRowJSON(l link.Link) linkRowJSON {
+	out := linkRowJSON{LinkID: l.ID, Slug: l.Slug, Title: l.Title, AmountUSD: usd(l.AmountCents), MinUSD: usd(l.MinCents),
+		MaxUSD: usd(l.MaxCents), Active: l.Active, Visits: l.Visits, Paid: l.Paid, Reserved: l.Reserved, Ready: l.Ready,
+		Livemode: l.Livemode}
 	if l.EndsAt != nil {
 		at := l.EndsAt.UTC().Format(time.RFC3339)
 		out.EndsAt = &at
@@ -67,6 +68,12 @@ func toLinkJSON(l link.Link) linkJSON {
 		out.MaxPayments = &l.MaxPayments
 	}
 	return out
+}
+
+func toLinkJSON(l link.Link) linkJSON {
+	return linkJSON{linkRowJSON: toLinkRowJSON(l), StoreID: httpio.OrNull(l.StoreID),
+		FeesPaidBy: httpio.OrNull(l.FeesPaidBy), CreatedAt: l.CreatedAt.UTC().Format(time.RFC3339),
+		UpdatedAt: l.UpdatedAt.UTC().Format(time.RFC3339)}
 }
 
 type publicLinkJSON struct {

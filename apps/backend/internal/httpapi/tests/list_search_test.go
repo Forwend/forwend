@@ -96,7 +96,7 @@ func TestListInvoicesFilterAndSearch(t *testing.T) {
 	} {
 		r := e.post(t, "did:privy:alice", e.aliceProfile, fmt.Sprintf("key-%d", i), b)
 		ids[r.body["number"].(float64)] = r.body["invoiceId"].(string)
-		receive = r.body["receiveAddress"].(string)
+		receive = e.get(t, r.body["invoiceId"].(string)).body["receiveAddress"].(string)
 	}
 	e.exec(t, `UPDATE invoices SET payment_status = 'expired' WHERE id = $1`, ids[1])
 	e.exec(t, `UPDATE invoices SET payment_status = 'paid' WHERE id IN ($1, $2)`, ids[2], ids[3])
@@ -137,13 +137,13 @@ func TestListInvoicesFilterAndSearch(t *testing.T) {
 	})
 	checkListErrors(t, e, path, "status=all", "status=refunded", "state=open")
 
-	want := map[float64][2]any{1: {"expired", "none"}, 2: {"paid", "pending"}, 3: {"paid", "in_wallet"},
-		4: {"confirming", "none"}, 5: {"expired", "none"}}
+	want := map[float64]any{1: "expired", 2: "paid", 3: "paid", 4: "confirming", 5: "expired"}
 	items, _ := e.call(t, "GET", path, "did:privy:alice", "", "").body["items"].([]any)
 	for _, it := range items {
 		row := it.(map[string]any)
-		if got := [2]any{row["state"], row["wallet"]}; got != want[row["number"].(float64)] {
-			t.Errorf("INV-%v: state and wallet %v, want %v", row["number"], got, want[row["number"].(float64)])
+		if _, wallet := row["wallet"]; row["state"] != want[row["number"].(float64)] || wallet {
+			t.Errorf("INV-%v: state %v and wallet %v, want state %v alone", row["number"], row["state"], row["wallet"],
+				want[row["number"].(float64)])
 		}
 	}
 	if r := e.get(t, ids[3]); r.status != http.StatusOK || r.body["state"] != nil || r.body["wallet"] != nil {

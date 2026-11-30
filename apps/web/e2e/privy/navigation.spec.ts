@@ -295,7 +295,6 @@ test("a paid invoice that is still settling says why its money waits", async ({ 
   const paid = {
     ...SETTLED_INVOICE,
     settlementStatus: "none",
-    settlementTxHash: null,
     deposits: [],
   };
   const wait = { kind: "finalizing", until: null, secondsLeft: 720 };
@@ -434,12 +433,7 @@ test("the owner's invoice page shows each state once, in its header", async ({ b
     (route) => route.fulfill({ json: body }),
   );
   const deposit = (status: string, amount: string, blocksLeft: number) => ({
-    txHash: hash("9"),
-    logIndex: 0,
-    from: `0x${"c".repeat(40)}`,
     amount,
-    blockNumber: 1000,
-    blockTime: "2026-10-09T08:30:00Z",
     status,
     late: false,
     paid: status === "confirmed" ? amount : null,
@@ -588,12 +582,7 @@ test("the owner's invoice page names the next step of every exception", async ({
     (route) => route.fulfill({ json: body }),
   );
   const paid = (amount: string, late = false) => ({
-    txHash: late ? hash("8") : hash("9"),
-    logIndex: 0,
-    from: `0x${"c".repeat(40)}`,
     amount,
-    blockNumber: 1000,
-    blockTime: "2026-10-09T08:30:00Z",
     status: "confirmed",
     late,
     paid: late ? "0" : amount,
@@ -919,7 +908,6 @@ test("the bell names each payment's event and opens the payment; plain money in 
     invoiceId: OPEN_INVOICE.invoiceId,
     number: OPEN_INVOICE.number,
     chainId: 84532,
-    token: OPEN_INVOICE.token,
     symbol: "USDC",
     decimals: 6,
     amount,

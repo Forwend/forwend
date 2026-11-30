@@ -45,7 +45,6 @@ test("a payment that arrives while the app is open shows one toast, announced to
     number: null,
     title: "Order 42",
     chainId: OPEN_INVOICE.chainId,
-    token: OPEN_INVOICE.token,
     symbol: "USDC",
     decimals: 6,
     amount: "2000000",

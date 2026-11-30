@@ -1,6 +1,6 @@
 import { shortAddress, TIMELINE_STATES, Timeline, type TimelineEntry } from "@forwend/ui-web";
 import { ArrowRight } from "lucide-react";
-import type { Invoice } from "@/features/invoices/types/invoices";
+import type { PublicInvoice } from "@/features/invoices/types/invoices";
 import {
   Figure,
   LiveLine,
@@ -22,7 +22,7 @@ import { amountText } from "@/shared/lib/money";
 const COPY = PAY_COPY.crossChain;
 
 export interface CrossChainProgressProps {
-  invoice: Invoice;
+  invoice: PublicInvoice;
   crossChain: CrossChain;
   now: number;
   readAt: number | null;

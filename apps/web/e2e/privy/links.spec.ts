@@ -62,7 +62,10 @@ async function mockLinks(page: Page) {
         },
       });
     }
-    if (path === "links") return route.fulfill({ json: { links, nextCursor: null } });
+    if (path === "links") {
+      const rows = links.map(({ storeId: _, createdAt: __, updatedAt: ___, ...row }) => row);
+      return route.fulfill({ json: { links: rows, nextCursor: null } });
+    }
     const id = path.startsWith("links/") ? path.slice("links/".length) : null;
     if (id && request.method() === "PUT") {
       const body = request.postDataJSON();
@@ -71,7 +74,7 @@ async function mockLinks(page: Page) {
       const made = link(id, { ...(at >= 0 ? links[at] : { slug: "n4m7v2c9x3qa" }), ...body });
       if (at >= 0) links[at] = made;
       else links.unshift(made);
-      return route.fulfill({ status: at >= 0 ? 200 : 201, json: made });
+      return route.fulfill({ status: 204 });
     }
     // The link page reads its one link (GET /links/{id}), not the whole list.
     if (id && request.method() === "GET") {

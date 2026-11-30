@@ -98,9 +98,11 @@ func TestTokensOff(t *testing.T) {
 		t.Fatalf("Bob reads Alice's tokens: %d", r.status)
 	}
 
+	// The pay page's read names each option's token.
 	options := func(r reply) []string {
 		var out []string
-		list, _ := r.body["options"].([]any)
+		id, _ := r.body["invoiceId"].(string)
+		list, _ := e.get(t, id).body["options"].([]any)
 		for _, o := range list {
 			out = append(out, o.(map[string]any)["token"].(string))
 		}

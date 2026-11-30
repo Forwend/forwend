@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { invoicesApi } from "@/features/invoices/api/invoices-api";
 import { LINKS_PAGE_SIZE } from "@/features/links/constants/links";
 import {
   linkBodySchema,
@@ -42,14 +43,13 @@ export const linksApi = apiSlice.enhanceEndpoints({ addTagTypes: [LINKS_TAG] }).
       providesTags: [LINKS_TAG],
     }),
     /** PUT to an id the browser picks, so a retried save makes one link (as a store). */
-    saveLink: build.mutation<Link, { profileId: string; linkId: string; body: LinkBody }>({
+    saveLink: build.mutation<void, { profileId: string; linkId: string; body: LinkBody }>({
       query: ({ profileId, linkId, body }) => ({
         url: `${linksUrl(profileId)}/${encodeURIComponent(linkId)}`,
         method: "PUT",
         body,
       }),
       argSchema: z.object({ profileId: z.guid(), linkId: z.guid(), body: linkBodySchema }),
-      responseSchema: linkSchema,
       invalidatesTags: [LINKS_TAG],
     }),
     getPublicLink: build.query<PublicLink, string>({
@@ -70,6 +70,15 @@ export const linksApi = apiSlice.enhanceEndpoints({ addTagTypes: [LINKS_TAG] }).
       }),
       argSchema: linkPayArgSchema,
       responseSchema: linkPaySchema,
+      // The checkout shares this page's store, so the pay page opens from this answer.
+      async onQueryStarted(_, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled;
+          dispatch(invoicesApi.util.upsertQueryData("getInvoice", data.payToken, data));
+        } catch {
+          // Shown by the checkout.
+        }
+      },
     }),
   }),
 });

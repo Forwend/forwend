@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { PAY_TOKEN_PATTERN } from "@/features/invoices/constants/invoices";
+import { publicInvoiceSchema } from "@/features/invoices/schemas/invoices";
 import {
   LINK_SLUG_PATTERN,
   LINK_STATES,
@@ -34,8 +35,15 @@ export const linkSchema = linkBodySchema.extend({
   updatedAt: apiTime,
 });
 
+export const linkRowSchema = linkSchema.omit({
+  storeId: true,
+  feesPaidBy: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 export const linksPageSchema = z.object({
-  links: z.array(linkSchema),
+  links: z.array(linkRowSchema),
   nextCursor: z.string().nullable(),
 });
 
@@ -52,7 +60,9 @@ export const publicLinkSchema = z.object({
   state: z.enum(LINK_STATES),
 });
 
-export const linkPaySchema = z.object({ payToken: z.string().regex(PAY_TOKEN_PATTERN) });
+export const linkPaySchema = publicInvoiceSchema.extend({
+  payToken: z.string().regex(PAY_TOKEN_PATTERN),
+});
 
 export const linkPayArgSchema = z.object({
   slug: z.string().regex(LINK_SLUG_PATTERN),

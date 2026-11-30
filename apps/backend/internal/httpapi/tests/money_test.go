@@ -204,7 +204,7 @@ func TestTransactionRecords(t *testing.T) {
 		n            int
 		counterparty string
 		amount       string
-	}{{1, made.body["receiveAddress"].(string), "5000000"}, {2, stranger, "1500000"}} {
+	}{{1, e.get(t, invoice).body["receiveAddress"].(string), "5000000"}, {2, stranger, "1500000"}} {
 		if _, err := e.pool.Exec(context.Background(), `INSERT INTO wallet_transfers (chain_id, chain_family,
 			    token_contract, wallet_address, direction, counterparty, tx_hash, log_index, block_hash, block_number,
 			    block_time, amount, status)
@@ -259,7 +259,7 @@ func TestTransactionRecords(t *testing.T) {
 	export := e.call(t, "GET", path+".csv", alice, "", "")
 	want := "Date (UTC),Direction,Amount,Token,Network,Counterparty,Transaction,Status,USD value,Classification,Invoice,Client,Payment ID,Settlement fees\r\n" +
 		"2025-10-09T08:53:22Z,in,1.500000,USDC,Base Sepolia," + stranger + "," + hash(2) + ",confirmed,1.500000,income,,,,\r\n" +
-		"2025-10-09T08:53:21Z,in,5.000000,USDC,Base Sepolia," + made.body["receiveAddress"].(string) + "," + hash(1) +
+		"2025-10-09T08:53:21Z,in,5.000000,USDC,Base Sepolia," + e.get(t, invoice).body["receiveAddress"].(string) + "," + hash(1) +
 		// A spreadsheet that splits on ";" would run what follows it too, also after a quote.
 		",confirmed,5.000000,invoice,INV-0001,\"'=Bob Ltd;'=1+1;'\"\"=2+2\"," + invoice + ",\r\n"
 	if export.status != http.StatusOK || export.raw != want {
@@ -326,7 +326,8 @@ func TestStatement(t *testing.T) {
 		return hash
 	}
 	day := func(d, h int) time.Time { return time.Date(2025, 10, d, h, 0, 0, 0, time.UTC) }
-	paid := add(1, day(9, 10), "in", made.body["receiveAddress"].(string), "5000000", "confirmed")
+	paid := add(1, day(9, 10), "in", e.get(t, made.body["invoiceId"].(string)).body["receiveAddress"].(string), "5000000",
+		"confirmed")
 	income := add(2, day(9, 12), "in", stranger, "1234567", "confirmed")
 	add(3, day(10, 9), "in", stranger, "2000000", "confirmed")
 	add(4, day(10, 10), "out", stranger, "1000000", "confirmed")

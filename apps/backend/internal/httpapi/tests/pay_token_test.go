@@ -35,8 +35,7 @@ func TestPublicRoutesTakeOnlyThePayToken(t *testing.T) {
 			}
 		}
 	}
-	if r := e.call(t, "GET", "/v1/invoices/"+token, "", "", ""); r.status != http.StatusOK || r.body["invoiceId"] != id ||
-		r.body["payToken"] != token {
+	if r := e.call(t, "GET", "/v1/invoices/"+token, "", "", ""); r.status != http.StatusOK || r.body["invoiceId"] != id {
 		t.Fatalf("by the token: %d %v", r.status, r.body)
 	}
 	if got := public("PUT", token+"/payer-email", `{"email": "a@example.com"}`); got != http.StatusOK {

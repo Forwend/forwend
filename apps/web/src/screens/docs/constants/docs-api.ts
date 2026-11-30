@@ -219,6 +219,7 @@ export const API_PAGES: readonly DocsArticle[] = [
         ],
         paragraphs: [
           "Returns 200 with {items, nextCursor}, newest first. nextCursor is null on the last page. No request body.",
+          "Each item is a short row: invoiceId, payToken, number, title, note, dueDate, client name and email, store name, metadata, chainId, token, amount, closesAt, paymentStatus, state, confirming, closed and optionCount. Read one invoice for the rest.",
         ],
       },
       {
@@ -247,7 +248,7 @@ export const API_PAGES: readonly DocsArticle[] = [
           },
         ],
         paragraphs: [
-          "Returns 200 with the profile’s feesPaidBy and options: each option’s chainId, token, decimals, price, networkFee and platformFee in base units. No request body.",
+          "Returns 200 with options: each option’s decimals, price, networkFee and platformFee in base units. No request body.",
           "It leaves out networks as a create does. The invoice gets its own quote when it is made.",
         ],
       },
@@ -268,10 +269,10 @@ export const API_PAGES: readonly DocsArticle[] = [
             description: "Token identity and amount in integer base units.",
           },
           {
-            name: "networkFee, platformFee, netAmount",
+            name: "networkFee, platformFee",
             type: "strings",
             description:
-              "Fees in the token’s base units; settlement pays both out of amount. netAmount is amount less both fees: what you receive.",
+              "Fees in the token’s base units; settlement pays both out of amount. You receive amount less both fees.",
           },
           {
             name: "feesPaidBy",
@@ -286,19 +287,14 @@ export const API_PAGES: readonly DocsArticle[] = [
               "Recorded payment status and whether observed transfers await confirmation.",
           },
           {
-            name: "settlementStatus, refundStatus",
-            type: "strings",
-            description: "Settlement and held-money handling are separate from payment status.",
+            name: "settlementStatus",
+            type: "string",
+            description: "Settlement is separate from payment status.",
           },
           {
             name: "livemode",
             type: "boolean",
             description: "true on the live networks; false in test mode, on the test networks.",
-          },
-          {
-            name: "receiveAddress, recipient",
-            type: "addresses",
-            description: "Payment contract address and settlement destination.",
           },
           {
             name: "expiresAt, closesAt, createdAt",
@@ -666,7 +662,7 @@ export const API_PAGES: readonly DocsArticle[] = [
             name: "data.invoice",
             type: "object",
             description:
-              "Owner invoice representation, including metadata and payment/settlement state.",
+              "The full invoice: every field of the owner’s read and the payment page’s read, plus purpose, netAmount, refundStatus, wallet, settlementTxHash and each deposit’s sender.",
           },
           {
             name: "data.held",

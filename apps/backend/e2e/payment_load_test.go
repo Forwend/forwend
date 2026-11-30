@@ -55,7 +55,7 @@ func TestPaymentLoad(t *testing.T) {
 			t.Fatal("F336_LOAD_COUNT must be a positive multiple of20, at most1000")
 		}
 	}
-	addresses := make([]string, count)
+	addresses, pays := make([]string, count), make([]string, count)
 	began := time.Now()
 	for offset := 0; offset < count; offset += 20 {
 		var group sync.WaitGroup
@@ -66,7 +66,7 @@ func TestPaymentLoad(t *testing.T) {
 					t.Errorf("create %d: HTTP %d", i, status)
 					return
 				}
-				addresses[i], _ = created["receiveAddress"].(string)
+				pays[i], _ = created["payToken"].(string)
 			})
 		}
 		group.Wait()
@@ -74,6 +74,10 @@ func TestPaymentLoad(t *testing.T) {
 	createElapsed := time.Since(began)
 	if t.Failed() {
 		return
+	}
+	// The pay page's read carries the receive address.
+	for i, pay := range pays {
+		addresses[i], _ = get(t, st.api+"/v1/invoices/"+pay)["receiveAddress"].(string)
 	}
 	var nonce hexutil.Uint64
 	if err := st.anvil.RPC.CallContext(t.Context(), &nonce, "eth_getTransactionCount", chaintest.Sender, "pending"); err != nil {

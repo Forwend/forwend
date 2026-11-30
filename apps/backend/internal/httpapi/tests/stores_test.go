@@ -240,8 +240,8 @@ func TestMerchantInvoicesRecordTheirStore(t *testing.T) {
 
 	listed := e.call(t, "GET", "/v1/profiles/"+shop+"/invoices", alice, "", "")
 	items, _ := listed.body["items"].([]any)
-	if len(items) != 3 || !reflect.DeepEqual(items[1].(map[string]any)["store"], store(pro)) ||
-		!reflect.DeepEqual(items[2].(map[string]any)["store"], store(first)) {
+	if len(items) != 3 || !reflect.DeepEqual(items[1].(map[string]any)["store"], map[string]any{"name": "Pro shop"}) ||
+		!reflect.DeepEqual(items[2].(map[string]any)["store"], map[string]any{"name": "Alice Shop"}) {
 		t.Fatalf("the list names each store: %v", items)
 	}
 	if r := e.get(t, pro.body["invoiceId"].(string)); r.status != http.StatusOK || r.body["store"] != nil {
@@ -258,12 +258,15 @@ func TestMerchantInvoicesRecordTheirStore(t *testing.T) {
 		t.Fatalf("PUT store: %d %v", r.status, r.body)
 	}
 	if r := e.call(t, "PUT", details, alice, "", `{"memo": "VIP", "returnUrl": "https://SHOP.example.com:443/thanks?order=1"}`); r.status !=
-		http.StatusOK {
+		http.StatusNoContent {
 		t.Fatalf("a link the store no longer allows stays: %d %v", r.status, r.body)
 	}
-	if r := e.call(t, "PUT", details, alice, "", `{"returnUrl": "https://new.example.com/done"}`); r.status != http.StatusOK ||
-		r.body["returnUrl"] != "https://new.example.com/done" {
+	if r := e.call(t, "PUT", details, alice, "", `{"returnUrl": "https://new.example.com/done"}`); r.status != http.StatusNoContent {
 		t.Fatalf("edit to an allowed link: %d %v", r.status, r.body)
+	}
+	if got := e.call(t, "GET", strings.TrimSuffix(details, "/details"), alice, "", "").body["returnUrl"]; got !=
+		"https://new.example.com/done" {
+		t.Fatalf("after the edit to an allowed link: returnUrl %v", got)
 	}
 
 	if _, err := e.pool.Exec(context.Background(), "UPDATE invoices SET store_id = $1 WHERE id = $2", firstStore,
@@ -447,8 +450,8 @@ func TestStoreBranding(t *testing.T) {
 		t.Fatalf("GET a deleted logo: %d", r.status)
 	}
 	free := e.post(t, alice, e.aliceProfile, "key-2", `{"chainId": 84532, "token": "`+usdc+`", "amount": "1000000"}`)
-	if free.status != http.StatusCreated || free.body["brand"] != nil {
-		t.Fatalf("a freelancer's invoice has a brand: %v", free.body["brand"])
+	if brand := e.get(t, free.body["invoiceId"].(string)).body["brand"]; free.status != http.StatusCreated || brand != nil {
+		t.Fatalf("a freelancer's invoice has a brand: %v", brand)
 	}
 }
 

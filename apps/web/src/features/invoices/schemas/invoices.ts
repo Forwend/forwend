@@ -3,7 +3,6 @@ import { clientBodySchema } from "@/features/clients/schemas/clients";
 import {
   DOCUMENT_KINDS,
   PAY_TOKEN_PATTERN,
-  PAYMENT_PURPOSES,
   RECONCILIATION_STATES,
   SETTLEMENT_WAITS,
 } from "@/features/invoices/constants/invoices";
@@ -81,50 +80,6 @@ export const agreedValueSchema = z.object({
   date: apiDate,
 });
 
-export const invoiceSummarySchema = z.object({
-  purpose: z.enum(PAYMENT_PURPOSES),
-  documentKind: z.enum(DOCUMENT_KINDS),
-  linkId: z.guid().optional(),
-  invoiceId: hash32,
-  payToken: z.string().regex(PAY_TOKEN_PATTERN).nullable(), // null before pay links existed
-  optionId: hash32,
-  optionLocked: z.boolean(),
-  pickedOptionId: hash32.nullable().optional(),
-  optionCount: z.number().int().positive(),
-  confirming: z.boolean(),
-  closed: z.boolean(), // before paymentStatus catches up
-  number: z.number().int().positive().nullable(), // null on a link invoice before money
-  title: z.string().nullable(),
-  note: z.string().nullable(),
-  dueDate: apiDate.nullable(), // shown only; payment closes at closesAt
-  supplyDate: apiDate.nullable(),
-  reference: z.string().nullable(),
-  agreedValue: agreedValueSchema.nullable(),
-  client: invoiceClientSchema.optional(),
-  store: z.object({ storeId: z.guid(), name: z.string() }).optional(),
-  brand: storeBrandSchema.nullish(),
-  issuer: invoiceIssuerSchema.nullable(),
-  senderName: z.string().nullable(),
-  returnUrl: z.string().nullable(),
-  chainId: count,
-  livemode: z.boolean(), // false on a testnet
-  token: evmAddress,
-  amount: baseUnits,
-  ...optionFeesShape,
-  recipient: evmAddress,
-  factory: evmAddress,
-  receiveAddress: evmAddress,
-  expiresAt: apiTime, // the terms'; checkout closes at closesAt
-  closesAt: apiTime,
-  settleDeadline: apiTime,
-  paymentStatus: openEnum<ApiPaymentStatus>(),
-  settlementStatus: openEnum<ApiSettlementStatus>(),
-  state: z.string().optional(),
-  wallet: z.string().optional(),
-  settlementTxHash: hash32.nullable(),
-  createdAt: apiTime,
-});
-
 const settlementWaitSchema = z.object({
   kind: z.enum(SETTLEMENT_WAITS),
   until: apiTime.nullable(), // retrying, dailyLimit
@@ -145,6 +100,14 @@ export const paymentAmountsSchema = z.object({
   hasPolicyException: z.boolean().optional(),
 });
 
+/** The part of paymentAmountsSchema the invoice pages read. */
+const invoiceAmountsSchema = paymentAmountsSchema.omit({
+  receiver: true,
+  settled: true,
+  fees: true,
+  refunded: true,
+});
+
 const depositSummarySchema = z.object({
   count,
   onTimeAmount: baseUnits,
@@ -152,19 +115,33 @@ const depositSummarySchema = z.object({
   pendingAmount: baseUnits,
 });
 
+/** A transfer's amount and progress, as both invoice pages read it. */
+const invoiceDepositSchema = depositSchema.omit({
+  txHash: true,
+  logIndex: true,
+  from: true,
+  blockNumber: true,
+  blockTime: true,
+});
+
+const publicDepositSchema = depositSchema.omit({ from: true });
+
 export const invoiceOptionSchema = z.object({
-  amounts: paymentAmountsSchema.optional(),
-  closesAt: apiTime.optional(),
+  amounts: invoiceAmountsSchema.optional(),
   optionId: hash32,
   chainId: count,
-  network: z.string(),
   token: evmAddress,
   symbol: z.string(),
   decimals: count,
   amount: baseUnits,
   ...optionFeesShape,
+  deposits: z.array(invoiceDepositSchema),
+});
+
+const publicOptionSchema = invoiceOptionSchema.extend({
+  closesAt: apiTime.optional(),
   receiveAddress: evmAddress,
-  deposits: z.array(depositSchema),
+  deposits: z.array(publicDepositSchema),
   depositSummary: depositSummarySchema.optional(),
 });
 
@@ -201,24 +178,20 @@ export const invoiceRetainerSchema = z.object({
 export const revisionSchema = z.object({
   invoiceId: hash32,
   number: z.number().int().positive(),
-  payToken: z.string().regex(PAY_TOKEN_PATTERN).nullable(),
 });
 
-/** Fields from optionId on are null when the row has none. */
+/** Fields from step on are null when the row has none. */
 export const invoiceHistoryEventSchema = z.object({
   id: count,
   kind: openEnum<HistoryKind>(),
   actor: openEnum<HistoryActor>(),
   at: apiTime,
-  optionId: hash32.nullable(),
-  amount: baseUnits.nullable(),
-  txHash: hash32.nullable(),
   step: openEnum<ReminderStep>().nullable(),
   field: openEnum<HistoryField>().nullable(),
   from: apiDate.nullable(),
   to: z.union([apiDate, evmAddress]).nullable(), // a new due date, or a return's address
   until: apiTime.nullable(),
-  related: revisionSchema.nullable(),
+  related: revisionSchema.pick({ number: true }).nullable(),
 });
 
 const invoiceUpdateSchema = z.object({
@@ -268,21 +241,122 @@ export const crossChainSchema = z.object({
   signed: z.unknown(), // checked again before the address shows
 });
 
-/** From replaces on, the fields come only in the owner's reads. */
-export const invoiceSchema = invoiceSummarySchema.extend({
-  amounts: paymentAmountsSchema.optional(),
-  options: z.array(invoiceOptionSchema),
+/** A NEAR Intents payment as the owner's details show it. */
+const ownerCrossChainSchema = crossChainSchema.pick({
+  blockchain: true,
+  symbol: true,
+  decimals: true,
+  amountIn: true,
+  deposited: true,
+  status: true,
+});
+
+const publicCrossChainSchema = crossChainSchema
+  .omit({
+    depositAddress: true,
+    minAmountIn: true,
+    amountOut: true,
+    refundReason: true,
+    createdAt: true,
+  })
+  .extend({ destinationTxs: z.array(crossChainTxSchema.pick({ hash: true })) });
+
+/** What the owner's and the pay page's reads of one invoice share. */
+const invoiceReadSchema = z.object({
+  amounts: invoiceAmountsSchema.optional(),
+  invoiceId: hash32,
+  optionId: hash32,
+  optionLocked: z.boolean(),
+  optionCount: z.number().int().positive(),
+  confirming: z.boolean(),
+  closed: z.boolean(), // before paymentStatus catches up
+  number: z.number().int().positive().nullable(), // null on a link invoice before money
+  title: z.string().nullable(),
+  note: z.string().nullable(),
+  dueDate: apiDate.nullable(), // shown only; payment closes at closesAt
+  reference: z.string().nullable(),
+  agreedValue: agreedValueSchema.nullable(),
+  senderName: z.string().nullable(),
+  returnUrl: z.string().nullable(),
+  chainId: count,
+  livemode: z.boolean(), // false on a testnet
+  token: evmAddress,
+  amount: baseUnits,
+  ...optionFeesShape,
+  expiresAt: apiTime, // the terms'; checkout closes at closesAt
+  closesAt: apiTime,
+  paymentStatus: openEnum<ApiPaymentStatus>(),
+  settlementStatus: openEnum<ApiSettlementStatus>(),
+  createdAt: apiTime,
   paidAt: apiTime.nullable(),
-  settledAt: apiTime.nullable(),
-  canceledAt: apiTime.nullable(),
-  deposits: z.array(depositSchema),
-  depositSummary: depositSummarySchema.optional(),
   nextCheckAt: apiTime.nullable(),
   lines: z.array(invoiceLineSchema),
+});
+
+/** A row of the owner's list. */
+export const invoiceSummarySchema = invoiceReadSchema
+  .pick({
+    invoiceId: true,
+    optionCount: true,
+    confirming: true,
+    closed: true,
+    number: true,
+    title: true,
+    note: true,
+    dueDate: true,
+    chainId: true,
+    token: true,
+    amount: true,
+    closesAt: true,
+    paymentStatus: true,
+  })
+  .extend({
+    payToken: z.string().regex(PAY_TOKEN_PATTERN).nullable(), // null before pay links existed
+    client: invoiceClientSchema.pick({ name: true, email: true }).optional(),
+    store: z.object({ name: z.string() }).optional(),
+    state: z.string().optional(),
+  });
+
+/** The pay page's read, by the pay link's token; without the client. */
+export const publicInvoiceSchema = invoiceReadSchema.extend({
+  depositSummary: depositSummarySchema.optional(),
+  documentKind: z.enum(DOCUMENT_KINDS),
+  pickedOptionId: hash32.nullable().optional(),
+  brand: storeBrandSchema.nullish(),
+  issuer: invoiceIssuerSchema.pick({ name: true }).nullable(),
+  recipient: evmAddress,
+  factory: evmAddress,
+  receiveAddress: evmAddress,
+  settleDeadline: apiTime,
+  deposits: z.array(publicDepositSchema),
+  options: z.array(publicOptionSchema),
   updates: z.array(invoiceUpdateSchema),
-  replacedBy: revisionSchema.nullable(),
-  crossChain: crossChainSchema.nullable().optional(),
+  replacedBy: z
+    .object({
+      number: z.number().int().positive(),
+      payToken: z.string().regex(PAY_TOKEN_PATTERN).nullable(),
+    })
+    .nullable(),
+  crossChain: publicCrossChainSchema.nullable().optional(),
   crossChainOn: z.boolean().optional(),
+});
+
+/** The owner's read, also the answer to create, cancel, reopen and send. */
+export const invoiceSchema = invoiceReadSchema.extend({
+  depositSummary: depositSummarySchema.pick({ onTimeAmount: true, lateAmount: true }).optional(),
+  linkId: z.guid().optional(),
+  payToken: invoiceSummarySchema.shape.payToken,
+  supplyDate: apiDate.nullable(),
+  client: invoiceClientSchema.optional(),
+  store: z.object({ storeId: z.guid(), name: z.string() }).optional(),
+  issuer: invoiceIssuerSchema.nullable(),
+  state: invoiceSummarySchema.shape.state,
+  settledAt: apiTime.nullable(),
+  canceledAt: apiTime.nullable(),
+  deposits: z.array(invoiceDepositSchema),
+  options: z.array(invoiceOptionSchema),
+  replacedBy: revisionSchema.nullable(),
+  crossChain: ownerCrossChainSchema.nullable().optional(),
   replaces: revisionSchema.nullable().optional(),
   settlementWait: settlementWaitSchema.nullable().optional(),
   sends: z.array(invoiceSendSchema).optional(),
@@ -307,11 +381,8 @@ export const invoicesPageSchema = pageOf(invoiceSummarySchema);
 
 /** Each option's fees for a price, before the invoice is made. */
 export const feeQuoteSchema = z.object({
-  feesPaidBy: z.enum(FEES_PAID_BY),
   options: z.array(
     z.object({
-      chainId: count,
-      token: evmAddress,
       decimals: count,
       price: baseUnits,
       networkFee: baseUnits,
@@ -352,11 +423,8 @@ export const invoiceEventSchema = z.object({
   kind: openEnum<InvoiceEventKind>(),
   invoiceId: hash32,
   number: z.number().int().positive().nullable(),
-  purpose: z.enum(PAYMENT_PURPOSES).optional(),
-  documentKind: z.enum(DOCUMENT_KINDS).optional(),
   title: z.string().nullable().optional(),
   chainId: count,
-  token: evmAddress,
   symbol: z.string(),
   decimals: count,
   amount: baseUnits,
@@ -387,15 +455,5 @@ export const owedSchema = z.object({
 export const owedListSchema = z.object({
   items: z.array(owedSchema),
   count: count.optional(),
-  totals: z
-    .array(
-      z.object({
-        chainId: count,
-        token: evmAddress,
-        symbol: z.string(),
-        decimals: count,
-        amount: baseUnits,
-      }),
-    )
-    .optional(),
+  totals: z.array(z.object({ decimals: count, amount: baseUnits })).optional(),
 });

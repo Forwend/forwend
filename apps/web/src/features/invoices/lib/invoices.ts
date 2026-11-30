@@ -136,7 +136,12 @@ export function refusedField(error: unknown): { field: InvoiceField; message: st
   };
 }
 
-export function invoiceProgress(inv: Invoice) {
+export function invoiceProgress(
+  inv: Pick<
+    Invoice,
+    "optionLocked" | "deposits" | "options" | "paymentStatus" | "settlementStatus" | "closed"
+  >,
+) {
   // A late deposit is held for the payer and moves the invoice no further.
   const deposits = (
     inv.optionLocked
