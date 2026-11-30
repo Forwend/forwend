@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased (next: 0.3.0, breaking)
+
+- The API answers carry only the fields a reader uses (D-104), and the types match them.
+  - invoices.list returns Invoice rows; invoices.get, create, cancel, reopen and send return InvoiceDetails.
+  - Webhook events carry WebhookInvoice: InvoiceDetails plus the payment terms, netAmount and full records, unchanged.
+  - checkoutSessions.get returns { payment: { paymentStatus, reference } }; checkoutSessions.expire returns nothing.
+  - payments.list rows carry crossChain as a boolean; a payment's own read drops coverage, deliveries and netAmount.
+
 ## 0.2.1 (2026-11-11)
 
 - Invoices, payments and their options carry networkFee, platformFee, netAmount and feesPaidBy.

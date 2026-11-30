@@ -220,7 +220,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - Developer mode (R-221): one switch in a panel, like Notifications. A line under it says what On or Off means.
     - The group's note says only this profile changes and nothing already made does; a role that can't turn it reads
       Only the owner or an Admin.
-    - While it is on, every app page has a warning strip under the header with Turn off.
+    - While it is on, the header (and a phone flow's bar) shows the Test mode badge, which opens this setting.
     - The app then reads every page again in the new mode, without reloading.
     - With no mainnet on, turning it off is refused, and a line says the profile stays in Developer mode.
   - An invoice or payment page that finds nothing says a live or test one shows only in the other mode.

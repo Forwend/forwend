@@ -206,7 +206,8 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
               onToggleCollapsed={toggleCollapsed}
             />
             {down ? (
-              <ServerStrip className="sticky top-[calc(4rem+env(safe-area-inset-top,0px))] z-[var(--fw-z-nav)] rounded-none" />
+              // Over an open editor, which covers the header, it sits at the foot of the screen.
+              <ServerStrip className="sticky top-[calc(4rem+env(safe-area-inset-top,0px))] z-[var(--fw-z-nav)] rounded-none lg:[body:has([data-editor])_&]:fixed lg:[body:has([data-editor])_&]:inset-x-0 lg:[body:has([data-editor])_&]:top-auto lg:[body:has([data-editor])_&]:bottom-0 lg:[body:has([data-editor])_&]:z-[var(--fw-z-overlay)]" />
             ) : null}
             <main
               id="app-content"

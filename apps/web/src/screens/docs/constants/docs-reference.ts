@@ -249,8 +249,8 @@ export const REFERENCE_PAGES: readonly DocsArticle[] = [
         id: "policy",
         title: "Compatibility policy",
         paragraphs: [
-          "The /v1 API stays compatible. New response fields, optional parameters, event types and error codes may appear; ignore fields you do not recognize.",
-          "Removing or renaming a field, or changing its type or meaning, is a breaking change. The changelog announces breaking changes at least 90 days before.",
+          "Each /v1 answer carries only the fields readers use. New fields, optional parameters, event types and error codes may appear; ignore fields you do not recognize.",
+          "A field can be removed from /v1. The changelog lists each removal on the day it ships. Webhook payloads keep their shape.",
         ],
         links: [{ label: "Changelog", slug: "updates/changelog" }],
       },
@@ -262,6 +262,17 @@ export const REFERENCE_PAGES: readonly DocsArticle[] = [
     title: "Changelog",
     description: "Verified releases, newest first.",
     sections: [
+      {
+        id: "2026-12-01",
+        title: "2026-12-01 · Smaller answers",
+        points: [
+          "Answers are gzip-compressed when the client sends Accept-Encoding: gzip.",
+          "invoices.list returns short rows; invoices.get returns the whole invoice. receiveAddress, purpose and documentKind are only on the whole invoice.",
+          "checkoutSessions.get returns payment.paymentStatus and payment.reference; checkoutSessions.expire answers 204 with no body.",
+          "Saving a client, store, store logo, webhook endpoint or link answers 204. Payment reads drop coverage, deliveries and netAmount.",
+          "Webhook payloads are unchanged. The next forwend release types the new answers; forwend 0.2.1 still types the old ones.",
+        ],
+      },
       {
         id: "2026-11-11",
         title: "2026-11-11 · Fees, cross-chain payments and full invoice types",

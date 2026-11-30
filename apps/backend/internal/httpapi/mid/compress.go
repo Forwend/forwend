@@ -48,7 +48,9 @@ func (g *gzipResponse) WriteHeader(status int) {
 	if !g.decided {
 		g.decided = true
 		h := g.Header()
-		if status != http.StatusNoContent && status != http.StatusNotModified && h.Get("Content-Encoding") == "" {
+		// A range answer's Content-Range counts the file's own bytes, so it goes as it is.
+		if status != http.StatusNoContent && status != http.StatusNotModified && status != http.StatusPartialContent &&
+			h.Get("Content-Range") == "" && h.Get("Content-Encoding") == "" {
 			h.Set("Content-Encoding", "gzip")
 			h.Del("Content-Length")
 			g.gz = gzipWriters.Get().(*gzip.Writer)

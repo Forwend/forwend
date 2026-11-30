@@ -13,7 +13,8 @@ Routes: `apps/backend/api/openapi.yaml`; each module mounts its own in `internal
 
 ## Routes
 
-- Prefix `/v1` (except `/healthz`). A breaking change means `/v2`.
+- Prefix `/v1` (except `/healthz`). An answer carries only the fields its readers use (D-104).
+  - A field no reader uses is removed in `/v1`; the docs changelog lists it when it ships (D-91).
 - Plural nouns, IDs in the path: `/v1/profiles/{profileId}/invoices`, `/v1/invoices/{payToken}`.
 - `GET` reads and never changes state. `POST` creates or runs an action (`POST /v1/invoices/{payToken}/recheck`).
 - `PUT` creates or replaces a whole editable resource (billing details).

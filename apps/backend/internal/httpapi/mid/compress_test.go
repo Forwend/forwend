@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestCompressGzipsOnlyForClientsThatAcceptIt(t *testing.T) {
@@ -68,6 +69,21 @@ func TestCompressLeavesEmptyAnswersAlone(t *testing.T) {
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusNoContent || rec.Header().Get("Content-Encoding") != "" || rec.Body.Len() != 0 {
+		t.Fatalf("got %d %v %q", rec.Code, rec.Header(), rec.Body.String())
+	}
+}
+
+func TestCompressLeavesRangeAnswersAlone(t *testing.T) {
+	body := strings.Repeat("%PDF-1.7 sample ", 100)
+	h := Compress(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.ServeContent(w, r, "invoice.pdf", time.Time{}, strings.NewReader(body))
+	}))
+	req := httptest.NewRequest(http.MethodGet, "/v1/invoices/x/invoice.pdf", nil)
+	req.Header.Set("Accept-Encoding", "gzip")
+	req.Header.Set("Range", "bytes=0-99")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusPartialContent || rec.Header().Get("Content-Encoding") != "" || rec.Body.String() != body[:100] {
 		t.Fatalf("got %d %v %q", rec.Code, rec.Header(), rec.Body.String())
 	}
 }

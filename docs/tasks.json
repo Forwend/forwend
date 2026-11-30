@@ -499,11 +499,120 @@
       ],
       "keep": [],
       "review": true,
-      "notes": [],
+      "notes": [
+        "2026-11-30 review fail by reviewer: Blocking: the /v1 answers drop fields that API-key callers get, which breaks the compatibility promise. D-91 (owner choice) and D-104 say /v1 stays compatible and a removed field needs 90 days' notice. docs/backend/api.md:16 says a breaking change means /v2, and the public docs Compatibility policy page (apps/web/src/screens/docs/constants/docs-reference.ts:251-253) says the same. None of these were changed, and the developer changelog has no entry. forwend@0.2.1 is on npm. Its Invoice type promises receiveAddress, purpose and documentKind from invoices.create/get/list, CheckoutSession promises status and payment from checkoutSessions.get, and expire promises a session. After deploy those reads return undefined for merchants on 0.2.1. Fix: either the owner approves the break and PROJECT D-91/D-104, api.md, the docs policy page and the changelog are updated together, or the API-key routes keep the removed fields. Should fix: (1) docs/web/DESIGN.md:223 still describes the Developer mode warning strip with Turn off, which this change removed. (2) mid/compress.go:51 gzips 206 range answers from http.ServeContent (invoice and receipt PDFs, store logo). Content-Range then counts decoded bytes while the body is gzip; skip compression when Content-Range is set or the status is 206. Note: at 1024px and wider the fixed editor (z-nav) covers the sticky ServerStrip. Checked and fine: webhook bodies are byte-identical to origin/main for a full and an empty invoice. No in-repo reader breaks: the zod schemas, node/js/react, the example merchant, the canary and the e2e stubs were checked against real Go output. Every 204 caller handles an empty body. Also fine: IncomingSince, the link usage composite scan, migration 00129 Up/Down, CacheDescribe, jit=off (compose Postgres, no pooler), gzip headers and HEAD/204/304, editor Save/Continue rendered once, focusError on desktop Save, MoneyRead gating of transfersIn, shortUsd truncation."
+      ],
       "blockedReason": null,
-      "evidence": null,
+      "evidence": {
+        "version": 3,
+        "status": "passed",
+        "at": "2026-11-30T22:43:43Z",
+        "checks": [
+          {
+            "id": "harness",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 11.2,
+            "log": ""
+          },
+          {
+            "id": "docs-check",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.1,
+            "log": ""
+          },
+          {
+            "id": "lint",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.5,
+            "log": ""
+          },
+          {
+            "id": "typecheck",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.3,
+            "log": ""
+          },
+          {
+            "id": "unit",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 128.9,
+            "log": ""
+          },
+          {
+            "id": "build",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 11.7,
+            "log": ""
+          },
+          {
+            "id": "backend",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 50.0,
+            "log": ""
+          },
+          {
+            "id": "backend-e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 17.1,
+            "log": ""
+          },
+          {
+            "id": "web-unit",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 12.4,
+            "log": ""
+          },
+          {
+            "id": "node-unit",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.9,
+            "log": ""
+          },
+          {
+            "id": "web-build",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 7.5,
+            "log": ""
+          },
+          {
+            "id": "web-e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 39.8,
+            "log": ""
+          }
+        ],
+        "taskHash": "f1232401850eddee",
+        "filesHash": "2324e3dc7cc1105b",
+        "proof": {
+          "1": "web-unit: step-form/use-form-steps render every step from lg; screenshots docs/runs/F502/fl_app_invoices_new_{1440,1024,390}.png, fl_app_clients_new_1440.png, mc_app_links_new_1440.png, mc_app_stores_new_768.png (tablet keeps steps); no sideways scroll at 390/768/1024/1440",
+          "2": "web-unit: features/profiles/tests/developer-mode-badge.test.tsx (owner link, member button, live none); screenshots v2fl_app_1440.png (header) and mc_app_checkout_390.png (phone flow bar)",
+          "3": "web-build: EditorSkeleton and ShellSkeleton in the shell and form screens; link, store, client, job, quote and reconciliation placeholders follow their loaded layout (commit 8459c036)",
+          "4": "backend: mid/compress_test.go TestCompressGzipsOnlyForClientsThatAcceptIt and TestCompressLeavesEmptyAnswersAlone; measured 139 KB -> 12 KB on the wire for 11 dashboard routes",
+          "5": "web-e2e: 146 browser tests on the stub api, backend e2e gate, node/js/react/example-merchant tests and openapi tests pass with the trimmed answers; webhook_test.go pins the delivered webhook shape"
+        },
+        "review": {
+          "result": "fail",
+          "by": "reviewer",
+          "summary": "Blocking: the /v1 answers drop fields that API-key callers get, which breaks the compatibility promise. D-91 (owner choice) and D-104 say /v1 stays compatible and a removed field needs 90 days' notice. docs/backend/api.md:16 says a breaking change means /v2, and the public docs Compatibility policy page (apps/web/src/screens/docs/constants/docs-reference.ts:251-253) says the same. None of these were changed, and the developer changelog has no entry. forwend@0.2.1 is on npm. Its Invoice type promises receiveAddress, purpose and documentKind from invoices.create/get/list, CheckoutSession promises status and payment from checkoutSessions.get, and expire promises a session. After deploy those reads return undefined for merchants on 0.2.1. Fix: either the owner approves the break and PROJECT D-91/D-104, api.md, the docs policy page and the changelog are updated together, or the API-key routes keep the removed fields. Should fix: (1) docs/web/DESIGN.md:223 still describes the Developer mode warning strip with Turn off, which this change removed. (2) mid/compress.go:51 gzips 206 range answers from http.ServeContent (invoice and receipt PDFs, store logo). Content-Range then counts decoded bytes while the body is gzip; skip compression when Content-Range is set or the status is 206. Note: at 1024px and wider the fixed editor (z-nav) covers the sticky ServerStrip. Checked and fine: webhook bodies are byte-identical to origin/main for a full and an empty invoice. No in-repo reader breaks: the zod schemas, node/js/react, the example merchant, the canary and the e2e stubs were checked against real Go output. Every 204 caller handles an empty body. Also fine: IncomingSince, the link usage composite scan, migration 00129 Up/Down, CacheDescribe, jit=off (compose Postgres, no pooler), gzip headers and HEAD/204/304, editor Save/Continue rendered once, focusError on desktop Save, MoneyRead gating of transfersIn, shortUsd truncation.",
+          "at": "2026-11-30T23:01:32Z",
+          "filesHash": "2324e3dc7cc1105b"
+        }
+      },
       "branch": "feat/f502-create-and-edit-pages-are-easy-on-a-desk",
-      "baseCommit": "470f97ee59ec76b33a0c9cf2204a1d6423073eae"
+      "baseCommit": "470f97ee59ec76b33a0c9cf2204a1d6423073eae",
+      "failedVerifies": 0
     }
   ],
   "lastWrapup": {
