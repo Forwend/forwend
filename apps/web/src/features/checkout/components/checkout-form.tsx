@@ -40,6 +40,7 @@ import { typeKey } from "@/features/checkout/lib/checkout";
 import type { CheckoutSession } from "@/features/checkout/types/checkout";
 import { DeveloperModeBadge } from "@/features/profiles/components/developer-mode-badge";
 import type { Store } from "@/features/stores/types/stores";
+import { failureText } from "@/shared/api/api-error";
 import { APP_ROUTES } from "@/shared/config/routes";
 import { USD_PATTERN } from "@/shared/constants/money";
 import { MONEY_COPY } from "@/shared/constants/money-copy";
@@ -108,8 +109,8 @@ export function CheckoutForm({ profileId, stores, onStarted }: CheckoutFormProps
         },
       }).unwrap();
       onStarted(session, amountUsd);
-    } catch {
-      setFormError(COPY.errors.failed);
+    } catch (error) {
+      setFormError(failureText(error, COPY.errors.failed));
       setBusy(false);
     }
   };

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { ToastProvider } from "@forwend/ui-web";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { afterEach, expect, it, vi } from "vitest";
@@ -37,7 +38,9 @@ it("saves only the switch when other tokens are turned off, so a token turned of
   );
   render(
     <Provider store={makeStore({ getAccessToken: async () => "token" })}>
-      <NetworksScreen />
+      <ToastProvider>
+        <NetworksScreen />
+      </ToastProvider>
     </Provider>,
   );
   fireEvent.click(await screen.findByRole("switch", NAME));
@@ -50,7 +53,9 @@ it("reads the token switches and the cross-chain switch with one request", async
   vi.stubGlobal("fetch", fetch);
   render(
     <Provider store={makeStore({ getAccessToken: async () => "token" })}>
-      <NetworksScreen />
+      <ToastProvider>
+        <NetworksScreen />
+      </ToastProvider>
     </Provider>,
   );
   await screen.findByRole("switch", NAME);
@@ -69,7 +74,9 @@ it("puts the switch back when the save is refused", async () => {
   );
   render(
     <Provider store={makeStore({ getAccessToken: async () => "token" })}>
-      <NetworksScreen />
+      <ToastProvider>
+        <NetworksScreen />
+      </ToastProvider>
     </Provider>,
   );
   fireEvent.click(await screen.findByRole("switch", NAME));

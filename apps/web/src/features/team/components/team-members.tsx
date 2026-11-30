@@ -19,6 +19,7 @@ import { MemberActions } from "@/features/team/components/member-actions";
 import { RollAfterRemoval } from "@/features/team/components/roll-after-removal";
 import { TEAM_COPY as COPY } from "@/features/team/constants/team-copy";
 import type { Invite, ToRoll } from "@/features/team/types/team";
+import { failureText } from "@/shared/api/api-error";
 import { LoadError } from "@/shared/components/load-error";
 import { PANEL_TITLE } from "@/shared/constants/panel";
 import { dateTime } from "@/shared/lib/dates";
@@ -49,8 +50,8 @@ export function TeamMembers({ profileId }: TeamMembersProps) {
     try {
       await revoke({ profileId, inviteId: invite.inviteId }).unwrap();
       toast({ tone: TONES.success, title: COPY.revoked(invite.email) });
-    } catch {
-      toast({ tone: TONES.danger, title: COPY.revokeFailed });
+    } catch (failure) {
+      toast({ tone: TONES.danger, title: failureText(failure, COPY.revokeFailed) });
     }
   };
 

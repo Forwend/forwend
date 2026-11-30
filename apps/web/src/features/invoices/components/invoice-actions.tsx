@@ -24,7 +24,7 @@ import { EditInvoice, type EditInvoiceProps } from "@/features/invoices/componen
 import { INVOICE_COPY as COPY } from "@/features/invoices/constants/invoices-copy";
 import type { CheckStatusState } from "@/features/invoices/hooks/use-check-status";
 import { invoiceCopyHref, invoiceReviseHref } from "@/features/invoices/lib/invoices";
-import { errorStatus, HTTP_STATUS } from "@/shared/api/api-error";
+import { errorStatus, failureText, HTTP_STATUS } from "@/shared/api/api-error";
 import { useDesktop } from "@/shared/hooks/use-desktop";
 
 const ICON = "size-[var(--fw-icon-md)] shrink-0 text-muted";
@@ -231,7 +231,9 @@ export function InvoiceActions({
       <p>{COPY.cancel.body}</p>
       {error ? (
         <p role="alert" className="mt-3 text-sm text-danger">
-          {status === HTTP_STATUS.conflict ? COPY.cancel.tooLate : COPY.cancel.failed}
+          {status === HTTP_STATUS.conflict
+            ? COPY.cancel.tooLate
+            : failureText(error, COPY.cancel.failed)}
         </p>
       ) : null}
       <form method="dialog" className="mt-5 flex flex-wrap justify-end gap-2">

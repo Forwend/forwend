@@ -19,6 +19,7 @@ export const CHECKOUT_COPY = {
     amount: "Enter an amount, such as 12.50.",
     failed: "We could not start the checkout. Try again.",
   },
+  billingNeeded: "Each sale's receipt names your business: its name, address, country and email.",
   noStores: "Add a store first",
   noStoresText: "A store sets which tokens a sale takes.",
   addStore: "Add a store",

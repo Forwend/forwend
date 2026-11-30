@@ -21,7 +21,7 @@ import type {
   PaymentField,
 } from "@/features/jobs/types/jobs";
 import { DeveloperModeBadge } from "@/features/profiles/components/developer-mode-badge";
-import { invalidValue, namedField } from "@/shared/api/api-error";
+import { failureText, invalidValue, namedField } from "@/shared/api/api-error";
 import { FieldGroup } from "@/shared/components/field-group";
 import { StepForm } from "@/shared/components/step-form";
 import { APP_ROUTES } from "@/shared/config/routes";
@@ -150,7 +150,10 @@ export function JobForm({ profileId, clientSearch }: JobFormProps) {
       if (field) {
         flushSync(() => setErrors({ [field]: COPY.errors.invalidField[field] }));
         flow.focusError(form);
-      } else setFormError(invalidValue(error) ? COPY.errors.invalid : COPY.errors.failed);
+      } else
+        setFormError(
+          invalidValue(error) ? COPY.errors.invalid : failureText(error, COPY.errors.failed),
+        );
       setBusy(false);
     }
   };

@@ -39,7 +39,11 @@ export const NEW_PROFILE_COPY = {
 
 export const BILLING_DETAILS_COPY = {
   title: "Billing details",
-  needed: { title: "Add your billing details first", action: "Add billing details" },
+  needed: {
+    title: "Add your billing details first",
+    action: "Add billing details",
+    ask: "Ask the owner or an Admin to add them.",
+  },
   saved: "Billing details saved",
   contactGroup: "Contact",
   addressGroup: "Address and tax",
@@ -74,8 +78,7 @@ export const TOKENS_COPY = {
   lastOn: "One stays on, so this profile can still be paid.",
   loadFailed: "We could not load the accepted assets.",
   saveFailed: "We could not save this setting. Try again.",
-  saving: "Saving…",
-  savedAll: "Changes saved.",
+  saved: "Changes saved",
   crossChain: "Accept other tokens",
   crossChainHint:
     "Payers can use a token on another chain, and you get the full amount as USDC on Base.",

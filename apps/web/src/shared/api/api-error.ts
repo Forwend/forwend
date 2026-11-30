@@ -1,4 +1,5 @@
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
+import { API_ERROR_COPY } from "@/shared/constants/api-error-copy";
 
 export const HTTP_STATUS = {
   unauthorized: 401,
@@ -21,6 +22,12 @@ export function apiError(error: unknown): { code?: string; message?: string } {
     | null
     | undefined;
   return data?.error ?? {};
+}
+
+/** What to tell the user about a failed request: the api's words when its code names the problem, else `fallback`. */
+export function failureText(error: unknown, fallback: string): string {
+  const { code } = apiError(error);
+  return (code && Object.hasOwn(API_ERROR_COPY, code) && API_ERROR_COPY[code]) || fallback;
 }
 
 /** The api answered that the record is not there: another profile's, deleted, or out of the member's reach. */

@@ -49,6 +49,7 @@ export const BILLING_THEN = {
   param: "then",
   newInvoice: "new-invoice",
   newJob: "new-job",
+  checkout: "checkout",
   transactions: "transactions",
 } as const;
 

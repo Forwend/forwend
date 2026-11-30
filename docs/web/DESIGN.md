@@ -501,6 +501,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - Add a reference or note opens a sheet with Order reference and What it's for, then Done.
     - Once one is set, a chip with it takes the button's place and opens the sheet again.
     - Show QR code (lime, 56px) sits at the foot; a failed start shows its notice above the keys.
+  - Without billing details it shows the same empty state as New invoice, which comes back here.
   - The sale's bar: Cancel sale at its start while nothing is paid, its name, Test mode and More actions at its end.
   - Waiting: the store, the amount in USD at one size, cents included, then one 300px QR code of the pay link.
     - At the foot a line says the customer is to pay, or part is paid, with the close time under it.
@@ -681,8 +682,9 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
 - Accepted assets (R-136) uses the accepted-assets selector: one row per asset, its networks under it.
   - Under it, a `SwitchCard` "Accept other tokens" (R-240), on by default; its line says payers can use a token on
     another chain and the full amount arrives as USDC on Base.
-    - It follows the box rules below, with its own status line, and saves only the switch.
-  - A change saves at once; one quiet status line says Saving or Changes saved, never a toast per box.
+    - It follows the box rules below and saves only the switch.
+  - A change saves at once and confirms with a toast, Changes saved; a refused save says so in a line under it.
+    - Another change while it shows replaces it, so quick changes never stack toasts.
   - A box changes the moment it is pressed, and every box stays usable while it saves. A refused save puts it back.
   - The last token on can't be turned off; a quiet line under it says one stays on.
   - New invoice offers only the tokens on for the profile and the picked store.
@@ -907,6 +909,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     Both have email, address and country, as on the client form. A saved client sets the choice.
   - A freelancer or merchant without billing details sees an empty state in place of the form (R-92).
     - It says the invoice needs them and offers Add billing details. Saving them there, or Cancel, comes back here.
+    - A member who can't save billing details gets no button: the line says to ask the owner or an Admin.
   - Supply date (R-89, optional, any day) sits in More options. The invoice page lists it in Details after Created.
   - Send payment reminders (R-97) is a checkbox in More options, with a quiet line under it.
     - A saved client sets it from its default; Duplicate copies it unless the client stopped them.
@@ -967,9 +970,11 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
 - A toast reports a payment detected or settled while the app is open, or confirms a finished save or change.
   A payment toast uses the bell's
   words and names the payment: "Payment received" or "In your wallet". Field errors and anything that needs an answer stay inline beside
-  their field or form; a failed row action with no field beside it says so in a toast. Toasts sit top right on desktop and above the tab bar on phones, as solid surface panels with
+  their field or form; a failed row action with no field beside it says so in a toast.
+  When the api's error code names the problem, the message says it and the next step (`failureText`).
+  Toasts sit top right on desktop and above the tab bar on phones, as solid surface panels with
   the float shadow; at most three, each gone after 5 s unless hovered, focused or the tab is hidden, with a close
-  button. They enter from the edge they sit on and leave faster than they came. Screen readers hear them through a
+  button. The same toast again replaces the one shown and starts its 5 s over. They enter from the edge they sit on and leave faster than they came. Screen readers hear them through a
   polite live region.
 
 ## Checkout

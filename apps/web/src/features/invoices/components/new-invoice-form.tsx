@@ -75,7 +75,7 @@ import { FEES_PAID_BY } from "@/features/profiles/constants/profile";
 import type { FeesPaidBy } from "@/features/profiles/types/profile";
 import { allowsReturnLink } from "@/features/stores/lib/stores";
 import type { Store } from "@/features/stores/types/stores";
-import { apiError, invalidValue } from "@/shared/api/api-error";
+import { apiError, failureText, invalidValue } from "@/shared/api/api-error";
 import { AssetIcon } from "@/shared/components/chains/asset-icon";
 import { FieldGroup, FlatFieldGroups } from "@/shared/components/field-group";
 import {
@@ -501,7 +501,7 @@ export function NewInvoiceForm({
         });
       } else if (replaces && apiError(error).code === NOT_CANCELABLE)
         setFormError(INVOICES_COPY.revise.tooLate(replaces.number));
-      else setFormError(invalidValue(error) ? COPY.invalid : COPY.failed);
+      else setFormError(invalidValue(error) ? COPY.invalid : failureText(error, COPY.failed));
       setBusy(false);
     }
   };

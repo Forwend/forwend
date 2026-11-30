@@ -11,6 +11,7 @@ import type { Job, JobPayment } from "@/features/jobs/types/jobs";
 import {
   apiError,
   errorStatus,
+  failureText,
   HTTP_STATUS,
   invalidValue,
   namedField,
@@ -56,7 +57,9 @@ export function MarkDone({ profileId, job, payment, onDone }: MarkDoneProps) {
         toast({ tone: TONES.warning, title: COPY.markDoneChangeWaits });
       } else
         setError(
-          errorStatus(failure) === HTTP_STATUS.conflict ? COPY.markDoneOrder : COPY.markDoneFailed,
+          errorStatus(failure) === HTTP_STATUS.conflict
+            ? COPY.markDoneOrder
+            : failureText(failure, COPY.markDoneFailed),
         );
       return;
     }

@@ -20,6 +20,7 @@ import { DEFAULT_OVERLAP_HOURS, OVERLAP_HOURS } from "@/features/api-keys/consta
 import { API_KEYS_COPY as COPY } from "@/features/api-keys/constants/api-keys-copy";
 import type { ApiKey } from "@/features/api-keys/types/api-keys";
 import { useFreshSignIn } from "@/features/auth/hooks/use-fresh-sign-in";
+import { failureText } from "@/shared/api/api-error";
 
 export interface KeyActionsProps {
   profileId: string;
@@ -141,7 +142,7 @@ export function KeyActions({ profileId, apiKey, onRolled }: KeyActionsProps) {
             </fieldset>
             {rolling.isError && !fresh.cancelled(rolling.error) ? (
               <p role="alert" className="text-sm text-danger">
-                {COPY.errors.failed}
+                {failureText(rolling.error, COPY.errors.failed)}
               </p>
             ) : null}
             {fresh.step ?? (
@@ -161,7 +162,7 @@ export function KeyActions({ profileId, apiKey, onRolled }: KeyActionsProps) {
       <p>{COPY.revokeBody}</p>
       {revoking.isError ? (
         <p role="alert" className="mt-3 text-sm text-danger">
-          {COPY.errors.revokeFailed}
+          {failureText(revoking.error, COPY.errors.revokeFailed)}
         </p>
       ) : null}
       <form method="dialog" className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

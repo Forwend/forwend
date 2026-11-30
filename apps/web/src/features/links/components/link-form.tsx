@@ -35,7 +35,7 @@ import { DeveloperModeBadge } from "@/features/profiles/components/developer-mod
 import { FEES_PAID_BY } from "@/features/profiles/constants/profile";
 import type { FeesPaidBy } from "@/features/profiles/types/profile";
 import type { Store } from "@/features/stores/types/stores";
-import { apiError, namedField } from "@/shared/api/api-error";
+import { apiError, failureText, namedField } from "@/shared/api/api-error";
 import { CopyValue } from "@/shared/components/copy-value";
 import { FieldGroup } from "@/shared/components/field-group";
 import { StepForm } from "@/shared/components/step-form";
@@ -175,7 +175,7 @@ export function LinkForm({
         flow.focusError(form);
       } else if (apiError(error).code === LINK_SETUP_REQUIRED_CODE) {
         setFormError(COPY.errors.notReady);
-      } else setFormError(COPY.errors.failed);
+      } else setFormError(failureText(error, COPY.errors.failed));
       setBusy(false);
     }
   };

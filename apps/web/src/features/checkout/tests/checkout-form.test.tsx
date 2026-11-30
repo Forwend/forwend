@@ -77,6 +77,28 @@ describe("checkout form", () => {
   });
 });
 
+it("says what the API refused instead of a bare failure", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () =>
+      Response.json(
+        { error: { code: "billing_details_required", message: "billing details required" } },
+        { status: 409 },
+      ),
+    ),
+  );
+  render(
+    <Provider store={makeStore({ getAccessToken: async () => "token" })}>
+      <CheckoutForm profileId={PROFILE} stores={[STORE]} onStarted={vi.fn()} />
+    </Provider>,
+  );
+  fireEvent.change(screen.getByLabelText("Amount to charge"), { target: { value: "5" } });
+  fireEvent.click(screen.getByRole("button", { name: "Show QR code" }));
+  await screen.findByText(
+    "This profile needs billing details first. Add them in Settings, or ask the owner.",
+  );
+});
+
 describe("checkout keypad", () => {
   it("types only an amount the API takes: one point, two decimals, twelve whole digits", () => {
     const typed = (keys: string) => [...keys].reduce(typeKey, "");

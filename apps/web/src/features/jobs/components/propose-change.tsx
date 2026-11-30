@@ -9,7 +9,7 @@ import { CHANGE_ERRORS, JOB_LIMITS } from "@/features/jobs/constants/jobs";
 import { JOBS_COPY } from "@/features/jobs/constants/jobs-copy";
 import { dueDays, paymentCents } from "@/features/jobs/lib/jobs";
 import type { PaymentField } from "@/features/jobs/types/jobs";
-import { apiError, invalidValue } from "@/shared/api/api-error";
+import { apiError, failureText, invalidValue } from "@/shared/api/api-error";
 import { usdFromCents } from "@/shared/lib/money";
 
 const COPY = JOBS_COPY.detail;
@@ -70,7 +70,9 @@ export function ProposeChange({ profileId, jobId, onProposed }: ProposeChangePro
         });
         return;
       }
-      setError(invalidValue(failure) ? COPY.proposeInvalid : COPY.proposeFailed);
+      setError(
+        invalidValue(failure) ? COPY.proposeInvalid : failureText(failure, COPY.proposeFailed),
+      );
     }
   };
 

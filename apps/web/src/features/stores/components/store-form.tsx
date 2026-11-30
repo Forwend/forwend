@@ -26,7 +26,7 @@ import { STORES_COPY as COPY } from "@/features/stores/constants/stores-copy";
 import { useObjectUrl } from "@/features/stores/hooks/use-object-url";
 import { originLines } from "@/features/stores/lib/stores";
 import type { Store, StoreBody, StoreField } from "@/features/stores/types/stores";
-import { namedField } from "@/shared/api/api-error";
+import { failureText, namedField } from "@/shared/api/api-error";
 import { AssetSelection } from "@/shared/components/chains/asset-selection";
 import { AssetStack } from "@/shared/components/chains/asset-stack";
 import { TokenMark } from "@/shared/components/chains/token-mark";
@@ -130,7 +130,9 @@ export function StoreForm({
         // The store is saved either way; the logo can be added again on Edit.
         await saveLogo({ profileId, storeId: storeId.current, logo })
           .unwrap()
-          .catch(() => toast({ tone: TONES.danger, title: COPY.errors.logoFailed }));
+          .catch((failure) =>
+            toast({ tone: TONES.danger, title: failureText(failure, COPY.errors.logoFailed) }),
+          );
       }
       router.push(`${APP_ROUTES.stores}/${storeId.current}`);
     } catch (error) {
@@ -138,7 +140,7 @@ export function StoreForm({
       if (field) {
         flushSync(() => setErrors({ [field]: COPY.errors.invalid[field] }));
         flow.focusError(form);
-      } else setFormError(COPY.errors.failed);
+      } else setFormError(failureText(error, COPY.errors.failed));
       setBusy(false);
     }
   };

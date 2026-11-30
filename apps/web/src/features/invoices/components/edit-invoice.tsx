@@ -15,7 +15,7 @@ import { INVOICE_FIELDS, INVOICE_LIMITS } from "@/features/invoices/constants/in
 import { INVOICE_COPY, NEW_INVOICE_COPY } from "@/features/invoices/constants/invoices-copy";
 import { isReturnLink, refusedField } from "@/features/invoices/lib/invoices";
 import type { InvoiceField } from "@/features/invoices/types/invoices";
-import { errorStatus, HTTP_STATUS, invalidValue } from "@/shared/api/api-error";
+import { errorStatus, failureText, HTTP_STATUS, invalidValue } from "@/shared/api/api-error";
 import { formatDueDate } from "@/shared/lib/dates";
 
 const COPY = INVOICE_COPY.edit;
@@ -116,7 +116,12 @@ function EditForm({
               ? COPY.dueHint(formatDueDate(closesOn))
               : refused.message,
         });
-      else setFailed(errorStatus(failure) === HTTP_STATUS.conflict ? COPY.locked : COPY.failed);
+      else
+        setFailed(
+          errorStatus(failure) === HTTP_STATUS.conflict
+            ? COPY.locked
+            : failureText(failure, COPY.failed),
+        );
     }
   };
 

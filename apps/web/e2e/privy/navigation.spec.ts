@@ -846,7 +846,9 @@ test("Settings opens Accepted assets, where a box turns a token off", async ({ b
   expect(await blockingViolations(page)).toEqual([]);
   await arb.click();
   await expect(arb).not.toBeChecked();
-  await expect(main.getByText("Changes saved.")).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Notifications" }).getByText("Changes saved"),
+  ).toBeVisible();
   expect(puts).toEqual([[{ chainId: 421614, token: arbitrum }]]);
   // The last one on stays on, as the API refuses turning every token off.
   await expect(base).toBeDisabled();

@@ -62,6 +62,7 @@ Several features use each of these. Reuse them before writing a helper.
 - Countries: `shared/lib/countries.ts` (`countryName`, `countryOptions`).
 - Accepted assets: `shared/components/chains/asset-selection.tsx` with `shared/lib/asset-selection.ts`.
 - A failed request: `shared/api/api-error.ts` (`HTTP_STATUS`, `errorStatus`, `apiError`, `notFound`, `namedField`).
+  - `failureText` gives the words for an error code that means the same everywhere (`shared/constants/api-error-copy.ts`).
 - A profile's API path: `profilePath` in `shared/api/api-slice.ts`.
 - Hooks: `useNow`, `useDesktop`, `useFormSteps`, `useListSearch`, `useListFilters` and `useShownData` in
   `shared/hooks/`.

@@ -29,6 +29,7 @@ import { EndpointSecrets } from "@/features/webhooks/components/endpoint-secrets
 import { WEBHOOKS_COPY as COPY } from "@/features/webhooks/constants/webhooks-copy";
 import { endpointPlace } from "@/features/webhooks/lib/webhooks";
 import type { WebhookEndpoint, WebhookSecret } from "@/features/webhooks/types/webhooks";
+import { failureText } from "@/shared/api/api-error";
 
 export interface EndpointActionsProps {
   profileId: string;
@@ -67,8 +68,9 @@ export function EndpointActions({ profileId, stores, endpoint }: EndpointActions
   const [sheet, setSheet] = useState(false);
   const [secrets, setSecrets] = useState<WebhookSecret[] | null>(null);
   const secretBody = useRef<HTMLDivElement>(null);
-  const [failed, setFailed] = useState(false);
-  const failedToast = () => toast({ tone: TONES.danger, title: COPY.errors.action });
+  const [failed, setFailed] = useState<string | null>(null);
+  const failedToast = (error: unknown) =>
+    toast({ tone: TONES.danger, title: failureText(error, COPY.errors.action) });
 
   const showSecrets = (list: WebhookSecret[]) => {
     setSecrets(list);
@@ -83,7 +85,7 @@ export function EndpointActions({ profileId, stores, endpoint }: EndpointActions
       pending.reset();
     } catch (error) {
       secretBody.current?.closest("dialog")?.close();
-      if (!secretFresh.cancelled(error)) failedToast();
+      if (!secretFresh.cancelled(error)) failedToast(error);
     }
   };
   const toggle = async () => {
@@ -97,14 +99,14 @@ export function EndpointActions({ profileId, stores, endpoint }: EndpointActions
       );
       toast({ tone: TONES.success, title: enabled ? COPY.turnedOff(where) : COPY.turnedOn(where) });
     } catch (error) {
-      if (!toggleFresh.cancelled(error)) failedToast();
+      if (!toggleFresh.cancelled(error)) failedToast(error);
     } finally {
       toggleBody.current?.closest("dialog")?.close();
     }
   };
   const confirmRotate = async (event: { currentTarget: HTMLElement }) => {
     const dialog = event.currentTarget.closest("dialog");
-    setFailed(false);
+    setFailed(null);
     try {
       const pending = rotate(arg);
       const list = await rotateFresh.run(() => pending.unwrap());
@@ -112,16 +114,16 @@ export function EndpointActions({ profileId, stores, endpoint }: EndpointActions
       dialog?.close();
       showSecrets(list);
     } catch (error) {
-      setFailed(!rotateFresh.cancelled(error));
+      setFailed(rotateFresh.cancelled(error) ? null : failureText(error, COPY.errors.action));
     }
   };
   const confirmDelete = async () => {
-    setFailed(false);
+    setFailed(null);
     try {
       await remove(arg).unwrap();
       toast({ tone: TONES.success, title: COPY.deleted(where) });
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      setFailed(failureText(error, COPY.errors.action));
     }
   };
   const item = (choice: Chosen, Icon: typeof Pencil, label: string, danger = false) => (
@@ -210,7 +212,7 @@ export function EndpointActions({ profileId, stores, endpoint }: EndpointActions
         triggerLabel={COPY.rotate}
         title={COPY.rotateTitle(where)}
         onClose={() => {
-          setFailed(false);
+          setFailed(null);
           rotateFresh.cancel();
         }}
         trigger={keepTrigger("rotate")}
@@ -218,7 +220,7 @@ export function EndpointActions({ profileId, stores, endpoint }: EndpointActions
         <p>{COPY.rotateBody}</p>
         {failed ? (
           <p role="alert" className="mt-3 text-sm text-danger">
-            {COPY.errors.action}
+            {failed}
           </p>
         ) : null}
         {rotateFresh.step ? (
@@ -244,13 +246,13 @@ export function EndpointActions({ profileId, stores, endpoint }: EndpointActions
       <Dialog
         triggerLabel={COPY.delete}
         title={COPY.deleteTitle(where)}
-        onClose={() => setFailed(false)}
+        onClose={() => setFailed(null)}
         trigger={keepTrigger("delete")}
       >
         <p>{COPY.deleteBody}</p>
         {failed ? (
           <p role="alert" className="mt-3 text-sm text-danger">
-            {COPY.errors.action}
+            {failed}
           </p>
         ) : null}
         <form

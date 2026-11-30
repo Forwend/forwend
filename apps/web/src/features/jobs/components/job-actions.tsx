@@ -18,7 +18,7 @@ import { useRef } from "react";
 import { useDeleteJobMutation } from "@/features/jobs/api/jobs-api";
 import { JOBS_COPY } from "@/features/jobs/constants/jobs-copy";
 import type { Job } from "@/features/jobs/types/jobs";
-import { errorStatus, HTTP_STATUS } from "@/shared/api/api-error";
+import { errorStatus, failureText, HTTP_STATUS } from "@/shared/api/api-error";
 import { APP_ROUTES } from "@/shared/config/routes";
 
 const COPY = JOBS_COPY.detail;
@@ -89,7 +89,7 @@ export function JobActions({ profileId, job, onDeleted, onTooLate }: JobActionsP
       <p>{COPY.deleteBody}</p>
       {error && status !== HTTP_STATUS.conflict ? (
         <p role="alert" className="mt-3 text-sm text-danger">
-          {COPY.deleteFailed}
+          {failureText(error, COPY.deleteFailed)}
         </p>
       ) : null}
       <form method="dialog" className="mt-5 flex flex-wrap justify-end gap-2">

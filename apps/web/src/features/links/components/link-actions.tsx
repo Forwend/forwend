@@ -15,7 +15,7 @@ import { useSaveLinkMutation } from "@/features/links/api/links-api";
 import { LINK_SETUP_REQUIRED_CODE } from "@/features/links/constants/links";
 import { LINKS_COPY as COPY } from "@/features/links/constants/links-copy";
 import type { Link } from "@/features/links/types/links";
-import { apiError } from "@/shared/api/api-error";
+import { apiError, failureText } from "@/shared/api/api-error";
 import { APP_ROUTES } from "@/shared/config/routes";
 
 export interface LinkActionsProps {
@@ -55,7 +55,10 @@ export function LinkActions({ profileId, link, refreshing }: LinkActionsProps) {
       const code = apiError(error).code;
       toast({
         tone: TONES.warning,
-        title: code === LINK_SETUP_REQUIRED_CODE ? COPY.errors.notReady : COPY.toggleFailed,
+        title:
+          code === LINK_SETUP_REQUIRED_CODE
+            ? COPY.errors.notReady
+            : failureText(error, COPY.toggleFailed),
       });
     }
   };

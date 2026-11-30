@@ -18,7 +18,7 @@ import Link from "next/link";
 import { type MouseEvent, useRef } from "react";
 import { useExpireCheckoutMutation } from "@/features/checkout/api/checkout-api";
 import { CHECKOUT_COPY as COPY } from "@/features/checkout/constants/checkout-copy";
-import { errorStatus, HTTP_STATUS } from "@/shared/api/api-error";
+import { errorStatus, failureText, HTTP_STATUS } from "@/shared/api/api-error";
 import { APP_ROUTES } from "@/shared/config/routes";
 
 export interface CheckoutActionsProps {
@@ -36,7 +36,7 @@ export function CheckoutActions({
   sale = false,
   onDone,
 }: CheckoutActionsProps) {
-  const [expire, { isLoading, isError }] = useExpireCheckoutMutation();
+  const [expire, { isLoading, error }] = useExpireCheckoutMutation();
   const toast = useToast();
   // The dialog opens once the menu has closed, so the menu does not hand focus back to its trigger over the dialog.
   const chosen = useRef<(() => void) | null>(null);
@@ -121,9 +121,9 @@ export function CheckoutActions({
       }
     >
       <p>{COPY.cancelBody}</p>
-      {isError ? (
+      {error ? (
         <p role="alert" className="mt-3 text-sm text-danger">
-          {COPY.cancelError}
+          {failureText(error, COPY.cancelError)}
         </p>
       ) : null}
       <form method="dialog" className="mt-5 flex flex-wrap justify-end gap-2">
