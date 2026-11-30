@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "nextId": 502,
+  "nextId": 503,
   "tasks": [
     {
       "id": "F332",
@@ -472,6 +472,38 @@
         "branch": "build/f501-bun-installs-the-workspace-in-place-of-p",
         "base": "main"
       }
+    },
+    {
+      "id": "F502",
+      "type": "feat",
+      "behavior": "Create and edit pages are easy on a desktop, pages load fast, and API answers carry only what their readers use",
+      "acceptance": [
+        "At 1024 px and wider every create and edit page shows all sections on one page beside the live preview; phones keep the steps",
+        "Developer mode shows as a small header badge, also in phone flows, and no strip remains",
+        "Loading placeholders have the shape of the loaded page",
+        "API answers are gzip-compressed when the client accepts it",
+        "API answers carry only fields the web app and packages read, and every reader still works"
+      ],
+      "dependsOn": [],
+      "state": "active",
+      "verification": [
+        "lint",
+        "typecheck",
+        "web-unit",
+        "backend",
+        "node-unit",
+        "web-build"
+      ],
+      "refs": [
+        "R-258"
+      ],
+      "keep": [],
+      "review": true,
+      "notes": [],
+      "blockedReason": null,
+      "evidence": null,
+      "branch": "feat/f502-create-and-edit-pages-are-easy-on-a-desk",
+      "baseCommit": "470f97ee59ec76b33a0c9cf2204a1d6423073eae"
     }
   ],
   "lastWrapup": {
