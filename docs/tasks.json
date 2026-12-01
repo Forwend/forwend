@@ -974,7 +974,7 @@
       "dependsOn": [
         "F505"
       ],
-      "state": "verified",
+      "state": "passing",
       "verification": [
         "backend",
         "backend-e2e",
@@ -1074,11 +1074,18 @@
           "summary": "Since 85a817ca only docs changed. architecture.md: the Balance reads paragraph is whole again, and the two new bullets after it correctly say the api reads at the higher of the node's tag and ledger.Head; the worker's quotes reader has no Recorded hook. Uncommitted docs/tasks.json holds only harness records: review history, evidence times and shorter proof text. Earlier pass findings and notes stand.",
           "at": "2026-12-01T08:38:01Z",
           "filesHash": "3ccb7caceb5926a2"
-        }
+        },
+        "commit": "fc437ecc",
+        "doneAt": "2026-12-01T08:38:09Z"
       },
       "branch": "feat/f506-arbitrum-confirms-once",
       "baseCommit": "9d5ce5a95f954c311ed7c5743a867ef2ce00ea4c",
-      "failedVerifies": 0
+      "failedVerifies": 0,
+      "delivery": {
+        "mode": "pr",
+        "branch": "feat/f506-arbitrum-confirms-once",
+        "base": "main"
+      }
     },
     {
       "id": "F507",
