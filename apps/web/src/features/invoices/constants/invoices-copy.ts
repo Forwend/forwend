@@ -446,7 +446,7 @@ export const INVOICE_COPY = {
   confirmingHint: (seconds?: number | null, blocks?: number | null) => {
     const left = seconds != null ? timeLeft(seconds) : null;
     const estimate = left ? `${left[0]?.toUpperCase()}${left.slice(1)} left` : null;
-    return [blocks != null ? `${blocks.toLocaleString("en-US")} blocks remaining` : null, estimate]
+    return [blocks ? `${blocks.toLocaleString("en-US")} blocks remaining` : null, estimate]
       .filter(Boolean)
       .join(". ");
   },

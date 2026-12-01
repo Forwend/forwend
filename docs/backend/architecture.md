@@ -272,7 +272,8 @@ Built in `internal/database/migrations` (R-17). Postgres enforces the rules belo
   - One open invite per address and profile (a unique index); a new one revokes the last.
 - `chains(chain_id, chain_family, enabled, livemode, confirm_tag)`, `tokens(chain_id, contract, decimals, enabled)`.
   `livemode` is false unless whatever adds a chain says live: the testnets are test mode (D-87, R-143).
-  - `confirm_tag` names the head deposits confirm at (D-45): `safe` on Base, Arbitrum and their testnets.
+  - `confirm_tag` names the head deposits confirm at (D-45): `safe` on Base and Base Sepolia.
+  - It is `arbitrum_batch` on Arbitrum and Arbitrum Sepolia: `safe`, or higher ([halt](#confirmed-head-and-halt)).
   - It is `finalized` on Tempo and Arc, and the default for a new chain.
   Migrations add each testnet and its token switched off, so isolated tests need no public RPCs or testnet gas:
   - Arbitrum Sepolia USDC in `00015`, Arc testnet USDC in `00016`, Tempo Moderato OUSD in `00017`;
@@ -385,6 +386,7 @@ Built in `internal/database/migrations` (R-17). Postgres enforces the rules belo
   (R-259).
   - `last_finalized_block`, `_time` and `_hash` hold the chain's confirmed head the watcher recorded.
   - That head is the block the chain's `confirm_tag` names, or the last block the scan read when that is lower.
+  - On `arbitrum_batch` it can be a judged block above `safe` ([halt](#confirmed-head-and-halt)).
   - `halted_at` is set when a rollback below that head halts the chain ([halt](#confirmed-head-and-halt)).
   - `cleared_at` is when an operator last cleared a halt.
 
@@ -447,7 +449,8 @@ never holds the app's load.
 - HTTP exchanges have a five-second timeout; exhausted groups return a controlled unavailable error.
 - Failed endpoints cool down with exponential jitter; one recovery probe validates them before reuse.
 - Health checks validate chain identity, latest-head freshness and finalized-header support.
-  - On a `safe` chain they also need a `safe` block below latest: a node calling latest safe would confirm too early.
+  - On a `safe` or `arbitrum_batch` chain they also need a `safe` block below latest.
+  - A node calling latest safe would confirm too early.
 - Error responses retain codes and safe categories; provider text, URLs and error data cannot enter logs or public errors.
 - Node-managed signing and unknown RPC methods are refused; signed transaction retries retain identical bytes.
 - Every batch stays together on one endpoint per attempt.
@@ -513,7 +516,8 @@ A still detected one at the same log index is skipped with an `ALERT` log, so th
 Invoices on a chain are created only once the worker has its cursor (`ErrNotWatched`, 503): a first scan starts at the
 confirmed head and would never see a payment made before it. One JSON-RPC batch then reads the block the chain's
 `confirm_tag` names and the header of every block it judges, so they usually come from one node. While it judges a
-deposit to an option of 10,000 USD or more, the batch also reads `finalized`. One transaction then:
+deposit to an option of 10,000 USD or more, the batch also reads `finalized`. On Arbitrum it then asks about judged
+blocks above `safe` ([halt](#confirmed-head-and-halt)). One transaction then:
 - marks a `detected` row `reorged` only when the chain shows another block hash at its height; a log merely missing
   from one answer (a lagging or overloaded node) proves nothing;
 - inserts each deposit whose block hash matches, `confirmed` when the block is at or below the confirmed head (D-45),
@@ -547,12 +551,21 @@ The watcher alone picks the head that money decisions trust (R-259).
 
 - The fast scan records its confirmed head in `chain_cursors`: number, time and block hash (`last_finalized_*`).
   - The head is the block the chain's `confirm_tag` names: `safe` or `finalized` (D-45).
+  - On `arbitrum_batch` it is the higher of `safe` and the highest judged block whose batch has 12 Ethereum confirmations.
+    - Judged blocks hold the scan's deposits, wallet transfers and receiver events, and detected rows.
+    - It asks NodeInterface `getL1Confirmations` with `eth_call` at latest, by the hash the header batch gave.
+    - Confirmations never increase with block number, so a binary search over the blocks above `safe` asks few.
+    - The head is always a block whose header the batch gave, never past the last block the scan read.
+    - Any failed, refused or malformed answer keeps `safe` for that round and logs a warning.
 - The ledger and the signer read balances, deploy times, `settled()` and nonces at that hash.
   - A read at a hash the chain dropped fails, so no decision uses another fork.
 - Every scan that judges blocks also reads the header at that head's height, in the batch that reads the head.
   - Fast scans, recovery, Check status rescans and `ops deposit` all do.
 - Another hash there is a rollback when the node's own head has reached that height.
   - A node whose head is lower may be on an older fork there; it halts nothing.
+  - On `arbitrum_batch` that head is the one the scan computed, and it also asks about the recorded height.
+    - So a recorded head above the node's `safe` is checked every round, not only once `safe` passes it.
+    - A node that can't show 12 confirmations for the block it now has there halts nothing.
 - A confirmed transfer, wallet transfer or receiver event whose transaction shows in another block is a rollback too.
   - Its block was dropped. A log index counts across the whole block, so the copy may have another one.
   - Matching on sender, receiver and amount would be wrong: one transaction can hold two equal transfers.
@@ -694,6 +707,7 @@ signer:
 
    Our settle mined above the confirmed head is not read again every round.
    - It waits as long as the confirmed head now trails it, at most `FinalWait` (10 minutes).
+     - On an `arbitrum_batch` chain, at most `finality.BatchDelay` (4 minutes): the head jumps to the settle once its batch is confirmed.
    - The confirmed head keeps pace with the clock, so the watcher has about reached it then.
 
    Then it records the receipt's `Settled` and `FeesPaid` events as receiver movements and books the invoice.
@@ -789,6 +803,7 @@ Refused intents (`status = 'refused'`) also carry their reason; waiting ones are
 - `GET /v1/invoices/{payToken}` lists deposits with `blocksLeft`/`secondsLeft` from the confirmed head (R-28) and `blocksTotal`, the wait counted
   from the head kept on the transfer row when it was first seen (`detected_finalized_block`, R-73).
   - A deposit past the head but still detected, as an option of 10,000 USD or more waits for `finalized`, shows 0 and 0.
+  - On an `arbitrum_batch` chain both block fields are 0: a whole batch confirms at once, so only `secondsLeft` counts down.
 
 ```
 open ──transfer seen──▶ detected ──booked < amount──▶ partially_paid ──booked ≥ amount and balanceOf agrees──▶ paid

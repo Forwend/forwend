@@ -718,6 +718,39 @@ func TestGetInvoiceListsDepositsWithProgress(t *testing.T) {
 	}
 }
 
+// The head sits at safe, 10 minutes behind, until a deposit's batch has 12 Ethereum confirmations, about 4 minutes.
+func TestArbitrumTimeLeftCountsFromTheDepositNotFromSafe(t *testing.T) {
+	t.Parallel()
+	e := invoiceAPI(t)
+	created := e.post(t, "did:privy:alice", e.aliceProfile, "key-1", basicBody)
+	id := created.body["invoiceId"].(string)
+	receive := e.get(t, id).body["receiveAddress"].(string)
+	expires, _ := time.Parse(time.RFC3339, created.body["expiresAt"].(string))
+	safe := expires.Unix() - 1000
+	_, err := e.pool.Exec(context.Background(), `
+		WITH c AS (UPDATE chains SET confirm_tag = 'arbitrum_batch' WHERE chain_id = 84532),
+		     cur AS (UPDATE chain_cursors SET last_finalized_block = 1000, last_finalized_time = $4,
+		                 last_scanned_block = 3400, last_scanned_time = $4::bigint + 600 WHERE chain_id = 84532)
+		INSERT INTO chain_transfers (chain_id, chain_family, token_contract, invoice_id, tx_hash, log_index, block_hash,
+		    block_number, block_time, from_address, to_address, amount, status)
+		VALUES (84532, 'evm', $1, $2, '0x' || repeat('01', 32), 0, '0x' || repeat('01', 32), 3160, $4::bigint + 540, $3, $3, 1, 'detected'),
+		       (84532, 'evm', $1, $2, '0x' || repeat('02', 32), 0, '0x' || repeat('02', 32), 2200, $4::bigint + 300, $3, $3, 1, 'detected')`,
+		usdc, id, receive, safe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got [][2]any
+	for _, d := range e.get(t, id).body["deposits"].([]any) {
+		m := d.(map[string]any)
+		got = append(got, [2]any{m["blocksLeft"], m["secondsLeft"]})
+	}
+	// Paid 1 minute ago: 3 minutes left, not the 9 safe still has to cover. Paid 5 minutes ago: overdue, no time shown.
+	// No block count: the batch confirms at once, so the blocks safe still trails by would only mislead.
+	if want := [][2]any{{float64(0), float64(0)}, {float64(0), float64(180)}}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("blocks and seconds left %v, want %v", got, want)
+	}
+}
+
 func TestListInvoices(t *testing.T) {
 	t.Parallel()
 	e := invoiceAPI(t)

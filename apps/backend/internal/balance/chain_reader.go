@@ -23,7 +23,7 @@ type ChainReader struct {
 	rpcs    map[uint64]chain.RPCs
 	errs    map[uint64]error // chains whose RPC list can't confirm balances
 	clients map[uint64]*ethclient.Client
-	tags    map[uint64]string // each chain's confirm tag (D-45)
+	tags    map[uint64]string // the block tag of each chain's confirm tag (D-45)
 	cache   *memoryCache
 }
 
@@ -32,7 +32,7 @@ func NewChainReader(specs map[uint64]chain.Spec, rate float64, budget *chain.Bud
 	c := &ChainReader{rpcs: map[uint64]chain.RPCs{}, errs: map[uint64]error{}, clients: map[uint64]*ethclient.Client{},
 		tags: map[uint64]string{}, cache: newMemoryCache()}
 	for id, spec := range specs {
-		c.tags[id] = spec.ConfirmTag
+		c.tags[id] = chain.HeadTag(spec.ConfirmTag)
 		r, err := chain.NewRPCs(spec, rate, budget)
 		if err != nil {
 			c.errs[id] = err

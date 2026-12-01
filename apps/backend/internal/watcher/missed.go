@@ -36,7 +36,7 @@ func (c *Chain) RecordDeposits(ctx context.Context, txHash common.Hash, invoiceI
 	if len(logs) == 0 {
 		return 0, ErrNoDeposit
 	}
-	h, err := c.confirmedHead(ctx, []uint64{logs[0].BlockNumber}, finalOnly(logs, invoices))
+	h, err := c.confirmedHead(ctx, []uint64{logs[0].BlockNumber}, nil, finalOnly(logs, invoices))
 	if err != nil {
 		return 0, err
 	}

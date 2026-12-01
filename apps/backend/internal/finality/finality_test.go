@@ -35,3 +35,15 @@ func TestProgressOf(t *testing.T) {
 		})
 	}
 }
+
+func TestABatchHeadCountsTimeNotBlocks(t *testing.T) {
+	// The head sits at safe, 600 s behind the last scanned block; the deposit was mined 60 s before it.
+	head := BatchHead(Block{Number: 1_000, Time: 10_000}, 10_600)
+	got := ProgressOf(Block{Number: 3_400, Time: 10_540}, head)
+	if got.BlocksLeft != 0 || got.TimeLeft != 180*time.Second {
+		t.Fatalf("progress %+v; want no block count and 180 s left", got)
+	}
+	if got := ProgressOf(Block{Number: 900, Time: 9_900}, head); got != (Progress{}) {
+		t.Fatalf("a deposit the head passed: %+v; want none left", got)
+	}
+}

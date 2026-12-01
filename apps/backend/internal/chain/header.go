@@ -9,6 +9,18 @@ import (
 	"github.com/ethereum/go-ethereum/ethclient"
 )
 
+// ArbitrumBatch is a confirm tag: the head is the higher of safe and the highest judged block whose batch has 12
+// Ethereum confirmations (D-45).
+const ArbitrumBatch = "arbitrum_batch"
+
+// HeadTag is the block tag the RPC names for a chain's confirm tag.
+func HeadTag(confirmTag string) string {
+	if confirmTag == ArbitrumBatch {
+		return "safe"
+	}
+	return confirmTag
+}
+
 type Block struct {
 	Number uint64
 	Hash   common.Hash

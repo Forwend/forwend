@@ -93,12 +93,19 @@ VALUES
 - Identity and health are rechecked on demand at least every 30 seconds of use, plus after failures.
 - A wrong chain ID quarantines that endpoint until restart after operator correction.
 - Probes require the configured chain ID, a recent latest header and a valid finalized header.
-  - On a chain whose `confirm_tag` is `safe`, they also need a `safe` header below latest (D-45).
+  - On a chain whose `confirm_tag` is `safe` or `arbitrum_batch`, they also need a `safe` header below latest (D-45).
   - A node that names its latest block safe would let a deposit confirm on a block that can still be undone.
   - `safe` is read before latest, so a block made between the reads can't fail the probe.
 - `rpc_max_head_age_seconds` defaults to 120 and accepts 1–3,600 seconds; change it only after checking the chain's block behavior.
 - A halted chain can resemble a stale provider; requests stop rather than decide money from stale evidence.
 - The confirmed head's delay is independent of latest-head age; it never falls back to latest or a fixed confirmation count.
+- On `arbitrum_batch` chains the watcher also asks NodeInterface `getL1Confirmations` (D-45).
+  - Each ask is one `eth_call` at latest, 80 budget units; a binary search asks about log2(n+1) per scan.
+  - Measured on Anvil per fast scan: 0 calls with nothing above `safe`, 1 for 1 judged block, 3 for 7, 6 for 63.
+  - One more while the recorded head is above `safe` at a height no judged block holds.
+  - At the 5 s poll that is 16, 48 or 96 units a second.
+  - That is 2.5%, 7.5% or 15% of the worker and signer share: 640 units a second at the default rate.
+  - Recovery asks the same at most once a minute; Check status rescans and `ops deposit` ask rarely.
 - Successful probes establish availability, not honesty; evidence at the confirmed head is trusted from the selected provider.
 - Local circuit state is not shared across processes; weighted budgets are shared through Postgres.
 - Structured warnings name chain ID, endpoint ID, cooldown and a safe failure category.
@@ -141,6 +148,9 @@ VALUES
 - Do not recompute block hashes with Ethereum headers: Tempo's header format differs.
 - Providers lacking canonical block-hash state reads fail closed; verify this capability before enabling them.
   - Check `eth_call` and `eth_getTransactionCount` by block hash: the signer reads its nonce at the recorded head.
+  - On Arbitrum, check NodeInterface `getL1Confirmations` by `eth_call` at latest.
+    - Checked live 2026-12-01: arb1 and Pocket on Arbitrum One, and all three Arbitrum Sepolia endpoints, answer it.
+    - thirdweb refused every call at its no-key rate limit; a refusal keeps `safe`, so it confirms later, not wrongly.
 - Batches retry as a whole; [Geth's batch documentation](https://geth.ethereum.org/docs/interacting-with-geth/rpc/batch) does not promise atomic state snapshots.
 - Watcher checkpoints, reorg detection, ledger transactions and confirmed receiver movements remain governed by [money safety](money-safety.md).
 

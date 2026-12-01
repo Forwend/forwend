@@ -102,7 +102,7 @@ func TestMainnetChainsStartOffInLiveMode(t *testing.T) {
 			t.Errorf("chain %d: %d endpoints, want %d", id, got, endpoints)
 		}
 	}
-	for id, tag := range map[uint64]string{8453: "safe", 42161: "safe", 5042: "finalized", 4217: "finalized"} {
+	for id, tag := range map[uint64]string{8453: "safe", 42161: "arbitrum_batch", 5042: "finalized", 4217: "finalized"} {
 		if got := specs[id].ConfirmTag; got != tag {
 			t.Errorf("chain %d confirms at %q, want %q", id, got, tag)
 		}

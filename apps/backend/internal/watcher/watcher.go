@@ -146,23 +146,23 @@ func (c *Chain) scanRange(ctx context.Context, from, latest uint64, recovery *re
 	}
 
 	// The confirmed head and every block we judge come from one batch, so usually from one node.
-	numbers := []uint64{latest}
+	var judged []uint64
 	for _, l := range logs {
-		numbers = append(numbers, l.BlockNumber)
+		judged = append(judged, l.BlockNumber)
 	}
 	for _, l := range walletLogs {
-		numbers = append(numbers, l.BlockNumber)
+		judged = append(judged, l.BlockNumber)
 	}
 	for _, l := range outflowLogs {
-		numbers = append(numbers, l.BlockNumber)
+		judged = append(judged, l.BlockNumber)
 	}
 	for _, p := range open {
-		numbers = append(numbers, p.blockNumber)
+		judged = append(judged, p.blockNumber)
 	}
 	for _, p := range openWallet {
-		numbers = append(numbers, p.blockNumber)
+		judged = append(judged, p.blockNumber)
 	}
-	h, err := c.confirmedHead(ctx, numbers, finalOnly(logs, invoices))
+	h, err := c.confirmedHead(ctx, judged, []uint64{latest}, finalOnly(logs, invoices))
 	if err != nil {
 		return c.halts(ctx, h.recordedHash, err)
 	}
@@ -265,9 +265,10 @@ func (r rollback) Error() string {
 	return fmt.Sprintf("the chain dropped a block at or below its confirmed head: %v", r.attrs)
 }
 
-// confirmedHead reads the block the chain's confirm tag names, finalized too when final, and the blocks numbers, in one
-// batch. Another block at the recorded head's height is a rollback once the node's own head has reached that height.
-func (c *Chain) confirmedHead(ctx context.Context, numbers []uint64, final bool) (heads, error) {
+// confirmedHead reads the block the chain's confirm tag names, finalized too when final, and the judged and also
+// blocks, in one batch; an arbitrum_batch head then moves up to judged blocks (batchHead). Another block at the
+// recorded head's height is a rollback once the node's own head has reached that height.
+func (c *Chain) confirmedHead(ctx context.Context, judged, also []uint64, final bool) (heads, error) {
 	var h heads
 	var tag string
 	var halted bool
@@ -280,10 +281,11 @@ func (c *Chain) confirmedHead(ctx context.Context, numbers []uint64, final bool)
 	if halted {
 		return h, fmt.Errorf("chain %d: %w", c.chainID, chain.ErrHalted)
 	}
-	tags := []string{tag}
-	if final && tag != "finalized" {
+	tags := []string{chain.HeadTag(tag)}
+	if final && tags[0] != "finalized" {
 		tags = append(tags, "finalized")
 	}
+	numbers := append(slices.Clip(also), judged...)
 	if h.recordedHash != nil {
 		numbers = append([]uint64{h.recorded}, numbers...) // first, so it shares the head's batch chunk
 	}
@@ -294,6 +296,9 @@ func (c *Chain) confirmedHead(ctx context.Context, numbers []uint64, final bool)
 	h.confirmed, h.blocks = named[0], blocks
 	if final {
 		h.finalized = named[len(named)-1]
+	}
+	if tag == chain.ArbitrumBatch {
+		h.confirmed = c.batchHead(ctx, h, judged)
 	}
 	// A node whose own head is below the recorded one may be on an older fork there: only a node past it shows a rollback.
 	if h.recordedHash == nil || uint64(h.confirmed.Number) < h.recorded {
@@ -391,7 +396,7 @@ func (c *Chain) start(ctx context.Context) (uint64, error) {
 	err := c.pool.QueryRow(ctx, `SELECT greatest(last_finalized_block + 1 - $2, 0) FROM chain_cursors WHERE chain_id = $1`,
 		c.chainID, min(RescanDepth, c.span)).Scan(&from)
 	if errors.Is(err, pgx.ErrNoRows) {
-		h, err := c.confirmedHead(ctx, nil, false)
+		h, err := c.confirmedHead(ctx, nil, nil, false)
 		return uint64(h.confirmed.Number) + 1, err
 	}
 	if err != nil {

@@ -680,7 +680,8 @@ R-147, D-97; the body is `WebhookEvent` under `webhooks` in openapi.yaml.
   - Money held for the payer is `invoice.held`, one event per reason in a run.
   - A reorg that takes away the payment an invoice was detected with is `invoice.open`: it waits for payment again.
 - `invoice.paid` means the money is at or below its chain's confirmed head (D-45).
-  - On Base and Arbitrum that is `safe`: the deposit's batch is on Ethereum, not yet finalized there.
+  - On Base that is `safe`: the deposit's batch is on Ethereum, not yet finalized there.
+  - On Arbitrum it is `safe`, or sooner once the batch has 12 Ethereum confirmations.
   - On Tempo and Arc it is `finalized`. An option of 10,000 USD or more always waits for `finalized`.
   - A rollback below that head halts the chain; an `invoice.paid` already sent is not taken back.
   - An owner's reopen of an expired, partly paid invoice is `invoice.reopened` (R-130).

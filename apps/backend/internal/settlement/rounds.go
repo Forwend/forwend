@@ -70,7 +70,7 @@ func (r *Rounds) Tick(ctx context.Context) {
 			continue
 		}
 		s := NewSigner(r.pool, r.key, map[uint64]*ethclient.Client{id: ethclient.NewClient(rpcs.Client)})
-		s.held, s.users = r.held, r.users
+		s.held, s.users, s.finalWait = r.held, r.users, finalWaitFor(spec.ConfirmTag)
 		r.rpcs[id], r.signers[id] = rpcs, s
 		r.start(ctx, id, s)
 	}

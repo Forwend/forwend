@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/forwend/forwend/apps/backend/internal/address"
+	"github.com/forwend/forwend/apps/backend/internal/chain"
 	"github.com/forwend/forwend/apps/backend/internal/finality"
 	"github.com/forwend/forwend/apps/backend/internal/ledger"
 	"github.com/forwend/forwend/apps/backend/internal/outbox"
@@ -260,12 +261,19 @@ func (s *Service) settlementWait(ctx context.Context, inv Invoice, head finality
 	}
 }
 
+// readHead is the head progress counts to: on an arbitrum_batch chain, where it is expected by the last scanned block.
 func readHead(ctx context.Context, db paymentReader, chainID uint64) (finality.Block, error) {
 	var head finality.Block
-	err := db.QueryRow(ctx, "SELECT last_finalized_block, last_finalized_time FROM chain_cursors WHERE chain_id = $1",
-		chainID).Scan(&head.Number, &head.Time)
+	var scanned uint64
+	var batch bool
+	err := db.QueryRow(ctx, `SELECT c.last_finalized_block, c.last_finalized_time, c.last_scanned_time, ch.confirm_tag = $2
+		FROM chain_cursors c JOIN chains ch ON ch.chain_id = c.chain_id WHERE c.chain_id = $1`,
+		chainID, chain.ArbitrumBatch).Scan(&head.Number, &head.Time, &scanned, &batch)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return finality.Block{}, fmt.Errorf("read chain %d cursor: %w", chainID, err)
+	}
+	if batch {
+		return finality.BatchHead(head, scanned), nil
 	}
 	return head, nil
 }
