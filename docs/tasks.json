@@ -491,7 +491,7 @@
         "Big profiles' balances, activity, owed and links reads take milliseconds, not seconds"
       ],
       "dependsOn": [],
-      "state": "verified",
+      "state": "passing",
       "verification": [
         "lint",
         "typecheck",
@@ -618,11 +618,18 @@
           "summary": "Re-check of 5fef3f3d: earlier blocking findings fixed. (1) docs-reference.ts '2026-12-01 · Every removed field': I regenerated the per-operation field diff of openapi.yaml (main vs HEAD) and matched it to the section by script. All 64 changed routes are listed, every top-level removed field is named, nothing extra is named, and each new 204 is stated. For the API-key routes, Go answers, openapi.yaml and node types agree (earlier sweep), and spot checks of main's Go structs confirmed the removals are real. (2) packages/node/CHANGELOG.md Unreleased lists the 11 changed routes the client calls. Its text equals the docs entry; checkoutSessions.list and stores have no removals. (3) R-235 now matches the code: owner invoice read crossChain (invoiceapi/model.go:213-220), payment read (paymentapi/model.go:96-108), pay page (paymentio/invoice.go:117) and full webhooks. (4) The duplicate 'Days are in UTC' sentences are reverted; periodNote still says it under each date picker. Still fine from the first pass: kept fee quote (5m30s, same 1h fallback, x2 margin, 5 USD cap; form and create share withFees), gzip skips 206, ServerStrip over the editor, DESIGN.md strip gone, failureText codes, checkout billing-needed flow, emails keep every money fact and the unsubscribe/stop links, CI caches can't replay check results (-count=1, turbo test/e2e uncached), no skipped tests. Not blocking: owed totals and fee options have no token fields (D-104, no reader needs them). Changelog lines for app-only routes rely on openapi.yaml matching Go there, which I did not check route by route. Ran: docs-check, script comparisons; earlier go test, vitest, node and example-merchant tests, typecheck, harness tests.",
           "at": "2026-12-01T00:11:55Z",
           "filesHash": "ece6f54b57a18960"
-        }
+        },
+        "commit": "34549d2a",
+        "doneAt": "2026-12-01T00:12:28Z"
       },
       "branch": "feat/f502-create-and-edit-pages-are-easy-on-a-desk",
       "baseCommit": "470f97ee59ec76b33a0c9cf2204a1d6423073eae",
-      "failedVerifies": 0
+      "failedVerifies": 0,
+      "delivery": {
+        "mode": "pr",
+        "branch": "feat/f502-create-and-edit-pages-are-easy-on-a-desk",
+        "base": "main"
+      }
     }
   ],
   "lastWrapup": {
