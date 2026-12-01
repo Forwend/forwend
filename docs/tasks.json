@@ -1490,7 +1490,7 @@
       "dependsOn": [
         "F511"
       ],
-      "state": "verified",
+      "state": "passing",
       "verification": [
         "node-unit",
         "docs-check",
@@ -1590,11 +1590,18 @@
           "summary": "Fourth review: pass, no findings. The last nit is fixed: CDN_CACHE (x402.ts) also drops nginx's X-Accel-Expires and Akamai's Edge-Control, and the fetch-form test checks both are gone. Since the third review only that regex and its comment changed in src. Ran: bun run --cwd packages/node test (33 pass), tsc --noEmit (clean).",
           "at": "2026-12-01T23:56:13Z",
           "filesHash": "f6ada4616aa01a19"
-        }
+        },
+        "commit": "2cae8c8d",
+        "doneAt": "2026-12-01T23:56:29Z"
       },
       "branch": "feat/f512-developer-charges-ai",
       "baseCommit": "51c0d4820ad2ce456471b8511b92c69e3bbdb79a",
-      "failedVerifies": 0
+      "failedVerifies": 0,
+      "delivery": {
+        "mode": "pr",
+        "branch": "feat/f512-developer-charges-ai",
+        "base": "main"
+      }
     },
     {
       "id": "F513",
