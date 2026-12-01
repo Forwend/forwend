@@ -263,11 +263,13 @@ export const REFERENCE_PAGES: readonly DocsArticle[] = [
         id: "2026-12-01",
         title: "2026-12-01 · Smaller answers",
         points: [
-          "Answers are gzip-compressed when the client sends Accept-Encoding: gzip.",
-          "invoices.list returns short rows; invoices.get returns the whole invoice. receiveAddress, purpose and documentKind are only on the whole invoice.",
-          "checkoutSessions.get returns payment.paymentStatus and payment.reference; checkoutSessions.expire answers 204 with no body.",
-          "Saving a client, store, store logo, webhook endpoint or link answers 204. Payment reads drop coverage, deliveries and netAmount.",
-          "Webhook payloads are unchanged. The next forwend release types the new answers; forwend 0.2.1 still types the old ones.",
+          "Answers are gzip-compressed when the client sends Accept-Encoding: gzip. Webhook payloads are unchanged.",
+          "invoices.list returns short rows. The invoice reads (get, create, cancel, reopen, send) no longer carry purpose, documentKind, pickedOptionId, brand, netAmount, recipient, factory, receiveAddress, settleDeadline, refundStatus, settlementTxHash, wallet, crossChainOn or updates; their options drop receiveAddress, network and closesAt.",
+          "The pay page read (GET /v1/invoices/{payToken}) drops purpose, payToken, supplyDate, netAmount, refundStatus, settlementTxHash, settledAt and canceledAt. Invoice events drop purpose, documentKind and token. Owed drops purpose and documentKind, and its totals drop chainId, token and symbol. The fees preview drops feesPaidBy, and its options drop chainId and token.",
+          "payments.list rows drop networkFee, platformFee, netAmount, feesPaidBy, purpose, refundStatus, hostedUrl and payToken; crossChain is true or false. payments.get drops customerName and customerEmail (read customer), purpose, token, networkFee, platformFee, netAmount, feesPaidBy, refundStatus, dueDate, deliveries, deliveryCount, deliveriesTruncated and snapshotAt; its options drop netAmount, receiveAddress, closesAt, paymentStatus, refundStatus and coverage.",
+          "checkoutSessions.create returns sessionId and a short payment, without status; checkoutSessions.get returns payment.paymentStatus and payment.reference; checkoutSessions.expire answers 204.",
+          "These answer 204 with no body: saving a client, store, store logo (and removing it), link or webhook endpoint; a webhook test; invoice reminders, details and stop repeat; the records currency; accepting a job or a job change. Saving a member answers {} or {toRoll}; an invite answers {email}; creating or rolling a key answers {secret}.",
+          "Balances, balance history, activity, transactions, prices and sends drop fields no reader uses, such as estimatedUsdTotal, per-day USD figures, a transaction's usdValue and a price's stale flag. The next forwend release types the new answers; forwend 0.2.1 still types the old ones.",
         ],
       },
       {

@@ -680,8 +680,8 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
 - Settings opens from the account menu, and on phones from More (see App shell); its sections share one frame.
   - Developers is a sidebar page, not a Settings section, so its tables keep the full content width.
 - Accepted assets (R-136) uses the accepted-assets selector: one row per asset, its networks under it.
-  - Under it, a `SwitchCard` "Accept other tokens" (R-240), on by default; its line says payers can use a token on
-    another chain and the full amount arrives as USDC on Base.
+  - Under it, a `SwitchCard` "Accept other tokens" (R-240), on by default; its line says payers of live invoices can use
+    a token on another chain and the owner gets USDC on Base.
     - It follows the box rules below and saves only the switch.
   - A change saves at once and confirms with a toast, Changes saved; a refused save says so in a line under it.
     - Another change while it shows replaces it, so quick changes never stack toasts.

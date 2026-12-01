@@ -36,7 +36,7 @@ export const TRANSACTIONS_COPY = {
   export: "Export",
   csvFile: "forwend-transactions.csv",
   exportTitle: "Export transactions",
-  exportText: "Leave a day empty for no limit. A statement needs both days.",
+  exportText: "Days are in UTC. Leave a day empty for no limit. A statement needs both days.",
   exportPeriod: "Period",
   clearPeriod: "Clear period",
   periodNote: "Days are in UTC.",

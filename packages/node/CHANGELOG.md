@@ -2,11 +2,17 @@
 
 ## Unreleased (next: 0.3.0, breaking)
 
-- The API answers carry only the fields a reader uses (D-104), and the types match them.
-  - invoices.list returns Invoice rows; invoices.get, create, cancel, reopen and send return InvoiceDetails.
-  - Webhook events carry WebhookInvoice: InvoiceDetails plus the payment terms, netAmount and full records, unchanged.
-  - checkoutSessions.get returns { payment: { paymentStatus, reference } }; checkoutSessions.expire returns nothing.
-  - payments.list rows carry crossChain as a boolean; a payment's own read drops coverage, deliveries and netAmount.
+- The API answers carry only the fields a reader uses (D-104), and the types match them. Webhooks are unchanged.
+  - invoices.list returns Invoice rows; invoices.get, create, cancel, reopen and send return InvoiceDetails, without
+    purpose, documentKind, pickedOptionId, brand, netAmount, recipient, factory, receiveAddress, settleDeadline,
+    refundStatus, settlementTxHash, wallet, crossChainOn or updates; options drop receiveAddress, network and closesAt.
+  - Webhook events carry WebhookInvoice: InvoiceDetails plus the payment terms, netAmount and full records.
+  - checkoutSessions.create returns sessionId and a short payment; checkoutSessions.get returns
+    { payment: { paymentStatus, reference } }; checkoutSessions.expire returns nothing.
+  - payments.list rows drop the fee fields, purpose, refundStatus, hostedUrl and payToken, and crossChain is a boolean.
+  - payments.get drops customerName and customerEmail (read customer), purpose, token, the fee fields, refundStatus,
+    dueDate, deliveries, deliveryCount, deliveriesTruncated and snapshotAt; its options drop netAmount,
+    receiveAddress, closesAt, paymentStatus, refundStatus and coverage.
 
 ## 0.2.1 (2026-11-11)
 

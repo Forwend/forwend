@@ -81,7 +81,7 @@ export const TOKENS_COPY = {
   saved: "Changes saved",
   crossChain: "Accept other tokens",
   crossChainHint:
-    "Payers can use a token on another chain, and you get the full amount as USDC on Base.",
+    "On live invoices, payers can use a token on another chain. You get USDC on Base.",
 } as const;
 
 export const FEES_COPY = {

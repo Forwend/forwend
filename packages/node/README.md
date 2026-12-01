@@ -39,8 +39,8 @@ if (payment.paymentStatus === "paid") fulfil();
   added on top of the price.
   - Left out, the profile's choice applies.
   - `GET /v1/profiles/{profileId}/fees` previews the fees for a price; the package has no method for it.
-- An invoice read, payments and each option carry `networkFee` and `platformFee`, in the token's base units.
-  - Checkout-session payments and webhooks also carry `netAmount`: the amount less both fees, what you receive.
+- An invoice read and each invoice or payment option carry `networkFee` and `platformFee`, in the token's base units.
+  - Webhooks and the checkout-sessions list also carry `netAmount`: the amount less both fees, what you receive.
 - `invoices.list` returns short rows (`Invoice`); `invoices.get` returns the whole invoice (`InvoiceDetails`).
 - A webhook's `data.invoice` is a `WebhookInvoice`: `InvoiceDetails` plus the payment terms, `netAmount` and full records.
 - In `payments.list`, `amounts.settled` is what reached your wallet, net of fees; `amounts.fees` is what settlement paid.

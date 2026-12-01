@@ -414,7 +414,7 @@ R-134; the full schema is in openapi.yaml. Members reach it with `stores.read` a
   - `DELETE .../stores/{storeId}/logo` removes it; both answer 204.
   - `GET /v1/stores/{storeId}/logo.png` is public, with `Content-Security-Policy: default-src 'none'` and an ETag.
   - Without a logo it is 404 `logo_not_found`.
-  - Every invoice read, the public one too, has `brand` `{storeId, color, logoAt}`; null without a store.
+  - The public invoice read has `brand` `{storeId, color, logoAt}`; null without a store. The owner reads leave it out.
   - The invoice and receipt PDFs show the logo in place of Forwend's mark and the color on the header rule.
 
 ## Team
@@ -840,12 +840,14 @@ R-19 and R-42; the full schema is in openapi.yaml.
 - Invoices, payments and each option carry the option's fees (R-228), in its token's base units.
   - `networkFee` and `platformFee` are in its contract terms; settlement pays them out of `amount` (R-226).
   - `netAmount` is `amount` less both fees: what the owner receives.
-    - Payments, their options and webhooks carry it; the invoice reads leave it out.
+    - Webhooks and the checkout-sessions list carry it; invoice and payment reads leave it out.
   - `feesPaidBy` is `owner` (deducted at settlement) or `client` (added on top of the price, D-122).
 - Detail reads and payment reads expose `amounts` in the selected option's base units.
   - `receiver`, `payable` and `held` are current net balances; `settled`, `fees` and `refunded` are booked outflow totals.
   - `settled` is what the recipient got; `fees` is what settlement paid the settler and the refund authority.
-  - The invoice reads leave out `receiver`, `settled`, `fees` and `refunded`; payments and webhooks carry them.
+  - The invoice reads leave out `receiver`, `settled`, `fees` and `refunded`.
+    - Payment list rows carry `payable`, `held`, `settled`, `fees` and `refunded`; a payment's own read carries `held`.
+    - `receiver` is only in webhooks and the checkout-sessions list.
   - `observedRefunded` and `lastReturnTxHash` expose confirmed returns, including returns still awaiting financial attribution.
   - `unreconciled` means a movement waits for booking, an outflow was refused, or a balance can't be explained.
   - Negative legacy balances remain visible.

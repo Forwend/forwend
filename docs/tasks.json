@@ -481,8 +481,14 @@
         "At 1024 px and wider every create and edit page shows all sections on one page beside the live preview; phones keep the steps",
         "Developer mode shows as a small header badge, also in phone flows, and no strip remains",
         "Loading placeholders have the shape of the loaded page",
-        "API answers are gzip-compressed when the client accepts it",
-        "API answers carry only fields the web app and packages read, and every reader still works"
+        "API answers are gzip-compressed when the client accepts it, except range answers",
+        "API answers carry only fields the web app and packages read, and every reader still works",
+        "Saves confirm with a toast, and a failed request names the problem and the next step, including missing billing details at checkout",
+        "Fees show in the invoice form and the Send sheet without waiting on a fresh RPC read",
+        "Emails use one plain layout with the header image and short copy, keeping every money fact",
+        "UI, docs and landing copy is short and plain, with no arrows after button or link text",
+        "CI keeps per-lane Go and Next.js build caches and still runs every check fresh",
+        "Big profiles' balances, activity, owed and links reads take milliseconds, not seconds"
       ],
       "dependsOn": [],
       "state": "active",
@@ -500,19 +506,20 @@
       "keep": [],
       "review": true,
       "notes": [
-        "2026-11-30 review fail by reviewer: Blocking: the /v1 answers drop fields that API-key callers get, which breaks the compatibility promise. D-91 (owner choice) and D-104 say /v1 stays compatible and a removed field needs 90 days' notice. docs/backend/api.md:16 says a breaking change means /v2, and the public docs Compatibility policy page (apps/web/src/screens/docs/constants/docs-reference.ts:251-253) says the same. None of these were changed, and the developer changelog has no entry. forwend@0.2.1 is on npm. Its Invoice type promises receiveAddress, purpose and documentKind from invoices.create/get/list, CheckoutSession promises status and payment from checkoutSessions.get, and expire promises a session. After deploy those reads return undefined for merchants on 0.2.1. Fix: either the owner approves the break and PROJECT D-91/D-104, api.md, the docs policy page and the changelog are updated together, or the API-key routes keep the removed fields. Should fix: (1) docs/web/DESIGN.md:223 still describes the Developer mode warning strip with Turn off, which this change removed. (2) mid/compress.go:51 gzips 206 range answers from http.ServeContent (invoice and receipt PDFs, store logo). Content-Range then counts decoded bytes while the body is gzip; skip compression when Content-Range is set or the status is 206. Note: at 1024px and wider the fixed editor (z-nav) covers the sticky ServerStrip. Checked and fine: webhook bodies are byte-identical to origin/main for a full and an empty invoice. No in-repo reader breaks: the zod schemas, node/js/react, the example merchant, the canary and the e2e stubs were checked against real Go output. Every 204 caller handles an empty body. Also fine: IncomingSince, the link usage composite scan, migration 00129 Up/Down, CacheDescribe, jit=off (compose Postgres, no pooler), gzip headers and HEAD/204/304, editor Save/Continue rendered once, focusError on desktop Save, MoneyRead gating of transfersIn, shortUsd truncation."
+        "2026-11-30 review fail by reviewer: Blocking: the /v1 answers drop fields that API-key callers get, which breaks the compatibility promise. D-91 (owner choice) and D-104 say /v1 stays compatible and a removed field needs 90 days' notice. docs/backend/api.md:16 says a breaking change means /v2, and the public docs Compatibility policy page (apps/web/src/screens/docs/constants/docs-reference.ts:251-253) says the same. None of these were changed, and the developer changelog has no entry. forwend@0.2.1 is on npm. Its Invoice type promises receiveAddress, purpose and documentKind from invoices.create/get/list, CheckoutSession promises status and payment from checkoutSessions.get, and expire promises a session. After deploy those reads return undefined for merchants on 0.2.1. Fix: either the owner approves the break and PROJECT D-91/D-104, api.md, the docs policy page and the changelog are updated together, or the API-key routes keep the removed fields. Should fix: (1) docs/web/DESIGN.md:223 still describes the Developer mode warning strip with Turn off, which this change removed. (2) mid/compress.go:51 gzips 206 range answers from http.ServeContent (invoice and receipt PDFs, store logo). Content-Range then counts decoded bytes while the body is gzip; skip compression when Content-Range is set or the status is 206. Note: at 1024px and wider the fixed editor (z-nav) covers the sticky ServerStrip. Checked and fine: webhook bodies are byte-identical to origin/main for a full and an empty invoice. No in-repo reader breaks: the zod schemas, node/js/react, the example merchant, the canary and the e2e stubs were checked against real Go output. Every 204 caller handles an empty body. Also fine: IncomingSince, the link usage composite scan, migration 00129 Up/Down, CacheDescribe, jit=off (compose Postgres, no pooler), gzip headers and HEAD/204/304, editor Save/Continue rendered once, focusError on desktop Save, MoneyRead gating of transfersIn, shortUsd truncation.",
+        "2026-12-01 review fail by reviewer: Blocking: the public changelog does not match the code, which D-91 needs (it must list every removal when it ships). (1) apps/web/src/screens/docs/constants/docs-reference.ts:267 says receiveAddress, purpose and documentKind are on the whole invoice (invoices.get), but ownerInvoiceJSON (invoiceapi/model.go:106-159), openapi Invoice and node InvoiceDetails carry none of them. A merchant following it reads undefined. (2) Removals missing from that entry and from packages/node/CHANGELOG.md Unreleased: checkoutSessions.create lost status and the full payment (now sessionId plus paymentio.Checkout, checkoutapi/model.go:26-29); invoices.get/create/cancel/reopen/send lost pickedOptionId, brand, wallet, refundStatus, settlementTxHash, netAmount, settleDeadline, recipient, factory, crossChainOn and option receiveAddress/network/closesAt; payments.list rows lost the fee fields, purpose, refundStatus, hostedUrl, payToken; fees lost feesPaidBy and option chainId/token; reminders, details and repeat/stop now answer 204 (invoiceapi/invoices.go:174,184,366). Go, openapi.yaml and node types agree with each other; only the changelogs are wrong or incomplete. Should fix: docs/backend/api.md:417 (brand on every invoice read), :843 (netAmount on payments and options), :848 (receiver on payments) and packages/node/README.md:42 (payments carry networkFee/platformFee) describe removed fields. Notes: profiles-copy.ts:84 cross-chain hint drops live-only and 'full amount' can read as fee-free; transactions-copy.ts:39 and payments-copy.ts:67 no longer say export days are UTC; openapi owed totals and fee options no longer name their token, so a multi-token API caller can't map them. Checked and fine: earlier findings fixed (DESIGN.md has no Developer mode strip; gzip skips 206 and Content-Range; ServerStrip is fixed above the editor). Kept quote serves at most QuoteRefresh+RequestTimeout (5m30s), same 1h fallback, x2 margin and 5 USD cap; form and create price with the same withFees over the same kept quote; parallel pricing is race-clean (go test -race settlement, invoice, send). Send fee reorder changes call order only. Webhook files untouched since the last review. failureText codes all exist in httpio/errors.go; unknown codes fall back; billing-needed on /app/checkout returns via then=checkout and the save upserts the cache. Emails keep every amount, due date, network, tx link, Stop reminders, Email settings and List-Unsubscribe; names are template-escaped; header img has alt text. CI: every go test uses -count=1, turbo test/e2e are uncached, .turbo is not restored, headless shell covers chromium.launch(). No skipped tests; removed tests follow removed fields. Ran: go test settlement, invoice, notify, mid, send, httpapi (OpenAPI/Fees/Checkout/Webhook); vitest api-error, checkout-screen, new-invoice-form, checkout-form, token-switches, toast; node and example-merchant tests; typecheck; docs-check; harness tests: all pass."
       ],
       "blockedReason": null,
       "evidence": {
         "version": 3,
         "status": "passed",
-        "at": "2026-11-30T22:43:43Z",
+        "at": "2026-11-30T23:47:09Z",
         "checks": [
           {
             "id": "harness",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 11.2,
+            "seconds": 11.1,
             "log": ""
           },
           {
@@ -526,49 +533,49 @@
             "id": "lint",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 0.5,
+            "seconds": 0.8,
             "log": ""
           },
           {
             "id": "typecheck",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 0.3,
+            "seconds": 0.2,
             "log": ""
           },
           {
             "id": "unit",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 128.9,
+            "seconds": 102.1,
             "log": ""
           },
           {
             "id": "build",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 11.7,
+            "seconds": 11.3,
+            "log": ""
+          },
+          {
+            "id": "e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 50.8,
             "log": ""
           },
           {
             "id": "backend",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 50.0,
-            "log": ""
-          },
-          {
-            "id": "backend-e2e",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 17.1,
+            "seconds": 50.6,
             "log": ""
           },
           {
             "id": "web-unit",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 12.4,
+            "seconds": 13.5,
             "log": ""
           },
           {
@@ -582,32 +589,31 @@
             "id": "web-build",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 7.5,
-            "log": ""
-          },
-          {
-            "id": "web-e2e",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 39.8,
+            "seconds": 6.5,
             "log": ""
           }
         ],
-        "taskHash": "f1232401850eddee",
-        "filesHash": "2324e3dc7cc1105b",
+        "taskHash": "52a54331349dc0c5",
+        "filesHash": "c6325517cb3bdf3d",
         "proof": {
-          "1": "web-unit: step-form/use-form-steps render every step from lg; screenshots docs/runs/F502/fl_app_invoices_new_{1440,1024,390}.png, fl_app_clients_new_1440.png, mc_app_links_new_1440.png, mc_app_stores_new_768.png (tablet keeps steps); no sideways scroll at 390/768/1024/1440",
-          "2": "web-unit: features/profiles/tests/developer-mode-badge.test.tsx (owner link, member button, live none); screenshots v2fl_app_1440.png (header) and mc_app_checkout_390.png (phone flow bar)",
-          "3": "web-build: EditorSkeleton and ShellSkeleton in the shell and form screens; link, store, client, job, quote and reconciliation placeholders follow their loaded layout (commit 8459c036)",
-          "4": "backend: mid/compress_test.go TestCompressGzipsOnlyForClientsThatAcceptIt and TestCompressLeavesEmptyAnswersAlone; measured 139 KB -> 12 KB on the wire for 11 dashboard routes",
-          "5": "web-e2e: 146 browser tests on the stub api, backend e2e gate, node/js/react/example-merchant tests and openapi tests pass with the trimmed answers; webhook_test.go pins the delivered webhook shape"
+          "1": "web-unit: step-form and use-form-steps render every step from lg; screenshots docs/runs/F502/fl_app_invoices_new_{1440,1024,390}.png, fl_app_clients_new_1440.png, mc_app_links_new_1440.png, mc_app_stores_new_768.png; no sideways scroll at 390/768/1024/1440",
+          "2": "web-unit: features/profiles/tests/developer-mode-badge.test.tsx; screenshots v2fl_app_1440.png (header) and mc_app_checkout_390.png (phone flow bar)",
+          "3": "web-build: EditorSkeleton and ShellSkeleton in the shell and form screens; link, store, client, job, quote and reconciliation placeholders follow their loaded layout",
+          "4": "backend: mid/compress_test.go TestCompressGzipsOnlyForClientsThatAcceptIt, TestCompressLeavesEmptyAnswersAlone, TestCompressLeavesRangeAnswersAlone; 139 KB -> 12 KB on the wire for 11 dashboard routes",
+          "5": "e2e: 146 browser tests on the stub api, the backend e2e gate, node/js/react/example-merchant tests and the openapi tests pass with the trimmed answers; invoiceapi/webhook_test.go pins the delivered webhook shape",
+          "6": "web-unit: packages/ui-web toast.test.tsx (a repeat replaces the toast), features/checkout/tests/checkout-screen.test.tsx (billing-needed state for owner and Finance), checkout-form 409 message, shared api-error failureText",
+          "7": "backend: settlement TestAKeptQuoteServesWithoutAnRPCUntilKeepsNextReadIsDone, TestKeepReadsEveryChainAtOnce, invoice TestNetworksArePricedAtOnce, send TestASendFeeAsksItsGasEstimateLast; web fee-summary keeps the last fee dimmed; GET /fees 3-41 ms (was up to 8.7 s)",
+          "8": "backend: internal/notify tests check every email's copy and layout; screenshots docs/runs/F502/reminder-after-600.png and paid-375.png",
+          "9": "e2e: browser and unit tests updated for the shorter strings pass; unslop-ui pass over app, docs and landing; screenshots np_app_profiles_new_1440.png and invc_app_invoices_*_1440.png",
+          "10": "harness: tests/test_harness.py passes; .github/workflows/ci.yml keys a Go cache per lane and saves .next/cache, checked with actionlint; docs/staging.md keeps every check fresh",
+          "11": "backend: activity plan tests for migration 00129; measured on 200,000 invoices: /balances 1.71 s -> 27 ms, /activity 1.68 s -> 56 ms, /owed 1.63 s -> 94 ms, /links 468 ms -> 17 ms"
         },
         "review": {
           "result": "fail",
           "by": "reviewer",
-          "summary": "Blocking: the /v1 answers drop fields that API-key callers get, which breaks the compatibility promise. D-91 (owner choice) and D-104 say /v1 stays compatible and a removed field needs 90 days' notice. docs/backend/api.md:16 says a breaking change means /v2, and the public docs Compatibility policy page (apps/web/src/screens/docs/constants/docs-reference.ts:251-253) says the same. None of these were changed, and the developer changelog has no entry. forwend@0.2.1 is on npm. Its Invoice type promises receiveAddress, purpose and documentKind from invoices.create/get/list, CheckoutSession promises status and payment from checkoutSessions.get, and expire promises a session. After deploy those reads return undefined for merchants on 0.2.1. Fix: either the owner approves the break and PROJECT D-91/D-104, api.md, the docs policy page and the changelog are updated together, or the API-key routes keep the removed fields. Should fix: (1) docs/web/DESIGN.md:223 still describes the Developer mode warning strip with Turn off, which this change removed. (2) mid/compress.go:51 gzips 206 range answers from http.ServeContent (invoice and receipt PDFs, store logo). Content-Range then counts decoded bytes while the body is gzip; skip compression when Content-Range is set or the status is 206. Note: at 1024px and wider the fixed editor (z-nav) covers the sticky ServerStrip. Checked and fine: webhook bodies are byte-identical to origin/main for a full and an empty invoice. No in-repo reader breaks: the zod schemas, node/js/react, the example merchant, the canary and the e2e stubs were checked against real Go output. Every 204 caller handles an empty body. Also fine: IncomingSince, the link usage composite scan, migration 00129 Up/Down, CacheDescribe, jit=off (compose Postgres, no pooler), gzip headers and HEAD/204/304, editor Save/Continue rendered once, focusError on desktop Save, MoneyRead gating of transfersIn, shortUsd truncation.",
-          "at": "2026-11-30T23:01:32Z",
-          "filesHash": "2324e3dc7cc1105b"
+          "summary": "Blocking: the public changelog does not match the code, which D-91 needs (it must list every removal when it ships). (1) apps/web/src/screens/docs/constants/docs-reference.ts:267 says receiveAddress, purpose and documentKind are on the whole invoice (invoices.get), but ownerInvoiceJSON (invoiceapi/model.go:106-159), openapi Invoice and node InvoiceDetails carry none of them. A merchant following it reads undefined. (2) Removals missing from that entry and from packages/node/CHANGELOG.md Unreleased: checkoutSessions.create lost status and the full payment (now sessionId plus paymentio.Checkout, checkoutapi/model.go:26-29); invoices.get/create/cancel/reopen/send lost pickedOptionId, brand, wallet, refundStatus, settlementTxHash, netAmount, settleDeadline, recipient, factory, crossChainOn and option receiveAddress/network/closesAt; payments.list rows lost the fee fields, purpose, refundStatus, hostedUrl, payToken; fees lost feesPaidBy and option chainId/token; reminders, details and repeat/stop now answer 204 (invoiceapi/invoices.go:174,184,366). Go, openapi.yaml and node types agree with each other; only the changelogs are wrong or incomplete. Should fix: docs/backend/api.md:417 (brand on every invoice read), :843 (netAmount on payments and options), :848 (receiver on payments) and packages/node/README.md:42 (payments carry networkFee/platformFee) describe removed fields. Notes: profiles-copy.ts:84 cross-chain hint drops live-only and 'full amount' can read as fee-free; transactions-copy.ts:39 and payments-copy.ts:67 no longer say export days are UTC; openapi owed totals and fee options no longer name their token, so a multi-token API caller can't map them. Checked and fine: earlier findings fixed (DESIGN.md has no Developer mode strip; gzip skips 206 and Content-Range; ServerStrip is fixed above the editor). Kept quote serves at most QuoteRefresh+RequestTimeout (5m30s), same 1h fallback, x2 margin and 5 USD cap; form and create price with the same withFees over the same kept quote; parallel pricing is race-clean (go test -race settlement, invoice, send). Send fee reorder changes call order only. Webhook files untouched since the last review. failureText codes all exist in httpio/errors.go; unknown codes fall back; billing-needed on /app/checkout returns via then=checkout and the save upserts the cache. Emails keep every amount, due date, network, tx link, Stop reminders, Email settings and List-Unsubscribe; names are template-escaped; header img has alt text. CI: every go test uses -count=1, turbo test/e2e are uncached, .turbo is not restored, headless shell covers chromium.launch(). No skipped tests; removed tests follow removed fields. Ran: go test settlement, invoice, notify, mid, send, httpapi (OpenAPI/Fees/Checkout/Webhook); vitest api-error, checkout-screen, new-invoice-form, checkout-form, token-switches, toast; node and example-merchant tests; typecheck; docs-check; harness tests: all pass.",
+          "at": "2026-12-01T00:00:39Z",
+          "filesHash": "c6325517cb3bdf3d"
         }
       },
       "branch": "feat/f502-create-and-edit-pages-are-easy-on-a-desk",
