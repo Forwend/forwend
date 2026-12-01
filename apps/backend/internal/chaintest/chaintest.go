@@ -73,10 +73,12 @@ func startChain(t *testing.T, chainID uint64, fork ...string) *Anvil {
 	}
 	var stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = w, &stderr
-	if err := cmd.Start(); err != nil {
+	err = cmd.Start()
+	w.Close()
+	if err != nil {
+		out.Close()
 		t.Fatalf("start anvil (install Foundry): %v", err)
 	}
-	w.Close()
 	exited := make(chan error, 1)
 	go func() { exited <- cmd.Wait(); close(exited) }()
 	t.Cleanup(func() { _ = cmd.Process.Kill(); <-exited; out.Close() })

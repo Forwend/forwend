@@ -48,18 +48,9 @@ func TestLoad(t *testing.T) {
 	if bin == "" {
 		bin = filepath.Join(build(t), "api")
 	}
-	apiAddr := freeAddr(t)
-	start(t, filepath.Dir(bin), filepath.Base(bin), []string{"DATABASE_URL=" + dbURL, "API_ADDR=" + apiAddr,
+	api := startAPI(t, filepath.Dir(bin), filepath.Base(bin), []string{"DATABASE_URL=" + dbURL,
 		"PRIVY_APP_ID=" + appID, "PRIVY_JWKS_URL=" + privy.JWKSURL, "PRIVY_APP_SECRET=unused",
 		"RPC_ENDPOINT_SECRETS=", "RPC_ALLOW_LOOPBACK=1", "RPC_RATE_PER_SECOND=100000", "PUBLIC_WEB_URL=http://localhost:3000"})
-	api := "http://" + apiAddr
-	waitFor(t, "api healthy", func() bool {
-		res, err := http.Get(api + "/healthz")
-		if err == nil {
-			res.Body.Close()
-		}
-		return err == nil && res.StatusCode == http.StatusOK
-	})
 	profiles := seed(t, dbURL, tokens, *loadUsers) // after the api's own migrations, which may be another commit's
 
 	runCtx, stop := context.WithTimeout(ctx, *loadDuration)

@@ -1162,8 +1162,8 @@
       "type": "fix",
       "behavior": "A test chain starts on another port when another process takes its first one, so CI doesn't fail on a port race",
       "acceptance": [
-        "Anvil picks its own free port and names it, so no other process can take the port between choosing and binding it",
-        "The startup never talks to another process, and a failed start shows Anvil's own error"
+        "Anvil and the e2e api each bind a free port themselves and name it, so no other process can take the port between choosing and binding it",
+        "The startup never talks to another process, and a failed Anvil start shows Anvil's own error"
       ],
       "dependsOn": [],
       "state": "verified",
@@ -1174,12 +1174,14 @@
       "refs": [],
       "keep": [],
       "review": false,
-      "notes": [],
+      "notes": [
+        "2026-12-01 review pass by reviewer: Pass. Pipe handling is correct: os.Pipe (not StdoutPipe) so Wait never closes the read end; parent closes w after Start; listening chan is buffered so the reader never blocks; the reader drains to EOF after the line, and 20000 logged calls did not block Anvil; cleanup kills, waits, then closes; stderr is read only after Wait returns (no race; failed fork start under -race printed Anvil's 'failed to fetch network chain ID'). Anvil 1.8.6 (CI pin) prints 'Listening on 127.0.0.1:PORT' on stdout, also with --fork-url (checked against a local fork); a taken port prints 'Address already in use' on stderr. 30 s timeout suits forks, which fetch the fork before binding. Nothing else relied on --silent; no other place starts Anvil. go test -race ./internal/chaintest/ ./internal/watcher/ passed. Should fix: chaintest_test.go:11 passes 15/15 runs (120 starts) on the pre-fix helper, so it does not guard the regression, and 62 existing callers already exercise the parse; drop it or note that the fix is by construction. Nit: chaintest.go:76 leaks both pipe ends when Start fails. Out of scope: e2e/gate_test.go:449 freeAddr still picks, closes and rebinds the api port; the mutex covers only one process."
+      ],
       "blockedReason": null,
       "evidence": {
         "version": 3,
         "status": "passed",
-        "at": "2026-12-01T08:59:02Z",
+        "at": "2026-12-01T09:06:54Z",
         "checks": [
           {
             "id": "docs-check",
@@ -1192,29 +1194,29 @@
             "id": "backend",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 48.6,
+            "seconds": 48.9,
             "log": ""
           },
           {
             "id": "backend-affected",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 46.7,
+            "seconds": 46.9,
             "log": ""
           },
           {
             "id": "backend-e2e",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 20.5,
+            "seconds": 17.7,
             "log": ""
           }
         ],
-        "taskHash": "705c9611c08fcd49",
-        "filesHash": "c55d379c3a5b3d0b",
+        "taskHash": "1f90d6089c7845b3",
+        "filesHash": "5507b89e82efe993",
         "proof": {
-          "1": "backend: TestChainsStartedTogetherEachGetTheirOwnAnvil starts 8 chains at once, each at its own URL with its own chain id; before the fix, a port taken between choosing and binding made Anvil exit with 'Address already in use' (CI run 46609164571, link_test.go:18) or, when the taker answered, hung the startup check (reproduced locally: 600 s timeout)",
-          "2": "backend-e2e: the e2e stacks start their chains through the same helper; a failed start prints Anvil's stderr (anvil exited: <status>: <its error>)"
+          "1": "backend-e2e: Anvil runs with --port 0 and the helper reads its Listening line; the e2e api runs with API_ADDR=127.0.0.1:0 and the stack reads 'api listening addr='; all 5 e2e tests pass. Before: CI run 46609164571 failed with 'anvil exited: exit status 1' (Anvil: Address already in use); fixed by design, since no port is picked before the bind",
+          "2": "backend: every chaintest caller starts through the new path (backend suite passes); a failed start prints Anvil's stderr, e.g. 'failed to fetch network chain ID' on a bad fork URL (seen by the reviewer under -race)"
         }
       },
       "branch": "fix/f509-test-chain-starts",
