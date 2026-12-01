@@ -21,6 +21,7 @@ export interface NewInvoicePreviewProps {
     details: readonly (readonly [string, string])[];
     note: string;
     reply: boolean; // replies reach the sender
+    testnet: boolean;
   };
   inSheet?: boolean;
 }
@@ -192,6 +193,7 @@ function EmailPage({
   details,
   note,
   reply,
+  testnet,
   amount,
 }: NewInvoicePreviewProps["email"] & { amount: string }) {
   const EMAIL = COPY.email;
@@ -207,6 +209,11 @@ function EmailPage({
           className="block h-auto w-full"
         />
         <div className="flex flex-col gap-4 px-6 py-7 text-base [overflow-wrap:anywhere] sm:px-10">
+          {testnet ? (
+            <p className="rounded-md bg-warning-soft px-3.5 py-2.5 text-sm text-warning">
+              {EMAIL.testMode}
+            </p>
+          ) : null}
           <p>{EMAIL.hi(name)}</p>
           <p>{EMAIL.sent(from)}</p>
           <p className="-mt-2 text-3xl font-semibold tracking-tight tabular-nums">{amount}</p>
@@ -238,6 +245,7 @@ function EmailPage({
           </p>
         ) : null}
         <p>{EMAIL.reason(from, reply)}</p>
+        <p>{EMAIL.company}</p>
       </div>
     </div>
   );

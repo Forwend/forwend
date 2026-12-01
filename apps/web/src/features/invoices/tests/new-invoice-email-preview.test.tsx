@@ -58,7 +58,7 @@ it("draws the sent-invoice email as apps/backend/internal/notify writes it", () 
     "Ada Lovelace sent you an invoice.",
     "5.00 USDC",
     "You can pay it online from a crypto wallet or an exchange. You don’t need a Forwend account.",
-    "Due date",
+    "Due date15 Dec 2026",
     "You choose on the payment page",
     "View and pay",
     "Download the invoice (PDF)",
@@ -82,4 +82,10 @@ it("greets an unnamed client and marks a request's typed sender name as unchecke
   expect(text).toContain("Hi there,");
   expect(text).toContain("Mara sent you an invoice.");
   expect(text).toContain("The invoice’s creator typed this name. Forwend doesn’t check it.");
+});
+
+it("starts a testnet draft's email with the test mode line and ends the footer with Forwend", () => {
+  const text = showEmail(newInvoicePreview(draft({ testnet: true })));
+  expect(text).toContain("Test mode: testnet tokens have no value.");
+  expect(text.trim().endsWith("Reply to this email to reach them.Forwend")).toBe(true);
 });

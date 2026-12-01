@@ -650,11 +650,67 @@
       ],
       "keep": [],
       "review": false,
-      "notes": [],
+      "notes": [
+        "2026-12-01 review fail by reviewer: Blocking: new-invoice.ts:250 writes the email's Due date with formatDueDate (reader's locale, 'Dec 15, 2026' in en-US) but sent() writes document.DateText ('15 Dec 2026'); use documentDate, already imported and used at :218, and assert the value in the test. Should fix: preview footer (new-invoice-preview.tsx:240) lacks the template's closing 'Forwend' line (layout.html.tmpl:85); testnet drafts lack the 'Test mode: testnet tokens have no value.' line the email shows first (read.go:159 marked, layout.html.tmpl:50). Fine: subject, greeting, lead order, amount, payHow, labels, network fallback, unchecked note rule, button, PDF link, sign-off, support, reason/reply line, request variant, removed keys unused, tokens only, alt text; new test fails on f2b2fd64 (2/2) and passes now; invoices vitest 66/66, typecheck, biome, docs-check pass."
+      ],
       "blockedReason": null,
-      "evidence": null,
+      "evidence": {
+        "version": 3,
+        "status": "passed",
+        "at": "2026-12-01T00:26:55Z",
+        "checks": [
+          {
+            "id": "docs-check",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": ""
+          },
+          {
+            "id": "lint",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.2,
+            "log": ""
+          },
+          {
+            "id": "typecheck",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.1,
+            "log": ""
+          },
+          {
+            "id": "web-unit",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 11.7,
+            "log": ""
+          },
+          {
+            "id": "web-e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 35.6,
+            "log": ""
+          }
+        ],
+        "taskHash": "707f4662f3bf4fcd",
+        "filesHash": "4a42a576592db409",
+        "proof": {
+          "1": "web-unit: features/invoices/tests/new-invoice-email-preview.test.tsx failed on the old preview (no header image, no greeting) and passes now; screenshot docs/runs/F503/email-preview_1440.png"
+        },
+        "review": {
+          "result": "fail",
+          "by": "reviewer",
+          "summary": "Blocking: new-invoice.ts:250 writes the email's Due date with formatDueDate (reader's locale, 'Dec 15, 2026' in en-US) but sent() writes document.DateText ('15 Dec 2026'); use documentDate, already imported and used at :218, and assert the value in the test. Should fix: preview footer (new-invoice-preview.tsx:240) lacks the template's closing 'Forwend' line (layout.html.tmpl:85); testnet drafts lack the 'Test mode: testnet tokens have no value.' line the email shows first (read.go:159 marked, layout.html.tmpl:50). Fine: subject, greeting, lead order, amount, payHow, labels, network fallback, unchecked note rule, button, PDF link, sign-off, support, reason/reply line, request variant, removed keys unused, tokens only, alt text; new test fails on f2b2fd64 (2/2) and passes now; invoices vitest 66/66, typecheck, biome, docs-check pass.",
+          "at": "2026-12-01T00:31:32Z",
+          "filesHash": "4a42a576592db409"
+        }
+      },
       "branch": "fix/f503-invoice-form-email",
-      "baseCommit": "f2b2fd64cb42cc2a5de241b802e9f5092b04b135"
+      "baseCommit": "f2b2fd64cb42cc2a5de241b802e9f5092b04b135",
+      "failedVerifies": 0
     }
   ],
   "lastWrapup": {

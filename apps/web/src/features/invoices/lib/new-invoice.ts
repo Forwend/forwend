@@ -27,7 +27,6 @@ import type {
 } from "@/features/invoices/types/invoices";
 import { AMOUNT_ERRORS } from "@/shared/constants/money";
 import { chainName } from "@/shared/lib/chains";
-import { formatDueDate } from "@/shared/lib/dates";
 import { parseTokenAmount } from "@/shared/lib/money";
 import type { AmountError } from "@/shared/types/money";
 
@@ -247,12 +246,13 @@ export function newInvoicePreview(draft: NewInvoiceDraft): NewInvoicePreviewProp
       name: request ? "" : typed.client,
       from: sender,
       details: [
-        ...(draft.dueDate ? [[COPY.email.due, formatDueDate(draft.dueDate)] as const] : []),
+        ...(draft.dueDate ? [[COPY.email.due, documentDate(draft.dueDate)] as const] : []),
         [COPY.email.network, token ? network : COPY.email.youChoose],
       ],
       // The api marks a sender name typed on a request, which no billing details back.
       note: request && sender ? COPY.email.unchecked : "",
       reply: !request && Boolean(issuer?.email),
+      testnet: draft.testnet,
     },
   };
 }

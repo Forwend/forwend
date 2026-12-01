@@ -341,6 +341,7 @@ export const NEW_INVOICE_COPY = {
     email: {
       header: "/email/header.jpg",
       headerAlt: "Forwend",
+      testMode: "Test mode: testnet tokens have no value.",
       subject: (from: string) => (from ? `Invoice from ${from}` : "Invoice"),
       hi: (name: string) => `Hi ${name || "there"},`,
       sent: (from: string) => (from ? `${from} sent you an invoice.` : "You have a new invoice."),
@@ -355,6 +356,7 @@ export const NEW_INVOICE_COPY = {
       best: "Best,",
       team: "The Forwend team",
       questions: "Any questions? Contact",
+      company: "Forwend",
       reason: (from: string, reply: boolean) =>
         `${from || "Someone"} sent you this invoice through Forwend.${reply ? " Reply to this email to reach them." : ""}`,
     },
