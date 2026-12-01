@@ -57,5 +57,35 @@ if (payment.paymentStatus === "paid") fulfil();
 - Each try times out after 30 seconds (`timeoutMs`).
 - An error answer throws a `ForwendError` with the HTTP `status`, the API's `code` and `retryAfter` in seconds.
 
+## Charge AI agents per request (x402)
+
+`forwend/x402` puts a price on a route. An agent without a payment gets 402 Payment Required with the ways to pay. Its
+wallet signs a USDC transfer to your profile wallet and calls again. The money goes straight to your wallet.
+
+```ts
+import { paid } from "forwend/x402"; // reads FORWEND_API_KEY and FORWEND_PROFILE_ID
+
+// Express
+app.get("/weather", paid("$0.01"), (req, res) => res.json({ sunny: true }));
+
+// Next.js, in app/api/weather/route.ts
+export const GET = paid("$0.01", () => Response.json({ sunny: true }));
+
+// Hono
+const weather = paid("$0.01", () => Response.json({ sunny: true }));
+app.get("/weather", (c) => weather(c.req.raw));
+```
+
+- A price is 0.01 to 100 USD. `FORWEND_BASE_URL` replaces `https://forwend.com/api`; `{ forwend }` passes a client.
+- Your handler runs only for a verified payment, and one signed payment pays once.
+- The payment settles only when your handler answers below 400. Otherwise it is released and nothing is charged.
+- When a payment doesn't settle, the agent gets 402 and your handler's answer is dropped. While Forwend can't be
+  reached, it gets 502.
+- Your handler's answer is held in memory until the payment settles, so stream nothing large through a paid route.
+  In Express, a write's callback runs only once the answer is sent: don't wait for it before you call `end`.
+- A paid answer's `Cache-Control` is made `private`, so a shared cache never serves it to an agent that didn't pay.
+- In Next.js, the route's context (its `params`) reaches your handler.
+- `forwend.x402` has the routes underneath: `requirements`, `pay`, `settle`, `release` and `payments`.
+
 A `fw_live_` key works in live mode, on mainnets with real money. A `fw_test_` key works in test mode, on testnets.
 Each payment's `livemode` says which. Docs: https://forwend.com/docs

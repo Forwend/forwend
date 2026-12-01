@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { ForwendError } from "./errors.js";
 import type {
+  AgentPayment,
   CheckoutSession,
   CheckoutSessionItem,
   CheckoutSessionRead,
@@ -8,14 +9,18 @@ import type {
   CreateInvoice,
   Invoice,
   InvoiceDetails,
+  ListAgentPayments,
   ListCheckoutSessions,
   ListInvoices,
   ListPayments,
   ListWebhookEvents,
   Payment,
   PaymentDetails,
+  PayX402,
+  SettledAgentPayment,
   Store,
   WebhookEvent,
+  X402Requirements,
 } from "./types.js";
 
 export interface ForwendOptions {
@@ -93,6 +98,19 @@ export class Forwend {
     /** The last 30 days of events, newest first, page after page through nextCursor. */
     list(params?: ListWebhookEvents): AsyncGenerator<WebhookEvent>;
   };
+  /** AI agents' payments over HTTP 402; forwend/x402's paid() uses these. */
+  readonly x402: {
+    /** The ways an agent can pay price, a USD amount such as "0.01". */
+    requirements(price: string): Promise<{ x402Version: 2; accepts: X402Requirements[] }>;
+    /** Verifies an agent's payment and reserves it: one signature pays once. */
+    pay(body: PayX402, options?: { idempotencyKey?: string }): Promise<AgentPayment>;
+    /** Settles a verified payment once; asking again answers what became of it. */
+    settle(paymentId: string): Promise<SettledAgentPayment>;
+    /** Frees a verified payment whose request failed, so its signature can pay again. */
+    release(paymentId: string): Promise<void>;
+    /** Settling and settled payments, newest first, page after page through nextCursor. */
+    payments(params?: ListAgentPayments): AsyncGenerator<AgentPayment>;
+  };
 
   readonly #options: ForwendOptions;
 
@@ -141,6 +159,26 @@ export class Forwend {
     this.webhookEvents = {
       list: (params = {}) => this.#pages(`${profile}/webhook-events`, { ...params }),
     };
+    this.x402 = {
+      requirements: (price) => this.#request("GET", `${profile}/x402/requirements`, { price }),
+      pay: (body, { idempotencyKey = randomUUID() } = {}) =>
+        this.#request("POST", `${profile}/x402/payments`, {}, body, {
+          "Idempotency-Key": idempotencyKey,
+        }),
+      // A settle asked again answers what became of the first, so a lost answer may try again.
+      settle: (paymentId) =>
+        this.#request(
+          "POST",
+          `${profile}/x402/payments/${id(paymentId)}/settle`,
+          {},
+          undefined,
+          {},
+          true,
+        ),
+      release: (paymentId) =>
+        this.#request("POST", `${profile}/x402/payments/${id(paymentId)}/release`),
+      payments: (params = {}) => this.#pages(`${profile}/x402/payments`, { ...params }),
+    };
   }
 
   async *#pages<T>(path: string, query: Query): AsyncGenerator<T> {
@@ -158,6 +196,7 @@ export class Forwend {
     query: Query = {},
     body?: unknown,
     headers: Record<string, string> = {},
+    repeatable = false,
   ): Promise<T> {
     // Appended, not resolved: new URL("/v1/…", "https://forwend.com/api") would drop /api.
     const url = new URL(this.#options.baseUrl.replace(/\/+$/, "") + path);
@@ -165,7 +204,7 @@ export class Forwend {
       if (value !== undefined) url.searchParams.set(name, String(value));
     }
     // A generated idempotency key stays the same on each try, so a lost answer never makes a second invoice.
-    const safe = method === "GET" || "Idempotency-Key" in headers;
+    const safe = method === "GET" || "Idempotency-Key" in headers || repeatable;
     const tries = (this.#options.maxRetries ?? 2) + 1;
     let response: Response;
     for (let attempt = 1; ; attempt++) {
