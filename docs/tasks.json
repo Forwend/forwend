@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "nextId": 509,
+  "nextId": 510,
   "tasks": [
     {
       "id": "F332",
@@ -1156,6 +1156,70 @@
         "branch": "docs/f508-readme-public-project",
         "base": "main"
       }
+    },
+    {
+      "id": "F509",
+      "type": "fix",
+      "behavior": "A test chain starts on another port when another process takes its first one, so CI doesn't fail on a port race",
+      "acceptance": [
+        "Anvil picks its own free port and names it, so no other process can take the port between choosing and binding it",
+        "The startup never talks to another process, and a failed start shows Anvil's own error"
+      ],
+      "dependsOn": [],
+      "state": "verified",
+      "verification": [
+        "backend",
+        "backend-e2e"
+      ],
+      "refs": [],
+      "keep": [],
+      "review": false,
+      "notes": [],
+      "blockedReason": null,
+      "evidence": {
+        "version": 3,
+        "status": "passed",
+        "at": "2026-12-01T08:59:02Z",
+        "checks": [
+          {
+            "id": "docs-check",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": ""
+          },
+          {
+            "id": "backend",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 48.6,
+            "log": ""
+          },
+          {
+            "id": "backend-affected",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 46.7,
+            "log": ""
+          },
+          {
+            "id": "backend-e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 20.5,
+            "log": ""
+          }
+        ],
+        "taskHash": "705c9611c08fcd49",
+        "filesHash": "c55d379c3a5b3d0b",
+        "proof": {
+          "1": "backend: TestChainsStartedTogetherEachGetTheirOwnAnvil starts 8 chains at once, each at its own URL with its own chain id; before the fix, a port taken between choosing and binding made Anvil exit with 'Address already in use' (CI run 46609164571, link_test.go:18) or, when the taker answered, hung the startup check (reproduced locally: 600 s timeout)",
+          "2": "backend-e2e: the e2e stacks start their chains through the same helper; a failed start prints Anvil's stderr (anvil exited: <status>: <its error>)"
+        }
+      },
+      "branch": "fix/f509-test-chain-starts",
+      "baseCommit": "0758a4ad4c44dcee69b17ef66da8f518fd86a536",
+      "failedVerifies": 0
     }
   ],
   "lastWrapup": {
