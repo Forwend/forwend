@@ -1362,7 +1362,7 @@
         "GET .../x402/payments lists settling and settled payments newest first; every route stays in the caller's mode and stores; another user gets 403; a live opt-in test settles a real payment on Base Sepolia"
       ],
       "dependsOn": [],
-      "state": "verified",
+      "state": "passing",
       "verification": [
         "backend",
         "backend-affected",
@@ -1465,11 +1465,18 @@
           "summary": "Fourth review: pass, no findings left.\n1. Fixed: pays() (settle.go) needs the token's AuthorizationUsed(from, nonce) log, then a Transfer(from -> payTo, amount) as the token's next log. It applies to the facilitator's pending tx hash and to the tx found by the log search. A nonce belongs to one x402_payments row, so one transfer settles at most one payment. Rerun of the last review's probe (a batch tx spending two payments' nonces on 1-unit transfers, with payTo paid 10000 once under a fresh nonce): both payments now become failed authorization_used_elsewhere, and none settle. TestATransferForAnotherNonceDoesNotSettle covers the pending-answer path.\n2. Fixed: blockAt steps back from head in doubling strides, then bisects. The invariant (time(hi) >= t > time(lo)) holds, and the edges are right: head older than t gives head+1, and genesis at or after t gives 0. It costs about 2*log2(blocks back) header reads.\nChecked again: the settle state machine (the verified -> settling compare-and-set; one facilitator call; pending keeps the tx hash; chain resolve at one head; expired and used-elsewhere fail), mode and store scoping, the rebuilt payload, idempotency, the validBefore cap, the CDP JWT, the 503 paths, the migration, and docs/R-260/OpenAPI against the code. Ran: x402, httpapi/tests, chain and config tests (pass), go vet -tags x402live, gofmt clean. Live test not run.",
           "at": "2026-12-01T23:28:36Z",
           "filesHash": "c402b69d00efe096"
-        }
+        },
+        "commit": "2e02d542",
+        "doneAt": "2026-12-01T23:29:00Z"
       },
       "branch": "feat/f511-merchant-server-can",
       "baseCommit": "5447e4350e5c65a5ee03084e33bd9c2f682b9159",
-      "failedVerifies": 0
+      "failedVerifies": 0,
+      "delivery": {
+        "mode": "pr",
+        "branch": "feat/f511-merchant-server-can",
+        "base": "main"
+      }
     },
     {
       "id": "F512",
