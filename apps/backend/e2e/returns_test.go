@@ -36,7 +36,7 @@ func TestReturnsThroughSupport(t *testing.T) {
 	st := newStack(t, false)
 	start(t, st.bin, "worker", st.loop) // the signer starts later: a return is queued before A settles
 	st.waitScanned(t)
-	balance := ledger.BalanceFrom(map[uint64]*ethclient.Client{chaintest.ChainID: ethclient.NewClient(st.anvil.RPC)})
+	balance := finalBalances(ethclient.NewClient(st.anvil.RPC))
 
 	create := func(key string) (id, receive string) {
 		t.Helper()

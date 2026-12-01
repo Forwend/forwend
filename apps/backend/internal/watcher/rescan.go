@@ -116,11 +116,11 @@ func (c *Chain) rescan(ctx context.Context, addr common.Address, inv receiver, f
 	for _, l := range found {
 		numbers = append(numbers, l.BlockNumber)
 	}
-	final, headers, err := c.headers(ctx, numbers)
+	final, recorded, headers, err := c.confirmedHead(ctx, numbers)
 	if err != nil {
 		return 0, false, err
 	}
-	deposits, _ := depositsOf(found, headers, invoices, uint64(final.Number))
+	deposits, _ := depositsOf(found, headers, invoices, min(uint64(final.Number), recorded))
 	tx, err := c.pool.Begin(ctx)
 	if err != nil {
 		return 0, false, fmt.Errorf("record invoice %s rescan: %w", inv.invoiceID, err)

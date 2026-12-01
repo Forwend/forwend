@@ -52,7 +52,8 @@ Rules that protect the contracts. Read before touching invoices, the watcher, th
     - So they are found once `Settled`'s transfer is.
   - Activity uses that transfer to link a settlement to the profile wallet's incoming transfer.
   - A receiver event first records the receiver's deploy time; an early deploy can shorten the checkout close (R-130).
-- The signer records its own settle from its finalized receipt, so `settled` never waits for the scan.
+- The signer records its own settle from its receipt once the watcher's confirmed head passes its block (R-259).
+  - So `settled` never waits for the scan to find the settle's events.
 - Recovery sweeps read every block again later, so a log one RPC answer missed is still found.
   - Some finalized blocks may be kept by no RPC any more (R-191).
     - Arc's PublicNode and Blockdaemon nodes served logs 13 hours old but not 47 hours old.
@@ -129,7 +130,8 @@ Self-serve returns are [deferred](../../PLAN.md#deferred-beyond-mvp).
 - `ops deposit -tx <transaction> <case>` records a deposit the scan missed, as the watcher would (R-247).
   - It reads the transaction's receipt on the case's chains, with no key.
   - It takes only `Transfer` logs of an option's own token (chain + contract) to its receive address, Arc's twins once.
-  - The block must be finalized, with the same hash. Otherwise it records nothing and says to try later.
+  - The block must be at or below the watcher's confirmed head, with the same hash (R-259).
+    - Otherwise it records nothing and says to try later.
   - A second run records nothing and says so. The ledger books the deposit in its next round, like any deposit.
   - Then `ops return` returns it.
 - Queuing writes `invoice.return_queued` to the invoice's history with the amount, destination and payment; release writes
@@ -180,7 +182,10 @@ Self-serve returns are [deferred](../../PLAN.md#deferred-beyond-mvp).
 
 - Only `balanceOf` of the allowlisted token (chain ID + address) on an address we computed.
 - Ignore logs from every other address: anyone can deploy a look-alike token or clone that emits the same events.
-- The selected RPC provides finalized balances before "paid" or a webhook, and finalized receiver state before "settled".
+- The selected RPC provides balances before "paid" or a webhook, and receiver state before "settled" (R-259).
+  - It reads them at the confirmed head the watcher recorded, by its block hash, never at its own `finalized` tag.
+  - A head the chain dropped fails the read; a rollback below that head halts the chain
+    ([halt](architecture.md#confirmed-head-and-halt)).
 - Arc: checkout builds an ERC-20 `transfer` on `0x3600…`, but a payer may send USDC as the native coin (R-186).
   - Every Arc USDC movement logs `Transfer` from the system emitter `0xffff…fffe` in 18 decimals; a native send logs only that.
   - The scan reads both. A system log with a `0x3600` twin one or two logs later (same from, to, amount) is the same transfer.
@@ -217,7 +222,7 @@ Self-serve returns are [deferred](../../PLAN.md#deferred-beyond-mvp).
 - A balance check that agrees again deletes the alert, so the option no longer reads as in review.
 - Deposits are booked in chain order: one waits while an earlier one is still detected, so the earliest payers are
   paid to the creator first and later ones held (D-27). An empty `balanceOf` answer is an error, never 0.
-- Before signing a new settle, the signer reads the receive address's balance where the scan finalized.
+- Before signing a new settle, the signer reads the receive address's balance at the watcher's confirmed head, by hash.
   - It never reads past the scan: the ledger books exactly what the scan saw up to there.
   - Less than the ledger's booked receiver balance means money left unbooked; it signs nothing and logs an `ALERT`.
 - A deposit is received when seen and paid only at or below the chain's `finalized` block (D-45); show blocks and

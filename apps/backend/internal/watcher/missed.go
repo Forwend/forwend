@@ -35,11 +35,11 @@ func (c *Chain) RecordDeposits(ctx context.Context, txHash common.Hash, invoiceI
 	if len(logs) == 0 {
 		return 0, ErrNoDeposit
 	}
-	final, headers, err := c.headers(ctx, []uint64{logs[0].BlockNumber})
+	final, recorded, headers, err := c.confirmedHead(ctx, []uint64{logs[0].BlockNumber})
 	if err != nil {
 		return 0, err
 	}
-	deposits, _ := depositsOf(logs, headers, invoices, uint64(final.Number))
+	deposits, _ := depositsOf(logs, headers, invoices, min(uint64(final.Number), recorded))
 	if len(deposits) != len(logs) || !deposits[0].final {
 		return 0, ErrNotFinal
 	}

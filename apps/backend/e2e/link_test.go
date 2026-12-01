@@ -10,7 +10,6 @@ import (
 
 	"github.com/ethereum/go-ethereum/ethclient"
 	"github.com/forwend/forwend/apps/backend/internal/chaintest"
-	"github.com/forwend/forwend/apps/backend/internal/ledger"
 )
 
 func TestReusableLinkReservationsExpireAndPurchasesSettleIndependently(t *testing.T) {
@@ -102,7 +101,7 @@ func TestReusableLinkReservationsExpireAndPurchasesSettleIndependently(t *testin
 	if usage["paid"] != 2.0 || usage["reserved"] != 0.0 {
 		t.Fatalf("link usage mixes paid, held or expired attempts: %v", usage)
 	}
-	balances := ledger.BalanceFrom(map[uint64]*ethclient.Client{chaintest.ChainID: ethclient.NewClient(st.anvil.RPC)})
+	balances := finalBalances(ethclient.NewClient(st.anvil.RPC))
 	for holder, want := range map[string]string{merchantWallet: strconv.Itoa(10000000 - 2*networkFee), firstReceive: "1000000",
 		receivers[0]: "0", receivers[1]: "0"} {
 		got, _, err := balances(ctx, chaintest.ChainID, st.token, holder)

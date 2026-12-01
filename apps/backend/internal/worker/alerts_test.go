@@ -244,3 +244,31 @@ func TestCrossChainAlertsEndAndTheNewestComeFirst(t *testing.T) {
 		}
 	}
 }
+
+func TestAlertsNameAHaltedChain(t *testing.T) {
+	ctx := context.Background()
+	pool, err := database.Open(ctx, databasetest.Migrated(t, database.Migrate))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	if _, err := pool.Exec(ctx, `
+		WITH c AS (INSERT INTO chains (chain_id, chain_family, name, enabled) VALUES (7, 'evm', 'halted', true))
+		INSERT INTO chain_cursors (chain_id, last_scanned_block, last_finalized_block, last_finalized_time, last_scanned_time,
+		    last_finalized_hash, halted_at)
+		VALUES (7, 100, 100, extract(epoch FROM now())::bigint, extract(epoch FROM now())::bigint, '0x' || repeat('aa', 32),
+		    now() - interval '1 minute')`); err != nil {
+		t.Fatal(err)
+	}
+	var logs bytes.Buffer
+	defer slog.SetDefault(slog.Default())
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	for range 2 {
+		if err := New(pool, nil, 1, nil).alert(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := strings.Count(logs.String(), `ALERT chain halted: it rolled back below its confirmed head" chain=7`); got != 2 {
+		t.Fatalf("%d halted alerts in two rounds, want 2:\n%s", got, logs.String())
+	}
+}

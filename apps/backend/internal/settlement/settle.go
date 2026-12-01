@@ -108,20 +108,14 @@ func (s *Signer) settle(ctx context.Context, id int64, release func()) error {
 	if waits || amounts.Payable.Cmp(in.amount) < 0 {
 		return s.postpone(ctx, in, waitUnresolved, "merchant payable was returned or a movement is not booked")
 	}
-	// Less than booked means money left unbooked: settling could take what is held for payers. Read at the scan's
-	// finalized block, which is exactly what the ledger booked.
+	// Less than booked means money left unbooked: settling could take what is held for payers. Read at the head the
+	// watcher recorded, which is exactly what the ledger booked.
 	booked := amounts.Receiver
-	head, err := client.HeaderByNumber(ctx, finalized)
+	head, err := ledger.Head(ctx, s.pool, in.chainID)
 	if err != nil {
-		return fmt.Errorf("read finalized block: %w", err)
+		return err
 	}
-	var scanned int64
-	if err := s.pool.QueryRow(ctx, "SELECT last_finalized_block FROM chain_cursors WHERE chain_id = $1",
-		int64(in.chainID)).Scan(&scanned); err != nil {
-		return fmt.Errorf("read chain %d scan cursor: %w", in.chainID, err)
-	}
-	at := min(head.Number.Uint64(), uint64(scanned))
-	held, err := chain.TokenBalanceAt(ctx, client, in.chainID, in.token, in.receive, at)
+	held, err := chain.TokenBalanceAtHash(ctx, client, in.chainID, in.token, in.receive, head.Hash)
 	if err != nil {
 		return err
 	}
@@ -131,7 +125,7 @@ func (s *Signer) settle(ctx context.Context, id int64, release func()) error {
 		return s.postpone(ctx, in, waitUnresolved, "the receive address holds less than the ledger booked")
 	}
 	if err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		return ledger.Unbooked(ctx, tx, in.invoiceID, booked, held, at)
+		return ledger.Unbooked(ctx, tx, in.invoiceID, booked, held, head.Number)
 	}); err != nil {
 		return err
 	}

@@ -38,7 +38,7 @@ func TestConcurrentSignersRespectTheUserCap(t *testing.T) {
 	clients := map[uint64]*ethclient.Client{otherChain: client}
 	other := env{chainID: otherChain, anvil: a, pool: e.pool, client: client, token: token,
 		watch:  watcher.NewChain(e.pool, otherChain, a.RPC),
-		ledger: ledger.NewService(e.pool, ledger.BalanceFrom(clients), ledger.DeployedFrom(clients))}
+		ledger: ledger.NewService(e.pool, ledger.BalanceFrom(e.pool, clients), ledger.DeployedFrom(e.pool, clients))}
 	if err := other.watch.Scan(t.Context()); err != nil {
 		t.Fatal(err)
 	}

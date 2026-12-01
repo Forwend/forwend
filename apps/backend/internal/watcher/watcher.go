@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/ethereum/go-ethereum/ethclient"
 	"github.com/ethereum/go-ethereum/rpc"
+	"github.com/forwend/forwend/apps/backend/internal/chain"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -153,11 +155,14 @@ func (c *Chain) scanRange(ctx context.Context, from, latest uint64, recovery *re
 	for _, p := range openWallet {
 		numbers = append(numbers, p.blockNumber)
 	}
-	final, headers, err := c.headers(ctx, numbers)
+	final, recorded, headers, err := c.confirmedHead(ctx, numbers)
 	if err != nil {
 		return err
 	}
 	finalized := uint64(final.Number)
+	if recovery != nil { // only the fast scan moves the confirmed head; recovery confirms below it
+		finalized = min(finalized, recorded)
+	}
 
 	deposits, seen := depositsOf(logs, headers, invoices, finalized)
 	outflows, err := c.outflows(ctx, outflowLogs, headers, receivers, finalized)
@@ -228,6 +233,47 @@ func (c *Chain) scanLogs(ctx context.Context, from, latest, walletFrom, must uin
 		lo = hi + 1
 	}
 	return logs, walletLogs, outflowLogs, lo, nil
+}
+
+// confirmedHead reads the chain's finalized block and the headers of numbers in one batch, with the confirmed head the
+// watcher recorded (0 for none). A recorded head the chain replaced halts the chain: it returns chain.ErrHalted.
+func (c *Chain) confirmedHead(ctx context.Context, numbers []uint64) (final header, recorded uint64, headers map[uint64]header,
+	err error) {
+	var hash *string
+	var halted bool
+	err = c.pool.QueryRow(ctx, `SELECT last_finalized_block, last_finalized_hash, halted_at IS NOT NULL FROM chain_cursors
+		WHERE chain_id = $1`, c.chainID).Scan(&recorded, &hash, &halted)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return header{}, 0, nil, fmt.Errorf("read chain %d confirmed head: %w", c.chainID, err)
+	}
+	if halted {
+		return header{}, 0, nil, fmt.Errorf("chain %d: %w", c.chainID, chain.ErrHalted)
+	}
+	if hash != nil {
+		numbers = append([]uint64{recorded}, numbers...) // first, so it shares the finalized block's batch chunk
+	}
+	if final, headers, err = c.headers(ctx, numbers); err != nil {
+		return header{}, 0, nil, err
+	}
+	// A node whose own head is below the recorded one may be on an older fork there: only a node past it shows a rollback.
+	if hash == nil || uint64(final.Number) < recorded {
+		return final, recorded, headers, nil
+	}
+	h, ok := headers[recorded]
+	if !ok {
+		return header{}, 0, nil, fmt.Errorf("read chain %d confirmed head %d: not found", c.chainID, recorded)
+	}
+	if now := hexutil.Encode(h.Hash[:]); now != *hash {
+		if _, err := c.pool.Exec(ctx, `UPDATE chain_cursors SET halted_at = coalesce(halted_at, now())
+			WHERE chain_id = $1 AND last_finalized_hash = $2`, c.chainID, *hash); err != nil {
+			return header{}, 0, nil, fmt.Errorf("halt chain %d: %w", c.chainID, err)
+		}
+		slog.Error("ALERT chain rolled back below its confirmed head; booking and settling stopped", "chain", c.chainID,
+			"height", recorded, "recorded", *hash, "now", now,
+			"next", "follow the halt runbook in docs/backend/architecture.md#confirmed-head-and-halt")
+		return header{}, 0, nil, fmt.Errorf("chain %d: %w", c.chainID, chain.ErrHalted)
+	}
+	return final, recorded, headers, nil
 }
 
 // start: a new chain begins at its finalized block. ponytail: add a start block if invoices exist before enabling.
@@ -314,8 +360,8 @@ func (c *Chain) record(ctx context.Context, reorged []int64, deposits []deposit,
 
 	_, err = tx.Exec(ctx, `
 		INSERT INTO chain_cursors (chain_id, last_scanned_block, last_finalized_block, last_finalized_time,
-		    last_scanned_time)
-		VALUES ($1, $2, $3, $4, $5)
+		    last_scanned_time, last_finalized_hash)
+		VALUES ($1, $2, $3, $4, $5, $6)
 		ON CONFLICT (chain_id) DO UPDATE
 		SET last_scanned_block = greatest(excluded.last_scanned_block, chain_cursors.last_finalized_block),
 		    last_scanned_time = CASE WHEN excluded.last_scanned_block >= chain_cursors.last_finalized_block
@@ -323,8 +369,10 @@ func (c *Chain) record(ctx context.Context, reorged []int64, deposits []deposit,
 		    last_finalized_block = greatest(chain_cursors.last_finalized_block, excluded.last_finalized_block),
 		    last_finalized_time = CASE WHEN excluded.last_finalized_block >= chain_cursors.last_finalized_block
 		        THEN excluded.last_finalized_time ELSE chain_cursors.last_finalized_time END,
+		    last_finalized_hash = CASE WHEN excluded.last_finalized_block >= chain_cursors.last_finalized_block
+		        THEN excluded.last_finalized_hash ELSE chain_cursors.last_finalized_hash END,
 		    updated_at = now()`, c.chainID, uint64(scanned.Number), uint64(finalized.Number), uint64(finalized.Timestamp),
-		uint64(scanned.Timestamp))
+		uint64(scanned.Timestamp), hexutil.Encode(finalized.Hash[:]))
 	if err != nil {
 		return fmt.Errorf("move chain %d cursor: %w", c.chainID, err)
 	}

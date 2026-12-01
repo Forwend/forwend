@@ -44,6 +44,13 @@ func CallAtHash(ctx context.Context, client *ethclient.Client, to common.Address
 	return out, err
 }
 
+// NonceAtHash is the account's nonce at a canonical block hash; ethclient's NonceAtHash accepts any fork's block.
+func NonceAtHash(ctx context.Context, client *ethclient.Client, account common.Address, block common.Hash) (uint64, error) {
+	var nonce hexutil.Uint64
+	err := client.Client().CallContext(ctx, &nonce, "eth_getTransactionCount", account, rpc.BlockNumberOrHashWithHash(block, true))
+	return uint64(nonce), err
+}
+
 func balanceOf(holder string) []byte {
 	return append(common.FromHex("0x70a08231"), common.LeftPadBytes(common.HexToAddress(holder).Bytes(), 32)...)
 }

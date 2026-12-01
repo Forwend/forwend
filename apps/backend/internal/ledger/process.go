@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math/big"
 
+	"github.com/forwend/forwend/apps/backend/internal/chain"
 	"github.com/forwend/forwend/apps/backend/internal/history"
 	"github.com/forwend/forwend/apps/backend/internal/outbox"
 	"github.com/jackc/pgx/v5"
@@ -63,18 +64,21 @@ func (s *Service) Process(ctx context.Context, invoiceID string) error {
 		amountText, current, refund, settlementState, token, receive, factory, group string
 		chainID, finalizedBlock                                                      uint64
 		closesAt, finalizedTime                                                      int64
-		options                                                                      bool
+		options, halted                                                              bool
 	)
 	err = tx.QueryRow(ctx, `
 		SELECT i.amount::text, i.payment_status, i.refund_status, i.settlement_status, i.token_contract, i.receive_address,
 		       i.factory_address, i.chain_id, i.closes_at, coalesce(c.last_finalized_time, 0),
-		       coalesce(c.last_finalized_block, 0),
+		       coalesce(c.last_finalized_block, 0), c.halted_at IS NOT NULL,
 		       coalesce(i.main_id, i.id), i.main_id IS NOT NULL OR EXISTS (SELECT 1 FROM invoices o WHERE o.main_id = i.id)
 		FROM invoices i LEFT JOIN chain_cursors c ON c.chain_id = i.chain_id WHERE i.id = $1 FOR NO KEY UPDATE OF i`,
 		invoiceID).Scan(&amountText, &current, &refund, &settlementState, &token, &receive, &factory, &chainID, &closesAt, &finalizedTime,
-		&finalizedBlock, &group, &options)
+		&finalizedBlock, &halted, &group, &options)
 	if err != nil {
 		return fmt.Errorf("read invoice %s: %w", invoiceID, err)
+	}
+	if halted {
+		return fmt.Errorf("process invoice %s: %w", invoiceID, chain.ErrHalted)
 	}
 
 	var anyTransfer, anyPending bool

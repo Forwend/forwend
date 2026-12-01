@@ -157,6 +157,35 @@ func TestFastScanReorgsAndRecoveryFindsReplacement(t *testing.T) {
 	}
 }
 
+func TestHistoricalScansConfirmOnlyUpToTheConfirmedHead(t *testing.T) {
+	for name, historical := range map[string]func(e env) error{
+		"recovery": func(e env) error { return e.chain.Recover(t.Context()) },
+		"rescan": func(e env) error {
+			if _, err := e.pool.Exec(t.Context(), `INSERT INTO invoice_rechecks (invoice_id, rescan_requested_at)
+				VALUES ($1, now())`, "0x"+strings.Repeat("01", 32)); err != nil {
+				return err
+			}
+			return e.chain.Rescans(t.Context())
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := setup(t)
+			tx := e.anvil.Transfer(e.token, receive, "5000000")
+			e.anvil.Mine(2)
+			if err := historical(e); err != nil {
+				t.Fatal(err)
+			}
+			if rows, n := e.rows(t); n != 1 || rows[tx][0] != "detected" {
+				t.Fatalf("final, above the confirmed head: %v; want detected", rows)
+			}
+			e.scan(t)
+			if rows, n := e.rows(t); n != 1 || rows[tx][0] != "confirmed" {
+				t.Fatalf("after the fast scan: %v; want confirmed", rows)
+			}
+		})
+	}
+}
+
 func TestNewWalletTriggersRecoveryAndDisabledPendingTokenConfirms(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()

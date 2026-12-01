@@ -17,7 +17,7 @@ Read only the sections your task touches:
 | [Data model](#data-model) | Tables and columns, the `invoices_current` view, amounts, statuses, the ledger |
 | [Privy](#privy) | Profile wallets from Privy; signup and profile creation |
 | [Running the loop](#running-the-loop) | The chain list, RPC pools and roles for `worker` and `signer` |
-| [Watcher](#watcher) | Scanning for deposits and wallet transfers, reorgs, the cursor |
+| [Watcher](#watcher) | Scanning for deposits and wallet transfers, reorgs, the cursor, the confirmed head and its halt |
 | [Signer](#signer) | Settling paid invoices: nonces, fees, retries, refusals, [unresolved settles](#unresolved-settles) |
 | [Invoice states](#invoice-states) | Booking deposits, payment and settlement status, final states |
 
@@ -37,6 +37,7 @@ Read only the sections your task touches:
   - Reminders, retainers, email, ECB rates and prices run on a loop beside the chain rounds, at the same interval.
     A slow Resend, ECB or CoinGecko answer never delays a round.
   - Every 5 minutes it logs an `ALERT` for symptoms that hold money (R-180):
+    - a chain halted by a rollback below its confirmed head ([halt](#confirmed-head-and-halt), R-259);
     - a chain whose finalized cursor is over 45 minutes behind the clock;
     - a deposit still detected below the finalized block after 45 minutes;
     - a receiver's settle or refund the ledger hasn't booked after 30 minutes, with the reason (R-184);
@@ -177,7 +178,7 @@ and the limit buckets in `internal/httpapi/mid` would move to it. Nothing else i
   only frees memory. A failed read is not kept: the requests waiting for it get the error and the next request reads
   again. The read keeps the deadline of the request that started it but not its cancel, so one closed tab does not
   fail the others. `/balance-history` reads through the same cache, so a dashboard poll of both routes costs one
-  `balanceOf` per token. The worker reads finalized balances through the selected provider, sharing one finalized header within each chain round.
+  `balanceOf` per token. The worker reads balances through the selected provider at the watcher's recorded head, read once per chain round.
 - The RPC pool keeps up to 100 idle connections per host (`internal/outbound`).
   - net/http's default keeps 2: each call beyond that opens a new connection and TLS session.
   - Under load the api then runs out of local ports ([load test](#load-test)).
@@ -379,7 +380,10 @@ Built in `internal/database/migrations` (R-17). Postgres enforces the rules belo
 - `retainers` (R-98): an invoice that repeats every month, with the create `request` as JSON, `first_due`, `end_date`
   and `stopped_at`. `retainer_invoices` numbers each month's invoice from 0, so each month is made once.
   - `failures` counts a month's failed tries in a row; `retry_at` is when the next try may run.
-- `chain_cursors(chain_id, last_scanned_block, last_finalized_block)`.
+- `chain_cursors(chain_id, last_scanned_block, last_finalized_block, last_finalized_hash, halted_at)` (R-259).
+  - `last_finalized_block`, `_time` and `_hash` hold the chain's confirmed head the watcher recorded.
+  - Today that head is the chain's `finalized` block, or the last block the scan read when that is lower.
+  - `halted_at` is set when a rollback below that head halts the chain ([halt](#confirmed-head-and-halt)).
 
 Rules:
 - **Amounts**: domain `uint256` = `NUMERIC(78,0)` checked to 0…2^256−1 (the type alone accepts up to 10^78−1). Postgres
@@ -459,6 +463,7 @@ never holds the app's load.
 - Busy chains keep their own jobs; healthy chains can complete more rounds meanwhile.
 - Each worker chain job has a two-minute deadline.
 - Disabling a chain cancels its job; shutdown cancels and joins jobs before closing their connections.
+- A halted chain is left out of the enabled list, so its jobs stop as a disabled chain's do (R-259).
 
 The gate starts the api, worker, signer and webhooks binaries against Postgres and Anvil (public RPCs only, the first
 answering every third request with 429), creates an invoice through
@@ -527,6 +532,47 @@ Scanning again changes nothing, so a restarted worker resumes from the cursor.
 - Rescans record observations without moving the fast cursor; a later active job verifies and books them.
 - Requests outside the watch window are dropped because those funds belong to the refund authority.
 
+### Confirmed head and halt
+
+The watcher alone picks the head that money decisions trust (R-259).
+
+- The fast scan records its confirmed head in `chain_cursors`: number, time and block hash (`last_finalized_*`).
+- The ledger and the signer read balances, deploy times, `settled()` and nonces at that hash.
+  - A read at a hash the chain dropped fails, so no decision uses another fork.
+- Every scan that judges blocks also reads the header at that head's height, in the batch that reads `finalized`.
+  - Fast scans, recovery, Check status rescans and `ops deposit` all do.
+- Another hash there is a rollback when the node's own `finalized` block has reached that height.
+  - A node whose `finalized` block is lower may be on an older fork there; it halts nothing.
+- On a rollback the watcher sets `halted_at`, records nothing and logs `ALERT chain rolled back below its confirmed head`.
+  - The `ALERT` names the height, the recorded hash and the hash the chain shows now.
+- A halted chain stops booking and settling:
+  - the enabled list leaves it out, so the worker and the signer stop its jobs;
+  - the ledger refuses its invoices, and the signer signs nothing for it;
+  - the worker logs `ALERT chain halted` every 5 minutes.
+- Recovery, Check status rescans and `ops deposit` confirm only at or below the recorded head.
+  - A deposit above it goes in `detected`, and the next fast scan confirms it.
+  - `ops deposit` records nothing then and says to try later.
+
+To clear a halt, with no restart:
+
+1. Find the last block both forks share: the highest recorded block whose hash the chain still shows at its height.
+2. List what was confirmed above it:
+   ```sql
+   SELECT id, invoice_id, tx_hash, block_number, block_hash, booked FROM chain_transfers
+   WHERE chain_id = :chain AND status = 'confirmed' AND block_number > :common ORDER BY block_number;
+   SELECT id, invoice_id, kind, tx_hash, block_number, block_hash, ledger_transaction_id FROM receiver_outflows
+   WHERE chain_id = :chain AND block_number > :common ORDER BY block_number;
+   SELECT id, wallet_address, direction, tx_hash, block_number, block_hash FROM wallet_transfers
+   WHERE chain_id = :chain AND status = 'confirmed' AND block_number > :common ORDER BY block_number;
+   ```
+3. Look up each transaction on the chain: is it still mined, and in which block?
+4. Correct each booked movement the chain dropped with a `reversal` ledger transaction, and tell its owner.
+   - Webhooks and emails already sent are not recalled.
+5. Clear the halt: `UPDATE chain_cursors SET halted_at = NULL, last_finalized_hash = NULL WHERE chain_id = :chain;`
+   - The next fast scan records the head and its hash again. Until then, money decisions wait.
+   - The worker and the signer take the chain up again in their next round.
+   - A transaction mined again in another block is skipped with an `ALERT`; its first row stays.
+
 ## Signer
 
 `internal/settlement` (R-22), one `Signer` per executor key (the signer's lock, [startup](#startup)). When the ledger marks an invoice `paid` it queues one
@@ -539,7 +585,7 @@ signer:
    - A receipt for the saved hash or any version it replaced (`replaced_hashes`, same nonce, so at most one mines)
      decides first. Status 1 with the receiver's `Settled` log is our settle. It keeps that hash and is never signed
      again, whatever a lagging node says about `settled()` at latest.
-   - Without a receipt, reads at one finalized block decide:
+   - Without a receipt, reads at the watcher's confirmed head decide, by its block hash:
      - the receiver settled there while our nonce is unused there: another settler's work;
      - settled there with our nonce used there: can't be resolved yet. The intent stays `sent` with a reason and the
        growing wait of step 3 ([unresolved settles](#unresolved-settles));
@@ -578,7 +624,7 @@ signer:
    - wrong chain;
    - balance below the amount;
    - not settleable (paused);
-   - a settle that reverted or was dropped while the receiver is not settled at the finalized block;
+   - a settle that reverted or was dropped while the receiver is not settled at the confirmed head;
    - a settler other than this executor (the deadline passed: it sends nothing and waits for the refund authority's
      settle);
    - the invoice's user already had `SponsoredPerDay` (50) settlements signed in 24 hours, across all their profiles.
@@ -607,13 +653,13 @@ signer:
    - Saves sender, nonce, hash and signed bytes, then sends. After a crash it sends the same saved bytes again (same
      nonce, so at most one settle can be mined). The contract's `AlreadySettled` is a last guard.
 5. Confirms once all of these hold:
-   - `settled()` is true at the finalized block (D-45);
-   - for our settle, its receipt's block is final too;
-   - the selected RPC reads `settled()` true at its finalized block (D-15, as for paid).
+   - `settled()` is true at the confirmed head the watcher recorded, read by its block hash (D-45);
+   - for our settle, its receipt's block is at or below that head too;
+   - the selected RPC answers that read (D-15, as for paid).
 
-   Our settle mined above the finalized block is not read again every round.
-   - It waits as long as the finalized block now trails it, at most `FinalWait` (10 minutes).
-   - The finalized block keeps pace with the clock, so it is about final then.
+   Our settle mined above the confirmed head is not read again every round.
+   - It waits as long as the confirmed head now trails it, at most `FinalWait` (10 minutes).
+   - The confirmed head keeps pace with the clock, so the watcher has about reached it then.
 
    Then it records the receipt's `Settled` and `FeesPaid` events as receiver movements and books the invoice.
    - Booking the settlement confirms the intent and sets the invoice's `settlement_status` `settled`.
@@ -636,7 +682,7 @@ the attempt loaded.
 
 ### Unresolved settles
 
-A sent settle with no receipt for any of its hashes while, at the finalized block, the receiver is settled and the
+A sent settle with no receipt for any of its hashes while, at the confirmed head, the receiver is settled and the
 executor's nonce is used, can be ours behind a node that lags on receipts, or our nonce taken by another transaction.
 The signer can't tell, so it keeps the intent `sent` with a reason and tries again after 2 min doubling to 1 h. To list
 them:
@@ -679,7 +725,7 @@ Refused intents (`status = 'refused'`) also carry their reason; waiting ones are
 - Reopen (R-130): the owner may reopen an `expired_partially_paid` option once, a day or more before its receiver's
   settle deadline.
   - That deadline is the earlier of `settle_deadline` and `receiver_deployed_at` + 30 days, as in the contract.
-  - When an option closes partly paid, the ledger reads `factory.deployedAt` at the selected RPC's finalized block.
+  - When an option closes partly paid, the ledger reads `factory.deployedAt` at the watcher's confirmed head.
   - It stores 0 when the receiver isn't deployed.
   - An option without a stored value can't reopen.
   - Only a refund authority recovery deploys a receiver of an unpaid option early.
@@ -695,8 +741,10 @@ Refused intents (`status = 'refused'`) also carry their reason; waiting ones are
   - A short close books a second `expiry`. A trigger allows reopen rows only between the first expiry and a second.
   - The guard allows `expired_partially_paid` → `partially_paid` only in the update that sets `reopened_until`, once.
   - Migration 54 refuses to roll back once an invoice reopened: the old ledger has no row for that money.
-- The selected RPC reads `balanceOf` at its finalized block and reports that block (D-15, D-45). An answer from behind the watcher's finalized block
-  may miss final deposits, so it decides nothing (neither paid nor expired) until the node catches up. Finalized state reads identify the block by its RPC-supplied hash. Providers must support canonical block-hash `eth_call`.
+- The selected RPC reads `balanceOf` at the watcher's confirmed head, by its block hash, and reports that block (D-15, D-45).
+  - A head the chain dropped fails the read, so nothing is decided on another fork.
+  - Before the watcher records a head with its hash, nothing is decided (neither paid nor expired).
+  - Providers must support canonical block-hash `eth_call`.
 - `paid`, `expired`, `expired_partially_paid` and `canceled` are final (`ledger.Final`), but for the one reopen above.
   Only the owner cancels, from `open` before any transfer (`invoice.Cancel`, R-79); every later deposit is held. A
   trigger rejects any other status change, any change to invoice terms, and an invoice created with any status but

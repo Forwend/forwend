@@ -3,6 +3,7 @@ package chain
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"net/http"
@@ -73,8 +74,13 @@ func hostOf(raw string) string {
 	return u.Host
 }
 
+// ErrHalted: the chain rolled back below the head the watcher recorded; booking and settling wait for an operator.
+var ErrHalted = errors.New("chain halted: it rolled back below its confirmed head")
+
+// Enabled leaves out halted chains, so the worker and the signer stop their jobs as for a disabled chain.
 func Enabled(ctx context.Context, pool *pgxpool.Pool) ([]uint64, error) {
-	rows, err := pool.Query(ctx, "SELECT chain_id FROM chains WHERE enabled ORDER BY chain_id")
+	rows, err := pool.Query(ctx, `SELECT chain_id FROM chains WHERE enabled
+		AND chain_id NOT IN (SELECT chain_id FROM chain_cursors WHERE halted_at IS NOT NULL) ORDER BY chain_id`)
 	if err != nil {
 		return nil, fmt.Errorf("list enabled chains: %w", err)
 	}

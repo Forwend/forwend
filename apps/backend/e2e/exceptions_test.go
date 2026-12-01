@@ -141,7 +141,7 @@ func TestExceptionsCancelAndEmail(t *testing.T) {
 	if err := st.conn.QueryRow(ctx, "SELECT count(*) FROM settlement_intents").Scan(&settles); err != nil || settles != 1 {
 		t.Fatalf("%d settlement intents (%v), want A's alone", settles, err)
 	}
-	balance := ledger.BalanceFrom(map[uint64]*ethclient.Client{chaintest.ChainID: ethclient.NewClient(st.anvil.RPC)})
+	balance := finalBalances(ethclient.NewClient(st.anvil.RPC))
 	for receive, want := range map[string]int64{aReceive: 0, bReceive: 1000000, cReceive: 5000000, dReceive: 5000000, wallet: 5000000 - networkFee} {
 		got, _, err := balance(ctx, chaintest.ChainID, st.token, receive)
 		if err != nil || got.Int64() != want {

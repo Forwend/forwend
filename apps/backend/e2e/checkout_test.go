@@ -13,7 +13,6 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/ethclient"
 	"github.com/forwend/forwend/apps/backend/internal/chaintest"
-	"github.com/forwend/forwend/apps/backend/internal/ledger"
 )
 
 func TestCheckoutPurchaseSettlesWithOneRPCWithoutIssuingAnInvoice(t *testing.T) {
@@ -61,7 +60,7 @@ func TestCheckoutPurchaseSettlesWithOneRPCWithoutIssuingAnInvoice(t *testing.T) 
 		AND e.account = 'receiver'`, id, profile).Scan(&booked, &sequence); err != nil || booked != "0" || sequence != "0" {
 		t.Fatalf("receiver ledger %s, invoice sequence %s, error %v", booked, sequence, err)
 	}
-	balances := ledger.BalanceFrom(map[uint64]*ethclient.Client{chaintest.ChainID: ethclient.NewClient(st.anvil.RPC)})
+	balances := finalBalances(ethclient.NewClient(st.anvil.RPC))
 	for holder, want := range map[string]string{receive: "0", merchantWallet: netAmount} {
 		got, _, err := balances(ctx, chaintest.ChainID, st.token, holder)
 		if err != nil || got.String() != want {

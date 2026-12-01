@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ethereum/go-ethereum/ethclient"
+	"github.com/forwend/forwend/apps/backend/internal/chain"
 	"github.com/forwend/forwend/apps/backend/internal/chaintest"
 	"github.com/forwend/forwend/apps/backend/internal/database"
 	"github.com/forwend/forwend/apps/backend/internal/database/databasetest"
@@ -86,6 +86,16 @@ func setup(t *testing.T, token string) (pool *pgxpool.Pool, profile, walletless 
 	return pool, profile, walletless
 }
 
+// anvilReader is the api's balance reader, on one Anvil endpoint.
+func anvilReader(t *testing.T, a *chaintest.Anvil) ledger.BalanceOf {
+	t.Helper()
+	r := NewChainReader(map[uint64]chain.Spec{chaintest.ChainID: {ChainID: chaintest.ChainID, AllowLoopback: true,
+		Endpoints: []chain.Endpoint{{ID: "rpc-0", Provider: "provider-0", Role: chain.Primary, Tier: chain.Public, URL: a.URL,
+			BudgetGroup: "budget-0"}}}}, 1000, nil)
+	t.Cleanup(r.Close)
+	return r.Read
+}
+
 func TestBalancesOnAnvil(t *testing.T) {
 	anvil := chaintest.Start(t)
 	token := anvil.DeployToken()
@@ -94,7 +104,7 @@ func TestBalancesOnAnvil(t *testing.T) {
 	anvil.Mine(2)
 	anvil.Transfer(token, wallet, "1")
 	pool, profile, walletless := setup(t, token)
-	s := NewService(pool, ledger.BalanceFrom(map[uint64]*ethclient.Client{chaintest.ChainID: ethclient.NewClient(anvil.RPC)}))
+	s := NewService(pool, anvilReader(t, anvil))
 	ctx := context.Background()
 
 	got, err := s.Of(ctx, profile)
@@ -246,7 +256,7 @@ func TestHungChainLeavesTheOthers(t *testing.T) {
 		VALUES (1, 'evm', '0x0000000000000000000000000000000000000001', 'USDC', 6, true)`); err != nil {
 		t.Fatal(err)
 	}
-	anvilRead := ledger.BalanceFrom(map[uint64]*ethclient.Client{chaintest.ChainID: ethclient.NewClient(anvil.RPC)})
+	anvilRead := anvilReader(t, anvil)
 	s := NewService(pool, func(ctx context.Context, chainID uint64, token, holder string) (*big.Int, uint64, error) {
 		if chainID == 1 {
 			<-ctx.Done()

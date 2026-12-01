@@ -14,6 +14,7 @@ import (
 	"github.com/ethereum/go-ethereum/ethclient"
 	"github.com/ethereum/go-ethereum/rpc"
 	"github.com/forwend/forwend/apps/backend/internal/address"
+	"github.com/forwend/forwend/apps/backend/internal/chain"
 	"github.com/forwend/forwend/apps/backend/internal/watcher"
 )
 
@@ -72,6 +73,15 @@ var finalized = big.NewInt(int64(rpc.FinalizedBlockNumber))
 // receiverSettled reads the receiver's own settled flag at block (nil: latest); false before it is deployed.
 func receiverSettled(ctx context.Context, client *ethclient.Client, receiver common.Address, block *big.Int) (bool, error) {
 	out, err := client.CallContract(ctx, ethereum.CallMsg{To: &receiver, Data: settledSelector}, block)
+	if err != nil {
+		return false, fmt.Errorf("receiver.settled: %w", err)
+	}
+	return len(out) == 32 && out[31] == 1, nil
+}
+
+// receiverSettledAt reads the receiver's own settled flag at a canonical block hash; false before it is deployed.
+func receiverSettledAt(ctx context.Context, client *ethclient.Client, receiver common.Address, block common.Hash) (bool, error) {
+	out, err := chain.CallAtHash(ctx, client, receiver, settledSelector, block)
 	if err != nil {
 		return false, fmt.Errorf("receiver.settled: %w", err)
 	}

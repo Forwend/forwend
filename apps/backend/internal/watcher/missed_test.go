@@ -3,6 +3,7 @@ package watcher
 import (
 	"context"
 	"errors"
+	"sync/atomic"
 	"testing"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -18,6 +19,14 @@ func TestMissedDepositIsRecordedFromItsReceiptOnce(t *testing.T) {
 		t.Fatalf("before its block is final: %v, want ErrNotFinal", err)
 	}
 	e.anvil.Mine(2)
+	if _, err := e.chain.RecordDeposits(ctx, tx, []string{id}); !errors.Is(err, ErrNotFinal) {
+		t.Fatalf("final, but above the scan's confirmed head: %v, want ErrNotFinal", err)
+	}
+	lag := new(atomic.Bool)
+	lag.Store(true) // the scan moves its confirmed head past the deposit and misses its log
+	if err := NewChain(e.pool, chaintest.ChainID, laggingNode(t, e.anvil.URL, lag)).Scan(ctx); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := e.chain.RecordDeposits(ctx, tx, []string{"0x" + "02"}); !errors.Is(err, ErrNoDeposit) {
 		t.Fatalf("for an invoice it doesn't pay: %v, want ErrNoDeposit", err)
 	}

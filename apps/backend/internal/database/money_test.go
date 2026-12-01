@@ -95,6 +95,20 @@ func TestReceiveAddressIsUniquePerChain(t *testing.T) {
 	wantCode(t, insertInvoice(conn, profile, 4, mixed, "key-4", "5000000"), codeCheck, "mixed-case address")
 }
 
+func TestConfirmedHeadHashIsLowercaseHex(t *testing.T) {
+	t.Parallel()
+	conn, _ := moneyDB(t)
+	record := func(hash string) error {
+		_, err := conn.Exec(context.Background(), `INSERT INTO chain_cursors (chain_id, last_scanned_block,
+		    last_finalized_block, last_finalized_hash) VALUES (84532, 1, 1, $1)
+		    ON CONFLICT (chain_id) DO UPDATE SET last_finalized_hash = excluded.last_finalized_hash`, hash)
+		return err
+	}
+	must(t, record(hex32(0xab)))
+	wantCode(t, record("0x"+strings.ToUpper(hex32(0xab)[2:])), codeCheck, "mixed-case hash")
+	wantCode(t, record(hex20(0xab)), codeCheck, "20-byte hash")
+}
+
 func TestIdempotencyKeyIsUniquePerProfile(t *testing.T) {
 	t.Parallel()
 	conn, profile := moneyDB(t)
