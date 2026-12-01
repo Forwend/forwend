@@ -987,12 +987,14 @@
       ],
       "keep": [],
       "review": true,
-      "notes": [],
+      "notes": [
+        "2026-12-01 review fail by reviewer: Blocking: balance.ChainReader (chain_reader.go:35, chain.HeadTag) reads Arbitrum wallet balances at the node's safe, but settles and wallet transfers now confirm at the higher batch head. For about 4-10 minutes after an Arbitrum settle shows In wallet, /balances drops it from settling while the wallet figure (read at safe) does not hold it yet, so My assets shows the money as gone. Wallet sends and receives are also off for that time. This breaks R-33 and architecture.md (wallet read at the confirmed head). Fix: read the wallet at the recorded head's hash (ledger.Head), or at the higher of node safe and the recorded head, or keep a settled intent in settling until the read block reaches its receipt_block (the alignment history.go already does). Add a test. Should fix: openapi.yaml InvoiceDeposit.blocksLeft says 0 when confirmed, and PaymentSettlement.blocksLeft says receipt block minus head; both are now 0 on Arbitrum while unconfirmed. TestABatchHeadCountsTimeNotBlocks repeats TestArbitrumTimeLeftCountsFromTheDepositNotFromSafe on the same branch. Money safety held: the binary search only returns a block it asked about directly, the head is never above a batch header or the cursor's latest, a failure keeps safe, the rollback check is never weaker than safe, and 10,000 USD still waits for finalized."
+      ],
       "blockedReason": null,
       "evidence": {
         "version": 3,
         "status": "passed",
-        "at": "2026-12-01T05:50:49Z",
+        "at": "2026-12-01T08:34:24Z",
         "checks": [
           {
             "id": "docs-check",
@@ -1012,53 +1014,55 @@
             "id": "typecheck",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 3.0,
+            "seconds": 0.2,
             "log": ""
           },
           {
             "id": "backend",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 60.5,
+            "seconds": 51.9,
             "log": ""
           },
           {
             "id": "backend-affected",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 53.4,
+            "seconds": 46.2,
             "log": ""
           },
           {
             "id": "backend-e2e",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 16.5,
+            "seconds": 19.6,
             "log": ""
           },
           {
             "id": "web-unit",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 12.3,
-            "log": ""
+            "seconds": 0.0,
+            "log": "",
+            "cached": true
           },
           {
             "id": "web-e2e",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 38.8,
-            "log": ""
+            "seconds": 0.0,
+            "log": "",
+            "cached": true
           }
         ],
         "taskHash": "7f3793c2bbe88575",
-        "filesHash": "7fc850ec127144f9",
+        "filesHash": "76f032a21c9ee625",
         "proof": {
-          "1": "backend: Anvil tests with a NodeInterface stub: a deposit stays detected at 11 confirmations and confirms at 12, with the recorded head at its block above safe; pure search test with a fake probe (none above safe, all, none, monotonic)",
+          "1": "backend: Anvil tests with a NodeInterface stub: a deposit stays detected at 11 confirmations and confirms at 12, with the recorded head at its block above safe; pure search test with a fake probe (none above safe, all, none, monotonic); TestBalanceIsReadAtTheRecordedHeadWhenItIsAheadOfTheTag (wallet balance at the recorded head, 0 at block 1 before the fix)",
           "2": "backend: a reverting stub, no stub (empty answer) and a refused call each keep safe; live: every Arbitrum endpoint reverts for an unknown block hash, so a dropped block never counts",
           "3": "backend: search test asserts at most 1, 3 and 6 calls for 1, 7 and 63 judged blocks; rpc.md: 16, 48, 96 units/s = 2.5%, 7.5%, 15% of the 640 share",
           "4": "backend: live probe 2026-12-01: arb1 and Pocket Arbitrum, and Arbitrum Sepolia's official, Pocket and PublicNode endpoints answer getL1Confirmations (0 at 50 blocks back, 15-17 at 1000, 59-66 at 3000); thirdweb answered 429 to every call",
-          "5": "web-unit: confirmingHint leaves out a zero block count; backend TestABatchHeadCountsTimeNotBlocks, TestArbitrumTimeLeftCountsFromTheDepositNotFromSafe (180 s, no block count), TestMinedSettleOnABatchChainIsReadAgainWithinTheBatchDelay (600 s without the rule, within 240 with it)"
+          "5": "web-unit: confirmingHint leaves out a zero block count; backend TestArbitrumTimeLeftCountsFromTheDepositNotFromSafe (180 s, no block count), TestMinedSettleOnABatchChainIsReadAgainWithinTheBatchDelay (600 s without the rule, within 240 with it)"
         }
       },
       "branch": "feat/f506-arbitrum-confirms-once",

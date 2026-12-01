@@ -101,7 +101,7 @@ VALUES
 - The confirmed head's delay is independent of latest-head age; it never falls back to latest or a fixed confirmation count.
 - On `arbitrum_batch` chains the watcher also asks NodeInterface `getL1Confirmations` (D-45).
   - Each ask is one `eth_call` at latest, 80 budget units; a binary search asks about log2(n+1) per scan.
-  - Measured on Anvil per fast scan: 0 calls with nothing above `safe`, 1 for 1 judged block, 3 for 7, 6 for 63.
+  - Counted by the search's unit test, per fast scan: 0 calls with nothing above `safe`, 1 for 1 judged block, 3 for 7, 6 for 63.
   - One more while the recorded head is above `safe` at a height no judged block holds.
   - At the 5 s poll that is 16, 48 or 96 units a second.
   - That is 2.5%, 7.5% or 15% of the worker and signer share: 640 units a second at the default rate.

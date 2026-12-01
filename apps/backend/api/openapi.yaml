@@ -4325,7 +4325,7 @@ components:
           description: "Observed successful settlement hash, including a mined replacement. Display only."
           type: ["string", "null"]
         blocksLeft:
-          description: "Receipt block minus the confirmed head; null before a successful receipt or confirmed head is available."
+          description: "Receipt block minus the confirmed head; null before a successful receipt or confirmed head is available. Always 0 on Arbitrum, where a whole batch confirms at once: use status."
           type: ["integer", "null"]
         secondsLeft:
           description: "Estimated chain time remaining; recomputed from receipt time and the confirmed head's block time."
@@ -6521,7 +6521,7 @@ components:
         blocksLeft:
           type: integer
           minimum: 0
-          description: Blocks until the deposit's block is final; 0 when confirmed.
+          description: "Blocks until the deposit's block is confirmed. Also 0 while confirming on Arbitrum, where a whole batch confirms at once, and on an option of 10,000 USD or more past the head: use status to tell confirmed."
         blocksTotal:
           type: integer
           minimum: 0
