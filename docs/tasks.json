@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "nextId": 508,
+  "nextId": 509,
   "tasks": [
     {
       "id": "F332",
@@ -1107,6 +1107,48 @@
       "notes": [],
       "blockedReason": null,
       "evidence": null
+    },
+    {
+      "id": "F508",
+      "type": "docs",
+      "behavior": "The README and the public project page no longer mention the hackathon, and its git tags are gone",
+      "acceptance": [
+        "README.md and apps/web/public/PROJECT.md have no hackathon section or mention; the try-it, test and libraries sections stay",
+        "The pre-hackathon and hackathon-submission tags are deleted locally and on GitHub"
+      ],
+      "dependsOn": [],
+      "state": "verified",
+      "verification": [
+        "docs-check"
+      ],
+      "refs": [],
+      "keep": [],
+      "review": false,
+      "notes": [],
+      "blockedReason": null,
+      "evidence": {
+        "version": 3,
+        "status": "passed",
+        "at": "2026-12-01T08:45:01Z",
+        "checks": [
+          {
+            "id": "docs-check",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": ""
+          }
+        ],
+        "taskHash": "8e29ede3ec5074ff",
+        "filesHash": "103b3822365c1b5f",
+        "proof": {
+          "1": "docs-check: git grep finds no hackathon, nearhackathon, Real-World Money or tag name in README.md or apps/web/public; Try it on forwend.com, Try it without money and Libraries and services stay",
+          "2": "docs-check: git push origin --delete removed both tags; git ls-remote --tags origin and git tag -l list neither (pre-hackathon was b5b26ef0, hackathon-submission was 7e30be36)"
+        }
+      },
+      "branch": "docs/f508-readme-public-project",
+      "baseCommit": "535dae6e788220e917d677f9d34c31f8810518ae",
+      "failedVerifies": 0
     }
   ],
   "lastWrapup": {

@@ -89,58 +89,6 @@ It works in live mode only: NEAR Intents has no testnet.
 - The pay page follows each step: received, converting, confirming on Base, and paid.
 - Each profile can turn cross-chain payments off in Settings, under Accepted assets.
 
-## NEAR HACKATHON
-
-Forwend is entered in [NEAR HACKATHON](https://nearhackathon.com), in the Real-World Money track.
-With NEAR Intents, a client pays a Forwend invoice with almost any token on any chain.
-Watch [the live demo on X](https://x.com/0xEnsp1re/status/2120536074787205365).
-
-- The repository started on 8 Oct 2026. The hackathon was announced on 19 Oct 2026.
-- Before 19 Oct, Forwend had a first version on testnets: invoices, the pay page, balances, the invoice contracts and the backend.
-- Most of the code was written after 19 Oct, during the hackathon.
-- Tag `pre-hackathon` marks the last commit before 19 Oct 2026 UTC. Everything up to it is baseline.
-- Tag `hackathon-submission` marks the submitted commit.
-- [All changes made during the hackathon](https://github.com/Forwend/forwend/compare/pre-hackathon...hackathon-submission).
-
-### Built during the hackathon
-
-NEAR Intents pays only into a live invoice's Base USDC option, because 1Click has no testnet.
-So Forwend first had to take real money on mainnet:
-
-| Pull request | What it adds |
-|---|---|
-| [#298](https://github.com/Forwend/forwend/pull/298) | Each chain is test or live mode, and live invoices stay apart from test ones. |
-| [#445](https://github.com/Forwend/forwend/pull/445), [#447](https://github.com/Forwend/forwend/pull/447) | Base, Arbitrum, Arc and Tempo mainnets, and live mode on them. |
-
-Then the NEAR Intents integration landed between 9 and 11 Nov 2026:
-
-| Pull request | What it adds |
-|---|---|
-| [#457](https://github.com/Forwend/forwend/pull/457) | The API asks 1Click for an exact-output quote and checks its signature. |
-| [#458](https://github.com/Forwend/forwend/pull/458) | The worker follows each quote's 1Click status to its end. |
-| [#459](https://github.com/Forwend/forwend/pull/459) | The pay page gets a token picker, a checked deposit address and a 15-minute price. |
-| [#460](https://github.com/Forwend/forwend/pull/460) | The owner sees how each cross-chain payment was paid, and can turn the option off. |
-| [#461](https://github.com/Forwend/forwend/pull/461) | The picker shows each token's minimum and blocks a token that needs more than is due. |
-| [#462](https://github.com/Forwend/forwend/pull/462) | The pay box shows what the payer sent, what arrived on Base and any refund. |
-| [#464](https://github.com/Forwend/forwend/pull/464), [#465](https://github.com/Forwend/forwend/pull/465), [#472](https://github.com/Forwend/forwend/pull/472) | One rounded amount to send, clear refusals, and no tokens that 1Click can't route. |
-| [#468](https://github.com/Forwend/forwend/pull/468) | Audit fixes: a stuck quote frees the invoice, and the page shows the refund fee. |
-| [#474](https://github.com/Forwend/forwend/pull/474), [#475](https://github.com/Forwend/forwend/pull/475), [#476](https://github.com/Forwend/forwend/pull/476), [#489](https://github.com/Forwend/forwend/pull/489) | The payment page and pay box show each cross-chain step. |
-
-The code lives in these places:
-
-- [`apps/backend/internal/intents`](apps/backend/internal/intents): the 1Click client, quotes, signature check, tokens and status.
-- [`apps/backend/internal/invoice`](apps/backend/internal/invoice): `crosschain.go`, `crosschain_read.go` and `crosschain_track.go`.
-- [`apps/web/src/features/pay`](apps/web/src/features/pay): `crosschain-picker.tsx` and `crosschain-pay.tsx`.
-
-The rest of Forwend was built in the same weeks:
-
-- Stores, payment links and team roles for merchants ([#288](https://github.com/Forwend/forwend/pull/288), [#294](https://github.com/Forwend/forwend/pull/294), [#292](https://github.com/Forwend/forwend/pull/292)).
-- Checkout sessions and hosted or embedded checkout ([#325](https://github.com/Forwend/forwend/pull/325), [#392](https://github.com/Forwend/forwend/pull/392)).
-- The `forwend`, `@forwend/js` and `@forwend/react` packages ([#312](https://github.com/Forwend/forwend/pull/312), [#393](https://github.com/Forwend/forwend/pull/393)).
-- API keys and signed webhooks ([#299](https://github.com/Forwend/forwend/pull/299), [#301](https://github.com/Forwend/forwend/pull/301), [#303](https://github.com/Forwend/forwend/pull/303)).
-- Send between profiles and to other wallets ([#429](https://github.com/Forwend/forwend/pull/429), [#430](https://github.com/Forwend/forwend/pull/430)).
-- Network and platform fees on each invoice option ([#450](https://github.com/Forwend/forwend/pull/450), [#453](https://github.com/Forwend/forwend/pull/453)).
-
 ### Try it on forwend.com
 
 These steps get a real NEAR Intents quote on mainnet. They stop before any money moves.
@@ -156,7 +104,7 @@ These steps get a real NEAR Intents quote on mainnet. They stop before any money
    - It also names your refund account and the refund fee.
 6. Stop here. Sending that USDT would pay the checkout, and USDC would arrive at its receive address on Base.
 
-Each visit to the link makes its own checkout, so one judge's steps never change another's.
+Each visit to the link makes its own checkout, so one visitor's steps never change another's.
 
 Watch [the full live demo with real funds on X](https://x.com/0xEnsp1re/status/2120536078885224516) (5 min 44 s).
 
@@ -174,7 +122,7 @@ Playwright builds the web app and pays a live invoice with USDT on Tron, from qu
 It also covers refunds, short deposits, token minimums and a quote changed after 1Click signed it.
 Every test passes.
 
-### Libraries and services
+## Libraries and services
 
 - Web: Next.js, React, Redux Toolkit, Zod, Tailwind CSS, Radix UI and Lucide icons.
 - Backend: Go with pgx, goose, go-ethereum, the Privy Go SDK, golang-jwt, gorilla/websocket and fpdf.
