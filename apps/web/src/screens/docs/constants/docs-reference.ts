@@ -260,6 +260,15 @@ export const REFERENCE_PAGES: readonly DocsArticle[] = [
     description: "Verified releases, newest first.",
     sections: [
       {
+        id: "2026-12-02",
+        title: "2026-12-02 · Agent payments",
+        points: [
+          "New x402 routes charge AI agents per request: GET /v1/profiles/{profileId}/x402/requirements, POST and GET /v1/profiles/{profileId}/x402/payments, and POST …/x402/payments/{agentPaymentId}/settle and …/release.",
+          "forwend 0.3.0, the next release, adds forwend/x402 with paid() and Forwend.x402.",
+        ],
+        links: [{ label: "Charge AI agents", slug: "collect/ai-agents" }],
+      },
+      {
         id: "2026-12-01",
         title: "2026-12-01 · Smaller answers",
         points: [

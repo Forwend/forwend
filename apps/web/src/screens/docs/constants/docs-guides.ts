@@ -6,6 +6,7 @@ import {
   INVOICE_REQUEST,
   REACT_CHECKOUT,
   WEBHOOK_VERIFY,
+  X402_PAID,
 } from "./docs-examples";
 
 export const GUIDE_PAGES: readonly DocsArticle[] = [
@@ -277,7 +278,7 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
     title: "Embedded checkout",
     description: "Place the full checkout or just the payment panel inside your site.",
     previous: "collect/hosted-checkout",
-    next: "integrate/webhooks",
+    next: "collect/ai-agents",
     sections: [
       {
         id: "origins",
@@ -354,6 +355,53 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
         paragraphs: [
           "Roll a key to replace it; the old key keeps working for up to seven days. Revoke a key to stop it at once.",
           "An expired, revoked or incorrect key returns invalid_api_key. Missing permissions return forbidden.",
+        ],
+      },
+    ],
+  },
+  {
+    slug: "collect/ai-agents",
+    group: "Collect payments",
+    title: "Charge AI agents",
+    description:
+      "Charge an AI agent per request with x402, paid in USDC straight to your profile wallet.",
+    previous: "collect/embedded-checkout",
+    next: "integrate/webhooks",
+    sections: [
+      {
+        id: "how",
+        title: "How it works",
+        paragraphs: [
+          "An agent calls your route. Without a payment it gets 402 Payment Required, with the ways to pay in the PAYMENT-REQUIRED header.",
+          "Its wallet signs a USDC transfer to your profile wallet and calls again. Forwend checks the payment, your handler runs, and the transfer settles.",
+          "The money goes from the agent's wallet straight to yours. Forwend never holds it.",
+        ],
+      },
+      {
+        id: "setup",
+        title: "Add a price to a route",
+        paragraphs: [
+          "forwend/x402 comes in the next release of forwend, 0.3.0; npm has 0.2.1, which doesn't include it yet. Then set FORWEND_API_KEY and FORWEND_PROFILE_ID on your server, and put paid() on each route you charge for.",
+        ],
+        code: { language: "TypeScript", code: X402_PAID },
+      },
+      {
+        id: "rules",
+        title: "What gets charged",
+        points: [
+          "A price is 0.01 to 100 USD.",
+          "A test key takes USDC on Base Sepolia. A live key takes USDC on the live networks your profile accepts.",
+          "Your handler runs only for a verified payment. One signed payment pays once.",
+          "When your handler answers 400 or more, the payment is released and nothing is charged.",
+          "When a payment doesn't settle, the agent gets 402 and your handler's answer is dropped. While Forwend can't be reached, it gets 502.",
+          "A paid answer is marked private, so a shared cache never serves it to an agent that didn't pay.",
+        ],
+      },
+      {
+        id: "payments",
+        title: "See the payments",
+        paragraphs: [
+          "forwend.x402.payments() lists settling and settled agent payments, newest first, with the payer, the resource and the transaction.",
         ],
       },
     ],

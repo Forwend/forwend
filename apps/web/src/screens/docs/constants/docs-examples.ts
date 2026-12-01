@@ -75,3 +75,15 @@ export function PaymentPanel({ payToken }: { payToken: string }) {
 export function HostedPayment({ payToken }: { payToken: string }) {
   return <PayButton payToken={payToken}>Pay with Forwend</PayButton>;
 }`;
+
+export const X402_PAID = `import { paid } from "forwend/x402"; // reads FORWEND_API_KEY and FORWEND_PROFILE_ID
+
+// Express
+app.get("/weather", paid("$0.01"), (req, res) => res.json({ sunny: true }));
+
+// Next.js, in app/api/weather/route.ts
+export const GET = paid("$0.01", () => Response.json({ sunny: true }));
+
+// Hono
+const weather = paid("$0.01", () => Response.json({ sunny: true }));
+app.get("/weather", (c) => weather(c.req.raw));`;

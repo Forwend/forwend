@@ -2,6 +2,10 @@
 
 ## Unreleased (next: 0.3.0, breaking)
 
+- Added `forwend/x402`: `paid(price)` charges AI agents per request with x402, as Express middleware or around a
+  fetch-style handler. `Forwend.x402` has the routes underneath: `requirements`, `pay`, `settle`, `release` and
+  `payments`.
+
 - The API answers carry only the fields a reader uses (D-104), and the types match them. Webhooks are unchanged.
   - invoices.list returns Invoice rows; invoices.get, create, cancel, reopen and send return InvoiceDetails, without
     purpose, documentKind, pickedOptionId, brand, netAmount, recipient, factory, receiveAddress, settleDeadline,

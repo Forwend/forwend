@@ -1490,7 +1490,7 @@
       "dependsOn": [
         "F511"
       ],
-      "state": "not_started",
+      "state": "verified",
       "verification": [
         "node-unit",
         "docs-check",
@@ -1499,9 +1499,102 @@
       "refs": [],
       "keep": [],
       "review": true,
-      "notes": [],
+      "notes": [
+        "2026-12-01 review fail by reviewer: BLOCKING\n1. packages/node/src/x402.ts:168-174 (fetch form) and :227-229 (Node form): a settled answer goes out with the handler's own Cache-Control. A handler that sets 'Cache-Control: public, max-age=60' (common for data like weather) behind a CDN or other shared cache gets its paid 200 stored under the URL alone. The next agent without PAYMENT-SIGNATURE is served that copy by the cache and never reaches paid(): paid content with no payment. The 402 answers are no-store, but the paid answer is not protected. The x402 reference middleware merges 'private' into Cache-Control on a settled answer for this reason. Fix: on the settled answer, make Cache-Control private (drop public and s-maxage, or set no-store) in both forms, and test it.\nSHOULD FIX\n2. x402.ts:209-213: the Node middleware puts back the real writeHead/write/end as soon as the handler calls end, before the settle decides. A later send then goes straight out. Probe (built dist in a scratch folder, real node:http): a handler that calls res.end('first') and then res.end('PAID CONTENT') 20 ms later, with a settle answering failed, gives the agent 200 'PAID CONTENT'. Without paid() that second send would throw ERR_HTTP_HEADERS_SENT. Fix: keep the hooks until the decision, and drop calls made after end.\n3. x402.ts:239-247 with :249-253: the resource URL is the agent's full URL, including the query and its Host header. The API refuses a URL over 2048 characters or one that doesn't parse with 422 invalid_value, which unavailable() throws to the framework as a 500. Every paid request to a long URL fails, and any agent can cause 500s. Fix: cut the resource URL to what the API takes (drop the query, or cut to 2048), or answer 400/402 on invalid_value from pay.\n4. x402.ts:17 and :154: the fetch form calls handler(request) only. Next.js route handlers get (request, { params }), so a dynamic route such as app/api/weather/[city]/route.ts loses its params, and FetchHandler's one-argument type rejects a two-argument handler. Fix: pass the remaining arguments through.\n5. apps/web/src/screens/docs/constants/docs-guides.ts:384: the page says 'forwend/x402 ships in forwend 0.3.0', but npm has 0.2.1 (package.json), and the setup page says npm install forwend@0.2.1. A reader following the docs gets ERR_PACKAGE_PATH_NOT_EXPORTED. Say it comes in the next release, not on npm yet, as docs-reference.ts:272 does, or hold the page until 0.3.0 is published.\nNITS\n6. x402.ts:202-207: a write callback runs at once and again when the buffered write is replayed. Probe: 2 times. An end callback never runs when the settle fails.\n7. x402.ts:197 and :231: on a failed settle only the header names set before the handler are kept, with the handler's values. Probe: a header set before as 'none' and changed by the handler reaches the 402 as 'secret-answer'. Save the values and put them back.\n8. x402.ts:189-235: a handler that never calls end (an Express 4 async error, a client that leaves, an endless stream) leaves the payment verified and never released, with the answer buffered in memory. Release on res 'close' before end. The README could say that answers are buffered, not streamed.\n9. x402.ts:31 and :52-54: the price check takes 0.000001 to 999.999999, but the API takes 0.01 to 100. paid('$0.001') makes every request a thrown 500, not the TypeError raised when the route is made.\n10. README.md:82 and docs-guides.ts:396 say the agent gets 402 when a payment doesn't settle; a settle that can't reach Forwend gives 502.\n11. Settle retry: repeatable is safe because the backend never asks the facilitator twice. But a 502/504 from a proxy while the first settle is still running makes the retry answer 'settling', so the agent gets 402 while its money may still move. That is the documented trade-off (money-safety.md). Asking settle again for a few seconds while it is settling would serve more of them.\nFINE: header names and standard base64; PAYMENT-REQUIRED {x402Version, error, resource, accepts} parses with the official v2 client (only resource.url is required); the 402 status; field names and error codes against x402api and openapi.yaml; the price sent without '$'; a new Idempotency-Key per agent request, kept across the client's own retries; payment_invalid and payment_used answer 402 with the reason; outages give 502 with no internals; the key never appears in errors; release or pass on at 400+; the handler's headers dropped on a failed settle; flushHeaders held. Ran: bun run --cwd packages/node test (26 pass), tsc --noEmit (clean).",
+        "2026-12-01 review fail by reviewer: Second review. Findings 2-11 are fixed and tested. Finding 1 is fixed for the usual paths but still has two gaps, and the docs now promise it holds.\nBLOCKING\n1. packages/node/src/x402.ts:194-196 (fetch) and :268-271 with :293-300 (Node): a settled answer can still be stored by a shared cache. Probe (scratch build of the package, real node:http):\n   (a) CDN-targeted headers pass unchanged. A handler that sets CDN-Cache-Control: max-age=60 or Surrogate-Control: max-age=60 gets Cache-Control: private, but those headers reach the CDN as set, in both forms. Under RFC 9213 a CDN that reads CDN-Cache-Control (Cloudflare, Vercel, Akamai) uses it in place of Cache-Control. The CDN stores the paid answer under its URL and serves it to agents that didn't pay. Vercel's docs recommend these headers for route handlers.\n   (b) res.writeHead(200, ['Cache-Control', 'public, max-age=60']), a flat header array that Node accepts, skips privateHeadArgument (arrays are ignored). Node then sets the array's headers over the private value: the agent got 200 with Cache-Control: public, max-age=60.\n   README.md and docs-guides.ts now say a shared cache never serves a paid answer to an agent that didn't pay.\n   Fix: on a settled answer also remove, or set to no-store, CDN-Cache-Control, Surrogate-Control and any *-CDN-Cache-Control header, in both forms. Rewrite cache-control in a flat writeHead array as in an object. Test both.\nNITS\n2. x402.ts:238-241: a held write's callback now runs only when the call is replayed or dropped, after end. A handler that waits for a write callback before calling end, such as await new Promise(r => res.write(chunk, r)), hangs until the agent leaves. The x402 reference middleware does the same; the README could say it.\n3. x402.ts:163-169: description and mimeType lengths are not checked when the route is made. Over the API's 500 and 100 characters, every paid request throws a 422 to the framework as a 500. Check them in paid(), as the price is.\nFINE: the hooks stay until decide(), and calls after end are dropped (the probe from the last review gives 402 '{}'); header values are saved and restored; callbacks run once; release on close before end; resourceURL limits and its fallback; context arguments pass through, with a generic type; the price range is checked when the route is made; settling is asked about 2 more times, 1 s apart; the 502 wording; the 0.3.0 wording on the docs page, the docs changelog and the package CHANGELOG. Ran: bun run --cwd packages/node test (33 pass), tsc --noEmit (clean).",
+        "2026-12-01 review pass by reviewer: Third review: pass.\n1. Fixed: a settled answer drops CDN-Cache-Control, every *-CDN-Cache-Control and Surrogate-Control, and its Cache-Control becomes private, in both forms. writeHead's object and flat-array arguments are rewritten in the held call. Probe (scratch build, real node:http): a flat array with public and CDN-Cache-Control, setHeader CDN and Surrogate headers, writeHead with a status message and an s-maxage object, and the fetch form all come out as 'private[, max-age=60]' with no CDN headers. Tests cover the fetch form and the three Node forms.\n2. Fixed: the README says a held write's callback runs once the answer is sent.\n3. Fixed: paid() refuses a description over 500 characters (code points, as the API counts) and a mimeType over 100, with tests.\nNIT\n4. x402.ts:298-300: nginx's X-Accel-Expires (probe: it reaches the response as set) and Akamai's Edge-Control also outrank Cache-Control in those caches, and they still pass. README.md:86 and docs-guides.ts:397 say 'never'. Add them to CDN_CACHE, or say which headers are covered.\nEarlier findings 2-11 stay fixed. Ran: bun run --cwd packages/node test (33 pass), tsc --noEmit (clean).",
+        "2026-12-01 review pass by reviewer: Fourth review: pass, no findings. The last nit is fixed: CDN_CACHE (x402.ts) also drops nginx's X-Accel-Expires and Akamai's Edge-Control, and the fetch-form test checks both are gone. Since the third review only that regex and its comment changed in src. Ran: bun run --cwd packages/node test (33 pass), tsc --noEmit (clean)."
+      ],
       "blockedReason": null,
-      "evidence": null
+      "evidence": {
+        "version": 3,
+        "status": "passed",
+        "at": "2026-12-01T23:54:31Z",
+        "checks": [
+          {
+            "id": "harness",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": "",
+            "cached": true
+          },
+          {
+            "id": "docs-check",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": ""
+          },
+          {
+            "id": "lint",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.3,
+            "log": ""
+          },
+          {
+            "id": "typecheck",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 2.5,
+            "log": ""
+          },
+          {
+            "id": "unit",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 86.8,
+            "log": ""
+          },
+          {
+            "id": "build",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 5.6,
+            "log": ""
+          },
+          {
+            "id": "e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 47.5,
+            "log": ""
+          },
+          {
+            "id": "node-unit",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 3.7,
+            "log": ""
+          },
+          {
+            "id": "browser-packages",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": "",
+            "cached": true
+          }
+        ],
+        "taskHash": "9f73fa46149d64e4",
+        "filesHash": "f6ada4616aa01a19",
+        "proof": {
+          "1": "node-unit: x402.test.ts answers an unpaid request 402 with PAYMENT-REQUIRED decoding to x402Version 2, the request URL (a long query left out) and the profile's accepts, read once, on the fetch handler and the Node middleware",
+          "2": "node-unit: a verified payment runs the handler and settles after it with a private Cache-Control and no CDN cache headers (CDN-, vendor-CDN-, Surrogate-, X-Accel-Expires, Edge-Control; object, array and setHeader forms); a settling payment is asked again; a handler at 400+ or an agent that leaves releases; a failed settle answers 402, drops writes after end and restores headers",
+          "3": "docs-check: README, CHANGELOG, the docs page collect/ai-agents and the changelog page show paid() for Express, Next.js and Hono and name 0.3.0 as the next release; package.json has no dependencies and exports ./x402"
+        },
+        "review": {
+          "result": "pass",
+          "by": "reviewer",
+          "summary": "Fourth review: pass, no findings. The last nit is fixed: CDN_CACHE (x402.ts) also drops nginx's X-Accel-Expires and Akamai's Edge-Control, and the fetch-form test checks both are gone. Since the third review only that regex and its comment changed in src. Ran: bun run --cwd packages/node test (33 pass), tsc --noEmit (clean).",
+          "at": "2026-12-01T23:56:13Z",
+          "filesHash": "f6ada4616aa01a19"
+        }
+      },
+      "branch": "feat/f512-developer-charges-ai",
+      "baseCommit": "51c0d4820ad2ce456471b8511b92c69e3bbdb79a",
+      "failedVerifies": 0
     },
     {
       "id": "F513",

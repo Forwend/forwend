@@ -770,3 +770,66 @@ export interface TestWebhookEvent {
   timestamp: string;
   data: Record<string, never>;
 }
+
+/** One way an AI agent can pay with x402: an amount of a token on a network, to the profile wallet. */
+export interface X402Requirements {
+  scheme: "exact";
+  /** CAIP-2, such as eip155:8453 for Base. */
+  network: string;
+  /** The price in the token's base units. */
+  amount: string;
+  asset: string;
+  payTo: string;
+  maxTimeoutSeconds: number;
+  /** The token's EIP-712 domain, which the agent's signature uses. */
+  extra: { name: string; version: string };
+}
+
+/** What an agent pays for, as the merchant's server describes it. */
+export interface X402Resource {
+  url: string;
+  description?: string;
+  mimeType?: string;
+}
+
+/** The body of x402.pay: the agent's PAYMENT-SIGNATURE header, the route's price and what it serves. */
+export interface PayX402 {
+  paymentSignature: string;
+  /** A USD amount from 0.01 to 100, such as "0.01". */
+  price: string;
+  resource: X402Resource;
+}
+
+/** An AI agent's x402 payment: verified, then settling, then settled or failed. */
+export interface AgentPayment {
+  paymentId: string;
+  status: "verified" | "settling" | "settled" | "failed";
+  network: string;
+  chainId: number;
+  token: string;
+  symbol: string;
+  decimals: number;
+  /** Base units. */
+  amount: string;
+  /** The agent's wallet. */
+  payer: string;
+  payTo: string;
+  resource: { url: string; description: string };
+  txHash: string | null;
+  /** The facilitator's error code when the settle failed. */
+  failure: string | null;
+  storeId: string | null;
+  livemode: boolean;
+  createdAt: string;
+  settledAt: string | null;
+}
+
+/** x402.settle's answer: the payment and the PAYMENT-RESPONSE header for the agent. */
+export interface SettledAgentPayment extends AgentPayment {
+  paymentResponse: string;
+}
+
+export interface ListAgentPayments {
+  limit?: number;
+  cursor?: string;
+}
