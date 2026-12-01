@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "nextId": 507,
+  "nextId": 508,
   "tasks": [
     {
       "id": "F332",
@@ -825,13 +825,15 @@
         "An invoice option of 10,000 USD or more confirms only at finalized",
         "The RPC health check rests an endpoint whose safe head is not below latest",
         "A transaction mined again at another log index after a rollback is not booked twice",
+        "A node that lags or answers part of a batch never halts a healthy chain",
+        "On a halted chain no payment counts toward another chain's decision, and Reopen and ops return refuse",
         "On the e2e gate a Base-like chain pays after one safe block and its settle shows In wallet at the safe head",
         "D-45, money-safety accepted risks, api.md and the pay page say what paid means now"
       ],
       "dependsOn": [
         "F504"
       ],
-      "state": "not_started",
+      "state": "verified",
       "verification": [
         "backend",
         "backend-e2e",
@@ -848,7 +850,105 @@
         "2026-12-01 Before safe: (a) halt check assumes the head and the header at the recorded height come from one node; with batchSize 1 or a balancer that splits batches, a lagging node can false-halt at safe; (b) ledger chooseOption counts confirmed payments on a halted chain's option, and ledger.Reopen and ops return book without a halt check; (c) re-mined tx at another log index books twice (duplicate keys are tx_hash+log_index)."
       ],
       "blockedReason": null,
-      "evidence": null
+      "evidence": {
+        "version": 3,
+        "status": "passed",
+        "at": "2026-12-01T05:00:31Z",
+        "checks": [
+          {
+            "id": "harness",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": "",
+            "cached": true
+          },
+          {
+            "id": "docs-check",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": ""
+          },
+          {
+            "id": "lint",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": "",
+            "cached": true
+          },
+          {
+            "id": "typecheck",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": "",
+            "cached": true
+          },
+          {
+            "id": "unit",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": "",
+            "cached": true
+          },
+          {
+            "id": "build",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": "",
+            "cached": true
+          },
+          {
+            "id": "e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 33.1,
+            "log": ""
+          },
+          {
+            "id": "backend",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": "",
+            "cached": true
+          },
+          {
+            "id": "backend-e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 15.6,
+            "log": ""
+          },
+          {
+            "id": "web-unit",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": "",
+            "cached": true
+          }
+        ],
+        "taskHash": "9dff6dfcf6a54a54",
+        "filesHash": "1e1c6d9398dcbda1",
+        "proof": {
+          "1": "backend: registry test loads confirm_tag; TestDepositConfirmsAtItsChainsConfirmedHead runs both tags (safe after Mine(1), finalized after Mine(2)); migration 00131 sets safe for 8453, 84532, 42161, 421614",
+          "2": "backend: TestOptionOf10000USDOrMoreConfirmsOnlyAtFinalized (fast scan and ops deposit); TestGetInvoiceKeepsTheConfirmingTotal shows 0/0 past the head",
+          "3": "backend: TestHealthCheckRestsAnEndpointWhoseSafeHeadIsNotBelowLatest",
+          "4": "backend: TestTransactionMinedAgainAtAnotherLogIndexIsNotBookedTwice (rollback, then re-mined at log index 1: refused as a rollback)",
+          "5": "backend: TestSplitAnswerAtTheConfirmedHeadHaltsOnlyWhenItRepeats (fewer than HaltAfter=20 mismatched scans record nothing and do not halt; 20 in a row halt)",
+          "6": "backend: TestPaymentOnAHaltedChainChoosesNoOption, TestReopenRefusesOnAHaltedChain, TestSupportReturnRefusesOnAHaltedChain",
+          "7": "backend-e2e: the gate chain uses safe; paid after one block; the wallet balance is read while the settle is at the safe head and not yet finalized",
+          "8": "web-unit: pay copy says confirm (invoice-detail test); docs-check passes with D-45, money-safety accepted risks and api.md paid meaning; e2e runs the pay and crosschain specs"
+        }
+      },
+      "branch": "feat/f505-base-arbitrum-confirm",
+      "baseCommit": "5c3f12a5126336120fba923d13e4705b2ca45250",
+      "failedVerifies": 0
     },
     {
       "id": "F506",
@@ -875,6 +975,27 @@
       ],
       "keep": [],
       "review": true,
+      "notes": [],
+      "blockedReason": null,
+      "evidence": null
+    },
+    {
+      "id": "F507",
+      "type": "fix",
+      "behavior": "The crosschain Change press opens the token picker every time, even under a loaded test run",
+      "acceptance": [
+        "Under the full parallel Playwright suite, the Change-takes-two-presses test passes 50 runs in a row, with the root cause of the missed press fixed"
+      ],
+      "dependsOn": [],
+      "state": "not_started",
+      "verification": [
+        "e2e"
+      ],
+      "refs": [
+        "R-243"
+      ],
+      "keep": [],
+      "review": false,
       "notes": [],
       "blockedReason": null,
       "evidence": null

@@ -135,8 +135,19 @@ func (w wallets) transfers(logs []types.Log, open []pending, headers map[uint64]
 }
 
 func (c *Chain) recordWalletTransfers(ctx context.Context, tx pgx.Tx, transfers []walletTransfer) error {
+	logs := make([]mined, len(transfers))
+	for i, t := range transfers {
+		logs[i] = mined{t.txHash, t.blockHash}
+	}
+	skip, err := remined(ctx, tx, c.chainID, logs)
+	if err != nil {
+		return err
+	}
 	var final []int64
 	for _, t := range transfers {
+		if skip[t.txHash] {
+			continue
+		}
 		status := "detected"
 		if t.final {
 			status = "confirmed"

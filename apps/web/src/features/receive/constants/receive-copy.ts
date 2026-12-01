@@ -12,7 +12,7 @@ export const RECEIVE_COPY = {
   minimum: "Minimum deposit",
   minimumAmount: "0.10 USD",
   minimumTip:
-    "Smaller transfers aren't listed, but they stay in your wallet. A deposit shows once its network finalizes it.",
+    "Smaller transfers aren't listed, but they stay in your wallet. A deposit shows once its network confirms it.",
   minimumLabel: "About the minimum deposit",
   yourAddress: (network: string) => `Your ${network} address`,
   noWallet: "This profile's wallet is not ready yet. Reload the page to try again.",

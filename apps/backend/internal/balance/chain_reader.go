@@ -13,8 +13,8 @@ import (
 
 const (
 	// One header read per chain per 3 s, however many users; the balance label is at most 3 s behind.
-	finalizedTTL = 3 * time.Second
-	// A balance at a finalized block never changes; this only frees the memory of blocks no longer finalized.
+	headTTL = 3 * time.Second
+	// A balance at a block hash never changes; this only frees the memory of heads already passed.
 	balanceTTL = time.Minute
 )
 
@@ -23,14 +23,16 @@ type ChainReader struct {
 	rpcs    map[uint64]chain.RPCs
 	errs    map[uint64]error // chains whose RPC list can't confirm balances
 	clients map[uint64]*ethclient.Client
+	tags    map[uint64]string // each chain's confirm tag (D-45)
 	cache   *memoryCache
 }
 
 // NewChainReader sends each RPC at most rate calls per second.
 func NewChainReader(specs map[uint64]chain.Spec, rate float64, budget *chain.Budget) *ChainReader {
 	c := &ChainReader{rpcs: map[uint64]chain.RPCs{}, errs: map[uint64]error{}, clients: map[uint64]*ethclient.Client{},
-		cache: newMemoryCache()}
+		tags: map[uint64]string{}, cache: newMemoryCache()}
 	for id, spec := range specs {
+		c.tags[id] = spec.ConfirmTag
 		r, err := chain.NewRPCs(spec, rate, budget)
 		if err != nil {
 			c.errs[id] = err
@@ -53,17 +55,17 @@ func (c *ChainReader) Client(chainID uint64) (*ethclient.Client, error) {
 	return client, nil
 }
 
-// Read is a ledger.BalanceOf at the finalized block, read once per block, so it always matches its block.
+// Read is a ledger.BalanceOf at the chain's confirmed head, read once per block, so it always matches its block.
 func (c *ChainReader) Read(ctx context.Context, chainID uint64, token, holder string) (*big.Int, uint64, error) {
 	client, err := c.Client(chainID)
 	if err != nil {
 		return nil, 0, err
 	}
-	head, err := c.cache.get(ctx, fmt.Sprintf("finalized/%d", chainID), finalizedTTL,
+	head, err := c.cache.get(ctx, fmt.Sprintf("head/%d", chainID), headTTL,
 		func(ctx context.Context) (any, error) {
-			final, err := chain.Head(ctx, client, "finalized")
+			final, err := chain.Head(ctx, client, c.tags[chainID])
 			if err != nil {
-				return nil, fmt.Errorf("chain %d: read finalized block: %w", chainID, err)
+				return nil, fmt.Errorf("chain %d: read %s block: %w", chainID, c.tags[chainID], err)
 			}
 			return final, nil
 		})

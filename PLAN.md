@@ -89,12 +89,6 @@ The owner chose to leave these out of the MVP.
 - A better fee model, decided with the business model (Q-10).
   - Today every option carries its invoice's highest network fee (D-122).
   - So a payer on a cheaper network, such as Arc or Tempo, pays more than its gas. The extra goes to the settler.
-- Faster "paid": rethink the confirmation rule (D-45).
-  - Today a deposit counts as paid only at the chain's `finalized` block. On Base that takes about 15 minutes.
-  - Option 1: paid at the `safe` block on L2s, once the block's data is posted to Ethereum.
-  - Option 2: a fixed number of confirmations per chain, maybe fewer for small amounts.
-  - Either way the settle still waits for `finalized`, so a reorg can't move the merchant's money.
-  - Decide with measured times per chain. Then change D-45, money-safety.md and the tests together.
 
 Later ideas:
 

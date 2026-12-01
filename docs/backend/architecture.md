@@ -23,7 +23,7 @@ Read only the sections your task touches:
 
 ## Processes
 - `api`: public HTTP API + dashboard API. Verifies Privy tokens, authorizes the active profile,
-  creates invoices, serves state. Reads profile wallet balances from each chain's RPC pool at its finalized block
+  creates invoices, serves state. Reads profile wallet balances from each chain's RPC pool at its confirmed head
   (D-15, D-45), configured through the same registry as the worker's, through a short cache ([scaling](#scaling)). Holds **no**
   private keys: each process gets only its own secrets (`scripts/with-env.sh` drops the executor key for the api and
   worker). In production it listens on a private address behind the edge, never a public port, and every database
@@ -38,16 +38,16 @@ Read only the sections your task touches:
     A slow Resend, ECB or CoinGecko answer never delays a round.
   - Every 5 minutes it logs an `ALERT` for symptoms that hold money (R-180):
     - a chain halted by a rollback below its confirmed head ([halt](#confirmed-head-and-halt), R-259);
-    - a chain whose finalized cursor is over 45 minutes behind the clock;
-    - a deposit still detected below the finalized block after 45 minutes;
+    - a chain whose confirmed head is over 45 minutes behind the clock;
+    - a deposit still detected below the confirmed head after 45 minutes;
     - a receiver's settle or refund the ledger hasn't booked after 30 minutes, with the reason (R-184);
-    - an invoice owed in full but not paid 45 minutes after its last booking: its finalized balance check keeps failing;
+    - an invoice owed in full but not paid 45 minutes after its last booking: its balance check at the confirmed head keeps failing;
     - a paid invoice not settled within 30 minutes, or within a day of its settle deadline.
       - One waiting at its user's daily settlement cap alerts only within that day.
       - Past the deadline it keeps alerting and names the factory's refund authority: only that Safe can settle it then.
       - Those before their deadline come first among the 20 listed: the executor can still settle them.
   - A round books money already recorded even when its own scan fails (R-184).
-  - Each round checks the finalized balance of every invoice owed in full and not yet paid.
+  - Each round checks the balance at the confirmed head of every invoice owed in full and not yet paid.
   - It also keeps the ECB's reference rates (`internal/ecb`, R-110): at start, every 6 hours, 10 minutes after a failure.
   - It reads the ECB's 90-day file only, so rates from before its first read, or gaps over 90 days, never arrive.
   - Only tests set `ECB_RATES_URL`: the e2e gate points the worker at a fake ECB.
@@ -107,7 +107,7 @@ D-71); a chain whose RPCs don't answer is logged and skipped:
     process logs `chain unavailable at startup` with the chain and how many of its hosts answered, and starts.
   - Its factory and gas checks (below) don't run then. Restart the process once the chain answers, so they do.
   - The pool then rides it out as it rides out any outage: requests rest the hosts that fail and use the next one.
-    One working endpoint can provide finalized evidence for payment and settlement.
+    One working endpoint can provide evidence at the confirmed head for payment and settlement.
 - The API reads factory code through the same failover pool. No code
   on an enabled chain, or a failed read, stops it: invoices there could never settle.
 - The signer: `EXECUTOR_PRIVATE_KEY` is a hex secp256k1 key (the error never shows it), and on every enabled chain the
@@ -171,10 +171,10 @@ balance cache and rate-limit buckets in memory, so with N replicas the RPC reads
 Redis is the next step when more than a few replicas run: the balance cache in `internal/balance` (`memoryCache`)
 and the limit buckets in `internal/httpapi/mid` would move to it. Nothing else in the api keeps state between requests.
 
-- Balance reads (`balance.ChainReader`): a chain's finalized block is read once per 3 s (`finalizedTTL`) for every
+- Balance reads (`balance.ChainReader`): a chain's confirmed head is read once per 3 s (`headTTL`) for every
   request, then `balanceOf` once per chain, token, wallet and that block. Requests asking for the same key meanwhile
   wait for the one read. A balance is always the one at the block it is read at, at most
-  3 s behind the chain's. Values are kept 1 min (`balanceTTL`): a balance at a finalized block never changes, so this
+  3 s behind the chain's. Values are kept 1 min (`balanceTTL`): a balance at a block hash never changes, so this
   only frees memory. A failed read is not kept: the requests waiting for it get the error and the next request reads
   again. The read keeps the deadline of the request that started it but not its cancel, so one closed tab does not
   fail the others. `/balance-history` reads through the same cache, so a dashboard poll of both routes costs one
@@ -200,10 +200,10 @@ and the limit buckets in `internal/httpapi/mid` would move to it. Nothing else i
 `bun run --cwd apps/backend loadtest -users=10000 -duration=3m` (`e2e/load_test.go`; needs Postgres and Foundry,
 like the gate). Each user polls the dashboard routes every 15 s against Anvil behind a counting proxy; it prints
 p50/p95/p99 per route, errors, unread balances and RPC calls per second. On one Apple M4 Pro running everything,
-10,000 users gave p95 2.4 ms, 0 errors and 1,333 RPC calls/s (334 when the finalized block moves every 60 s). What
+10,000 users gave p95 2.4 ms, 0 errors and 1,333 RPC calls/s (334 when the head moves every 60 s). What
 keeps it there:
 
-- RPC demand ≈ users × tokens ÷ max(15 s, how long a finalized block stays) + chains ÷ 3 s. It has to fit
+- RPC demand ≈ users × tokens ÷ max(15 s, how long a head stays) + chains ÷ 3 s. It has to fit
   the endpoint limits and the api's share of the weighted budget described below. These figures exclude worker and signer traffic.
 - The test sets `RPC_RATE_PER_SECOND=100000`, so the budget never slows it down.
   - With the default of 10, the api's share is 2 calls a second.
@@ -270,10 +270,11 @@ Built in `internal/database/migrations` (R-17). Postgres enforces the rules belo
 - `profile_invites(profile_id, email, role, stores, token_hash, expires_at, accepted_at, revoked_at)` (R-139).
   - `token_hash` is the SHA-256 of the link's token; the token itself is never kept here.
   - One open invite per address and profile (a unique index); a new one revokes the last.
-- `chains(chain_id, chain_family, enabled, livemode)`, `tokens(chain_id, contract, decimals, enabled)`. `livemode` is
-  false unless whatever adds a chain says live: the testnets are test mode (D-87, R-143). One confirm rule for all
-  chains (D-45), so no per-chain rule columns. Migrations add each testnet and its token switched off, so isolated
-  tests need no public RPCs or testnet gas:
+- `chains(chain_id, chain_family, enabled, livemode, confirm_tag)`, `tokens(chain_id, contract, decimals, enabled)`.
+  `livemode` is false unless whatever adds a chain says live: the testnets are test mode (D-87, R-143).
+  - `confirm_tag` names the head deposits confirm at (D-45): `safe` on Base, Arbitrum and their testnets.
+  - It is `finalized` on Tempo and Arc, and the default for a new chain.
+  Migrations add each testnet and its token switched off, so isolated tests need no public RPCs or testnet gas:
   - Arbitrum Sepolia USDC in `00015`, Arc testnet USDC in `00016`, Tempo Moderato OUSD in `00017`;
   - Base Sepolia in `00082`, with public RPC metadata. Activation below adds its token.
   - An operator enables another pair once the executor has gas and the endpoint registry has a working provider:
@@ -380,10 +381,12 @@ Built in `internal/database/migrations` (R-17). Postgres enforces the rules belo
 - `retainers` (R-98): an invoice that repeats every month, with the create `request` as JSON, `first_due`, `end_date`
   and `stopped_at`. `retainer_invoices` numbers each month's invoice from 0, so each month is made once.
   - `failures` counts a month's failed tries in a row; `retry_at` is when the next try may run.
-- `chain_cursors(chain_id, last_scanned_block, last_finalized_block, last_finalized_hash, halted_at)` (R-259).
+- `chain_cursors(chain_id, last_scanned_block, last_finalized_block, last_finalized_hash, halted_at, cleared_at)`
+  (R-259).
   - `last_finalized_block`, `_time` and `_hash` hold the chain's confirmed head the watcher recorded.
-  - Today that head is the chain's `finalized` block, or the last block the scan read when that is lower.
+  - That head is the block the chain's `confirm_tag` names, or the last block the scan read when that is lower.
   - `halted_at` is set when a rollback below that head halts the chain ([halt](#confirmed-head-and-halt)).
+  - `cleared_at` is when an operator last cleared a halt.
 
 Rules:
 - **Amounts**: domain `uint256` = `NUMERIC(78,0)` checked to 0…2^256−1 (the type alone accepts up to 10^78−1). Postgres
@@ -393,10 +396,12 @@ Rules:
 - **Statuses**: text + CHECK, not Postgres enums (enum values can't be removed). A trigger enforces the allowed transitions ([Invoice states](#invoice-states)).
 - **Transfer identity**: `log_index` is the log's position in the block. After a reorg the row stays `reorged` and the
   same transaction can be mined again with the same log index, so `(chain_id, tx_hash, log_index)` is unique only while
-  not reorged; `(chain_id, block_hash, log_index)` is always unique.
+  not reorged; `(chain_id, block_hash, log_index)` is always unique. A log index counts across the whole block, so a
+  copy in another block may have another one. A confirmed row's transaction in another block is a rollback
+  ([halt](#confirmed-head-and-halt)).
 - **Ledger**: per invoice three implicit accounts: `receiver` (the tokens at its address), `recipient_payable` (owed to
   the creator), `payer_held` (owed to payers). Entries are signed (debit > 0) and a deferred trigger rejects at commit
-  any transaction that does not sum to zero, so the receiver balance always equals what is owed. Only finalized
+  any transaction that does not sum to zero, so the receiver balance always equals what is owed. Only confirmed
   transfers are booked, once each (D-45): a deposit needs a `confirmed` transfer and sets its `booked` flag, and a booked
   transfer can never change, so it can't be marked `reorged` and booked again. The flag is a real write, so a
   concurrent reorg update fails at every isolation level, and at commit it must match the ledger. Every ledger transaction has at least 2 entries. Corrections are
@@ -442,6 +447,7 @@ never holds the app's load.
 - HTTP exchanges have a five-second timeout; exhausted groups return a controlled unavailable error.
 - Failed endpoints cool down with exponential jitter; one recovery probe validates them before reuse.
 - Health checks validate chain identity, latest-head freshness and finalized-header support.
+  - On a `safe` chain they also need a `safe` block below latest: a node calling latest safe would confirm too early.
 - Error responses retain codes and safe categories; provider text, URLs and error data cannot enter logs or public errors.
 - Node-managed signing and unknown RPC methods are refused; signed transaction retries retain identical bytes.
 - Every batch stays together on one endpoint per attempt.
@@ -502,18 +508,21 @@ Receive addresses and wallets go into topic lists of at most 1,000: go-ethereum 
 among them, refuse more with "exceed max topics". Invoices leave the deposit scan 30 days after their settle deadline (the
 contracts' `MAX_HOLD`), unless a deposit to them is still detected: later money is moved only by the refund authority, from the chain.
 Their receivers' own events are still read while they hold booked money, so those moves are recorded (R-183). A transfer already recorded
-under another block and then mined again is skipped with an `ALERT` log, so the chain's scan goes on.
+under another block and then mined again is a rollback when that row is confirmed ([halt](#confirmed-head-and-halt)).
+A still detected one at the same log index is skipped with an `ALERT` log, so the chain's scan goes on.
 Invoices on a chain are created only once the worker has its cursor (`ErrNotWatched`, 503): a first scan starts at the
-finalized block and would never see a payment made before it. One JSON-RPC batch then reads `finalized` and the header of every block it judges, so they usually come
-from one node. One transaction then:
+confirmed head and would never see a payment made before it. One JSON-RPC batch then reads the block the chain's
+`confirm_tag` names and the header of every block it judges, so they usually come from one node. While it judges a
+deposit to an option of 10,000 USD or more, the batch also reads `finalized`. One transaction then:
 - marks a `detected` row `reorged` only when the chain shows another block hash at its height; a log merely missing
   from one answer (a lagging or overloaded node) proves nothing;
-- inserts each deposit whose block hash matches, `confirmed` when the block is at or below `finalized` (D-45), else
-  `detected`; a `reorged` row whose block is canonical again comes back;
+- inserts each deposit whose block hash matches, `confirmed` when the block is at or below the confirmed head (D-45),
+  else `detected`; an option of 10,000 USD or more also needs it at or below `finalized`;
+  a `reorged` row whose block is canonical again comes back;
 - advances the fast cursor or the recovery checkpoint, according to the scan type.
 The same scan records profile-wallet transfers (R-38): `Transfer` logs of the chain's enabled tokens with any profile
 wallet as sender, then as receiver (two `eth_getLogs` per range), one row per wallet side, by the deposit rules above
-(detected, confirmed at or below `finalized`, reorged only when the chain shows another block at its height, a
+(detected, confirmed at or below the confirmed head, reorged only when the chain shows another block at its height, a
 re-mined copy gets a new row). A token disabled while one of its
 transfers is still detected stays in the scan until those rows confirm or are reorged, so their pending state can still resolve;
 its new transfers are not recorded. New wallet subscriptions trigger recovery through the previous checkpoint's 2,000-block overlap.
@@ -537,17 +546,28 @@ Scanning again changes nothing, so a restarted worker resumes from the cursor.
 The watcher alone picks the head that money decisions trust (R-259).
 
 - The fast scan records its confirmed head in `chain_cursors`: number, time and block hash (`last_finalized_*`).
+  - The head is the block the chain's `confirm_tag` names: `safe` or `finalized` (D-45).
 - The ledger and the signer read balances, deploy times, `settled()` and nonces at that hash.
   - A read at a hash the chain dropped fails, so no decision uses another fork.
-- Every scan that judges blocks also reads the header at that head's height, in the batch that reads `finalized`.
+- Every scan that judges blocks also reads the header at that head's height, in the batch that reads the head.
   - Fast scans, recovery, Check status rescans and `ops deposit` all do.
-- Another hash there is a rollback when the node's own `finalized` block has reached that height.
-  - A node whose `finalized` block is lower may be on an older fork there; it halts nothing.
-- On a rollback the watcher sets `halted_at`, records nothing and logs `ALERT chain rolled back below its confirmed head`.
-  - The `ALERT` names the height, the recorded hash and the hash the chain shows now.
+- Another hash there is a rollback when the node's own head has reached that height.
+  - A node whose head is lower may be on an older fork there; it halts nothing.
+- A confirmed transfer, wallet transfer or receiver event whose transaction shows in another block is a rollback too.
+  - Its block was dropped. A log index counts across the whole block, so the copy may have another one.
+  - Matching on sender, receiver and amount would be wrong: one transaction can hold two equal transfers.
+- A scan that sees a rollback records nothing and fails.
+  - `watcher.HaltAfter` (20) fast scans in a row that see one halt the chain: a minute or more at the 3 s poll.
+  - A lagging node, or a batch a balancer splits over nodes, answers right again within that time.
+  - A scan that records resets the count. A restart counts again. Recovery counts its own scans.
+  - Check status rescans and `ops deposit` only fail, for the fast scan to decide.
+- On a halt the watcher sets `halted_at` and logs `ALERT chain rolled back below its confirmed head`.
+  - The `ALERT` names the height or transaction, the recorded hash and the one the chain shows now.
 - A halted chain stops booking and settling:
   - the enabled list leaves it out, so the worker and the signer stop its jobs;
   - the ledger refuses its invoices, and the signer signs nothing for it;
+  - its payments choose no option of a payer-chooses invoice;
+  - `ledger.Reopen` and `ops return` refuse its invoices;
   - the worker logs `ALERT chain halted` every 5 minutes.
 - Recovery, Check status rescans and `ops deposit` confirm only at or below the recorded head.
   - A deposit above it goes in `detected`, and the next fast scan confirms it.
@@ -565,15 +585,18 @@ To clear a halt, with no restart:
    SELECT id, wallet_address, direction, tx_hash, block_number, block_hash FROM wallet_transfers
    WHERE chain_id = :chain AND status = 'confirmed' AND block_number > :common ORDER BY block_number;
    ```
-3. Look up each transaction on the chain: is it still mined, and in which block and log index?
+3. Look up each transaction on the chain: is it still mined, and in which block?
 4. Correct each booked movement the chain dropped with a `reversal` ledger transaction, and tell its owner.
+   - One mined again keeps its booking: the money moved, in another block.
    - Webhooks and emails already sent are not recalled.
-5. Clear the halt: `UPDATE chain_cursors SET halted_at = NULL, last_finalized_hash = NULL WHERE chain_id = :chain;`
+5. Clear the halt:
+   `UPDATE chain_cursors SET halted_at = NULL, last_finalized_hash = NULL, cleared_at = now() WHERE chain_id = :chain;`
    - The next fast scan records the head and its hash again. Until then, money decisions wait.
    - The worker and the signer take the chain up again in their next round.
-   - A transaction mined again at the same log index is skipped with an `ALERT`; its first row stays.
-   - One mined again at another log index gets a second row: reverse the first row's booking before you clear.
-   - One you reversed that is mined again at the same log index stays unbooked; book it by hand.
+   - A row confirmed before `cleared_at` was checked: its transaction mined again, at any log index, is skipped.
+     - Each scan that sees it logs an `ALERT`, and its first row stays.
+   - One you reversed that is mined again later stays unbooked; book it by hand.
+   - A row confirmed after `cleared_at` whose transaction shows in another block halts the chain again.
 
 ## Signer
 
@@ -614,7 +637,7 @@ signer:
      it can mine.
 2. Otherwise it signs new settlement bytes only when all of these hold:
    - the merchant payable covers the amount and every movement of the invoice is booked;
-   - the balance where the scan finalized is at least the ledger's booked receiver balance (else an `ALERT`).
+   - the balance at the confirmed head is at least the ledger's booked receiver balance (else an `ALERT`).
      - At least `ledger.DustExcess` more, with every scanned transfer booked, is a deposit the scan missed.
      - It logs `ALERT receive address holds money with no booked transfer` and writes an excess balance alert.
      - It still settles: settle pays out only the amount, and the rest stays held for its payer
@@ -707,9 +730,10 @@ Refused intents (`status = 'refused'`) also carry their reason; waiting ones are
   after the close, `expires_at` or the reopened one) and any deposit after the invoice is final go entirely to
   `payer_held` (D-24, D-26).
 - Payer chooses (D-76): an option's processing also locks its main row.
-  - The choice is made once a transfer is final on its own chain; no other chain is waited for (R-119).
-  - Of the final transfers, the earliest on chain (block time, then block and log) makes its option `chosen_id`.
-  - A final transfer can't be reorged, so the choice never moves.
+  - The choice is made once a transfer is confirmed on its own chain; no other chain is waited for (R-119).
+  - Of the confirmed transfers, the earliest on chain (block time, then block and log) makes its option `chosen_id`.
+  - A halted chain's transfers choose nothing: its confirmed blocks may be gone.
+  - A confirmed transfer can't be reorged without a halt, so the choice never moves.
   - Deposits on any other option are booked entirely to `payer_held`, as late money is.
   - So that option is never paid or settled, and it expires like any invoice.
   - Until a choice nothing is booked, and the invoice reads `detected`.
@@ -717,9 +741,9 @@ Refused intents (`status = 'refused'`) also carry their reason; waiting ones are
   - Before a choice, no row of the invoice expires until every other enabled option chain was read past the close.
     A payment made before the close may still come on one of them, and it would be chosen.
 - Payment status: `open` → `detected` (a transfer seen) → `partially_paid` → `paid` when the full amount is owed and
-  the selected RPC's finalized `balanceOf` covers every booked deposit (D-15). An invoice owed in full never expires; it waits for
-  the finalized balance check. Otherwise it becomes `expired` or `expired_partially_paid` once the chain's finalized block time
-  passes `closes_at`, no transfer is still `detected`, and the finalized token balance equals the booked amount. More on
+  the selected RPC's `balanceOf` at the confirmed head covers every booked deposit (D-15). An invoice owed in full never
+  expires; it waits for that balance check. Otherwise it becomes `expired` or `expired_partially_paid` once the confirmed
+  head's block time passes `closes_at`, no transfer is still `detected`, and the token balance there equals the booked amount. More on
   chain than booked (a missed log) blocks expiry and logs a warning; so does less. Such
   an invoice is read again after a growing wait (R-120), and a round books invoices with new deposits first. An expired partial
   payment is moved to `payer_held` by an `expiry` ledger transaction. `refund_status` becomes `held` while
@@ -733,6 +757,7 @@ Refused intents (`status = 'refused'`) also carry their reason; waiting ones are
   - Only a refund authority recovery deploys a receiver of an unpaid option early.
   - A deploy after the close can't end the window sooner: the settle grace is at most 7 days.
   - Not while a refund is under way: `refund_status` must be `held`.
+  - Not while the chain is halted: `ledger.Reopen` refuses until an operator clears it.
   - `reopen` ledger transactions move `payer_held`, up to the amount, back to `recipient_payable`.
   - First the money the expiry moved, then each deposit's held part in chain order.
   - Each deposit's part names its transfer, so readers see which deposits paid the creator.
@@ -751,12 +776,13 @@ Refused intents (`status = 'refused'`) also carry their reason; waiting ones are
   Only the owner cancels, from `open` before any transfer (`invoice.Cancel`, R-79); every later deposit is held. A
   trigger rejects any other status change, any change to invoice terms, and an invoice created with any status but
   `open`.
-- `GET /v1/invoices/{payToken}` lists deposits with `blocksLeft`/`secondsLeft` from the finalized block (R-28) and `blocksTotal`, the wait counted
-  from the finalized block kept on the transfer row when it was first seen (`detected_finalized_block`, R-73).
+- `GET /v1/invoices/{payToken}` lists deposits with `blocksLeft`/`secondsLeft` from the confirmed head (R-28) and `blocksTotal`, the wait counted
+  from the head kept on the transfer row when it was first seen (`detected_finalized_block`, R-73).
+  - A deposit past the head but still detected, as an option of 10,000 USD or more waits for `finalized`, shows 0 and 0.
 
 ```
 open ──transfer seen──▶ detected ──booked < amount──▶ partially_paid ──booked ≥ amount and balanceOf agrees──▶ paid
-open/detected/partially_paid ──finalized block time > the close──▶ expired / expired_partially_paid (held)
+open/detected/partially_paid ──confirmed head time > the close──▶ expired / expired_partially_paid (held)
 expired_partially_paid ──owner reopens once (R-130)──▶ partially_paid, held money owed up to the amount
 any deposit with block_time > the close ──▶ held for the payer, owed to the creator only by a reopen
 paid ──settlement confirmed──▶ settled    held funds ──support's return, sent by the Safe──▶ refunded

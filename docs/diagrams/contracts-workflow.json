@@ -200,7 +200,7 @@
     {
       "id": "final",
       "kind": "job",
-      "label": "Wait for finalized block",
+      "label": "Wait for the confirmed head",
       "groupId": "backend",
       "ports": [],
       "description": "A second RPC confirms the balance; then queue one settle intent"

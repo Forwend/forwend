@@ -274,6 +274,25 @@ func TestPaymentFinalOnItsChainIsNotHeldBackByOtherChains(t *testing.T) {
 	}
 }
 
+func TestPaymentOnAHaltedChainChoosesNoOption(t *testing.T) {
+	t.Parallel()
+	o := newOptionSim(t)
+	o.scanned(1, 1000)
+	o.scanned(2, 1000)
+	o.pay(o.option, 2, o.full, 5000000, 900)
+	o.exec("UPDATE chain_cursors SET halted_at = now() WHERE chain_id = 2")
+	o.pay(o.main, 1, o.dust, 5000000, 950)
+	o.process(o.main)
+	var chosen *string
+	if err := o.pool.QueryRow(context.Background(), "SELECT chosen_id FROM invoices WHERE id = $1", o.main).
+		Scan(&chosen); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := o.payment(o.main); got != Paid || deref(chosen) != o.main {
+		t.Fatalf("main %s, chosen %s; want the payment on the running chain paid and chosen", got, deref(chosen))
+	}
+}
+
 func TestEarlyOptionClosePreservesOtherCheckoutOptions(t *testing.T) {
 	t.Parallel()
 	for _, shortMain := range []bool{true, false} {

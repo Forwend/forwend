@@ -151,7 +151,7 @@ export function invoiceProgress(
         : inv.deposits
   ).filter((d) => !d.late);
   const onChain = deposits.filter((d) => d.status !== API_DEPOSIT_STATUSES.confirmed);
-  // Final on chain is not confirmed until the ledger books it (paid is set).
+  // Confirmed on chain is not paid until the ledger books it (paid is set).
   const confirming = deposits.filter(
     (d) => d.status !== API_DEPOSIT_STATUSES.confirmed || d.paid === null,
   );

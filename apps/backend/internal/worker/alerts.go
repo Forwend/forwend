@@ -44,11 +44,11 @@ func (w *Worker) alert(ctx context.Context) error {
 				"next", "follow the halt runbook in docs/backend/architecture.md#confirmed-head-and-halt")
 		}
 		if behind > int64(StalledAfter/time.Second) {
-			slog.Error("ALERT chain scan stalled: its finalized block is far behind the clock", "chain", id,
+			slog.Error("ALERT chain scan stalled: its confirmed head is far behind the clock", "chain", id,
 				"behind", time.Duration(behind)*time.Second)
 		}
 		if stuck > 0 {
-			slog.Error("ALERT deposits stay detected below the finalized block", "chain", id, "deposits", stuck)
+			slog.Error("ALERT deposits stay detected below the confirmed head", "chain", id, "deposits", stuck)
 		}
 	}
 	rows.Close()
@@ -79,7 +79,7 @@ func (w *Worker) alert(ctx context.Context) error {
 		return err
 	}
 	for _, invoice := range owed {
-		slog.Error("ALERT invoice owed in full is not paid: its finalized balance check keeps failing", "invoice", invoice)
+		slog.Error("ALERT invoice owed in full is not paid: its balance check at the confirmed head keeps failing", "invoice", invoice)
 	}
 	// A user at the daily settlement cap waits by design; only its deadline makes it alert. Those still before their
 	// deadline come first: the executor can still settle them.

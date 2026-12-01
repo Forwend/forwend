@@ -630,6 +630,13 @@ func TestGetInvoiceKeepsTheConfirmingTotal(t *testing.T) {
 	if got := counts(); !reflect.DeepEqual(got, [][2]any{{float64(10), float64(100)}, {float64(10), float64(10)}}) {
 		t.Fatalf("at finalized 990: %v", got)
 	}
+	// Past the head and still detected, as an option of 10,000 USD or more waits for finalized: no count to show.
+	if _, err := e.pool.Exec(ctx, "UPDATE chain_cursors SET last_finalized_block = 1000 WHERE chain_id = 84532"); err != nil {
+		t.Fatal(err)
+	}
+	if got := counts(); !reflect.DeepEqual(got, [][2]any{{float64(0), float64(0)}, {float64(0), float64(0)}}) {
+		t.Fatalf("at head 1000: %v", got)
+	}
 }
 
 // A wallet equal to the token: terms settle() would refuse.

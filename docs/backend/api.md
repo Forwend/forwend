@@ -487,7 +487,7 @@ R-139, D-93; the full schema is in openapi.yaml. A merchant profile's members an
   - They also accept `state`, `wallet` and an exact `reference`; movements, reconciliation, attention and CSV take the same filters.
 - Payment reads add `state` and `wallet` (D-114); raw statuses keep their values for compatibility.
   - `state`: `waiting`, `confirming`, `partially_paid`, `paid`, `overpaid`, `expired` or `canceled`.
-  - Confirming includes a payment credited in full that waits for the finalized balance check.
+  - Confirming includes a payment credited in full that waits for the balance check at the confirmed head (D-45).
   - Its raw `paymentStatus` can stay `partially_paid` there, since the database allows no way back to `detected`.
   - The same case sets `confirming` and matches `status=confirming` on payment, invoice and activity lists.
   - Overpaid is paid with money held for the payer on any option: extra, late or on another option.
@@ -539,7 +539,7 @@ R-139, D-93; the full schema is in openapi.yaml. A merchant profile's members an
 - CSV headers include snapshot time and record count; text cells prevent spreadsheet formulas while signed financial numbers remain numeric.
 - Movement pages are live views; booking can replace an observation between pages.
 - Use CSV for a complete period from one consistent snapshot.
-- Verification fields identify the finalized block and hash of a deposit or receiver event.
+- Verification fields identify the confirmed block and hash of a deposit or receiver event.
 - Internal allocation rows (expiry, reopen) carry no block or transaction identity.
 - Missing cash sources leave source amount, destination and transaction identity unknown; only journal deltas remain summable.
 - Movement dates filter the UTC day recorded in Forwend, not block time; `from` and `to` are inclusive.
@@ -549,14 +549,15 @@ R-139, D-93; the full schema is in openapi.yaml. A merchant profile's members an
 - `GET /v1/profiles/{profileId}/payments/{paymentId}/reconciliation` restricts that report to one payment.
 - Reconciliation dates use journal recorded time; its response `to` is exclusive UTC midnight after the requested inclusive day.
 - Opening plus changes equals closing; receiver equals merchant payable plus payer-held funds.
-- Each asset row counts pending, unbooked, exceptional and other-asset movements, and the chain's finalized block.
+- Each asset row counts pending, unbooked, exceptional and other-asset movements, and the chain's confirmed head
+  (`chainFinalizedBlock`).
 - `checkpointBalance` and `checkpointDifference` are null: the scan keeps no balance per receiver (D-116).
   - The report sums the ledger. It compares no chain balance itself.
 - `verifiedReceivers` counts receivers with nothing unbooked, no balance alert and no negative balance.
   - The others are `unreconciledReceivers`; the two add up to `receiverCount`.
 - `scanCurrent` is false while the chain's scan is over 45 minutes behind the clock.
   - A deposit the scan has not read is in no count, so the report is not verified then.
-- `unprovedDeposits` counts receivers whose finalized balance holds more than every recorded deposit.
+- `unprovedDeposits` counts receivers whose balance at the confirmed head holds more than every recorded deposit.
   - That is a deposit the scan missed, until `ops deposit` records it.
 - The chain's scan reads each address's deposits from its creation until 30 days after its settle deadline.
   - It reads them longer while a deposit to the address is still detected, until that deposit confirms.
@@ -678,6 +679,10 @@ R-147, D-97; the body is `WebhookEvent` under `webhooks` in openapi.yaml.
   - A cancel, also by a Revise, is `invoice.canceled`.
   - Money held for the payer is `invoice.held`, one event per reason in a run.
   - A reorg that takes away the payment an invoice was detected with is `invoice.open`: it waits for payment again.
+- `invoice.paid` means the money is at or below its chain's confirmed head (D-45).
+  - On Base and Arbitrum that is `safe`: the deposit's batch is on Ethereum, not yet finalized there.
+  - On Tempo and Arc it is `finalized`. An option of 10,000 USD or more always waits for `finalized`.
+  - A rollback below that head halts the chain; an `invoice.paid` already sent is not taken back.
   - An owner's reopen of an expired, partly paid invoice is `invoice.reopened` (R-130).
 - Each event gets a delivery for each endpoint, fixed at the commit.
   - The endpoint is the invoice's profile's, of the same `livemode`, on, and takes the type.
@@ -920,6 +925,8 @@ R-19 and R-42; the full schema is in openapi.yaml.
   - That deadline is the settle deadline, or 30 days after an early receiver deploy if sooner.
   - Confirmed refunds or settlements prevent reopening. Every movement of the option must be booked first.
   - Missing evidence returns 409 `payment_reconciliation_pending`; any other refusal is 409 `invoice_not_reopenable`.
+  - So does a halted chain ([halt](architecture.md#confirmed-head-and-halt)): 409 `payment_reconciliation_pending` until an
+    operator clears it.
   - Its checkout opens again until a day before that deadline, at the same address and terms.
   - It locks the rows the ledger locks, in its order.
   - `ledger.Reopen` books the reopen ([invoice states](architecture.md#invoice-states)).
@@ -962,7 +969,7 @@ R-19 and R-42; the full schema is in openapi.yaml.
   - Numbered invoices and requests count, and so do checkout sessions: `number` null, with their `reference`.
   - Overdue means the due date is before today's UTC date; `daysLate` counts whole UTC days.
   - `amount` is what is left: the amount less the `recipient_payable` credits. No settlement runs before it is all in.
-  - A row with nothing left is left out: all of it is booked and waits for the finalized balance check.
+  - A row with nothing left is left out: all of it is booked and waits for the balance check at the confirmed head.
   - Held money is the payer's and never owed (D-114), so no row has kind `held`.
     - Balances show it as `held`, and each payment shows its own.
   - Order: overdue (most days late first), then partly paid.
@@ -973,7 +980,7 @@ R-19 and R-42; the full schema is in openapi.yaml.
 - `settlementWait` (owner reads and create only) says why a paid invoice's money has not reached the profile wallet (R-54).
   - It is null when the invoice is not paid or already settled.
   - It is `{kind, until, secondsLeft}`; `kind` is `signing`, `finalizing`, `retrying`, `dailyLimit` or `refused`.
-  - For `finalizing`, `secondsLeft` estimates the chain time until the settle is final.
+  - For `finalizing`, `secondsLeft` estimates the chain time until the chain's confirmed head (D-45) passes the settle.
   - `retrying` and `dailyLimit` carry `until`, the next try. `dailyLimit`: the user's sponsored settlements for 24 hours are used up.
   - It comes from the intent's status and the wait kind the signer stores with it, never from log text.
 - Payer chooses (R-56, D-75, D-76): create with `amountUsd` alone (a decimal like `"12.50"`) instead of `chainId`,
@@ -991,8 +998,8 @@ R-19 and R-42; the full schema is in openapi.yaml.
     - The pay page's read adds `receiveAddress` and `closesAt`; a webhook also adds `network`.
   - Deposits on an option other than the shown one are held for the payer.
   - Until an option has money the terms shown are the first option's.
-  - The first option whose final payments add up to a tenth of the amount, at most 1.00 USD, becomes the invoice's for
-    good (`chosen_id`, R-119).
+  - The first option whose confirmed payments add up to a tenth of the amount, at most 1.00 USD, becomes the invoice's for
+    good (`chosen_id`, R-119). A halted chain's payments choose nothing.
   - A smaller deposit before the choice is held for the payer. Once its option is chosen, it pays the creator too.
   - On-time dust on an open invoice sends no email or webhook.
   - Dust doesn't stop cancel or the edits the payer sees: only a payment that can choose an option does.
@@ -1043,7 +1050,7 @@ PDF prints, so a change updates both. Both are public like `GET /v1/invoices/{pa
   - A chain neither copy names prints "Chain <id>", as in the app.
 - `invoice.pdf` states the status in the app's status words.
   - Waiting for payment, or Overdue: open with nothing received, and the due date before today's UTC day.
-  - Confirming: money before the close is not final yet.
+  - Confirming: money before the close is not confirmed yet.
   - Partially paid, with Received and Left to pay.
   - Paid; Canceled, saying who canceled it; Expired, or Expired, partially paid.
   - Dates show only in the dates row: the panel never repeats them.
@@ -1193,8 +1200,8 @@ Both read the transfers the worker records for profile wallets (R-38); the full 
   - The shape is `BalanceHistory` in [openapi.yaml](../../apps/backend/api/openapi.yaml): one point per UTC day, today included, oldest first.
   - Each token array holds one base-unit string per point.
   - `at` is the end of the day (00:00 UTC of the next day). The last point is now.
-  - The last balance is the wallet balance `/balances` reads at the selected RPC's finalized block.
-  - An earlier balance undoes the final transfers after it: not reorged, at or below that block.
+  - The last balance is the wallet balance `/balances` reads at the chain's confirmed head (D-45).
+  - An earlier balance undoes the confirmed transfers after it: not reorged, at or below that block.
   - `received` and `sent` sum them per day, today's without an end.
   - The database sums them per token and day, so dust doesn't make the read grow (R-118).
   - The app values the token arrays at market prices (R-178).
@@ -1209,7 +1216,7 @@ Both read the transfers the worker records for profile wallets (R-38); the full 
 
 - `GET /v1/profiles/{profileId}/balances` splits each token's `pending` into exact parts (D-114).
   - `settling`: owed to the creator on paid payments, waiting for the wallet transfer.
-  - `confirming`: deposits not booked yet, and full payments waiting for the finalized balance check.
+  - `confirming`: deposits not booked yet, and full payments waiting for the balance check at the confirmed head.
   - `partial`: owed to the creator on partly paid payments; held for the payer if the checkout closes first.
   - `held` stays apart: it is the payer's money.
   - Only the profile's mode is listed, so a total never adds testnet tokens to real money (D-120).

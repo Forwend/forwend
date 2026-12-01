@@ -43,7 +43,7 @@ func NewRPCs(spec Spec, rate float64, budget *Budget) (RPCs, error) {
 		return RPCs{}, fmt.Errorf("invalid RPC rate")
 	}
 	p := &pool{chainID: spec.ChainID, perCall: time.Duration(float64(time.Second) / rate), timeout: attemptTimeout,
-		http: outbound.Client(spec.AllowLoopback), maxHeadAge: spec.MaxHeadAge, budget: budget}
+		http: outbound.Client(spec.AllowLoopback), maxHeadAge: spec.MaxHeadAge, confirmTag: spec.ConfirmTag, budget: budget}
 	// A wss endpoint dials through the same destination checks, never a proxy, and never follows a redirect.
 	dialer := &websocket.Dialer{NetDialContext: outbound.Dialer(spec.AllowLoopback).DialContext, HandshakeTimeout: attemptTimeout}
 	for _, e := range ordered(spec.Endpoints) {

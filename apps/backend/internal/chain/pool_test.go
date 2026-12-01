@@ -661,6 +661,44 @@ func TestHealthCheckMissingTheFinalizedBlockRestsTheEndpoint(t *testing.T) {
 	}
 }
 
+func TestHealthCheckRestsAnEndpointWhoseSafeHeadIsNotBelowLatest(t *testing.T) {
+	for _, c := range []struct {
+		tag   string
+		safe  uint64
+		rests bool
+	}{{"safe", 0x0f, false}, {"safe", 0x10, true}, {"safe", 0x11, true}, {"finalized", 0x10, false}} {
+		t.Run(fmt.Sprintf("%s chain, safe %#x", c.tag, c.safe), func(t *testing.T) {
+			var askedSafe atomic.Bool
+			node, _ := rpcServer(t, func(w http.ResponseWriter, id json.RawMessage, method string, params []json.RawMessage) {
+				if method != "eth_getBlockByNumber" {
+					fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"result":"0x10"}`, id)
+					return
+				}
+				var tag string
+				_ = json.Unmarshal(params[0], &tag)
+				askedSafe.Store(askedSafe.Load() || tag == "safe")
+				number := map[string]uint64{"latest": 0x10, "safe": c.safe, "finalized": 0x0e}[tag]
+				fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"result":{"number":"%#x","timestamp":"%#x","hash":"0x%064x"}}`,
+					id, number, time.Now().Unix(), number)
+			})
+			spec := testSpec(chaintest.ChainID, node.URL)
+			spec.ConfirmTag, spec.MaxHeadAge = c.tag, time.Minute
+			r, err := NewRPCs(spec, 1000, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(r.Close)
+			_, err = tryNumber(t.Context(), r.Client)
+			if failures, _ := health(r, r.pool.endpoints[0]); (err != nil) != c.rests || (failures > 0) != c.rests {
+				t.Fatalf("read %v, %d failures; want rested %t", err, failures, c.rests)
+			}
+			if askedSafe.Load() != (c.tag == "safe") {
+				t.Fatalf("asked for the safe block: %t on a %s chain", askedSafe.Load(), c.tag)
+			}
+		})
+	}
+}
+
 func TestRevertReasonKeepsItsCategory(t *testing.T) {
 	for _, m := range []string{"execution reverted: pruned", "execution reverted: batch exceeds limit", "execution reverted: block not found"} {
 		if got := safeMessage(3, m); got != "execution reverted" {

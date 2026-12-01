@@ -20,7 +20,27 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-type receiver struct{ invoiceID, token string }
+type receiver struct {
+	invoiceID, token string
+	finalOnly        bool // confirms only at finalized
+}
+
+// finalOnlyFrom tokens or more confirm only at finalized: every token is a USD stablecoin at 1:1 (D-75).
+const finalOnlyFrom = 10_000
+
+// finalOnlySQL is whether invoice option i confirms only at finalized.
+var finalOnlySQL = fmt.Sprintf(`i.amount >= %d * 10::numeric ^ (SELECT tk.decimals FROM tokens tk
+	WHERE tk.chain_id = i.chain_id AND tk.contract = i.token_contract)`, finalOnlyFrom)
+
+// finalOnly: a log pays an invoice option that confirms only at finalized, so its scan reads finalized too.
+func finalOnly(logs []types.Log, invoices map[common.Address]receiver) bool {
+	for _, l := range logs {
+		if invoices[common.BytesToAddress(l.Topics[2].Bytes())].finalOnly {
+			return true
+		}
+	}
+	return false
+}
 
 type deposit struct {
 	invoiceID, token        string
@@ -30,11 +50,12 @@ type deposit struct {
 	blockTime               uint64
 	amount                  *big.Int
 	final                   bool
-	finalized               uint64 // the chain's finalized block in the scan that saw it
+	finalized               uint64 // the confirmed head in the scan that saw it
 }
 
+// depositsOf confirms a deposit at or below head, and one of a final-only option also at or below finalized.
 func depositsOf(logs []types.Log, headers map[uint64]header, invoices map[common.Address]receiver,
-	finalized uint64) ([]deposit, map[logKey]bool) {
+	head, finalized uint64) ([]deposit, map[logKey]bool) {
 	var deposits []deposit
 	seen := map[logKey]bool{}
 	for _, l := range logs {
@@ -48,8 +69,8 @@ func depositsOf(logs []types.Log, headers map[uint64]header, invoices map[common
 			invoiceID: inv.invoiceID, token: hexutil.Encode(l.Address[:]), txHash: hexutil.Encode(l.TxHash[:]),
 			blockHash: hexutil.Encode(l.BlockHash[:]), from: hexutil.Encode(l.Topics[1][12:]),
 			to: hexutil.Encode(l.Topics[2][12:]), logIndex: uint64(l.Index), blockNumber: l.BlockNumber,
-			blockTime: uint64(h.Timestamp), amount: new(big.Int).SetBytes(l.Data), final: l.BlockNumber <= finalized,
-			finalized: finalized,
+			blockTime: uint64(h.Timestamp), amount: new(big.Int).SetBytes(l.Data),
+			final: l.BlockNumber <= head && (!inv.finalOnly || l.BlockNumber <= finalized), finalized: head,
 		}
 		deposits = append(deposits, d)
 		seen[logKey{d.blockHash, d.logIndex}] = true
@@ -59,7 +80,18 @@ func depositsOf(logs []types.Log, headers map[uint64]header, invoices map[common
 
 // A confirmed row may be booked and never changes; a reorged one comes back if its block is canonical again.
 func (c *Chain) insertDeposits(ctx context.Context, tx pgx.Tx, deposits []deposit) error {
+	logs := make([]mined, len(deposits))
+	for i, d := range deposits {
+		logs[i] = mined{d.txHash, d.blockHash}
+	}
+	skip, err := remined(ctx, tx, c.chainID, logs)
+	if err != nil {
+		return err
+	}
 	for _, d := range deposits {
+		if skip[d.txHash] {
+			continue
+		}
 		status := "detected"
 		if d.final {
 			status = "confirmed"
@@ -97,11 +129,11 @@ func (c *Chain) insertDeposits(ctx context.Context, tx pgx.Tx, deposits []deposi
 func (c *Chain) invoices(ctx context.Context) (map[common.Address]receiver, error) {
 	// Past address.MaxHold after the settle deadline only the refund authority moves the money: not watching those
 	// keeps topic lists bounded. One with a detected deposit stays, or it would hold every scan's start for good.
-	out, err := receiversOf(c.pool.Query(ctx, `SELECT receive_address, id, token_contract FROM invoices
-		WHERE chain_id = $1 AND settle_deadline > extract(epoch FROM now())::bigint - $2
-		UNION ALL SELECT receive_address, id, token_contract FROM invoices
-		WHERE chain_id = $1 AND settle_deadline <= extract(epoch FROM now())::bigint - $2
-		  AND id IN (SELECT invoice_id FROM chain_transfers WHERE status = 'detected')`,
+	out, err := receiversOf(c.pool.Query(ctx, `SELECT i.receive_address, i.id, i.token_contract, `+finalOnlySQL+`
+		FROM invoices i WHERE i.chain_id = $1 AND i.settle_deadline > extract(epoch FROM now())::bigint - $2
+		UNION ALL SELECT i.receive_address, i.id, i.token_contract, `+finalOnlySQL+` FROM invoices i
+		WHERE i.chain_id = $1 AND i.settle_deadline <= extract(epoch FROM now())::bigint - $2
+		  AND i.id IN (SELECT invoice_id FROM chain_transfers WHERE status = 'detected')`,
 		c.chainID, int64(watchedAfterDeadline/time.Second)))
 	if err != nil {
 		return nil, fmt.Errorf("read chain %d invoices: %w", c.chainID, err)
@@ -116,7 +148,7 @@ func receiversOf(rows pgx.Rows, err error) (map[common.Address]receiver, error) 
 	out := map[common.Address]receiver{}
 	var addr string
 	var r receiver
-	_, err = pgx.ForEachRow(rows, []any{&addr, &r.invoiceID, &r.token}, func() error {
+	_, err = pgx.ForEachRow(rows, []any{&addr, &r.invoiceID, &r.token, &r.finalOnly}, func() error {
 		out[common.HexToAddress(addr)] = r
 		return nil
 	})
@@ -130,7 +162,7 @@ const mayHoldMoneySQL = `refund_status IN ('held', 'refund_pending') OR settleme
 
 // holding adds receivers past the watch window that still hold booked money: the refund authority may move it.
 func (c *Chain) holding(ctx context.Context, invoices map[common.Address]receiver) (map[common.Address]receiver, error) {
-	out, err := receiversOf(c.pool.Query(ctx, `SELECT receive_address, id, token_contract FROM invoices i
+	out, err := receiversOf(c.pool.Query(ctx, `SELECT receive_address, id, token_contract, `+finalOnlySQL+` FROM invoices i
 		WHERE chain_id = $1 AND settle_deadline <= extract(epoch FROM now())::bigint - $2
 		  AND (`+mayHoldMoneySQL+`)
 		  AND (SELECT coalesce(sum(e.amount), 0) FROM ledger_entries e JOIN ledger_transactions t ON t.id = e.transaction_id

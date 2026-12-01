@@ -40,9 +40,11 @@ func chooseOption(ctx context.Context, tx pgx.Tx, invoiceID, group, current, ref
 		return c, false, fmt.Errorf("read invoice %s chosen option: %w", group, err)
 	}
 	if chosen == nil {
-		// No other network is waited for: each payment is confirmed on its own network.
+		// No other network is waited for: each payment is confirmed on its own network. A halted chain's payments
+		// choose nothing: its confirmed blocks may be gone.
 		var first string
-		err := tx.QueryRow(ctx, `SELECT invoice_id FROM (`+optionTotals+` AND t.status = 'confirmed') s
+		err := tx.QueryRow(ctx, `SELECT invoice_id FROM (`+optionTotals+` AND t.status = 'confirmed'
+			AND t.chain_id NOT IN (SELECT chain_id FROM chain_cursors WHERE halted_at IS NOT NULL)) s
 			WHERE total >= least ORDER BY block_time, chain_id, block_number, log_index LIMIT 1`, group).Scan(&first)
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):

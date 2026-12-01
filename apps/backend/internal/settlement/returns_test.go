@@ -10,6 +10,7 @@ import (
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/forwend/forwend/apps/backend/internal/address"
+	"github.com/forwend/forwend/apps/backend/internal/chain"
 	"github.com/forwend/forwend/apps/backend/internal/chaintest"
 	"github.com/forwend/forwend/apps/backend/internal/ledger"
 )
@@ -244,6 +245,25 @@ func TestSupportWaitsForEveryPaymentToBeBooked(t *testing.T) {
 	e.round(t)
 	if _, err := QueueReturn(ctx, e.pool, e.client, id, hash, nil, big.NewInt(1000000)); err != nil {
 		t.Fatalf("once it is booked: %v", err)
+	}
+}
+
+func TestSupportReturnRefusesOnAHaltedChain(t *testing.T) {
+	t.Parallel()
+	e := setup(t)
+	ctx := t.Context()
+	id, receive := e.paidInvoice(t)
+	hash := e.paymentHash(t, id)
+	e.anvil.Transfer(e.token, receive, "1000000")
+	e.round(t)
+	if _, err := e.pool.Exec(ctx, "UPDATE chain_cursors SET halted_at = now()"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := QueueReturn(ctx, e.pool, e.client, id, hash, nil, big.NewInt(1000000)); !errors.Is(err, chain.ErrHalted) {
+		t.Fatalf("return on a halted chain: %v, want chain.ErrHalted", err)
+	}
+	if got := e.refundStatus(t, id); got != "held" {
+		t.Fatalf("refund %s, want the money still held", got)
 	}
 }
 

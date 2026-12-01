@@ -93,10 +93,13 @@ VALUES
 - Identity and health are rechecked on demand at least every 30 seconds of use, plus after failures.
 - A wrong chain ID quarantines that endpoint until restart after operator correction.
 - Probes require the configured chain ID, a recent latest header and a valid finalized header.
+  - On a chain whose `confirm_tag` is `safe`, they also need a `safe` header below latest (D-45).
+  - A node that names its latest block safe would let a deposit confirm on a block that can still be undone.
+  - `safe` is read before latest, so a block made between the reads can't fail the probe.
 - `rpc_max_head_age_seconds` defaults to 120 and accepts 1–3,600 seconds; change it only after checking the chain's block behavior.
 - A halted chain can resemble a stale provider; requests stop rather than decide money from stale evidence.
-- Finality delay is independent of latest-head age; finality never falls back to latest or a fixed confirmation count.
-- Successful probes establish availability, not honesty; finalized evidence is trusted from the selected provider.
+- The confirmed head's delay is independent of latest-head age; it never falls back to latest or a fixed confirmation count.
+- Successful probes establish availability, not honesty; evidence at the confirmed head is trusted from the selected provider.
 - Local circuit state is not shared across processes; weighted budgets are shared through Postgres.
 - Structured warnings name chain ID, endpoint ID, cooldown and a safe failure category.
 - There are no RPC metrics. Operators watch the unavailable-chain warnings and the worker and signer errors.
@@ -115,7 +118,7 @@ VALUES
 - Only a failed dial rests the host's other endpoints. A lost or silent connection rests only the WSS endpoint.
 - A refused upgrade counts as its HTTP status: 401, 403 or 404 rest it the maximum, 429 honors `Retry-After`.
 - Batches over 50 calls go to HTTPS endpoints first: PublicNode never answers larger WSS batches.
-- The pool subscribes to nothing. Server notifications are ignored; money evidence comes from finalized reads only.
+- The pool subscribes to nothing. Server notifications are ignored; money evidence comes from reads at the confirmed head only.
 - The dial uses the same destination checks as HTTPS, never a proxy, sends no `Origin`, and never follows a redirect.
 - `gorilla/websocket` carries the connection; go-ethereum's `rpc` package uses the same library.
 
@@ -133,13 +136,13 @@ VALUES
   - The second send runs in the background, never delaying the caller, and its answer is ignored.
   - It has the 30-second request limit, so a hung endpoint rests on its attempt timeout and the next one gets it.
 - A timeout may follow successful submission; settlement reconciles its saved hash and nonce before deciding what to send next.
-- Never treat a broadcast response or an “already known” message as finalized settlement.
-- Finalized balance snapshots pin the RPC-supplied block hash and require canonical state through [EIP-1898](https://eips.ethereum.org/EIPS/eip-1898).
+- Never treat a broadcast response or an “already known” message as a confirmed settlement.
+- Balance snapshots at the confirmed head pin the RPC-supplied block hash and require canonical state through [EIP-1898](https://eips.ethereum.org/EIPS/eip-1898).
 - Do not recompute block hashes with Ethereum headers: Tempo's header format differs.
 - Providers lacking canonical block-hash state reads fail closed; verify this capability before enabling them.
   - Check `eth_call` and `eth_getTransactionCount` by block hash: the signer reads its nonce at the recorded head.
 - Batches retry as a whole; [Geth's batch documentation](https://geth.ethereum.org/docs/interacting-with-geth/rpc/batch) does not promise atomic state snapshots.
-- Watcher checkpoints, reorg detection, ledger transactions and finalized receiver movements remain governed by [money safety](money-safety.md).
+- Watcher checkpoints, reorg detection, ledger transactions and confirmed receiver movements remain governed by [money safety](money-safety.md).
 
 ## Network and secret controls
 

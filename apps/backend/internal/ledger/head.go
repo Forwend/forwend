@@ -38,3 +38,17 @@ func Head(ctx context.Context, db rowQuerier, chainID uint64) (chain.Block, erro
 	head.Hash = common.HexToHash(*hash)
 	return head, nil
 }
+
+// NotHalted is chain.ErrHalted while invoice's chain is halted: what was booked there may be wrong until an operator
+// clears it.
+func NotHalted(ctx context.Context, db rowQuerier, invoiceID string) error {
+	var halted bool
+	if err := db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM invoices i JOIN chain_cursors c ON c.chain_id = i.chain_id
+		WHERE i.id = $1 AND c.halted_at IS NOT NULL)`, invoiceID).Scan(&halted); err != nil {
+		return fmt.Errorf("read invoice %s chain halt: %w", invoiceID, err)
+	}
+	if halted {
+		return fmt.Errorf("invoice %s: %w", invoiceID, chain.ErrHalted)
+	}
+	return nil
+}

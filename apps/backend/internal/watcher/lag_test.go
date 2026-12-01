@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"math/big"
 	"net/http"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/ethereum/go-ethereum/common/hexutil"
 	"github.com/ethereum/go-ethereum/rpc"
+	"github.com/forwend/forwend/apps/backend/internal/chain"
 	"github.com/forwend/forwend/apps/backend/internal/chaintest"
 )
 
@@ -178,6 +180,78 @@ func TestNodeBehindTheConfirmedHeadOnAnotherForkDoesNotHalt(t *testing.T) {
 	if err := e.pool.QueryRow(ctx, "SELECT halted_at IS NOT NULL, last_finalized_hash FROM chain_cursors").
 		Scan(&halted, &kept); err != nil || halted || kept != hash {
 		t.Fatalf("halted %t, hash %s (%v); want %s kept and no halt", halted, kept, err, hash)
+	}
+}
+
+func TestSplitAnswerAtTheConfirmedHeadHaltsOnlyWhenItRepeats(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	watch, proxy := proxiedChain(t, e)
+	scan := func() error {
+		watch.batchSize, watch.batchAccepted = 1, 0 // single calls, as a balancer splitting a batch over nodes sends them
+		return watch.Scan(ctx)
+	}
+	e.anvil.Mine(4)
+	if err := scan(); err != nil {
+		t.Fatal(err)
+	}
+	cursor := func() (block uint64, hash string, halted bool) {
+		t.Helper()
+		if err := e.pool.QueryRow(ctx, "SELECT last_finalized_block, last_finalized_hash, halted_at IS NOT NULL FROM chain_cursors").
+			Scan(&block, &hash, &halted); err != nil {
+			t.Fatal(err)
+		}
+		return block, hash, halted
+	}
+	// Another node answers the header at the recorded height from another fork; the head comes from a node past it.
+	split := func() {
+		recorded, _, _ := cursor()
+		other := json.RawMessage(`{"number":"` + hexutil.EncodeUint64(recorded) + `","hash":"0x` + strings.Repeat("ee", 32) +
+			`","timestamp":"0x1"}`)
+		proxy.Stale(func(call chaintest.Call) json.RawMessage {
+			var block string
+			if call.Method == "eth_getBlockByNumber" && json.Unmarshal(call.Params[0], &block) == nil &&
+				block == hexutil.EncodeUint64(recorded) {
+				return other
+			}
+			return nil
+		})
+	}
+	tx := e.anvil.Transfer(e.token, receive, "5000000")
+	e.anvil.Mine(2)
+	split()
+	block, hash, _ := cursor()
+	for round := range HaltAfter - 1 {
+		if err := scan(); err == nil || errors.Is(err, chain.ErrHalted) {
+			t.Fatalf("round %d with a split answer: %v, want it refused, not halted", round+1, err)
+		}
+	}
+	if b, h, halted := cursor(); halted || b != block || h != hash {
+		t.Fatalf("cursor %d %s halted %t; want %d %s kept and no halt", b, h, halted, block, hash)
+	}
+	if got, n := e.rows(t); n != 0 {
+		t.Fatalf("a refused round recorded %v", got)
+	}
+
+	proxy.Stale(nil)
+	if err := scan(); err != nil {
+		t.Fatalf("once every node agrees: %v", err)
+	}
+	if got, _ := e.rows(t); got[tx][0] != "confirmed" {
+		t.Fatalf("once every node agrees: %v", got)
+	}
+
+	split()
+	for round := range HaltAfter - 1 { // the agreeing round started the count again
+		if err := scan(); err == nil || errors.Is(err, chain.ErrHalted) {
+			t.Fatalf("round %d after an agreeing round: %v, want it refused, not halted", round+1, err)
+		}
+	}
+	if err := scan(); !errors.Is(err, chain.ErrHalted) {
+		t.Fatalf("round %d in a row: %v, want chain.ErrHalted", HaltAfter, err)
+	}
+	if _, _, halted := cursor(); !halted {
+		t.Fatal("not halted after a mismatch in every round")
 	}
 }
 

@@ -140,7 +140,7 @@ export const PAYMENT_DETAIL_COPY = {
   transferCap: "Daily limit reached",
   transferDelayed: "Delayed, will retry",
   transferPreparing: "Preparing",
-  depositVerifying: "Final on chain, being verified",
+  depositVerifying: "Confirmed on chain, being checked",
   returned: "Returned to the payer",
   details: "Details",
   reference: "Order reference",
@@ -202,7 +202,7 @@ export const RECONCILIATION_COPY = {
   addresses: (verified: number, all: number) =>
     `${verified} of ${all} payment addresses have nothing unbooked or unexplained`,
   blocks: (from: string, to: string, final: string) =>
-    `Checked blocks ${from}–${to}, final block ${final}`,
+    `Checked blocks ${from}–${to}, confirmed up to block ${final}`,
   scanBehind: "This network's scan is behind, so a recent deposit may not show yet.",
   pending: "Pending deposits",
   unbookedIn: "Unbooked deposits",

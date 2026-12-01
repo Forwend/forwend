@@ -82,11 +82,15 @@ func matches(q ethereum.FilterQuery, l types.Log) bool {
 	return true
 }
 
-// headers leaves out a block the node doesn't have.
-func (c *Chain) headers(ctx context.Context, numbers []uint64) (header, map[uint64]header, error) {
+// headers reads the blocks tags name and the blocks numbers in one batch; it leaves out a numbered block the node
+// doesn't have.
+func (c *Chain) headers(ctx context.Context, tags []string, numbers []uint64) ([]header, map[uint64]header, error) {
+	named := make([]*header, len(tags))
+	var batch []rpc.BatchElem
+	for i, tag := range tags {
+		batch = append(batch, rpc.BatchElem{Method: "eth_getBlockByNumber", Args: []any{tag, false}, Result: &named[i]})
+	}
 	unique := map[uint64]bool{}
-	var finalized *header
-	batch := []rpc.BatchElem{{Method: "eth_getBlockByNumber", Args: []any{"finalized", false}, Result: &finalized}}
 	results := map[uint64]**header{}
 	for _, n := range numbers {
 		if unique[n] {
@@ -97,18 +101,22 @@ func (c *Chain) headers(ctx context.Context, numbers []uint64) (header, map[uint
 		results[n] = &h
 		batch = append(batch, rpc.BatchElem{Method: "eth_getBlockByNumber", Args: []any{hexutil.EncodeUint64(n), false}, Result: &h})
 	}
-	// RPC providers cap batch sizes; finalized stays in the first chunk with the first blocks.
+	// RPC providers cap batch sizes; the tags stay in the first chunk with the first blocks.
 	if err := c.batchCall(ctx, batch); err != nil {
-		return header{}, nil, fmt.Errorf("read chain %d blocks: %w", c.chainID, err)
+		return nil, nil, fmt.Errorf("read chain %d blocks: %w", c.chainID, err)
 	}
 
 	for _, b := range batch {
 		if b.Error != nil {
-			return header{}, nil, fmt.Errorf("read chain %d block %v: %w", c.chainID, b.Args[0], b.Error)
+			return nil, nil, fmt.Errorf("read chain %d block %v: %w", c.chainID, b.Args[0], b.Error)
 		}
 	}
-	if finalized == nil {
-		return header{}, nil, fmt.Errorf("read chain %d finalized block: not found", c.chainID)
+	heads := make([]header, len(tags))
+	for i, h := range named {
+		if h == nil {
+			return nil, nil, fmt.Errorf("read chain %d %s block: not found", c.chainID, tags[i])
+		}
+		heads[i] = *h
 	}
 	out := map[uint64]header{}
 	for n, h := range results {
@@ -116,7 +124,7 @@ func (c *Chain) headers(ctx context.Context, numbers []uint64) (header, map[uint
 			out[n] = **h
 		}
 	}
-	return *finalized, out, nil
+	return heads, out, nil
 }
 
 func (c *Chain) batchCall(ctx context.Context, batch []rpc.BatchElem) error {

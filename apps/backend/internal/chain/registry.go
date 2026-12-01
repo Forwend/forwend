@@ -42,13 +42,14 @@ type Spec struct {
 	Endpoints     []Endpoint
 	AllowLoopback bool
 	MaxHeadAge    time.Duration
+	ConfirmTag    string // the block tag a deposit confirms at: safe or finalized (D-45)
 }
 
 var identifier = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,63}$`)
 
 // Specs loads a single database snapshot. Secrets are resolved only here and never stored back in Postgres.
 func Specs(ctx context.Context, db *pgxpool.Pool, secrets map[string]string, allowLoopback bool) (map[uint64]Spec, error) {
-	rows, err := db.Query(ctx, `SELECT c.chain_id, c.name, c.chain_family, c.rpc_max_head_age_seconds,
+	rows, err := db.Query(ctx, `SELECT c.chain_id, c.name, c.chain_family, c.rpc_max_head_age_seconds, c.confirm_tag,
  e.id, e.provider, e.role, e.tier, e.priority, e.public_url, e.secret_ref, e.budget_group
  FROM chains c LEFT JOIN rpc_endpoints e ON e.chain_id = c.chain_id AND e.enabled
  WHERE c.enabled ORDER BY c.chain_id, e.id`)
@@ -59,11 +60,11 @@ func Specs(ctx context.Context, db *pgxpool.Pool, secrets map[string]string, all
 	specs := map[uint64]Spec{}
 	for rows.Next() {
 		var id uint64
-		var name, family string
+		var name, family, tag string
 		var age int
 		var endpointID, provider, role, tier, publicURL, secretRef, budget *string
 		var priority *int
-		if err := rows.Scan(&id, &name, &family, &age, &endpointID, &provider, &role, &tier, &priority, &publicURL, &secretRef, &budget); err != nil {
+		if err := rows.Scan(&id, &name, &family, &age, &tag, &endpointID, &provider, &role, &tier, &priority, &publicURL, &secretRef, &budget); err != nil {
 			return nil, fmt.Errorf("read RPC configuration: %w", err)
 		}
 		if family != "evm" {
@@ -71,6 +72,7 @@ func Specs(ctx context.Context, db *pgxpool.Pool, secrets map[string]string, all
 		}
 		spec := specs[id]
 		spec.ChainID, spec.Name, spec.AllowLoopback, spec.MaxHeadAge = id, name, allowLoopback, time.Duration(age)*time.Second
+		spec.ConfirmTag = tag
 		if endpointID != nil {
 			e := Endpoint{ID: *endpointID, Provider: *provider, Role: Role(*role), Tier: Tier(*tier), Priority: *priority, BudgetGroup: *budget}
 			if secretRef != nil {

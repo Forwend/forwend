@@ -25,7 +25,7 @@ var (
 	ErrInvalid  = errors.New("invalid invoice request")
 	ErrConflict = errors.New("idempotency key reused with another request")
 	ErrNotFound = errors.New("invoice not found")
-	// A scan starts at the finalized block, so an earlier payment would never be seen.
+	// A scan starts at the confirmed head, so an earlier payment would never be seen.
 	ErrNotWatched             = errors.New("network not watched yet")
 	ErrBillingDetailsRequired = errors.New("billing details required")
 )
@@ -155,7 +155,7 @@ type Revision struct {
 // Why a paid invoice still waits to settle.
 const (
 	WaitSigning    = "signing"    // the signer's next round
-	WaitFinalizing = "finalizing" // sent; counts once its block is final
+	WaitFinalizing = "finalizing" // sent; counts once its block is at the confirmed head
 	WaitRetrying   = "retrying"   // tried again at Until
 	WaitDailyLimit = "dailyLimit" // 24-hour sponsored settlements used up; next at Until
 	WaitRefused    = "refused"    // an operator looks at it

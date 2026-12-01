@@ -120,7 +120,8 @@ func collectDeposits(rows pgx.Rows, id string, head finality.Block) ([]Deposit, 
 		if d.Status != "confirmed" {
 			d.Progress = finality.ProgressOf(finality.Block{Number: d.BlockNumber, Time: blockTime}, head)
 			d.BlocksTotal = d.BlocksLeft
-			if seenFinalized > 0 && seenFinalized < d.BlockNumber {
+			// Past the head and still detected, as an option of 10,000 USD or more waits for finalized: no count.
+			if d.BlocksLeft > 0 && seenFinalized > 0 && seenFinalized < d.BlockNumber {
 				d.BlocksTotal = max(d.BlocksLeft, d.BlockNumber-seenFinalized)
 			}
 		}

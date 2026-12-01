@@ -354,6 +354,9 @@ func QueueReturn(ctx context.Context, db *pgxpool.Pool, client *ethclient.Client
 			if r.Amount.Cmp(payerLeft) > 0 {
 				return ErrMoreThanPaid
 			}
+			if err := ledger.NotHalted(ctx, tx, invoiceID); err != nil {
+				return err
+			}
 			return checkBooked(ctx, tx, invoiceID)
 		})
 	if errors.Is(err, errUnchanged) {

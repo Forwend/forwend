@@ -36,7 +36,7 @@ func TestDatabaseEndpointConfiguration(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := specs[84532]
-	if s.Name != "base-sepolia" || len(s.Endpoints) != 5 || ordered(s.Endpoints)[0].ID != "private-a" {
+	if s.Name != "base-sepolia" || s.ConfirmTag != "safe" || len(s.Endpoints) != 5 || ordered(s.Endpoints)[0].ID != "private-a" {
 		t.Fatal("registry lost chain or endpoint priority")
 	}
 	for _, e := range s.Endpoints {
@@ -100,6 +100,11 @@ func TestMainnetChainsStartOffInLiveMode(t *testing.T) {
 	for id, endpoints := range mainnets {
 		if got := len(specs[id].Endpoints); got != endpoints {
 			t.Errorf("chain %d: %d endpoints, want %d", id, got, endpoints)
+		}
+	}
+	for id, tag := range map[uint64]string{8453: "safe", 42161: "safe", 5042: "finalized", 4217: "finalized"} {
+		if got := specs[id].ConfirmTag; got != tag {
+			t.Errorf("chain %d confirms at %q, want %q", id, got, tag)
 		}
 	}
 }

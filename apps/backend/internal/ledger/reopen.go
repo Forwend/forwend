@@ -13,6 +13,9 @@ import (
 
 // Reopen gives held money back to the creator, each part naming its transfer; the caller holds the invoice's rows.
 func Reopen(ctx context.Context, tx pgx.Tx, option string, until int64) error {
+	if err := NotHalted(ctx, tx, option); err != nil {
+		return fmt.Errorf("%w: %w", ErrReconciliationPending, err)
+	}
 	ready, err := ReopenReady(ctx, tx, option)
 	if err != nil {
 		return err

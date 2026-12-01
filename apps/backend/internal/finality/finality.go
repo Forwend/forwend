@@ -1,4 +1,4 @@
-// Package finality tells how far a deposit is from final against the chain's finalized head, not a block count.
+// Package finality tells how far a deposit is from confirmed against the chain's confirmed head, not a block count.
 package finality
 
 import "time"
@@ -18,7 +18,7 @@ func (p Progress) Final() bool {
 	return p.BlocksLeft == 0
 }
 
-// ProgressOf: time left is the chain time the finalized head must still cover, an estimate recomputed each poll.
+// ProgressOf: time left is the chain time the confirmed head must still cover, an estimate recomputed each poll.
 func ProgressOf(deposit, finalized Block) Progress {
 	if finalized.Number >= deposit.Number {
 		return Progress{}
