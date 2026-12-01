@@ -1117,7 +1117,7 @@
         "The pre-hackathon and hackathon-submission tags are deleted locally and on GitHub"
       ],
       "dependsOn": [],
-      "state": "verified",
+      "state": "passing",
       "verification": [
         "docs-check"
       ],
@@ -1142,13 +1142,20 @@
         "taskHash": "8e29ede3ec5074ff",
         "filesHash": "103b3822365c1b5f",
         "proof": {
-          "1": "docs-check: git grep finds no hackathon, nearhackathon, Real-World Money or tag name in README.md or apps/web/public; Try it on forwend.com, Try it without money and Libraries and services stay",
-          "2": "docs-check: git push origin --delete removed both tags; git ls-remote --tags origin and git tag -l list neither (pre-hackathon was b5b26ef0, hackathon-submission was 7e30be36)"
-        }
+          "1": "docs-check: no hackathon mention in README.md or apps/web/public; the try-it, test and libraries sections stay",
+          "2": "docs-check: both tags deleted on GitHub and locally; ls-remote and tag -l list neither"
+        },
+        "commit": "23288052",
+        "doneAt": "2026-12-01T08:45:06Z"
       },
       "branch": "docs/f508-readme-public-project",
       "baseCommit": "535dae6e788220e917d677f9d34c31f8810518ae",
-      "failedVerifies": 0
+      "failedVerifies": 0,
+      "delivery": {
+        "mode": "pr",
+        "branch": "docs/f508-readme-public-project",
+        "base": "main"
+      }
     }
   ],
   "lastWrapup": {
