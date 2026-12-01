@@ -96,7 +96,7 @@ func TestOpenAPIErrorCodesMatchTheAPI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	written := regexp.MustCompile(`(?:http\.Status\w+, |"code": )"([a-z_]+)"`)
+	written := regexp.MustCompile(`(?:http\.Status\w+, |"code": )"([a-z0-9_]+)"`)
 	var api []string
 	for _, file := range files {
 		if strings.HasSuffix(file, "_test.go") {

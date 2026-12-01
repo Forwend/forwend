@@ -643,6 +643,55 @@ R-144, D-95; the full schema is in openapi.yaml. Owners and Admins manage keys w
   - `overlapHours` (0–168, default 24) is how long the old key keeps working. A key rolls once.
 - `DELETE /v1/profiles/{profileId}/keys/{keyId}` revokes the key at once (204). An unknown or stopped key is 404.
 
+## Agent payments (x402)
+
+R-260, D-129; the full schema is in openapi.yaml. A merchant's server charges AI agents per request through these routes.
+
+- `GET /v1/profiles/{profileId}/x402/requirements?price=0.01` answers `{x402Version: 2, accepts}`.
+  - Each item is an x402 `exact` requirement: USDC on one network, paid to the profile wallet.
+  - Networks: the caller's mode, the profile's and the key's store's tokens, and the facilitator's `/supported` list.
+  - A token takes x402 only with its EIP-712 domain in `tokens.eip3009_name` and `eip3009_version`.
+  - `price` is 0.01 to 100 USD, at most 6 decimals; anything else is 422 `invalid_value`.
+- The server answers an unpaid request 402, with `accepts` in the `PAYMENT-REQUIRED` header.
+- `POST /v1/profiles/{profileId}/x402/payments` takes `{paymentSignature, price, resource}` and an Idempotency-Key.
+  - `paymentSignature` is the agent's `PAYMENT-SIGNATURE` header: base64 of an x402 v2 payload.
+  - The payment must match one requirement for the price, field by field. Extra may carry more than the domain.
+  - The authorization must pay `payTo` exactly the amount and be valid now.
+  - It must stay valid for at least 6 more seconds and at most 2 minutes.
+  - Then the facilitator verifies the signature. A refusal is 422 `payment_invalid`, its message the x402 reason.
+  - The facilitator gets the payload as Forwend read it, never the agent's own bytes.
+  - A verified payment reserves its EIP-3009 nonce: the same signature again is 409 `payment_used`.
+  - It answers 201 with the payment, `status: verified`. The same key and body answer it again with 200.
+  - A replay of another mode's payment is 409 and shows nothing of it, as with invoices.
+- `POST .../x402/payments/{agentPaymentId}/settle` runs once the handler answered below 400.
+  - It first marks the payment `settling`, so a second settle or a release never runs beside it.
+  - Then the facilitator sends the transfer and waits for it to be mined, at most 25 seconds.
+  - The facilitator is called once, outside any database transaction.
+  - It answers the payment, `settled` with `txHash` or `failed` with `failure`, and `paymentResponse`.
+  - `paymentResponse` is the `PAYMENT-RESPONSE` header for the agent. Unless `settled`, the server answers the agent 402.
+  - A settle that started is finished and recorded even when the server's request goes away.
+- A payment stays `settling` while the facilitator's answer is pending or lost: the transfer may have gone out.
+  - Its `paymentResponse` names `settlement_pending`.
+  - A later settle reads the chain at one head, and never asks the facilitator again.
+  - Only a transaction that moved the amount from the payer to `payTo` makes it `settled`.
+  - That is the pending answer's transaction, or the one whose `AuthorizationUsed` log spent the nonce.
+  - The transfer must be the token's next log after that nonce's `AuthorizationUsed`, so one transfer settles one payment.
+  - A nonce spent another way, a cancel or another transfer, makes it `failed` with `authorization_used_elsewhere`.
+  - An authorization expired unused makes it `failed` with `authorization_expired`.
+- `POST .../x402/payments/{agentPaymentId}/release` frees a verified payment whose handler failed (204).
+  - Nothing moved, so the signature can pay again.
+  - A settling, settled or failed payment is 409 `agent_payment_settled`.
+- `GET /v1/profiles/{profileId}/x402/payments` lists settling and settled payments newest first, with `limit` and `cursor`.
+- Every route takes a key or a person with `invoices.read` or `invoices.write`.
+  - A store key's payments carry its store. Another store's key or member gets 404 `agent_payment_not_found`.
+  - A key or person sees only payments of its mode: another mode's is 404 `agent_payment_not_found`.
+- Without `X402_FACILITATOR_URL`, requirements, pay and settle answer 503 `x402_unavailable`.
+  - So does a facilitator that doesn't answer. Release and the list need no facilitator.
+- `CDP_API_KEY_ID` and `CDP_API_KEY_SECRET` sign each facilitator call with a 2-minute JWT, as CDP's SDKs do.
+  - The secret is an Ed25519 key in base64 or an EC P-256 key in PEM.
+- `sh scripts/with-env.sh go test -tags x402live ./internal/x402/` settles 0.01 test USDC on Base Sepolia.
+  - The executor key pays a key derived from it. `X402_FACILITATOR_URL` picks the facilitator; x402.org's is the default.
+
 ## Webhooks
 
 R-146, D-96; the full schema is in openapi.yaml. Owners and Admins manage them with the `webhooks` permission (D-93).

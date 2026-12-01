@@ -175,6 +175,21 @@ func (r *reader) keysURL(name string) string {
 	return raw
 }
 
+// x402's facilitator URL must be https, as a facilitator says whether an agent paid; loopback http is for tests.
+func (r *reader) x402() X402 {
+	c := X402{FacilitatorURL: strings.TrimSuffix(os.Getenv("X402_FACILITATOR_URL"), "/"),
+		CDPKeyID: os.Getenv("CDP_API_KEY_ID"), CDPKeySecret: os.Getenv("CDP_API_KEY_SECRET")}
+	if c.FacilitatorURL != "" {
+		if u := webURL(c.FacilitatorURL); u == nil || u.Scheme != "https" && !loopback(u.Hostname()) {
+			r.invalid = append(r.invalid, "X402_FACILITATOR_URL (an https URL)")
+		}
+	}
+	if (c.CDPKeyID == "") != (c.CDPKeySecret == "") {
+		r.invalid = append(r.invalid, "CDP_API_KEY_ID and CDP_API_KEY_SECRET (both or neither)")
+	}
+	return c
+}
+
 func (r *reader) rate() float64 {
 	raw := r.get("RPC_RATE_PER_SECOND")
 	if raw == "" {

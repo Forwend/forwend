@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "nextId": 511,
+  "nextId": 514,
   "tasks": [
     {
       "id": "F332",
@@ -1349,6 +1349,178 @@
         "branch": "feat/f510-paid-invoice-sends",
         "base": "main"
       }
+    },
+    {
+      "id": "F511",
+      "type": "feat",
+      "behavior": "A merchant's server can charge an AI agent per request with x402: Forwend checks the agent's signed USDC payment, settles it into the profile wallet through Coinbase's facilitator, and lists it",
+      "acceptance": [
+        "GET /v1/profiles/{id}/x402/requirements gives the x402 options the profile accepts: USDC on each switched-on network of the caller's mode that the facilitator supports, paid to the profile wallet",
+        "POST /v1/profiles/{id}/x402/payments checks an x402 v2 payment against Forwend's own requirements for the price and resource, then the facilitator's verify, and reserves its nonce: one signature pays once, and an Idempotency-Key retry gets the same answer",
+        "POST .../x402/payments/{paymentId}/settle marks the payment settling and asks the facilitator once; a pending or lost answer is read from the chain later; a retry returns the stored result; release frees a payment whose request failed",
+        "Facilitator calls carry a CDP API key JWT when CDP keys are set; without X402_FACILITATOR_URL requirements, pay and settle answer 503 x402_unavailable; prices are 0.01 to 100 USD",
+        "GET .../x402/payments lists settling and settled payments newest first; every route stays in the caller's mode and stores; another user gets 403; a live opt-in test settles a real payment on Base Sepolia"
+      ],
+      "dependsOn": [],
+      "state": "verified",
+      "verification": [
+        "backend",
+        "backend-affected",
+        "docs-check"
+      ],
+      "refs": [
+        "PLAN.md"
+      ],
+      "keep": [],
+      "review": true,
+      "notes": [
+        "2026-12-01 review fail by reviewer: BLOCKING\n1. facilitator.go:38-40: outbound.Client sets ResponseHeaderTimeout 5s (outbound/client.go:17), so the 30s Timeout never applies. Probe: a facilitator that answers settle after 6s gives 'timeout awaiting response headers' at 5.002s. A settle mined in more than 5s returns 503, rolls back and leaves the row verified while the money moved; a retry then records failed, or release deletes it. Fix: own transport or a longer ResponseHeaderTimeout for this client, total kept under the server's 30s WriteTimeout.\n2. facilitator.go:105-117 with payments.go:247-249: a settle still settlement_pending after the immediate second ask is stored as final 'failed'. The spec calls settlement_pending non-terminal, and its answer carries the tx hash. Probe: status=failed failure=settlement_pending; a later settle returns the stored failed and never asks again, even though the facilitator now says success. The payment is never listed. Fix: keep it non-final (stays verified with tx_hash, or a pending status) so a retry asks the facilitator again.\n3. payments.go:283-291 (get), used by replay :134, Settle :229 and Release :264: no livemode check. Middleware inStores checks mode only for invoiceId/paymentId/sessionId/linkId paths, not agentPaymentId. Probe: release of a payment of the other mode by the key answered 204 (want 404). A test key can release or settle live payments; docs/backend/api.md:674 and the AgentPaymentNotFound response say a key sees only its own mode. Fix: AND (livemode filter) in get when c's key has a mode, plus a test.\n4. payments.go:163-185 and :108: Forwend parses the payload with Go's case-insensitive JSON but forwards the agent's raw bytes. Probe: a payload with both 'authorization' (real) and 'Authorization' (other nonce) decodes to the second; Forwend checks and reserves nonce 0x4444.., a case-sensitive facilitator (the TS reference) verifies and settles nonce 0x3333.. So one signature can be reserved many times (handler runs each time) and payer/nonce are recorded wrong. Fix: send the facilitator a payload re-encoded from what Forwend checked (accepted = o.Requirements), not raw.\n5. Acceptance 4 is not proven: no test sends a facilitator call with CDP keys and checks the Bearer JWT (x402test.Facilitator.Auth is recorded but never read), and no test runs the routes with a nil facilitator for 503 x402_unavailable. Also api.md:675 says every route answers 503 without the URL, but List and Release never check it (payments.go:263, :310).\nSHOULD FIX\n6. payments.go:119-126: a concurrent retry with the same Idempotency-Key and body breaks both uniques; Postgres reports x402_payments_chain_id_token_contract_payer_nonce_key first (probe), so the retry gets 409 payment_used, not the same payment. Fix: on any 23505 try replay first, then ErrUsed.\n7. payments.go:223-253: Settle holds a pool connection and row lock across the facilitator call (up to 2 calls); with pgxpool's default max(4, CPUs) conns a few slow settles stall every route. And with no 'settle started' state, Release (payments.go:263) can delete a verified row whose settle ended in an unknown outcome. Fix for 1, 2 and 7 together: commit a settling claim first, call the facilitator outside a transaction, record the result; refuse release once a settle started.\nNITS\n8. facilitator.go:52-75: Supported holds the mutex across the HTTP call and does not cache failures, so a down facilitator serializes every request.\n9. 00133_x402.sql:18: store_id REFERENCES stores (id); repo pattern is (store_id, profile_id) REFERENCES stores (id, profile_id).\n10. Acceptance 1 names GET /v1/profiles/{id}/x402; the route and R-260 use /x402/requirements.\nFINE: price parsing and units, match() field checks and time window, decode limits, request body limits, CDP JWT header/claims/uris/ES256 r||s/Ed25519 and secret never in errors or logs, SSRF via outbound.Client with no redirects, 1 MiB answer cap, non-200 parsing, EIP-712 names in migration and testnets.go (Base USD Coin/2, Base Sepolia USDC/2, Arbitrum and Arbitrum Sepolia USD Coin/2), store scoping on get and list, list mode filter, base64/field names/string amounts vs the v2 client. Requested tests and go vet -tags x402live pass.",
+        "2026-12-01 review fail by reviewer: Re-review after fixes. Earlier findings 1, 3, 4, 5, 6, 8, 9, 10 are fixed and tested. The settling rework has one new blocking gap.\nBLOCKING\n1. settle.go:104-105 (resolve): a used EIP-3009 nonce is taken as proof that this payment was made. A nonce is also used by cancelAuthorization, or by any other transferWithAuthorization the agent signs with the same nonce (other recipient, other value). Probe on Anvil (overlay test, MockAuthToken): the facilitator answer is lost and nothing is sent; the agent sends its own same-nonce transfer of 1 unit to 0x2222; the next settle returns status=settled txHash=\"\" while payTo's balance is 0 and 0x2222's is 1. The same happens after a pending answer whose tx reverted, since tx is cleared then the nonce is checked (settle.go:92-94). The merchant's list shows money it never got, and a server that retries settle after 503 would serve the handler's answer unpaid. Fix: settle only on proof of this transfer. Use the known tx's receipt, or the token's AuthorizationUsed(from, nonce) log found with eth_getLogs, and require a Transfer(from -> payTo, amount) log from the token in that same tx. AuthorizationCanceled or a transfer elsewhere becomes failed. Then fix the rule in api.md ('the nonce used on the token makes it settled'), architecture.md and R-260.\nSHOULD FIX\n2. facilitator.go:113-127 with settle.go:57-60: after a pending answer, the immediate re-ask's failure is stored as final failed and the first answer's tx hash is dropped. Probe: pending with a real tx, then a re-ask answering invalid_transaction_state, gives status=failed txHash=\"\"; after mining, payTo holds 10000 and the payment stays failed. A spec-compliant facilitator may answer the re-ask consistently, but Forwend now reads the chain, so drop the re-ask or keep the pending tx hash and stay settling.\n3. settle.go:99-110: authorizationState and the head are read in two separate 'latest' calls, possibly from different pool endpoints. A lagging node's 'unused' plus a leading node's late head marks a mined transfer authorization_expired. Fix: read the header first, then CallContract at that block, as the watcher reads by recorded head (R-259).\n4. settle_test.go:177-205: as you noted, the concurrent test passes without the AND status = 'verified' guard. Make it deterministic: hold the row with SELECT ... FOR UPDATE in a test transaction, start both settles, wait until both wait on the lock (pg_locks), then roll back; without the guard the facilitator is asked twice.\nNITS\n5. payments.go:207-216: validBefore has no upper bound. A value over 2^64-1 parses to 0 in resolve (settle.go:108), so an unanswered settle becomes authorization_expired at once even if the tx is mined later. A far-future value keeps a lost settle 'settling' and listed for years. Bound it to now + MaxTimeoutSeconds plus a little clock skew in match.\n6. payments.go:48-51: the paymentResponse of a settling payment is success:false with an empty errorReason; settlement_pending would tell the agent why.\nFINE: 25 s transport and settle timeouts inside the 30 s WriteTimeout; the settling compare-and-set outside a transaction on a detached context; release refuses settling; get filters mode for settle, release and replay (persons carry the profile's mode); the rebuilt payload sent to and stored for the facilitator; replay before payment_used on 23505; Supported lock scope; composite store FK; the settled<=>settled_at CHECK; settling in the list and its index; the JWT and 503 tests; chain RPC calls are bounded by the pool's 30 s RequestTimeout. Ran: x402, httpapi/tests, chain and config tests (all pass), go vet -tags x402live, gofmt clean. Live test not run.",
+        "2026-12-01 review fail by reviewer: Third review. All six findings of the second review are fixed: settled now needs a matching Transfer, the pending re-ask is gone, chain reads use one head, the concurrency test fails without the guard, validBefore is bounded, and a settling paymentResponse names settlement_pending. One gap of the same kind remains.\nBLOCKING\n1. settle.go:137-153 (pays): any Transfer(payer -> payTo, amount) log anywhere in the transaction counts as this payment's transfer. Nothing ties it to this payment's nonce, so one transfer can settle several payments. Probe on Anvil (overlay test, a scratch Batch contract that makes several token calls in one tx): two payments of one agent at the same price get lost settle answers and nothing is sent. One batch tx spends both nonces on 1-unit transfers to the agent itself and pays payTo 10000 once, using a third, fresh nonce. Both payments then settle with that same tx hash, while payTo's balance is 10000 (one payment). Anyone can submit transferWithAuthorization, so no smart wallet is needed. Fix: in the receipt, find the token's AuthorizationUsed(from, nonce) log and require the token's next log to be Transfer(from -> payTo, amount). USDC and OZ ERC3009 both emit AuthorizationUsed right before the Transfer. Do this on the known-tx path too, or make (tx_hash, log index) unique across x402_payments. Add the two-payment case as a test.\nNIT\n2. settle.go:180-195 (blockAt): the binary search starts at block 0, so each search is about log2(head) header reads, about 25 on Base. A resolve that finds a used nonce makes about 55 RPC calls from the api's 160 units/s budget. It repeats on every settle while the use isn't found. Search back from head with doubling steps instead.\nFINE: one facilitator call with pending kept settling plus its tx hash; header-first reads with authorizationState, expiry and the log range all at that head; the createdAt-2min to validBefore log window; authorization_used_elsewhere and authorization_expired outcomes; the lock-holding concurrency test; the validBefore cap (now + 120 s) in match; settlement_pending in Response; docs, R-260 and OpenAPI match the code. Ran: x402, httpapi/tests, chain and config tests (all pass), go vet -tags x402live, gofmt clean. Live test not run.",
+        "2026-12-01 review pass by reviewer: Fourth review: pass, no findings left.\n1. Fixed: pays() (settle.go) needs the token's AuthorizationUsed(from, nonce) log, then a Transfer(from -> payTo, amount) as the token's next log. It applies to the facilitator's pending tx hash and to the tx found by the log search. A nonce belongs to one x402_payments row, so one transfer settles at most one payment. Rerun of the last review's probe (a batch tx spending two payments' nonces on 1-unit transfers, with payTo paid 10000 once under a fresh nonce): both payments now become failed authorization_used_elsewhere, and none settle. TestATransferForAnotherNonceDoesNotSettle covers the pending-answer path.\n2. Fixed: blockAt steps back from head in doubling strides, then bisects. The invariant (time(hi) >= t > time(lo)) holds, and the edges are right: head older than t gives head+1, and genesis at or after t gives 0. It costs about 2*log2(blocks back) header reads.\nChecked again: the settle state machine (the verified -> settling compare-and-set; one facilitator call; pending keeps the tx hash; chain resolve at one head; expired and used-elsewhere fail), mode and store scoping, the rebuilt payload, idempotency, the validBefore cap, the CDP JWT, the 503 paths, the migration, and docs/R-260/OpenAPI against the code. Ran: x402, httpapi/tests, chain and config tests (pass), go vet -tags x402live, gofmt clean. Live test not run."
+      ],
+      "blockedReason": null,
+      "evidence": {
+        "version": 3,
+        "status": "passed",
+        "at": "2026-12-01T23:24:17Z",
+        "checks": [
+          {
+            "id": "harness",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": "",
+            "cached": true
+          },
+          {
+            "id": "docs-check",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": ""
+          },
+          {
+            "id": "lint",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.7,
+            "log": ""
+          },
+          {
+            "id": "typecheck",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.8,
+            "log": ""
+          },
+          {
+            "id": "unit",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 98.1,
+            "log": ""
+          },
+          {
+            "id": "build",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 9.7,
+            "log": ""
+          },
+          {
+            "id": "e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 53.6,
+            "log": ""
+          },
+          {
+            "id": "backend",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 47.3,
+            "log": ""
+          },
+          {
+            "id": "backend-affected",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 48.6,
+            "log": ""
+          }
+        ],
+        "taskHash": "447e8a60b9a70237",
+        "filesHash": "c402b69d00efe096",
+        "proof": {
+          "1": "backend: TestAnAgentPaysOnceAndTheMerchantSeesIt reads Base Sepolia USDC, amount 10000 for 0.01, payTo the profile wallet, extra USDC/2; TestAgentPaymentsStayInTheirStoreAndTokens drops a token the store turned off",
+          "2": "backend: the same signature is 409 payment_used, a key retry answers 200 with the same payment, another body is idempotency_conflict; tampered payments, a validBefore over 2 minutes and a payload with two authorizations are payment_invalid",
+          "3": "backend: on Anvil with an EIP-3009 token, a pending settle settles from its mined receipt without asking again; a lost answer settles from the transaction that spent the nonce; a nonce spent elsewhere, or a transfer under another nonce, fails authorization_used_elsewhere; an unused one fails authorization_expired; two settles held on the row lock ask the facilitator once",
+          "4": "backend: TestFacilitatorCallsCarryACDPToken verifies the Bearer JWT the facilitator received; TestCDPTokenIsTheJWTCoinbaseChecks for EdDSA and ES256; without a facilitator requirements and settle answer 503 x402_unavailable; prices outside 0.01-100 are invalid_value",
+          "5": "backend: a test key gets 404 on another mode's payment and 409 on its replay; another store's key 404; another user 403 on all 5 routes; the x402live test settled 0.01 USDC on Base Sepolia, tx 0xf6e27287b340845b76747c3c47c5c3e713537732acdf4b2b90dec7344fc3805f status 1"
+        },
+        "review": {
+          "result": "pass",
+          "by": "reviewer",
+          "summary": "Fourth review: pass, no findings left.\n1. Fixed: pays() (settle.go) needs the token's AuthorizationUsed(from, nonce) log, then a Transfer(from -> payTo, amount) as the token's next log. It applies to the facilitator's pending tx hash and to the tx found by the log search. A nonce belongs to one x402_payments row, so one transfer settles at most one payment. Rerun of the last review's probe (a batch tx spending two payments' nonces on 1-unit transfers, with payTo paid 10000 once under a fresh nonce): both payments now become failed authorization_used_elsewhere, and none settle. TestATransferForAnotherNonceDoesNotSettle covers the pending-answer path.\n2. Fixed: blockAt steps back from head in doubling strides, then bisects. The invariant (time(hi) >= t > time(lo)) holds, and the edges are right: head older than t gives head+1, and genesis at or after t gives 0. It costs about 2*log2(blocks back) header reads.\nChecked again: the settle state machine (the verified -> settling compare-and-set; one facilitator call; pending keeps the tx hash; chain resolve at one head; expired and used-elsewhere fail), mode and store scoping, the rebuilt payload, idempotency, the validBefore cap, the CDP JWT, the 503 paths, the migration, and docs/R-260/OpenAPI against the code. Ran: x402, httpapi/tests, chain and config tests (pass), go vet -tags x402live, gofmt clean. Live test not run.",
+          "at": "2026-12-01T23:28:36Z",
+          "filesHash": "c402b69d00efe096"
+        }
+      },
+      "branch": "feat/f511-merchant-server-can",
+      "baseCommit": "5447e4350e5c65a5ee03084e33bd9c2f682b9159",
+      "failedVerifies": 0
+    },
+    {
+      "id": "F512",
+      "type": "feat",
+      "behavior": "A developer charges AI agents per request in one line with forwend/x402, on Express and on fetch-style handlers, with no dependencies",
+      "acceptance": [
+        "paid(\"$0.01\") answers an unpaid request with 402 and the PAYMENT-REQUIRED header built from the profile's x402 options, read once and cached",
+        "A paid request is verified through Forwend, the handler runs, and the payment settles only when the handler answers below 400; a failed settle drops the handler's answer and returns 402; a failed handler releases the payment",
+        "The README and the docs page show the one-line setup for Express, Next.js and Hono; the package stays dependency-free"
+      ],
+      "dependsOn": [
+        "F511"
+      ],
+      "state": "not_started",
+      "verification": [
+        "node-unit",
+        "docs-check",
+        "browser-packages"
+      ],
+      "refs": [],
+      "keep": [],
+      "review": true,
+      "notes": [],
+      "blockedReason": null,
+      "evidence": null
+    },
+    {
+      "id": "F513",
+      "type": "feat",
+      "behavior": "An AI agents section in the app shows how to charge agents in one line, the networks the profile accepts, and the agent payments it received",
+      "acceptance": [
+        "The sidebar and the phone's More menu have AI agents for freelancer and merchant profiles, at /app/agents",
+        "The page shows the one-line setup with the profile's own values, the networks and token agents can pay with, and whether x402 is available",
+        "The page lists agent payments newest first with amount, network, payer, resource and transaction link, with empty, loading and error states, at 390 px and with axe at 0 serious findings"
+      ],
+      "dependsOn": [
+        "F511"
+      ],
+      "state": "not_started",
+      "verification": [
+        "web-unit",
+        "typecheck",
+        "lint",
+        "e2e"
+      ],
+      "refs": [],
+      "keep": [],
+      "review": true,
+      "notes": [],
+      "blockedReason": null,
+      "evidence": null
     }
   ],
   "lastWrapup": {

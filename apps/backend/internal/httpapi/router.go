@@ -22,6 +22,7 @@ import (
 	"github.com/forwend/forwend/apps/backend/internal/httpapi/sendapi"
 	"github.com/forwend/forwend/apps/backend/internal/httpapi/teamapi"
 	"github.com/forwend/forwend/apps/backend/internal/httpapi/webhookapi"
+	"github.com/forwend/forwend/apps/backend/internal/httpapi/x402api"
 	"github.com/forwend/forwend/apps/backend/internal/intents"
 	"github.com/forwend/forwend/apps/backend/internal/invoice"
 	"github.com/forwend/forwend/apps/backend/internal/job"
@@ -33,13 +34,14 @@ import (
 	"github.com/forwend/forwend/apps/backend/internal/send"
 	"github.com/forwend/forwend/apps/backend/internal/team"
 	"github.com/forwend/forwend/apps/backend/internal/webhook"
+	"github.com/forwend/forwend/apps/backend/internal/x402"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// userBurst 0 keeps mid.UserBurst; a nil webhookKey or crossChain turns that feature off.
+// userBurst 0 keeps mid.UserBurst; a nil webhookKey, crossChain or facilitator turns that feature off.
 func NewMux(pool *pgxpool.Pool, verifier *auth.Verifier, wallets *privy.Client, balances ledger.BalanceOf,
 	sendClients send.Clients, codes *reauth.Service, webURL string, userBurst int, webhookKey []byte,
-	trustProxy bool, pricing invoice.Pricing, crossChain *intents.Client) http.Handler {
+	trustProxy bool, pricing invoice.Pricing, crossChain *intents.Client, facilitator *x402.Facilitator) http.Handler {
 	keys := apikey.NewService(pool)
 	guards := mid.NewGuards(verifier, auth.NewService(pool), keys, wallets, codes, userBurst, trustProxy)
 	mux := http.NewServeMux()
@@ -61,5 +63,6 @@ func NewMux(pool *pgxpool.Pool, verifier *auth.Verifier, wallets *privy.Client, 
 	keyapi.Routes(mux, guards, keys)
 	webhookapi.Routes(mux, guards, hooks)
 	priceapi.Routes(mux, guards, pool)
+	x402api.Routes(mux, guards, x402.NewService(pool, facilitator, x402.Chains(sendClients)))
 	return mid.SecureHeaders(mid.Compress(mux))
 }

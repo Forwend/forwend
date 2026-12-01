@@ -72,6 +72,13 @@ func TestEnableTestnetTokens(t *testing.T) {
 			if err != nil || !slices.Equal(got, want) {
 				t.Fatalf("enabled assets: %v, %v; want %v", got, err, want)
 			}
+			// x402 signatures use each USDC's EIP-712 domain, so a row added here carries it too (R-260).
+			var domains string
+			if err := db.QueryRow(ctx, `SELECT string_agg(chain_id || ' ' || eip3009_name || ' ' || eip3009_version, ', '
+				ORDER BY chain_id) FROM tokens WHERE eip3009_name IS NOT NULL AND chain_id IN (84532, 421614)`).
+				Scan(&domains); err != nil || domains != "84532 USDC 2, 421614 USD Coin 2" {
+				t.Fatalf("EIP-3009 domains %q, %v", domains, err)
+			}
 			var chainEnabled, tokenEnabled bool
 			if err := db.QueryRow(ctx, `SELECT c.enabled, t.enabled FROM chains c
 				JOIN tokens t ON t.chain_id = c.chain_id WHERE c.chain_id = 42431`).Scan(&chainEnabled, &tokenEnabled); err != nil || !chainEnabled || !tokenEnabled {

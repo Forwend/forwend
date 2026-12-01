@@ -2,9 +2,24 @@
 pragma solidity 0.8.30;
 
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
+import {ERC3009} from "@openzeppelin/contracts/token/ERC20/extensions/draft-ERC3009.sol";
+import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
 
 contract MockToken is ERC20 {
     constructor() ERC20("Mock USD", "mUSD") {}
+
+    function decimals() public pure override returns (uint8) {
+        return 6;
+    }
+
+    function mint(address to, uint256 amount) external {
+        _mint(to, amount);
+    }
+}
+
+/// Signed transfers with random nonces (EIP-3009), as USDC takes x402 payments.
+contract MockAuthToken is ERC3009 {
+    constructor() ERC20("Mock USD", "mUSD") EIP712("Mock USD", "2") {}
 
     function decimals() public pure override returns (uint8) {
         return 6;

@@ -25,6 +25,7 @@ import (
 	"github.com/forwend/forwend/apps/backend/internal/send"
 	"github.com/forwend/forwend/apps/backend/internal/team"
 	"github.com/forwend/forwend/apps/backend/internal/webhook"
+	"github.com/forwend/forwend/apps/backend/internal/x402"
 )
 
 var ErrMalformed = errors.New("malformed request")
@@ -39,7 +40,22 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 		err = ErrRateLimited
 	}
 	status, code, message := http.StatusInternalServerError, "internal", "internal error"
+	var invalidPayment *x402.InvalidError
 	switch {
+	case errors.As(err, &invalidPayment):
+		// The reason is x402's error code, which the merchant's server passes on to the agent.
+		status, code, message = http.StatusUnprocessableEntity, "payment_invalid", invalidPayment.Reason
+	case errors.Is(err, x402.ErrUsed):
+		status, code, message = http.StatusConflict, "payment_used", "this payment's signature was already used"
+	case errors.Is(err, x402.ErrNotFound):
+		status, code, message = http.StatusNotFound, "agent_payment_not_found", "agent payment not found"
+	case errors.Is(err, x402.ErrSettled):
+		status, code, message = http.StatusConflict, "agent_payment_settled",
+			"the payment is settled or failed, so it can't be released"
+	case errors.Is(err, x402.ErrUnavailable):
+		slog.Warn("x402 facilitator unavailable", "err", err)
+		status, code, message = http.StatusServiceUnavailable, "x402_unavailable",
+			"agent payments are unavailable now: try again shortly"
 	case errors.Is(err, ErrInvalidQuery):
 		status, code, message = http.StatusUnprocessableEntity, "invalid_value", err.Error()
 	case errors.Is(err, invoice.ErrTooManyMovements):
@@ -190,12 +206,14 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, invoice.ErrBillingDetailsRequired):
 		status, code, message = http.StatusConflict, "billing_details_required",
 			"a freelancer or merchant profile saves its billing details before its first invoice"
-	case errors.Is(err, invoice.ErrConflict), errors.Is(err, profile.ErrConflict), errors.Is(err, job.ErrConflict):
+	case errors.Is(err, invoice.ErrConflict), errors.Is(err, profile.ErrConflict), errors.Is(err, job.ErrConflict),
+		errors.Is(err, x402.ErrConflict):
 		status, code, message = http.StatusConflict, "idempotency_conflict", "Idempotency-Key was used with another request"
 	case errors.Is(err, invoice.ErrInvalid), errors.Is(err, profile.ErrInvalid), errors.Is(err, job.ErrInvalid),
 		errors.Is(err, activity.ErrInvalid), errors.Is(err, team.ErrInvalid), errors.Is(err, link.ErrInvalid),
 		errors.Is(err, apikey.ErrInvalid), errors.Is(err, webhook.ErrInvalid),
-		errors.Is(err, balance.ErrInvalid), errors.Is(err, search.ErrInvalid), errors.Is(err, send.ErrInvalid):
+		errors.Is(err, balance.ErrInvalid), errors.Is(err, search.ErrInvalid), errors.Is(err, send.ErrInvalid),
+		errors.Is(err, x402.ErrInvalid):
 		status, code, message = http.StatusUnprocessableEntity, "invalid_value", err.Error()
 	case errors.Is(err, activity.ErrTooMany):
 		status, code, message = http.StatusUnprocessableEntity, "too_many_transactions",
