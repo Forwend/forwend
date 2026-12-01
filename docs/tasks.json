@@ -731,7 +731,7 @@
         "Every chain still confirms at finalized, so payment timings and API answers are unchanged"
       ],
       "dependsOn": [],
-      "state": "verified",
+      "state": "passing",
       "verification": [
         "backend",
         "backend-e2e",
@@ -792,9 +792,9 @@
         "taskHash": "6a1e266bebd99c59",
         "filesHash": "0cf5044eaaf10869",
         "proof": {
-          "1": "backend: ledger head_test and balance tests read at the recorded hash; settle, reconcile and confirmIfFinal use ledger.Head; a read at a dropped head fails closed (Anvil answers Resource not found); balance/chain_reader keeps chain.Head(finalized) for display",
-          "2": "backend: recovery and rescan tests record a deposit above the recorded head as detected; ops deposit refuses above the head; TestRecoveryCompletesNoFurtherThanTheConfirmedHead failed before the fix (completed 5 above head 0)",
-          "3": "backend: rollback test (Reorg below the recorded head) halts the chain, records nothing, chain.Enabled leaves it out, ledger.Process and the signer refuse; halted ALERT test; nothing is paid at a dropped head",
+          "1": "backend: ledger head_test and balance tests read at the recorded hash; settle, reconcile and confirmIfFinal use ledger.Head; balance/chain_reader keeps its finalized display read",
+          "2": "backend: recovery and rescan tests record a deposit above the recorded head as detected; ops deposit refuses above it; TestRecoveryCompletesNoFurtherThanTheConfirmedHead",
+          "3": "backend: rollback test halts the chain and records nothing; chain.Enabled, ledger.Process and the signer refuse a halted chain; halted ALERT test",
           "4": "backend-e2e: the e2e gate passes unchanged with every chain at finalized"
         },
         "review": {
@@ -803,11 +803,18 @@
           "summary": "Re-review of 91871d96: pass. recoveryProgress.confirmed is set right after confirmedHead, and record is reached only after that, so every completing path uses the clamped head. Early return with nothing read, a halted chain (ErrHalted) and header errors all return before record, so completed_block never moves. A missing cursor can't reach recovery (no chain_recoveries row). A clamped head below the range start, or a lagging node, leaves completed at or below that head. greatest() never moves it back, and the next round re-reads from head+1-RescanDepth, so it still progresses. Partial rounds only move next_block, as before. Note: blocks above the head in middle chunks are skipped as before, a gap that is negligible in practice. Runbook, rpc.md and accept wording match. New test fails without the fix. Watcher and worker tests pass. No other code changed.",
           "at": "2026-12-01T02:37:53Z",
           "filesHash": "0cf5044eaaf10869"
-        }
+        },
+        "commit": "2b10326f",
+        "doneAt": "2026-12-01T04:01:04Z"
       },
       "branch": "feat/f504-money-decisions-read",
       "baseCommit": "f1d7fa8b343be8f8c44d9155ecf582eae797d2a9",
-      "failedVerifies": 0
+      "failedVerifies": 0,
+      "delivery": {
+        "mode": "pr",
+        "branch": "feat/f504-money-decisions-read",
+        "base": "main"
+      }
     },
     {
       "id": "F505",
