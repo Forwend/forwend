@@ -361,6 +361,7 @@ Built in `internal/database/migrations` (R-17). Postgres enforces the rules belo
   invoice to its client (R-94). `invoice.reminder` rows carry their `step` in the payload (R-96). `job.change` rows
   name a `job_id` (no invoice) and carry the change's key in the payload (R-107). `team.invite` rows name an
   `invite_id` and carry the link's token until the worker sends the email or gives up, then drop it (R-139).
+  `invoice.settled` sends no email; the bell reads it.
   `users.login_email` and `profiles.email_notifications` decide where and whether; `users.welcome` marks accounts that
   get a welcome email, set by sign-up.
   - `wallet.outflow` rows name a `wallet_transfer_id`: money left a profile wallet with no approved send (D-49).

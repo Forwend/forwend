@@ -109,8 +109,8 @@ func TestExceptionsCancelAndEmail(t *testing.T) {
 	st.anvil.Transfer(st.token, bReceive, "1000000")
 	reach(b, ledger.PartiallyPaid)
 
-	// Restart the worker after A's and D's four emails; nothing may be sent twice or lost across it.
-	waitFor(t, "A's and D's emails before the restart", func() bool { st.anvil.Mine(1); return len(mail.mails()) >= 4 })
+	// Restart the worker after A's and D's three emails; nothing may be sent twice or lost across it.
+	waitFor(t, "A's and D's emails before the restart", func() bool { st.anvil.Mine(1); return len(mail.mails()) >= 3 })
 	stopWorker()
 	start(t, st.bin, "worker", worker)
 
@@ -151,7 +151,6 @@ func TestExceptionsCancelAndEmail(t *testing.T) {
 
 	want := map[string]string{
 		"owner@example.com|INV-0001 paid: 5.00 USDC":               "",
-		"owner@example.com|INV-0001: 4.99 USDC is in your wallet":  "", // the 5.00 less its 0.01 network fee
 		"payer@example.com|Your receipt for INV-0001":              "",
 		"owner@example.com|INV-0002: 1.00 USDC held for the payer": "",
 		"owner@example.com|INV-0003: 5.00 USDC held for the payer": "",

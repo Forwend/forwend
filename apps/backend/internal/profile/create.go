@@ -83,8 +83,9 @@ func (s *Service) insert(ctx context.Context, privyUserID, idempotencyKey, kind,
 	case count >= MaxProfiles:
 		return "", false, fmt.Errorf("%w: a user has at most %d profiles", ErrInvalid, MaxProfiles)
 	}
-	err = tx.QueryRow(ctx, `INSERT INTO profiles (user_id, kind, name, idempotency_key, request_hash)
-		VALUES ($1, $2, NULLIF($3, ''), $4, $5) RETURNING id::text`, userID, kind, name, idempotencyKey, hash).Scan(&id)
+	err = tx.QueryRow(ctx, `INSERT INTO profiles (user_id, kind, name, idempotency_key, request_hash, email_notifications)
+		VALUES ($1, $2, NULLIF($3, ''), $4, $5, $6) RETURNING id::text`, userID, kind, name, idempotencyKey, hash,
+		emailByDefault(kind)).Scan(&id)
 	if err != nil {
 		return "", false, fmt.Errorf("insert profile: %w", err)
 	}

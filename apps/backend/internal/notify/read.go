@@ -36,6 +36,9 @@ func read(ctx context.Context, tx pgx.Tx, e event, webURL string) (v view, to *s
 		scope, reader = "retainer-"+e.invoice, retainerEmail
 	case outbox.WebhookDisabled:
 		scope, reader = "endpoint-"+e.endpoint, disabledEmail
+	case outbox.Settled:
+		// The bell and webhooks show it; an email would repeat the paid one, sent minutes before.
+		return view{}, nil, false, e.invoice, nil
 	default:
 		scope, reader = e.invoice, invoiceEmail
 	}

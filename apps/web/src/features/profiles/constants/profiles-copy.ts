@@ -117,7 +117,7 @@ export const DEVELOPER_MODE_COPY = {
 
 export const NOTIFICATIONS_COPY = {
   title: "Notifications",
-  note: "When an invoice is paid, reaches your wallet or has money held.",
+  note: "When an invoice is paid or has money held.",
   toggle: "Payment emails",
   to: (address: string) => `To ${address}`,
   noAddress: "Your account has no email. Sign in with email or Google to get these.",

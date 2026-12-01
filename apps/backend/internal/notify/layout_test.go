@@ -18,7 +18,6 @@ func samples() map[string]view {
 	link, settings := web+"/app/invoices/0xabc", web+"/app/notifications"
 	return map[string]view{
 		"paid":          compose(outbox.Paid, "INV-0001", "1,250.00 USDC", "Base Sepolia", link, settings),
-		"settled":       compose(outbox.Settled, "INV-0001", "1,250.00 USDC", "Base Sepolia", link, settings),
 		"held":          compose(outbox.Held, "INV-0002", "1.00 USDC", "Base Sepolia", link, settings),
 		"receipt":       receipt("INV-0001", "1,250.00 USDC", "Base Sepolia", "Alice Design GmbH", "", tx, web+"/api/v1/invoices/0xabc/receipt.pdf"),
 		"receipt-typed": receipt("INV-0003", "40.00 USDC", "Base Sepolia", "", "MaraIlicDesignStudioInvoicesForInternationalClientsLimited", "", web+"/api/v1/invoices/0xdef/receipt.pdf"),
