@@ -1,5 +1,6 @@
 import { PAYMENT_STATUS } from "@forwend/ui-web";
 import { describe, expect, it } from "vitest";
+import { INVOICE_COPY } from "@/features/invoices/constants/invoices-copy";
 import {
   canStillBePaid,
   decimalText,
@@ -436,4 +437,9 @@ it("offers the pay link only while the invoice can be paid and its checkout is o
   expect(canStillBePaid({ closesAt: "2026-11-09T14:00:00Z" }, PAYMENT_STATUS.confirming, now)).toBe(
     false,
   );
+});
+
+it("leaves out a zero block count, as on Arbitrum, where a whole batch confirms at once", () => {
+  expect(INVOICE_COPY.confirmingHint(180, 0)).toBe("About 3 min left");
+  expect(INVOICE_COPY.confirmingHint(180, 12)).toBe("12 blocks remaining. About 3 min left");
 });

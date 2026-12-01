@@ -88,8 +88,8 @@ func (s *Service) PaymentDetails(ctx context.Context, profileID, id string, q Pa
 	result.Options = optionGroups[id]
 	for i := range result.Options {
 		option := &result.Options[i]
-		head := finality.Block{}
-		if err := tx.QueryRow(ctx, "SELECT last_finalized_block,last_finalized_time FROM chain_cursors WHERE chain_id = $1", option.ChainID).Scan(&head.Number, &head.Time); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		head, err := readHead(ctx, tx, option.ChainID)
+		if err != nil {
 			return PaymentDetails{}, err
 		}
 		if settlement := option.Settlement; settlement != nil && settlement.ReceiptBlock != nil && head.Number != 0 {

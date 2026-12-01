@@ -229,10 +229,15 @@ Self-serve returns are [deferred](../../PLAN.md#deferred-beyond-mvp).
   - It never reads past the scan: the ledger books exactly what the scan saw up to there.
   - Less than the ledger's booked receiver balance means money left unbooked; it signs nothing and logs an `ALERT`.
 - A deposit is received when seen and paid only at or below the chain's confirmed head (D-45).
-  - `chains.confirm_tag` names it: `safe` on Base and Arbitrum, where the block's batch is on Ethereum.
+  - `chains.confirm_tag` names it: `safe` on Base, where the block's batch is on Ethereum.
   - It is `finalized` on Tempo and Arc, where `finalized` is the latest block.
+  - On Arbitrum (`arbitrum_batch`) it is the higher of `safe` and a judged block whose batch has 12 Ethereum confirmations.
+    - The watcher asks NodeInterface `getL1Confirmations` by the hash its header batch gave for that block.
+    - Nitro refuses a hash it doesn't hold as canonical, so a dropped block's hash never counts.
+    - Any failed, refused or malformed answer keeps `safe` for that round, with a warning.
   - An option of 10,000 USD or more is paid only at or below `finalized` too: large money keeps Ethereum finality.
   - Show blocks and time left until the head passes the deposit (`internal/finality`).
+    - On Arbitrum time left counts down from 4 minutes after the deposit's block, not from `safe`.
   - Past the head, a deposit waiting for `finalized` shows Confirming with no count.
 - Read headers, logs and receipts only, and compare block hashes the RPC returns.
   - go-ethereum can't decode Base, Arbitrum and Tempo system transactions, and its `Header.Hash()` is wrong on Tempo.
@@ -399,7 +404,11 @@ Limits:
   - Options of 10,000 USD or more wait for `finalized`.
   - The watcher trusts the endpoint's `safe` tag; it only checks that `safe` is below latest.
   - Failover between providers changes how safe `safe` is: each provider's node derives it on its own (D-15).
-  - Arbitrum confirms at `safe` until F506 adds a head of 12 Ethereum confirmations.
+- Paid on Arbitrum can mean only that the deposit's batch has 12 Ethereum confirmations (D-45).
+  - An Ethereum reorg deeper than 12 blocks, with a sequencer or batcher fault, could undo it.
+  - The watcher trusts the provider's NodeInterface answer, as it trusts its `safe` tag (D-15).
+  - A block below one with 12 confirmations counts as confirmed without its own call.
+    - So the judged headers are trusted to come from one chain, as with `safe`.
 - A rollback below the confirmed head halts that chain ([halt](architecture.md#confirmed-head-and-halt)).
   - Webhooks and emails already sent are not recalled; an operator corrects the books.
   - It halts after 20 fast scans in a row see it, a minute or more. Until then:

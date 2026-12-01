@@ -9,6 +9,7 @@ import (
 
 	"github.com/ethereum/go-ethereum/ethclient"
 	"github.com/forwend/forwend/apps/backend/internal/chain"
+	"github.com/forwend/forwend/apps/backend/internal/ledger"
 )
 
 const (
@@ -23,8 +24,11 @@ type ChainReader struct {
 	rpcs    map[uint64]chain.RPCs
 	errs    map[uint64]error // chains whose RPC list can't confirm balances
 	clients map[uint64]*ethclient.Client
-	tags    map[uint64]string // each chain's confirm tag (D-45)
+	tags    map[uint64]string // the block tag of each chain's confirm tag (D-45)
 	cache   *memoryCache
+	// Recorded is the head the worker recorded (ledger.Head). Read reaches it when the node's tag trails it, as
+	// Arbitrum's safe trails its batch head, so the wallet shows what In wallet already says.
+	Recorded func(ctx context.Context, chainID uint64) (chain.Block, error)
 }
 
 // NewChainReader sends each RPC at most rate calls per second.
@@ -32,7 +36,7 @@ func NewChainReader(specs map[uint64]chain.Spec, rate float64, budget *chain.Bud
 	c := &ChainReader{rpcs: map[uint64]chain.RPCs{}, errs: map[uint64]error{}, clients: map[uint64]*ethclient.Client{},
 		tags: map[uint64]string{}, cache: newMemoryCache()}
 	for id, spec := range specs {
-		c.tags[id] = spec.ConfirmTag
+		c.tags[id] = chain.HeadTag(spec.ConfirmTag)
 		r, err := chain.NewRPCs(spec, rate, budget)
 		if err != nil {
 			c.errs[id] = err
@@ -66,6 +70,18 @@ func (c *ChainReader) Read(ctx context.Context, chainID uint64, token, holder st
 			final, err := chain.Head(ctx, client, c.tags[chainID])
 			if err != nil {
 				return nil, fmt.Errorf("chain %d: read %s block: %w", chainID, c.tags[chainID], err)
+			}
+			if c.Recorded == nil {
+				return final, nil
+			}
+			recorded, err := c.Recorded(ctx, chainID)
+			switch {
+			case errors.Is(err, ledger.ErrNoHead) || errors.Is(err, chain.ErrHalted):
+				return final, nil // nothing recorded to reach, or nothing to trust there
+			case err != nil:
+				return nil, err
+			case recorded.Number > final.Number:
+				return recorded, nil
 			}
 			return final, nil
 		})

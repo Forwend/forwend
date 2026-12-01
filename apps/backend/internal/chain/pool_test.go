@@ -666,7 +666,8 @@ func TestHealthCheckRestsAnEndpointWhoseSafeHeadIsNotBelowLatest(t *testing.T) {
 		tag   string
 		safe  uint64
 		rests bool
-	}{{"safe", 0x0f, false}, {"safe", 0x10, true}, {"safe", 0x11, true}, {"finalized", 0x10, false}} {
+	}{{"safe", 0x0f, false}, {"safe", 0x10, true}, {"safe", 0x11, true}, {"arbitrum_batch", 0x10, true},
+		{"finalized", 0x10, false}} {
 		t.Run(fmt.Sprintf("%s chain, safe %#x", c.tag, c.safe), func(t *testing.T) {
 			var askedSafe atomic.Bool
 			node, _ := rpcServer(t, func(w http.ResponseWriter, id json.RawMessage, method string, params []json.RawMessage) {
@@ -692,7 +693,7 @@ func TestHealthCheckRestsAnEndpointWhoseSafeHeadIsNotBelowLatest(t *testing.T) {
 			if failures, _ := health(r, r.pool.endpoints[0]); (err != nil) != c.rests || (failures > 0) != c.rests {
 				t.Fatalf("read %v, %d failures; want rested %t", err, failures, c.rests)
 			}
-			if askedSafe.Load() != (c.tag == "safe") {
+			if askedSafe.Load() != (c.tag != "finalized") {
 				t.Fatalf("asked for the safe block: %t on a %s chain", askedSafe.Load(), c.tag)
 			}
 		})

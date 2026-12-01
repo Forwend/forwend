@@ -42,7 +42,7 @@ type Spec struct {
 	Endpoints     []Endpoint
 	AllowLoopback bool
 	MaxHeadAge    time.Duration
-	ConfirmTag    string // the block tag a deposit confirms at: safe or finalized (D-45)
+	ConfirmTag    string // chains.confirm_tag: safe, finalized or arbitrum_batch (D-45)
 }
 
 var identifier = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,63}$`)

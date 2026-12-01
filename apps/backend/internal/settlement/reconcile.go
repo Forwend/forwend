@@ -16,6 +16,7 @@ import (
 	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/ethereum/go-ethereum/ethclient"
 	"github.com/forwend/forwend/apps/backend/internal/chain"
+	"github.com/forwend/forwend/apps/backend/internal/finality"
 	"github.com/forwend/forwend/apps/backend/internal/ledger"
 	"github.com/forwend/forwend/apps/backend/internal/watcher"
 	"github.com/jackc/pgx/v5"
@@ -191,6 +192,14 @@ func (s *Signer) fillGap(ctx context.Context, client *ethclient.Client, chainID 
 
 // FinalWait bounds how long a mined settle waits before its block is read again for finality.
 const FinalWait = 10 * time.Minute
+
+// finalWaitFor: a batch head jumps to the settle's block once its batch is confirmed, though it may trail as far as safe.
+func finalWaitFor(tag string) time.Duration {
+	if tag == chain.ArbitrumBatch {
+		return finality.BatchDelay
+	}
+	return FinalWait
+}
 
 // confirmIfFinal records once the receiver is settled at the confirmed head and r's block is at or below it.
 func (s *Signer) confirmIfFinal(ctx context.Context, client *ethclient.Client, in intent, r *types.Receipt) error {

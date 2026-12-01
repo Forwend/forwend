@@ -26,6 +26,7 @@ import (
 	"github.com/forwend/forwend/apps/backend/internal/chaintest"
 	"github.com/forwend/forwend/apps/backend/internal/database"
 	"github.com/forwend/forwend/apps/backend/internal/database/databasetest"
+	"github.com/forwend/forwend/apps/backend/internal/finality"
 	"github.com/forwend/forwend/apps/backend/internal/history"
 	"github.com/forwend/forwend/apps/backend/internal/history/historytest"
 	"github.com/forwend/forwend/apps/backend/internal/invoice"
@@ -2006,6 +2007,27 @@ func TestMinedSettleWaitsForFinalityBeforeItIsReadAgain(t *testing.T) {
 	e.final(t, s)
 	if status, settlement, _ := e.intent(t, id); status != "confirmed" || settlement != "settled" {
 		t.Fatalf("once due and final: intent %s, invoice settlement %s", status, settlement)
+	}
+}
+
+func TestMinedSettleOnABatchChainIsReadAgainWithinTheBatchDelay(t *testing.T) {
+	t.Parallel()
+	e := setup(t)
+	ctx := context.Background()
+	id, _ := e.paidInvoice(t)
+	s := e.signer(t)
+	s.finalWait = finalWaitFor(chain.ArbitrumBatch)
+	e.anvil.Wait(600) // the head trails as far as Arbitrum's safe does
+	if err := s.Run(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var due float64
+	if err := e.pool.QueryRow(ctx, `SELECT extract(epoch FROM next_attempt_at - now())::float8
+		FROM settlement_intents WHERE invoice_id = $1`, id).Scan(&due); err != nil {
+		t.Fatal(err)
+	}
+	if due > finality.BatchDelay.Seconds() {
+		t.Fatalf("due in %.0f s; want within %s, when the settle's batch is usually confirmed", due, finality.BatchDelay)
 	}
 }
 

@@ -119,7 +119,7 @@ func (c *Chain) rescan(ctx context.Context, addr common.Address, inv receiver, f
 	for _, l := range found {
 		numbers = append(numbers, l.BlockNumber)
 	}
-	h, err := c.confirmedHead(ctx, numbers, finalOnly(found, invoices))
+	h, err := c.confirmedHead(ctx, numbers, nil, finalOnly(found, invoices))
 	if err != nil {
 		return 0, false, err
 	}

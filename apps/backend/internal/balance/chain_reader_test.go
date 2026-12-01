@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ethereum/go-ethereum/ethclient"
 	"github.com/forwend/forwend/apps/backend/internal/chain"
 	"github.com/forwend/forwend/apps/backend/internal/chaintest"
 )
@@ -114,5 +115,33 @@ func TestReadDuringAHungReadSharesItsFailure(t *testing.T) {
 	}
 	if n := accepted.Load(); n != 1 {
 		t.Fatalf("%d connections to the hung RPC; want the second read to wait for the first", n)
+	}
+}
+
+func TestBalanceIsReadAtTheRecordedHeadWhenItIsAheadOfTheTag(t *testing.T) {
+	anvil := chaintest.Start(t)
+	token := anvil.DeployToken()
+	anvil.Mint(token, "5000000")
+	anvil.Transfer(token, holder, "5000000")
+	client, err := ethclient.Dial(anvil.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	latest, err := client.HeaderByNumber(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := NewChainReader(map[uint64]chain.Spec{
+		chaintest.ChainID: {ChainID: chaintest.ChainID, AllowLoopback: true, ConfirmTag: "finalized", Endpoints: []chain.Endpoint{{ID: "rpc-0", Provider: "provider-0", Role: chain.Primary, Tier: chain.Public, Priority: 0, URL: anvil.URL, BudgetGroup: "budget-0"}}},
+	}, 1000, nil)
+	defer c.Close()
+	// Arbitrum's batch head: the worker recorded the transfer's block, while the node's tag is still 2 blocks behind.
+	c.Recorded = func(context.Context, uint64) (chain.Block, error) {
+		return chain.Block{Number: latest.Number.Uint64(), Hash: latest.Hash(), Time: latest.Time}, nil
+	}
+	got, block, err := c.Read(t.Context(), chaintest.ChainID, token, holder)
+	if err != nil || got.String() != "5000000" || block != latest.Number.Uint64() {
+		t.Fatalf("balance %v at block %d, %v; want 5000000 at the recorded block %d", got, block, err, latest.Number)
 	}
 }

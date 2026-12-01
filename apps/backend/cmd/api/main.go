@@ -25,6 +25,7 @@ import (
 	"github.com/forwend/forwend/apps/backend/internal/httpapi"
 	"github.com/forwend/forwend/apps/backend/internal/intents"
 	"github.com/forwend/forwend/apps/backend/internal/invoice"
+	"github.com/forwend/forwend/apps/backend/internal/ledger"
 	"github.com/forwend/forwend/apps/backend/internal/notify"
 	"github.com/forwend/forwend/apps/backend/internal/privy"
 	"github.com/forwend/forwend/apps/backend/internal/reauth"
@@ -81,6 +82,9 @@ func run() error {
 		return err
 	}
 	balances := balance.NewChainReader(specs, cfg.RPCRate, budget)
+	balances.Recorded = func(ctx context.Context, chainID uint64) (chain.Block, error) {
+		return ledger.Head(ctx, pool, chainID)
+	}
 	defer balances.Close()
 
 	verifier, err := auth.NewVerifier(ctx, cfg.PrivyAppID, cfg.PrivyJWKSURL, &http.Client{Timeout: 10 * time.Second})
