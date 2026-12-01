@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "nextId": 503,
+  "nextId": 504,
   "tasks": [
     {
       "id": "F332",
@@ -628,6 +628,95 @@
       "delivery": {
         "mode": "pr",
         "branch": "feat/f502-create-and-edit-pages-are-easy-on-a-desk",
+        "base": "main"
+      }
+    },
+    {
+      "id": "F503",
+      "type": "fix",
+      "behavior": "The invoice form's Email preview shows the email the client gets",
+      "acceptance": [
+        "The Email preview in New invoice and Request money draws the same layout and words as the sent-invoice email: header image, greeting, lead, amount, details, note, button, PDF link, sign-off and footer"
+      ],
+      "dependsOn": [],
+      "state": "passing",
+      "verification": [
+        "web-unit",
+        "typecheck",
+        "lint"
+      ],
+      "refs": [
+        "R-258"
+      ],
+      "keep": [],
+      "review": false,
+      "notes": [
+        "2026-12-01 review fail by reviewer: Blocking: new-invoice.ts:250 writes the email's Due date with formatDueDate (reader's locale, 'Dec 15, 2026' in en-US) but sent() writes document.DateText ('15 Dec 2026'); use documentDate, already imported and used at :218, and assert the value in the test. Should fix: preview footer (new-invoice-preview.tsx:240) lacks the template's closing 'Forwend' line (layout.html.tmpl:85); testnet drafts lack the 'Test mode: testnet tokens have no value.' line the email shows first (read.go:159 marked, layout.html.tmpl:50). Fine: subject, greeting, lead order, amount, payHow, labels, network fallback, unchecked note rule, button, PDF link, sign-off, support, reason/reply line, request variant, removed keys unused, tokens only, alt text; new test fails on f2b2fd64 (2/2) and passes now; invoices vitest 66/66, typecheck, biome, docs-check pass.",
+        "2026-12-01 review pass by reviewer: Re-checked 758600cb. Due date uses documentDate ('15 Dec 2026', matches document.DateText); testnet drafts start the body with 'Test mode: testnet tokens have no value.' (warning tokens, as layout.html.tmpl:50 places it); footer ends with 'Forwend' (layout.html.tmpl:85). Updated test fails 2/3 on c291ffec (date value, test mode) and passes now. invoices vitest 67/67, web typecheck, biome, docs-check pass. Nit: the test mode string also lives as TESTNET in invoice-document.tsx:45 (without the period); one shared constant would keep the two in step."
+      ],
+      "blockedReason": null,
+      "evidence": {
+        "version": 3,
+        "status": "passed",
+        "at": "2026-12-01T00:32:32Z",
+        "checks": [
+          {
+            "id": "docs-check",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": ""
+          },
+          {
+            "id": "lint",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.2,
+            "log": ""
+          },
+          {
+            "id": "typecheck",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.1,
+            "log": ""
+          },
+          {
+            "id": "web-unit",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 12.0,
+            "log": ""
+          },
+          {
+            "id": "web-e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 32.3,
+            "log": ""
+          }
+        ],
+        "taskHash": "707f4662f3bf4fcd",
+        "filesHash": "fbff5da9252981c8",
+        "proof": {
+          "1": "web-unit: features/invoices/tests/new-invoice-email-preview.test.tsx (layout, words, due date format, request note, test mode line, footer) failed on the old preview and passes now; screenshot docs/runs/F503/email-preview_1440.png"
+        },
+        "review": {
+          "result": "pass",
+          "by": "reviewer",
+          "summary": "Re-checked 758600cb. Due date uses documentDate ('15 Dec 2026', matches document.DateText); testnet drafts start the body with 'Test mode: testnet tokens have no value.' (warning tokens, as layout.html.tmpl:50 places it); footer ends with 'Forwend' (layout.html.tmpl:85). Updated test fails 2/3 on c291ffec (date value, test mode) and passes now. invoices vitest 67/67, web typecheck, biome, docs-check pass. Nit: the test mode string also lives as TESTNET in invoice-document.tsx:45 (without the period); one shared constant would keep the two in step.",
+          "at": "2026-12-01T00:33:52Z",
+          "filesHash": "fbff5da9252981c8"
+        },
+        "commit": "691c2b1a",
+        "doneAt": "2026-12-01T00:34:21Z"
+      },
+      "branch": "fix/f503-invoice-form-email",
+      "baseCommit": "f2b2fd64cb42cc2a5de241b802e9f5092b04b135",
+      "failedVerifies": 0,
+      "delivery": {
+        "mode": "pr",
+        "branch": "fix/f503-invoice-form-email",
         "base": "main"
       }
     }

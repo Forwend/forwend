@@ -2,17 +2,27 @@
 
 import { Button, IconButton, SegmentedControl } from "@forwend/ui-web";
 import { Maximize, ZoomIn, ZoomOut } from "lucide-react";
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import {
   InvoiceDocument,
   type InvoiceDocumentProps,
 } from "@/features/invoices/components/invoice-document";
 import { NEW_INVOICE_COPY } from "@/features/invoices/constants/invoices-copy";
+import { SITE } from "@/shared/config/site";
 
 export interface NewInvoicePreviewProps {
   document: InvoiceDocumentProps;
   payer: { name: string; amount: string; network: string };
-  email: { subject: string; lead: string; details: readonly (readonly [string, string])[] };
+  email: {
+    subject: string;
+    name: string; // the client's, for the greeting
+    from: string;
+    details: readonly (readonly [string, string])[];
+    note: string;
+    reply: boolean; // replies reach the sender
+    testnet: boolean;
+  };
   inSheet?: boolean;
 }
 
@@ -175,36 +185,68 @@ function PayerPage({
   );
 }
 
-/** As apps/backend/internal/notify lays out the email. */
+/** The sent-invoice email as apps/backend/internal/notify lays it out (sent, layout.html.tmpl). */
 function EmailPage({
   subject,
-  lead,
+  name,
+  from,
   details,
+  note,
+  reply,
+  testnet,
   amount,
 }: NewInvoicePreviewProps["email"] & { amount: string }) {
+  const EMAIL = COPY.email;
   return (
     <div data-theme="light" className="rounded-lg bg-surface-2 p-4 text-ink sm:p-6">
       <p className="mb-3 truncate text-sm text-muted">{subject}</p>
-      <div className="mx-auto max-w-[37.5rem] rounded-lg border border-line bg-surface p-6 sm:p-8">
-        <p className="text-lg font-semibold">Forwend</p>
-        <h3 className="mt-6 text-xl font-semibold tracking-tight [overflow-wrap:anywhere]">
-          {subject}
-        </h3>
-        <p className="mt-2 text-3xl font-medium tracking-tight tabular-nums">{amount}</p>
-        <p className="mt-4 text-sm text-muted [overflow-wrap:anywhere]">{lead}</p>
-        <dl className="mt-5 text-sm">
-          {details.map(([term, value]) => (
-            <div key={term} className="flex justify-between gap-4 border-t border-line py-2.5">
-              <dt className="text-muted">{term}</dt>
-              <dd className="text-right [overflow-wrap:anywhere]">{value}</dd>
-            </div>
-          ))}
-        </dl>
-        <span className="mt-6 inline-flex h-11 items-center rounded-md border border-brand-edge bg-brand px-5 text-sm font-medium text-on-brand">
-          {COPY.viewAndPay}
-        </span>
+      <div className="mx-auto max-w-[37.5rem] overflow-hidden rounded-lg border border-line bg-surface">
+        <Image
+          src={EMAIL.header}
+          alt={EMAIL.headerAlt}
+          width={1200}
+          height={300}
+          className="block h-auto w-full"
+        />
+        <div className="flex flex-col gap-4 px-6 py-7 text-base [overflow-wrap:anywhere] sm:px-10">
+          {testnet ? (
+            <p className="rounded-md bg-warning-soft px-3.5 py-2.5 text-sm text-warning">
+              {EMAIL.testMode}
+            </p>
+          ) : null}
+          <p>{EMAIL.hi(name)}</p>
+          <p>{EMAIL.sent(from)}</p>
+          <p className="-mt-2 text-3xl font-semibold tracking-tight tabular-nums">{amount}</p>
+          <p>{EMAIL.payHow}</p>
+          <dl className="text-sm">
+            {details.map(([term, value]) => (
+              <div key={term} className="flex justify-between gap-4 border-t border-line py-3">
+                <dt className="text-muted">{term}</dt>
+                <dd className="text-right">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          {note ? <p className="rounded-md bg-surface-2 p-3 text-sm text-muted">{note}</p> : null}
+          <span className="self-start rounded-md bg-surface-2 px-6 py-3.5 font-semibold text-accent">
+            {EMAIL.button}
+          </span>
+          <span className="text-sm text-accent underline">{EMAIL.pdf}</span>
+          <p className="mt-2">
+            {EMAIL.best}
+            <br />
+            <strong>{EMAIL.team}</strong>
+          </p>
+        </div>
       </div>
-      <p className="mx-auto mt-4 max-w-[37.5rem] text-xs text-muted">{COPY.emailNote}</p>
+      <div className="mx-auto mt-4 flex max-w-[37.5rem] flex-col gap-2 text-xs text-muted">
+        {SITE.supportEmail ? (
+          <p>
+            {EMAIL.questions} <span className="text-accent underline">{SITE.supportEmail}</span>
+          </p>
+        ) : null}
+        <p>{EMAIL.reason(from, reply)}</p>
+        <p>{EMAIL.company}</p>
+      </div>
     </div>
   );
 }

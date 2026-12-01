@@ -27,7 +27,6 @@ import type {
 } from "@/features/invoices/types/invoices";
 import { AMOUNT_ERRORS } from "@/shared/constants/money";
 import { chainName } from "@/shared/lib/chains";
-import { formatDueDate } from "@/shared/lib/dates";
 import { parseTokenAmount } from "@/shared/lib/money";
 import type { AmountError } from "@/shared/types/money";
 
@@ -243,13 +242,17 @@ export function newInvoicePreview(draft: NewInvoiceDraft): NewInvoicePreviewProp
     },
     payer: { name: sender, amount: due, network: token ? COPY.on(network) : COPY.any },
     email: {
-      subject: sender ? COPY.emailSubject(COPY.kind, sender) : `${COPY.kind} ${COPY.draft}`,
-      lead: COPY.emailLead(sender || COPY.someone, due),
+      subject: COPY.email.subject(sender),
+      name: request ? "" : typed.client,
+      from: sender,
       details: [
-        [COPY.kind, COPY.draft],
-        ...(draft.dueDate ? [[COPY.due, formatDueDate(draft.dueDate)] as const] : []),
-        [COPY.network, token ? network : COPY.payerPicks],
+        ...(draft.dueDate ? [[COPY.email.due, documentDate(draft.dueDate)] as const] : []),
+        [COPY.email.network, token ? network : COPY.email.youChoose],
       ],
+      // The api marks a sender name typed on a request, which no billing details back.
+      note: request && sender ? COPY.email.unchecked : "",
+      reply: !request && Boolean(issuer?.email),
+      testnet: draft.testnet,
     },
   };
 }
