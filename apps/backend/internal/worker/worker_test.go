@@ -2,11 +2,13 @@ package worker
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/common/hexutil"
 	"github.com/ethereum/go-ethereum/crypto"
 	"github.com/ethereum/go-ethereum/ethclient"
 	"github.com/forwend/forwend/apps/backend/internal/chain"
@@ -111,9 +113,17 @@ func TestRoundBooksRecordedMoneyWhenItsScanFails(t *testing.T) {
 		Endpoints: []chain.Endpoint{{ID: "rpc-0", Provider: "provider-0", Role: chain.Primary, Tier: chain.Private,
 			Priority: 0, URL: proxy.URL, BudgetGroup: "budget-0"}}}}, 1000, nil)
 	defer w.Close()
-	w.Round(ctx)
 	a.Transfer(token, receive, "5000000")
 	a.Mine(2)
+	proxy.Stale(func(c chaintest.Call) json.RawMessage { // the scans miss the deposit, below their confirmed head
+		if c.Method == "eth_getLogs" {
+			return json.RawMessage(`[]`)
+		}
+		return nil
+	})
+	w.Round(ctx)
+	w.historical.Wait()
+	proxy.Stale(nil)
 	if _, err := pool.Exec(ctx, `INSERT INTO chain_transfers (chain_id, chain_family, token_contract, invoice_id, tx_hash,
 		    log_index, block_hash, block_number, block_time, from_address, to_address, amount, status)
 		SELECT $1, 'evm', $2, '0x' || repeat('01', 32), '0x' || repeat('0a', 32), 0, '0x' || repeat('0b', 32),
@@ -167,8 +177,17 @@ func missedDeposit(t *testing.T, ctx context.Context, settleDeadline int64) (*pg
 	w.historical.Wait()
 	a.Transfer(token, receive, "5000000")
 	a.Mine(watcher.RescanDepth + 20)
-	if _, err := pool.Exec(ctx, `UPDATE chain_cursors SET last_scanned_block = last_finalized_block + $1,
-		last_finalized_block = last_finalized_block + $1`, watcher.RescanDepth+10); err != nil {
+	var moved uint64
+	if err := pool.QueryRow(ctx, "SELECT last_finalized_block + $1 FROM chain_cursors", watcher.RescanDepth+10).
+		Scan(&moved); err != nil {
+		t.Fatal(err)
+	}
+	var head struct{ Hash string }
+	if err := a.RPC.Call(&head, "eth_getBlockByNumber", hexutil.EncodeUint64(moved), false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE chain_cursors SET last_scanned_block = $1, last_finalized_block = $1,
+		last_finalized_hash = $2`, moved, head.Hash); err != nil {
 		t.Fatal(err)
 	}
 	status := func() string {
@@ -197,7 +216,7 @@ func recheck(t *testing.T, ctx context.Context, pool *pgxpool.Pool, a *chaintest
 	}
 	defer client.Close()
 	found, err := invoice.NewService(pool).Recheck(ctx, missedToken,
-		ledger.BalanceFrom(map[uint64]*ethclient.Client{chaintest.ChainID: client}), func(string) time.Duration { return 0 })
+		ledger.BalanceFrom(pool, map[uint64]*ethclient.Client{chaintest.ChainID: client}), func(string) time.Duration { return 0 })
 	if err != nil {
 		t.Fatal(err)
 	}

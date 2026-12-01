@@ -2,7 +2,7 @@ package chain
 
 import (
 	"context"
-	"errors"
+	"fmt"
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/common/hexutil"
@@ -12,19 +12,22 @@ import (
 type Block struct {
 	Number uint64
 	Hash   common.Hash
+	Time   uint64
 }
 
-// Preserve the RPC hash: recomputing Ethereum headers gives a different hash on Tempo.
-func Finalized(ctx context.Context, client *ethclient.Client) (Block, error) {
+// Head reads the block a tag such as finalized names. Preserve the RPC hash: recomputing Ethereum headers gives a
+// different hash on Tempo.
+func Head(ctx context.Context, client *ethclient.Client, tag string) (Block, error) {
 	var head *struct {
-		Number *hexutil.Uint64
-		Hash   common.Hash
+		Number    *hexutil.Uint64
+		Hash      common.Hash
+		Timestamp hexutil.Uint64
 	}
-	if err := client.Client().CallContext(ctx, &head, "eth_getBlockByNumber", "finalized", false); err != nil {
+	if err := client.Client().CallContext(ctx, &head, "eth_getBlockByNumber", tag, false); err != nil {
 		return Block{}, err
 	}
 	if head == nil || head.Number == nil || head.Hash == (common.Hash{}) {
-		return Block{}, errors.New("invalid finalized header")
+		return Block{}, fmt.Errorf("invalid %s header", tag)
 	}
-	return Block{Number: uint64(*head.Number), Hash: head.Hash}, nil
+	return Block{Number: uint64(*head.Number), Hash: head.Hash, Time: uint64(head.Timestamp)}, nil
 }

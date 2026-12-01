@@ -2,6 +2,7 @@ package ledger
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math/big"
@@ -16,29 +17,30 @@ import (
 
 const BalanceTimeout = 10 * time.Second
 
-// BalanceOf reads from an RPC other than the watcher's, at its finalized block, so one bad provider can't mark paid.
+// BalanceOf reads from an RPC other than the watcher's, at the head the watcher recorded, so one bad provider can't
+// mark paid.
 type BalanceOf func(ctx context.Context, chainID uint64, token, holder string) (balance *big.Int, block uint64, err error)
 
 // BalanceFrom reads with one client per chain: give it RPCs other than the watcher's.
-func BalanceFrom(clients map[uint64]*ethclient.Client) BalanceOf {
-	// Every RPC in the chain list serves eth_call at its finalized block.
+func BalanceFrom(db rowQuerier, clients map[uint64]*ethclient.Client) BalanceOf {
+	// Every RPC in the chain list serves eth_call at a canonical block hash.
 	return func(ctx context.Context, chainID uint64, token, holder string) (*big.Int, uint64, error) {
 		client, ok := clients[chainID]
 		if !ok {
 			return nil, 0, fmt.Errorf("no balance RPC for chain %d", chainID)
 		}
-		return BalanceSnapshot(client)(ctx, chainID, token, holder)
+		return BalanceSnapshot(db, client)(ctx, chainID, token, holder)
 	}
 }
 
-// BalanceSnapshot shares one finalized header per ledger round; a failed header read is never kept.
-func BalanceSnapshot(client *ethclient.Client) BalanceOf {
+// BalanceSnapshot shares one recorded head per ledger round; a failed head read is never kept.
+func BalanceSnapshot(db rowQuerier, client *ethclient.Client) BalanceOf {
 	var block *chain.Block
 	return func(ctx context.Context, chainID uint64, token, holder string) (*big.Int, uint64, error) {
 		if block == nil {
-			head, err := chain.Finalized(ctx, client)
+			head, err := Head(ctx, db, chainID)
 			if err != nil {
-				return nil, 0, fmt.Errorf("read chain %d finalized block: %w", chainID, err)
+				return nil, 0, err
 			}
 			block = &head
 		}
@@ -47,23 +49,23 @@ func BalanceSnapshot(client *ethclient.Client) BalanceOf {
 	}
 }
 
-// DeployedAt reads factory.deployedAt(receiver) at the finalized block, 0 if undeployed; settling ends 30 days on.
+// DeployedAt reads factory.deployedAt(receiver) at the recorded head, 0 if undeployed; settling ends 30 days on.
 type DeployedAt func(ctx context.Context, chainID uint64, factory, receiver string) (uint64, error)
 
-func DeployedFrom(clients map[uint64]*ethclient.Client) DeployedAt {
+func DeployedFrom(db rowQuerier, clients map[uint64]*ethclient.Client) DeployedAt {
 	return func(ctx context.Context, chainID uint64, factory, receiver string) (uint64, error) {
 		client, ok := clients[chainID]
 		if !ok {
 			return 0, fmt.Errorf("no deployedAt RPC for chain %d", chainID)
 		}
-		final, err := chain.Finalized(ctx, client)
+		head, err := Head(ctx, db, chainID)
 		if err != nil {
-			return 0, fmt.Errorf("deployedAt %s on chain %d: read finalized block: %w", receiver, chainID, err)
+			return 0, fmt.Errorf("deployedAt %s on chain %d: %w", receiver, chainID, err)
 		}
 		to := common.HexToAddress(factory)
 		data := append(crypto.Keccak256([]byte("deployedAt(address)"))[:4],
 			common.LeftPadBytes(common.HexToAddress(receiver).Bytes(), 32)...)
-		out, err := chain.CallAtHash(ctx, client, to, data, final.Hash)
+		out, err := chain.CallAtHash(ctx, client, to, data, head.Hash)
 		if err != nil {
 			return 0, fmt.Errorf("deployedAt %s on chain %d: %w", receiver, chainID, err)
 		}
@@ -176,6 +178,10 @@ func (s *Service) compare(ctx context.Context, tx pgx.Tx, invoiceID string, chai
 	ctx, cancel := context.WithTimeout(ctx, BalanceTimeout)
 	defer cancel()
 	onChain, block, err = s.balance(ctx, chainID, token, receive)
+	if errors.Is(err, ErrNoHead) {
+		slog.Warn("no confirmed head recorded yet; deciding later", "invoice", invoiceID, "chain", chainID)
+		return booked, nil, 0, nil
+	}
 	if err != nil {
 		return nil, nil, 0, fmt.Errorf("check invoice %s balance: %w", invoiceID, err)
 	}

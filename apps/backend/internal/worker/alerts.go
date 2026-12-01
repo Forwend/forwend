@@ -21,20 +21,27 @@ const (
 	DeadlineSoon = 24 * time.Hour
 )
 
-// alert logs an ALERT for symptoms that hold money: a stopped scan, stuck deposits, unbookable events, unsettled money.
+// alert logs an ALERT for symptoms that hold money: a halted or stopped scan, stuck deposits, unbookable events,
+// unsettled money.
 func (w *Worker) alert(ctx context.Context) error {
 	rows, err := w.pool.Query(ctx, `SELECT c.chain_id, extract(epoch FROM now())::bigint - cur.last_finalized_time,
 		    (SELECT count(*) FROM chain_transfers t WHERE t.chain_id = c.chain_id AND t.status = 'detected'
-		     AND t.block_number < cur.last_finalized_block AND t.block_time < cur.last_finalized_time - $1)
+		     AND t.block_number < cur.last_finalized_block AND t.block_time < cur.last_finalized_time - $1),
+		    cur.halted_at
 		FROM chains c JOIN chain_cursors cur ON cur.chain_id = c.chain_id WHERE c.enabled`, int64(StalledAfter/time.Second))
 	if err != nil {
 		return fmt.Errorf("read chain progress: %w", err)
 	}
 	for rows.Next() {
 		var id, behind, stuck int64
-		if err := rows.Scan(&id, &behind, &stuck); err != nil {
+		var halted *time.Time
+		if err := rows.Scan(&id, &behind, &stuck, &halted); err != nil {
 			rows.Close()
 			return err
+		}
+		if halted != nil {
+			slog.Error("ALERT chain halted: it rolled back below its confirmed head", "chain", id, "since", *halted,
+				"next", "follow the halt runbook in docs/backend/architecture.md#confirmed-head-and-halt")
 		}
 		if behind > int64(StalledAfter/time.Second) {
 			slog.Error("ALERT chain scan stalled: its finalized block is far behind the clock", "chain", id,

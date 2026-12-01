@@ -8,24 +8,23 @@ import (
 	"github.com/forwend/forwend/apps/backend/internal/chaintest"
 )
 
-func TestBalanceRoundSharesTheSecondProviderHeader(t *testing.T) {
+func TestBalanceRoundSharesOneRecordedHead(t *testing.T) {
 	t.Parallel()
-	a := chaintest.Start(t)
-	token := a.DeployToken()
-	a.Mint(token, "1000000")
-	a.Mine(2)
-	proxy := a.Proxy()
+	e := newChainEnv(t)
+	e.anvil.Mine(2)
+	e.run(t) // the recorded head passes the token's mint
+	proxy := e.anvil.Proxy()
 	client, err := ethclient.Dial(proxy.URL)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer client.Close()
-	read := BalanceSnapshot(client)
+	read := BalanceSnapshot(e.pool, client)
 	ctx := context.Background()
 	var first uint64
 	for range 10 {
-		balance, block, err := read(ctx, chaintest.ChainID, token, chaintest.Sender)
-		if err != nil || balance == nil || balance.Int64() != 1000000 {
+		balance, block, err := read(ctx, chaintest.ChainID, e.token, chaintest.Sender)
+		if err != nil || balance == nil || balance.Int64() != 1000000000 {
 			t.Fatalf("balance %v (%v)", balance, err)
 		}
 		first = block
@@ -39,17 +38,20 @@ func TestBalanceRoundSharesTheSecondProviderHeader(t *testing.T) {
 			balances++
 		}
 	}
-	if headers != 1 || balances != 10 {
-		t.Fatalf("10 balances used %d headers and %d calls", headers, balances)
+	if headers != 0 || balances != 10 {
+		t.Fatalf("10 balances used %d header reads and %d calls; want none and 10", headers, balances)
 	}
-	a.Mint(token, "1000000")
-	a.Mine(2)
-	value, block, err := read(ctx, chaintest.ChainID, token, chaintest.Sender)
-	if err != nil || value.Int64() != 1000000 || block != first {
+	e.anvil.Mint(e.token, "1000000")
+	e.anvil.Mine(2)
+	if err := e.watch.Scan(ctx); err != nil {
+		t.Fatal(err)
+	}
+	value, block, err := read(ctx, chaintest.ChainID, e.token, chaintest.Sender)
+	if err != nil || value.Int64() != 1000000000 || block != first {
 		t.Fatalf("snapshot moved: %v at %d (%v)", value, block, err)
 	}
-	value, block, err = BalanceSnapshot(client)(ctx, chaintest.ChainID, token, chaintest.Sender)
-	if err != nil || value.Int64() != 2000000 || block <= first {
+	value, block, err = BalanceSnapshot(e.pool, client)(ctx, chaintest.ChainID, e.token, chaintest.Sender)
+	if err != nil || value.Int64() != 1001000000 || block <= first {
 		t.Fatalf("new round did not advance: %v at %d (%v)", value, block, err)
 	}
 }

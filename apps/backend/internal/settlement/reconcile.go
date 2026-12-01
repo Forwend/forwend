@@ -21,7 +21,8 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// reconcile: our receipt's Settled log decides; else settled at finalized is recorded, at latest waits, else re-signed.
+// reconcile: our receipt's Settled log decides; else settled at the confirmed head is recorded, at latest waits, else
+// re-signed.
 func (s *Signer) reconcile(ctx context.Context, client *ethclient.Client, in intent) error {
 	tx := new(types.Transaction)
 	hash := common.HexToHash(*in.txHash)
@@ -59,7 +60,11 @@ func (s *Signer) reconcile(ctx context.Context, client *ethclient.Client, in int
 		in.txHash = &mined
 		return s.confirmIfFinal(ctx, client, in, r)
 	}
-	final, err := receiverSettled(ctx, client, receive, finalized)
+	head, err := ledger.Head(ctx, s.pool, in.chainID)
+	if err != nil {
+		return err
+	}
+	final, err := receiverSettledAt(ctx, client, receive, head.Hash)
 	if err != nil {
 		return err
 	}
@@ -73,18 +78,18 @@ func (s *Signer) reconcile(ctx context.Context, client *ethclient.Client, in int
 	return s.retry(ctx, in, fmt.Sprintf("settle %s mined with status %d but the receiver is not settled", r.TxHash.Hex(), r.Status))
 }
 
-// unmined decides at one finalized block whether another settler won or ours never mines; else resend or replace.
+// unmined decides at the confirmed head whether another settler won or ours never mines; else resend or replace.
 func (s *Signer) unmined(ctx context.Context, client *ethclient.Client, in intent, tx *types.Transaction) (*types.Receipt, error) {
 	sender, receive := common.HexToAddress(*in.sender), common.HexToAddress(in.receive)
-	head, err := client.HeaderByNumber(ctx, finalized)
-	if err != nil {
-		return nil, fmt.Errorf("read finalized block: %w", err)
-	}
-	final, err := receiverSettled(ctx, client, receive, head.Number)
+	head, err := ledger.Head(ctx, s.pool, in.chainID)
 	if err != nil {
 		return nil, err
 	}
-	used, err := client.NonceAt(ctx, sender, head.Number)
+	final, err := receiverSettledAt(ctx, client, receive, head.Hash)
+	if err != nil {
+		return nil, err
+	}
+	used, err := chain.NonceAtHash(ctx, client, sender, head.Hash)
 	if err != nil {
 		return nil, fmt.Errorf("read executor nonce: %w", err)
 	}
@@ -96,7 +101,7 @@ func (s *Signer) unmined(ctx context.Context, client *ethclient.Client, in inten
 	case final:
 		// Ours, with a node that lags on receipts, or our nonce went to another transaction: wait for the receipt.
 		return nil, s.stall(ctx, in, "no receipt for any of its settle's hashes, but the receiver is settled and "+
-			"the executor's nonce is used at the finalized block")
+			"the executor's nonce is used at the confirmed head")
 	case taken:
 		return nil, s.retry(ctx, in, "the saved settle's nonce was used by another transaction")
 	}
@@ -106,7 +111,7 @@ func (s *Signer) unmined(ctx context.Context, client *ethclient.Client, in inten
 	}
 	settled, err := receiverSettled(ctx, client, receive, nil)
 	if err != nil || settled || int64(mined) > *in.nonce {
-		return nil, err // settled, or the nonce used, after the finalized block: decided once that is final
+		return nil, err // settled, or the nonce used, after the confirmed head: decided once that is final
 	}
 	// Bytes and terms come from the database: never resend or re-sign a settle we didn't sign or to another address.
 	if from, err := types.Sender(types.LatestSignerForChainID(tx.ChainId()), tx); err != nil ||
@@ -187,11 +192,11 @@ func (s *Signer) fillGap(ctx context.Context, client *ethclient.Client, chainID 
 // FinalWait bounds how long a mined settle waits before its block is read again for finality.
 const FinalWait = 10 * time.Minute
 
-// confirmIfFinal records once the receiver is settled at the finalized block and r's block is final.
+// confirmIfFinal records once the receiver is settled at the confirmed head and r's block is at or below it.
 func (s *Signer) confirmIfFinal(ctx context.Context, client *ethclient.Client, in intent, r *types.Receipt) error {
-	head, err := client.HeaderByNumber(ctx, finalized)
+	head, err := ledger.Head(ctx, s.pool, in.chainID)
 	if err != nil {
-		return fmt.Errorf("read finalized block: %w", err)
+		return err
 	}
 	var minedAt uint64
 	if r != nil {
@@ -211,14 +216,14 @@ func (s *Signer) confirmIfFinal(ctx context.Context, client *ethclient.Client, i
 			return err
 		}
 	}
-	if r != nil && r.BlockNumber.Cmp(head.Number) > 0 {
-		// The finalized block keeps pace with the clock: it reaches r's block about as far ahead as it trails it now.
+	if r != nil && r.BlockNumber.Uint64() > head.Number {
+		// The confirmed head keeps pace with the clock: it reaches r's block about as far ahead as it trails it now.
 		wait := min(time.Duration(minedAt-min(head.Time, minedAt))*time.Second, s.finalWait)
 		_, err := s.pool.Exec(ctx, `UPDATE settlement_intents SET next_attempt_at = now() + $2 * interval '1 second'
 			WHERE id = $1 AND status = 'sent'`, in.id, wait.Seconds())
 		return err
 	}
-	final, err := receiverSettled(ctx, client, common.HexToAddress(in.receive), head.Number)
+	final, err := receiverSettledAt(ctx, client, common.HexToAddress(in.receive), head.Hash)
 	if err != nil || !final {
 		return err
 	}
@@ -234,7 +239,7 @@ func (s *Signer) confirmIfFinal(ctx context.Context, client *ethclient.Client, i
 	if canonical.Hash != r.BlockHash {
 		return nil
 	}
-	return s.confirm(ctx, in, watcher.ReceiptOutflows(in.invoiceID, common.HexToAddress(in.receive), r, minedAt, head.Number.Uint64()))
+	return s.confirm(ctx, in, watcher.ReceiptOutflows(in.invoiceID, common.HexToAddress(in.receive), r, minedAt, head.Number))
 }
 
 // confirm records our settle's events from its receipt, then books the invoice; another settler's waits for the scan.
@@ -251,7 +256,7 @@ func (s *Signer) confirm(ctx context.Context, in intent, outflows []watcher.Outf
 		}
 	}
 	clients := map[uint64]*ethclient.Client{in.chainID: client}
-	if err := ledger.NewService(s.pool, ledger.BalanceFrom(clients), ledger.DeployedFrom(clients)).Process(ctx, in.invoiceID); err != nil {
+	if err := ledger.NewService(s.pool, ledger.BalanceFrom(s.pool, clients), ledger.DeployedFrom(s.pool, clients)).Process(ctx, in.invoiceID); err != nil {
 		return err
 	}
 	var confirmed bool

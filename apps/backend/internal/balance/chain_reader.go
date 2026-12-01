@@ -61,7 +61,7 @@ func (c *ChainReader) Read(ctx context.Context, chainID uint64, token, holder st
 	}
 	head, err := c.cache.get(ctx, fmt.Sprintf("finalized/%d", chainID), finalizedTTL,
 		func(ctx context.Context) (any, error) {
-			final, err := chain.Finalized(ctx, client)
+			final, err := chain.Head(ctx, client, "finalized")
 			if err != nil {
 				return nil, fmt.Errorf("chain %d: read finalized block: %w", chainID, err)
 			}

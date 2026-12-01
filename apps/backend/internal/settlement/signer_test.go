@@ -20,6 +20,7 @@ import (
 	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/ethereum/go-ethereum/crypto"
 	"github.com/ethereum/go-ethereum/ethclient"
+	"github.com/ethereum/go-ethereum/rpc"
 	"github.com/forwend/forwend/apps/backend/internal/address"
 	"github.com/forwend/forwend/apps/backend/internal/chain"
 	"github.com/forwend/forwend/apps/backend/internal/chaintest"
@@ -84,7 +85,7 @@ func setupChain(t *testing.T, a *chaintest.Anvil) env {
 	t.Cleanup(client.Close)
 	clients := map[uint64]*ethclient.Client{chaintest.ChainID: client}
 	e := env{chainID: chaintest.ChainID, anvil: a, pool: pool, client: client, token: token, watch: watcher.NewChain(pool, chaintest.ChainID, a.RPC),
-		ledger: ledger.NewService(pool, ledger.BalanceFrom(clients), ledger.DeployedFrom(clients))}
+		ledger: ledger.NewService(pool, ledger.BalanceFrom(pool, clients), ledger.DeployedFrom(pool, clients))}
 	if err := e.watch.Scan(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +165,29 @@ func (e env) createWithFees(t *testing.T, n int, expiresIn, networkFee, platform
 func (e env) final(t *testing.T, s *Signer) {
 	t.Helper()
 	e.anvil.Mine(2)
+	e.confirmHead(t)
 	if err := s.Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// confirmHead moves the watcher's confirmed head to the chain's finalized block through a node that answers no logs,
+// so the head passes a mined settle while only the signer records it.
+func (e env) confirmHead(t *testing.T) {
+	t.Helper()
+	proxy := e.anvil.Proxy()
+	proxy.Stale(func(c chaintest.Call) json.RawMessage {
+		if c.Method == "eth_getLogs" {
+			return json.RawMessage(`[]`)
+		}
+		return nil
+	})
+	client, err := rpc.Dial(proxy.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	if err := watcher.NewChain(e.pool, e.chainID, client).Scan(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -195,8 +218,12 @@ func (e env) nonce(t *testing.T) uint64 {
 
 func (e env) balance(t *testing.T, holder string) int64 {
 	t.Helper()
-	b, _, err := ledger.BalanceFrom(map[uint64]*ethclient.Client{e.chainID: e.client})(
-		context.Background(), e.chainID, e.token, holder)
+	ctx := context.Background()
+	head, err := chain.Head(ctx, e.client, "finalized")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := chain.TokenBalanceAtHash(ctx, e.client, e.chainID, e.token, holder, head.Hash)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -301,6 +328,51 @@ func TestSettlesAPaidInvoiceOnce(t *testing.T) {
 	}
 }
 
+func TestSettleAboveTheConfirmedHeadWaitsForTheWatcher(t *testing.T) {
+	t.Parallel()
+	e := setup(t)
+	ctx := context.Background()
+	id, _ := e.paidInvoice(t)
+	s := e.signer(t)
+	if err := s.Run(ctx); err != nil {
+		t.Fatal(err)
+	}
+	e.anvil.Mine(2)
+	if err := s.Run(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if status, settlement, _ := e.intent(t, id); status != "sent" || settlement != "pending" {
+		t.Fatalf("settle final on the chain, above the watcher's confirmed head: intent %s, invoice %s; want sent, pending",
+			status, settlement)
+	}
+	if err := e.watch.Scan(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Run(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if status, settlement, _ := e.intent(t, id); status != "confirmed" || settlement != "settled" {
+		t.Fatalf("once the watcher's confirmed head passed it: intent %s, invoice %s; want confirmed, settled", status, settlement)
+	}
+}
+
+func TestHaltedChainSignsNothing(t *testing.T) {
+	t.Parallel()
+	e := setup(t)
+	ctx := context.Background()
+	id, _ := e.paidInvoice(t)
+	if _, err := e.pool.Exec(ctx, "UPDATE chain_cursors SET halted_at = now()"); err != nil {
+		t.Fatal(err)
+	}
+	before := e.nonce(t)
+	if err := e.signer(t).Run(ctx); !errors.Is(err, chain.ErrHalted) {
+		t.Fatalf("run on a halted chain: %v, want chain.ErrHalted", err)
+	}
+	if status, _, _ := e.intent(t, id); status != "pending" || e.nonce(t) != before {
+		t.Fatalf("intent %s, %d transactions sent; want pending and none", status, e.nonce(t)-before)
+	}
+}
+
 func TestSettlementWithFeesIsBookedInFull(t *testing.T) {
 	t.Parallel()
 	e := setup(t)
@@ -374,7 +446,7 @@ func TestSettlementWithFeesIsBookedInFull(t *testing.T) {
 	}
 }
 
-func TestOwnSettleIsSettledFromItsReceiptWithoutAScan(t *testing.T) {
+func TestOwnSettleIsSettledFromItsReceiptBeforeTheScanSeesIt(t *testing.T) {
 	t.Parallel()
 	e := setup(t)
 	ctx := context.Background()
@@ -382,10 +454,7 @@ func TestOwnSettleIsSettledFromItsReceiptWithoutAScan(t *testing.T) {
 	if err := e.signer(t).Run(ctx); err != nil {
 		t.Fatal(err)
 	}
-	e.anvil.Mine(2)
-	if err := e.signer(t).Run(ctx); err != nil {
-		t.Fatal(err)
-	}
+	e.final(t, e.signer(t))
 	if status, settlement, _ := e.intent(t, id); status != "confirmed" || settlement != "settled" {
 		t.Fatalf("intent %s, invoice %s; want the signer alone to confirm its finalized settle", status, settlement)
 	}
@@ -427,6 +496,7 @@ func TestReceiptFromABlockNoLongerCanonicalIsNotRecorded(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.anvil.Mine(2)
+	e.confirmHead(t)
 	height := strings.ToLower(`"` + hexutil.EncodeBig(r.BlockNumber) + `"`)
 	proxy.Stale(func(c chaintest.Call) json.RawMessage {
 		if c.Method == "eth_getBlockByNumber" && param(c, 0) == height {
@@ -581,7 +651,7 @@ func TestPaidWhileTheWorkerWasDownSettlesAfterARestart(t *testing.T) {
 			if err := watcher.NewChain(e.pool, chaintest.ChainID, e.anvil.RPC).Scan(ctx); err != nil {
 				t.Fatal(err)
 			}
-			ledgers := ledger.NewService(e.pool, ledger.BalanceFrom(client), ledger.DeployedFrom(client))
+			ledgers := ledger.NewService(e.pool, ledger.BalanceFrom(e.pool, client), ledger.DeployedFrom(e.pool, client))
 			if err := ledgers.ProcessChain(ctx, chaintest.ChainID); err != nil {
 				t.Fatal(err)
 			}
@@ -1889,7 +1959,7 @@ func TestSettlesTheOptionPaidFirst(t *testing.T) {
 	if status, settlement, _ := e.intent(t, usdtOption.ID); status != "confirmed" || settlement != "settled" {
 		t.Fatalf("USDT option: intent %s, settlement %s", status, settlement)
 	}
-	balanceOf := ledger.BalanceFrom(map[uint64]*ethclient.Client{chaintest.ChainID: e.client})
+	balanceOf := ledger.BalanceFrom(e.pool, map[uint64]*ethclient.Client{chaintest.ChainID: e.client})
 	if got, _, err := balanceOf(ctx, chaintest.ChainID, usdt, wallet); err != nil || got.Int64() != 5000000 {
 		t.Fatalf("recipient holds %v USDT (%v), want 5000000", got, err)
 	}
@@ -2212,6 +2282,7 @@ func TestMinedSettleIsConfirmedEvenWhenItsTermsNoLongerCompute(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.anvil.Mine(2)
+	e.confirmHead(t)
 	var intentID int64
 	if err := e.pool.QueryRow(ctx, "SELECT id FROM settlement_intents WHERE invoice_id = $1", id).Scan(&intentID); err != nil {
 		t.Fatal(err)

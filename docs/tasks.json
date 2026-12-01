@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "nextId": 504,
+  "nextId": 507,
   "tasks": [
     {
       "id": "F332",
@@ -719,6 +719,165 @@
         "branch": "fix/f503-invoice-form-email",
         "base": "main"
       }
+    },
+    {
+      "id": "F504",
+      "type": "feat",
+      "behavior": "Money decisions read chain state at the head the watcher recorded, and a rollback below it halts that chain",
+      "acceptance": [
+        "The ledger and signer read balances, deployments, settled() and nonces at the head the watcher recorded, by block hash; the api's balance display keeps its own finalized read",
+        "Recovery, Check status rescans and ops deposit confirm only at or below the recorded head, and recovery completes no further",
+        "A rollback below the recorded head halts that chain's booking and settling, alerts every round, and books or pays nothing twice",
+        "Every chain still confirms at finalized, so payment timings and API answers are unchanged"
+      ],
+      "dependsOn": [],
+      "state": "passing",
+      "verification": [
+        "backend",
+        "backend-e2e",
+        "lint",
+        "docs-check"
+      ],
+      "refs": [
+        "R-259"
+      ],
+      "keep": [],
+      "review": true,
+      "notes": [
+        "2026-12-01 review pass by reviewer: Adversarial review: no blocking defect. Money reads (ledger balance/deployedAt, signer settle/reconcile/unmined/confirmIfFinal) use ledger.Head by hash with requireCanonical; every confirmed row stays at or below the recorded head (fast scan records it; recovery, rescans, ops deposit clamp); halt check, Enabled/Process/Head guards and alerts work; focused ledger/watcher/worker/settlement/balance/chain/database tests pass. Should fix: (1) recovery completion uses the unclamped finalized (watcher.go:199 -> record :351), so receiver events in (recorded, node finalized] lose recovery's second look when the fast scan lags >RescanDepth; (2) halt runbook claims a re-mined tx is skipped, but live-log indexes key on (tx_hash, log_index), so a re-mine at another log index books twice unless reversed; fix before PR 2. Notes: NonceAtHash is a new EIP-1898 method not in provider checks; api ChainReader still reads its own finalized (accept 1 wording); chooseOption and ledger.Reopen ignore halts (PR 2).",
+        "2026-12-01 review pass by reviewer: Re-review of 91871d96: pass. recoveryProgress.confirmed is set right after confirmedHead, and record is reached only after that, so every completing path uses the clamped head. Early return with nothing read, a halted chain (ErrHalted) and header errors all return before record, so completed_block never moves. A missing cursor can't reach recovery (no chain_recoveries row). A clamped head below the range start, or a lagging node, leaves completed at or below that head. greatest() never moves it back, and the next round re-reads from head+1-RescanDepth, so it still progresses. Partial rounds only move next_block, as before. Note: blocks above the head in middle chunks are skipped as before, a gap that is negligible in practice. Runbook, rpc.md and accept wording match. New test fails without the fix. Watcher and worker tests pass. No other code changed."
+      ],
+      "blockedReason": null,
+      "evidence": {
+        "version": 3,
+        "status": "passed",
+        "at": "2026-12-01T02:35:10Z",
+        "checks": [
+          {
+            "id": "docs-check",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": ""
+          },
+          {
+            "id": "lint",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.3,
+            "log": ""
+          },
+          {
+            "id": "backend",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 46.0,
+            "log": ""
+          },
+          {
+            "id": "backend-affected",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 42.7,
+            "log": ""
+          },
+          {
+            "id": "backend-e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 19.8,
+            "log": ""
+          }
+        ],
+        "taskHash": "6a1e266bebd99c59",
+        "filesHash": "0cf5044eaaf10869",
+        "proof": {
+          "1": "backend: ledger head_test and balance tests read at the recorded hash; settle, reconcile and confirmIfFinal use ledger.Head; balance/chain_reader keeps its finalized display read",
+          "2": "backend: recovery and rescan tests record a deposit above the recorded head as detected; ops deposit refuses above it; TestRecoveryCompletesNoFurtherThanTheConfirmedHead",
+          "3": "backend: rollback test halts the chain and records nothing; chain.Enabled, ledger.Process and the signer refuse a halted chain; halted ALERT test",
+          "4": "backend-e2e: the e2e gate passes unchanged with every chain at finalized"
+        },
+        "review": {
+          "result": "pass",
+          "by": "reviewer",
+          "summary": "Re-review of 91871d96: pass. recoveryProgress.confirmed is set right after confirmedHead, and record is reached only after that, so every completing path uses the clamped head. Early return with nothing read, a halted chain (ErrHalted) and header errors all return before record, so completed_block never moves. A missing cursor can't reach recovery (no chain_recoveries row). A clamped head below the range start, or a lagging node, leaves completed at or below that head. greatest() never moves it back, and the next round re-reads from head+1-RescanDepth, so it still progresses. Partial rounds only move next_block, as before. Note: blocks above the head in middle chunks are skipped as before, a gap that is negligible in practice. Runbook, rpc.md and accept wording match. New test fails without the fix. Watcher and worker tests pass. No other code changed.",
+          "at": "2026-12-01T02:37:53Z",
+          "filesHash": "0cf5044eaaf10869"
+        },
+        "commit": "2b10326f",
+        "doneAt": "2026-12-01T04:01:04Z"
+      },
+      "branch": "feat/f504-money-decisions-read",
+      "baseCommit": "f1d7fa8b343be8f8c44d9155ecf582eae797d2a9",
+      "failedVerifies": 0,
+      "delivery": {
+        "mode": "pr",
+        "branch": "feat/f504-money-decisions-read",
+        "base": "main"
+      }
+    },
+    {
+      "id": "F505",
+      "type": "feat",
+      "behavior": "Base and Arbitrum confirm at their safe head, and invoice options of 10,000 USD or more wait for finalized",
+      "acceptance": [
+        "Base, Arbitrum and their testnets confirm at safe; Tempo and Arc keep finalized",
+        "An invoice option of 10,000 USD or more confirms only at finalized",
+        "The RPC health check rests an endpoint whose safe head is not below latest",
+        "A transaction mined again at another log index after a rollback is not booked twice",
+        "On the e2e gate a Base-like chain pays after one safe block and its settle shows In wallet at the safe head",
+        "D-45, money-safety accepted risks, api.md and the pay page say what paid means now"
+      ],
+      "dependsOn": [
+        "F504"
+      ],
+      "state": "not_started",
+      "verification": [
+        "backend",
+        "backend-e2e",
+        "web-unit",
+        "lint",
+        "docs-check"
+      ],
+      "refs": [
+        "R-259"
+      ],
+      "keep": [],
+      "review": true,
+      "notes": [
+        "2026-12-01 Before safe: (a) halt check assumes the head and the header at the recorded height come from one node; with batchSize 1 or a balancer that splits batches, a lagging node can false-halt at safe; (b) ledger chooseOption counts confirmed payments on a halted chain's option, and ledger.Reopen and ops return book without a halt check; (c) re-mined tx at another log index books twice (duplicate keys are tx_hash+log_index)."
+      ],
+      "blockedReason": null,
+      "evidence": null
+    },
+    {
+      "id": "F506",
+      "type": "feat",
+      "behavior": "Arbitrum confirms once a deposit's batch has 12 Ethereum confirmations",
+      "acceptance": [
+        "On Arbitrum the head is the higher of safe and the highest judged block whose batch has at least 12 Ethereum confirmations",
+        "A failed confirmation call falls back to safe",
+        "The extra RPC calls stay within the worker's budget, measured",
+        "Every configured Arbitrum endpoint answers the NodeInterface call, checked on mainnet"
+      ],
+      "dependsOn": [
+        "F505"
+      ],
+      "state": "not_started",
+      "verification": [
+        "backend",
+        "backend-e2e",
+        "lint",
+        "docs-check"
+      ],
+      "refs": [
+        "R-259"
+      ],
+      "keep": [],
+      "review": true,
+      "notes": [],
+      "blockedReason": null,
+      "evidence": null
     }
   ],
   "lastWrapup": {

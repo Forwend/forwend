@@ -390,7 +390,7 @@ func TestFinalizedHeaderPreservesTheProviderHash(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer client.Close()
-	head, err := Finalized(t.Context(), client)
+	head, err := Head(t.Context(), client, "finalized")
 	if err != nil || head.Hash != want {
 		t.Fatalf("provider hash was recomputed: %v", err)
 	}

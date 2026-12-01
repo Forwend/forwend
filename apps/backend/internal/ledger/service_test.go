@@ -57,7 +57,7 @@ func newChainEnv(t *testing.T) chainEnv {
 	clients := map[uint64]*ethclient.Client{chaintest.ChainID: second}
 	e := chainEnv{anvil: a, pool: pool, token: token, watch: watcher.NewChain(pool, chaintest.ChainID, a.RPC),
 		factory: "0x2222222222222222222222222222222222222222",
-		service: NewService(pool, BalanceFrom(clients), DeployedFrom(clients))}
+		service: NewService(pool, BalanceFrom(pool, clients), DeployedFrom(pool, clients))}
 	e.run(t)
 	return e
 }
@@ -261,7 +261,7 @@ func TestDepositsBookInChainOrder(t *testing.T) {
 func TestEmptyBalanceAnswerIsAnError(t *testing.T) {
 	t.Parallel()
 	e := newChainEnv(t)
-	read := BalanceFrom(map[uint64]*ethclient.Client{chaintest.ChainID: ethclient.NewClient(e.anvil.RPC)})
+	read := BalanceFrom(e.pool, map[uint64]*ethclient.Client{chaintest.ChainID: ethclient.NewClient(e.anvil.RPC)})
 	_, _, err := read(context.Background(), chaintest.ChainID, "0x00000000000000000000000000000000000000c0",
 		"0x1111111111111111111111111111111111111111")
 	if !errors.Is(err, chain.ErrNoToken) {
@@ -272,8 +272,11 @@ func TestEmptyBalanceAnswerIsAnError(t *testing.T) {
 func TestDeployedFromReadsTheFactory(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	a := chaintest.Start(t)
+	e := newChainEnv(t)
+	a := e.anvil
 	factory := a.DeployFactory()
+	a.Mine(2)
+	e.run(t)
 	terms := address.Terms{InvoiceID: [32]byte{1}, Recipient: [20]byte{0x11}, Token: [20]byte{0x22},
 		Amount: big.NewInt(5), ExpiresAt: 1800000000, SettleDeadline: 1800086400, IntendedChainID: chaintest.ChainID}
 	receiver, err := address.Receive(terms)
@@ -289,13 +292,17 @@ func TestDeployedFromReadsTheFactory(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer client.Close()
-	read := DeployedFrom(map[uint64]*ethclient.Client{chaintest.ChainID: client})
+	read := DeployedFrom(e.pool, map[uint64]*ethclient.Client{chaintest.ChainID: client})
 	deployed := fmt.Sprintf("0x%x", receiver)
 
 	if got, err := read(ctx, chaintest.ChainID, factory, deployed); err != nil || got != 0 {
 		t.Fatalf("before the deploy is final: %d, %v; want 0", got, err)
 	}
 	a.Mine(2)
+	if got, err := read(ctx, chaintest.ChainID, factory, deployed); err != nil || got != 0 {
+		t.Fatalf("final on the chain, above the recorded head: %d, %v; want 0", got, err)
+	}
+	e.run(t)
 	if got, err := read(ctx, chaintest.ChainID, factory, deployed); err != nil || got != uint64(at) {
 		t.Fatalf("once final: %d, %v; want %d", got, err, at)
 	}

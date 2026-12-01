@@ -138,6 +138,49 @@ func TestLaggingNodeDoesNotReorgADeposit(t *testing.T) {
 	}
 }
 
+func TestNodeBehindTheConfirmedHeadOnAnotherForkDoesNotHalt(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	e.anvil.Mine(4)
+	e.scan(t)
+	var recorded uint64
+	var hash string
+	if err := e.pool.QueryRow(ctx, "SELECT last_finalized_block, last_finalized_hash FROM chain_cursors").
+		Scan(&recorded, &hash); err != nil {
+		t.Fatal(err)
+	}
+	var behind json.RawMessage
+	if err := e.anvil.RPC.Call(&behind, "eth_getBlockByNumber", hexutil.EncodeUint64(recorded-1), false); err != nil {
+		t.Fatal(err)
+	}
+	other := json.RawMessage(`{"number":"` + hexutil.EncodeUint64(recorded) + `","hash":"0x` + strings.Repeat("ee", 32) +
+		`","timestamp":"0x1"}`)
+	watch, proxy := proxiedChain(t, e)
+	watch.batchSize = 1 // single calls, which the proxy can answer one by one
+	proxy.Stale(func(call chaintest.Call) json.RawMessage {
+		var block string
+		if call.Method != "eth_getBlockByNumber" || json.Unmarshal(call.Params[0], &block) != nil {
+			return nil
+		}
+		switch block {
+		case "finalized":
+			return behind
+		case hexutil.EncodeUint64(recorded):
+			return other
+		}
+		return nil
+	})
+	if err := watch.Scan(ctx); err != nil {
+		t.Fatalf("scan through a node behind the confirmed head: %v", err)
+	}
+	var halted bool
+	var kept string
+	if err := e.pool.QueryRow(ctx, "SELECT halted_at IS NOT NULL, last_finalized_hash FROM chain_cursors").
+		Scan(&halted, &kept); err != nil || halted || kept != hash {
+		t.Fatalf("halted %t, hash %s (%v); want %s kept and no halt", halted, kept, err, hash)
+	}
+}
+
 func TestReorgBackToTheFirstBlock(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()

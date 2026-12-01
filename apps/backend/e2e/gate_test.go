@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math/big"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -29,6 +30,7 @@ import (
 	"github.com/ethereum/go-ethereum/crypto"
 	"github.com/ethereum/go-ethereum/ethclient"
 	"github.com/forwend/forwend/apps/backend/internal/auth/authtest"
+	"github.com/forwend/forwend/apps/backend/internal/chain"
 	"github.com/forwend/forwend/apps/backend/internal/chaintest"
 	"github.com/forwend/forwend/apps/backend/internal/database"
 	"github.com/forwend/forwend/apps/backend/internal/database/databasetest"
@@ -202,7 +204,7 @@ func TestMoneyLoop(t *testing.T) {
 		}
 	}
 
-	balance := ledger.BalanceFrom(map[uint64]*ethclient.Client{chaintest.ChainID: ethclient.NewClient(anvil.RPC)})
+	balance := finalBalances(ethclient.NewClient(anvil.RPC))
 	for holder, want := range map[string]int64{receive: 0, wallet: 5000000 - networkFee} {
 		got, _, err := balance(ctx, chaintest.ChainID, token, holder)
 		if err != nil || got.Int64() != want {
@@ -501,6 +503,18 @@ func do(t *testing.T, req *http.Request) (int, map[string]any) {
 		t.Fatalf("%s %s: %d, not JSON: %s", req.Method, req.URL, res.StatusCode, raw)
 	}
 	return res.StatusCode, body
+}
+
+// finalBalances reads at the node's own finalized block: a check of the chain itself, not of the watcher's head.
+func finalBalances(client *ethclient.Client) ledger.BalanceOf {
+	return func(ctx context.Context, chainID uint64, token, holder string) (*big.Int, uint64, error) {
+		head, err := chain.Head(ctx, client, "finalized")
+		if err != nil {
+			return nil, 0, err
+		}
+		balance, err := chain.TokenBalanceAtHash(ctx, client, chainID, token, holder, head.Hash)
+		return balance, head.Number, err
+	}
 }
 
 func waitFor(t *testing.T, what string, ok func() bool) {

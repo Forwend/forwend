@@ -99,8 +99,8 @@ func (w *Worker) Tick(ctx context.Context) {
 		client := w.balances[id]
 		historyWatch := w.historyWatchers[id]
 		w.jobs.Start(ctx, id, func(ctx context.Context) {
-			book := ledger.NewService(w.pool, ledger.BalanceSnapshot(client),
-				ledger.DeployedFrom(map[uint64]*ethclient.Client{id: client}))
+			book := ledger.NewService(w.pool, ledger.BalanceSnapshot(w.pool, client),
+				ledger.DeployedFrom(w.pool, map[uint64]*ethclient.Client{id: client}))
 			// A hanging RPC must not stop the other chains.
 			chainCtx, cancel := context.WithTimeout(ctx, RoundTimeout)
 			// Recorded money is booked even when this round's scan failed: it only adds rows below its own cursor.

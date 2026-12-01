@@ -19,6 +19,7 @@ import (
 
 type recoveryProgress struct {
 	next, target uint64
+	confirmed    uint64 // the block this round confirmed up to: it completes no further
 }
 
 // recoveryChunks log ranges at most per recovery round.

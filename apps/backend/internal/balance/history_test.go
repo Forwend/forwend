@@ -70,7 +70,7 @@ func TestHistoryEndsAtTheCurrentBalance(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	s := NewService(pool, ledger.BalanceFrom(map[uint64]*ethclient.Client{chaintest.ChainID: ethclient.NewClient(anvil.RPC)}))
+	s := NewService(pool, ledger.BalanceFrom(pool, map[uint64]*ethclient.Client{chaintest.ChainID: ethclient.NewClient(anvil.RPC)}))
 	today := time.Unix(anvil.Now(), 0).UTC()
 	h, err := s.History(ctx, profile, 4, today)
 	if err != nil {
