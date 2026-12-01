@@ -989,13 +989,14 @@
       "review": true,
       "notes": [
         "2026-12-01 review fail by reviewer: Blocking: balance.ChainReader (chain_reader.go:35, chain.HeadTag) reads Arbitrum wallet balances at the node's safe, but settles and wallet transfers now confirm at the higher batch head. For about 4-10 minutes after an Arbitrum settle shows In wallet, /balances drops it from settling while the wallet figure (read at safe) does not hold it yet, so My assets shows the money as gone. Wallet sends and receives are also off for that time. This breaks R-33 and architecture.md (wallet read at the confirmed head). Fix: read the wallet at the recorded head's hash (ledger.Head), or at the higher of node safe and the recorded head, or keep a settled intent in settling until the read block reaches its receipt_block (the alignment history.go already does). Add a test. Should fix: openapi.yaml InvoiceDeposit.blocksLeft says 0 when confirmed, and PaymentSettlement.blocksLeft says receipt block minus head; both are now 0 on Arbitrum while unconfirmed. TestABatchHeadCountsTimeNotBlocks repeats TestArbitrumTimeLeftCountsFromTheDepositNotFromSafe on the same branch. Money safety held: the binary search only returns a block it asked about directly, the head is never above a batch header or the cursor's latest, a failure keeps safe, the rollback check is never weaker than safe, and 10,000 USD still waits for finalized.",
-        "2026-12-01 review pass by reviewer: Fix 85a817ca resolves the blocking finding. The api's ChainReader reads at max(node tag, ledger.Head) by hash. The recorded head carries the same evidence that marks a settle In wallet, so it never shows money In wallet would not. A rollback not yet halted makes the read at the dropped hash fail, so the chain shows as unavailable, not wrong. Halted or nothing recorded falls back to the tag. History filters by the returned block, so it and Activity now line up with the wallet. The cache keys balances by block hash, so flipping between heads mixes nothing. Recheck reads at the same head, which is fine. openapi blocksLeft text, rpc.md wording and the duplicate test are fixed. Balance tests pass. Notes, not blocking: the ErrNoHead/ErrHalted fallback has no test; the architecture.md bullet now ends mid-sentence ('Requests asking for the same key meanwhile'); earlier notes stand (checkout-live 0% bar, wasted NodeInterface calls in recovery and rescans, the dropped-but-known hash claim, finalWaitFor wiring untested, Final() on a batch head)."
+        "2026-12-01 review pass by reviewer: Fix 85a817ca resolves the blocking finding. The api's ChainReader reads at max(node tag, ledger.Head) by hash. The recorded head carries the same evidence that marks a settle In wallet, so it never shows money In wallet would not. A rollback not yet halted makes the read at the dropped hash fail, so the chain shows as unavailable, not wrong. Halted or nothing recorded falls back to the tag. History filters by the returned block, so it and Activity now line up with the wallet. The cache keys balances by block hash, so flipping between heads mixes nothing. Recheck reads at the same head, which is fine. openapi blocksLeft text, rpc.md wording and the duplicate test are fixed. Balance tests pass. Notes, not blocking: the ErrNoHead/ErrHalted fallback has no test; the architecture.md bullet now ends mid-sentence ('Requests asking for the same key meanwhile'); earlier notes stand (checkout-live 0% bar, wasted NodeInterface calls in recovery and rescans, the dropped-but-known hash claim, finalWaitFor wiring untested, Final() on a batch head).",
+        "2026-12-01 review pass by reviewer: Since 85a817ca only docs changed. architecture.md: the Balance reads paragraph is whole again, and the two new bullets after it correctly say the api reads at the higher of the node's tag and ledger.Head; the worker's quotes reader has no Recorded hook. Uncommitted docs/tasks.json holds only harness records: review history, evidence times and shorter proof text. Earlier pass findings and notes stand."
       ],
       "blockedReason": null,
       "evidence": {
         "version": 3,
         "status": "passed",
-        "at": "2026-12-01T08:34:24Z",
+        "at": "2026-12-01T08:37:32Z",
         "checks": [
           {
             "id": "docs-check",
@@ -1022,21 +1023,23 @@
             "id": "backend",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 51.9,
-            "log": ""
+            "seconds": 0.0,
+            "log": "",
+            "cached": true
           },
           {
             "id": "backend-affected",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 46.2,
-            "log": ""
+            "seconds": 0.0,
+            "log": "",
+            "cached": true
           },
           {
             "id": "backend-e2e",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 19.6,
+            "seconds": 14.8,
             "log": ""
           },
           {
@@ -1057,20 +1060,20 @@
           }
         ],
         "taskHash": "7f3793c2bbe88575",
-        "filesHash": "76f032a21c9ee625",
+        "filesHash": "3ccb7caceb5926a2",
         "proof": {
-          "1": "backend: Anvil tests with a NodeInterface stub: a deposit stays detected at 11 confirmations and confirms at 12, with the recorded head at its block above safe; pure search test with a fake probe (none above safe, all, none, monotonic); TestBalanceIsReadAtTheRecordedHeadWhenItIsAheadOfTheTag (wallet balance at the recorded head, 0 at block 1 before the fix)",
-          "2": "backend: a reverting stub, no stub (empty answer) and a refused call each keep safe; live: every Arbitrum endpoint reverts for an unknown block hash, so a dropped block never counts",
-          "3": "backend: search test asserts at most 1, 3 and 6 calls for 1, 7 and 63 judged blocks; rpc.md: 16, 48, 96 units/s = 2.5%, 7.5%, 15% of the 640 share",
-          "4": "backend: live probe 2026-12-01: arb1 and Pocket Arbitrum, and Arbitrum Sepolia's official, Pocket and PublicNode endpoints answer getL1Confirmations (0 at 50 blocks back, 15-17 at 1000, 59-66 at 3000); thirdweb answered 429 to every call",
-          "5": "web-unit: confirmingHint leaves out a zero block count; backend TestArbitrumTimeLeftCountsFromTheDepositNotFromSafe (180 s, no block count), TestMinedSettleOnABatchChainIsReadAgainWithinTheBatchDelay (600 s without the rule, within 240 with it)"
+          "1": "backend: NodeInterface stub tests (11 stays detected, 12 confirms, head above safe); search unit test; TestBalanceIsReadAtTheRecordedHeadWhenItIsAheadOfTheTag",
+          "2": "backend: reverting, empty and refused calls keep safe; live: all Arbitrum endpoints revert for an unknown block hash",
+          "3": "backend: at most 1, 3, 6 calls for 1, 7, 63 judged blocks: 2.5%, 7.5%, 15% of the 640 share (rpc.md)",
+          "4": "backend: live probe 2026-12-01: arb1, Pocket Arbitrum and all Arbitrum Sepolia endpoints answer getL1Confirmations; thirdweb answered 429",
+          "5": "web-unit: confirmingHint leaves out a zero block count; TestArbitrumTimeLeftCountsFromTheDepositNotFromSafe; TestMinedSettleOnABatchChainIsReadAgainWithinTheBatchDelay"
         },
         "review": {
           "result": "pass",
           "by": "reviewer",
-          "summary": "Fix 85a817ca resolves the blocking finding. The api's ChainReader reads at max(node tag, ledger.Head) by hash. The recorded head carries the same evidence that marks a settle In wallet, so it never shows money In wallet would not. A rollback not yet halted makes the read at the dropped hash fail, so the chain shows as unavailable, not wrong. Halted or nothing recorded falls back to the tag. History filters by the returned block, so it and Activity now line up with the wallet. The cache keys balances by block hash, so flipping between heads mixes nothing. Recheck reads at the same head, which is fine. openapi blocksLeft text, rpc.md wording and the duplicate test are fixed. Balance tests pass. Notes, not blocking: the ErrNoHead/ErrHalted fallback has no test; the architecture.md bullet now ends mid-sentence ('Requests asking for the same key meanwhile'); earlier notes stand (checkout-live 0% bar, wasted NodeInterface calls in recovery and rescans, the dropped-but-known hash claim, finalWaitFor wiring untested, Final() on a batch head).",
-          "at": "2026-12-01T08:37:01Z",
-          "filesHash": "76f032a21c9ee625"
+          "summary": "Since 85a817ca only docs changed. architecture.md: the Balance reads paragraph is whole again, and the two new bullets after it correctly say the api reads at the higher of the node's tag and ledger.Head; the worker's quotes reader has no Recorded hook. Uncommitted docs/tasks.json holds only harness records: review history, evidence times and shorter proof text. Earlier pass findings and notes stand.",
+          "at": "2026-12-01T08:38:01Z",
+          "filesHash": "3ccb7caceb5926a2"
         }
       },
       "branch": "feat/f506-arbitrum-confirms-once",
