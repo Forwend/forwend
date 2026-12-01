@@ -30,6 +30,8 @@ import (
 	"github.com/forwend/forwend/apps/backend/internal/privy/privytest"
 	"github.com/forwend/forwend/apps/backend/internal/reauth"
 	"github.com/forwend/forwend/apps/backend/internal/send"
+	"github.com/forwend/forwend/apps/backend/internal/x402"
+	"github.com/forwend/forwend/apps/backend/internal/x402/x402test"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -49,6 +51,7 @@ type invoiceEnv struct {
 	walletless   string // Alice's second profile, without a wallet
 	bobProfile   string
 	codes        *codeMailbox
+	facilitator  *x402test.Facilitator // settles x402 payments on Base Sepolia
 }
 
 type codeMailbox struct {
@@ -159,10 +162,15 @@ func invoiceAPICrossChain(t *testing.T, userBurst int, webhookKey []byte, client
 	codes := reauth.NewService(pool, e.codes, func(code string) (email.Message, error) {
 		return notify.CodeMessage(notify.Site{WebURL: webURL}, code, reauth.CodeTTL)
 	}, 0)
+	e.facilitator = x402test.NewFacilitator(t, x402.Network(84532))
+	facilitator, err := x402.NewFacilitator(e.facilitator.URL, "", "", true)
+	if err != nil {
+		t.Fatal(err)
+	}
 	e.srv = httptest.NewServer(httpapi.NewMux(pool, verifier, users,
 		func(context.Context, uint64, string, string) (*big.Int, uint64, error) {
 			return big.NewInt(2500000), 100, nil
-		}, clients, codes, webURL, userBurst, webhookKey, true, pricing, crossChain))
+		}, clients, codes, webURL, userBurst, webhookKey, true, pricing, crossChain, facilitator))
 	t.Cleanup(e.srv.Close)
 	return e
 }

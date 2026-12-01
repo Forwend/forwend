@@ -11,6 +11,8 @@ Go API, worker, signer and webhooks sender, plus the canary and support's `ops` 
   `EXECUTOR_PRIVATE_KEY` in `.env`, waits until each process reports ready, and exits 1 when one stops or is not ready
   in time ([startup](../../docs/backend/architecture.md#startup)). Alone: `bun run --cwd apps/backend api`
   (or `worker`, `signer`, `webhooks`).
+- `sh scripts/with-env.sh go test -tags x402live ./internal/x402/`: opt-in test that settles 0.01 test USDC on Base
+  Sepolia through a real x402 facilitator ([agent payments](../../docs/backend/api.md#agent-payments-x402)).
 - `sh scripts/with-env.sh go test -tags privylive ./internal/privy/`: opt-in test against the Privy test app
   (creates a throwaway user and wallet, then removes them).
 - `bun run --cwd apps/backend e2e`: the money-loop gate with the real binaries on Postgres and Anvil (also in

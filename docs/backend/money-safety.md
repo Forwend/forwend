@@ -409,6 +409,11 @@ Limits:
   - The watcher trusts the provider's NodeInterface answer, as it trusts its `safe` tag (D-15).
   - A block below one with 12 confirmations counts as confirmed without its own call.
     - So the judged headers are trusted to come from one chain, as with `safe`.
+- An agent payment (x402) serves its answer once the transfer is mined, before the confirmed head (D-129).
+  - A reorg that undoes the transfer leaves the merchant's answer unpaid. Prices stop at 100 USD.
+  - The facilitator decides verified and settled. Forwend checks the amount, payee, token and time window first.
+  - A settle the facilitator reports as failed after the transfer went out leaves the agent paid without an answer.
+  - A pending or lost settle answer keeps the payment settling until the chain shows the transfer or the expiry.
 - A rollback below the confirmed head halts that chain ([halt](architecture.md#confirmed-head-and-halt)).
   - Webhooks and emails already sent are not recalled; an operator corrects the books.
   - It halts after 20 fast scans in a row see it, a minute or more. Until then:

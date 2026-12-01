@@ -1057,6 +1057,195 @@ paths:
         "422": { $ref: "#/components/responses/InvalidValue" }
         "429": { $ref: "#/components/responses/RateLimited" }
         "500": { $ref: "#/components/responses/Internal" }
+  /v1/profiles/{profileId}/x402/requirements:
+    get:
+      operationId: getX402Requirements
+      summary: The ways an AI agent can pay a price with x402
+      description: |
+        R-260, D-129. USDC on each network of the caller's mode that the profile, the key's store and the facilitator
+        take, paid to the profile wallet. The merchant's server puts accepts in the 402 answer's PAYMENT-REQUIRED
+        header. accepts is empty when no network is available.
+      parameters:
+        - $ref: "#/components/parameters/ProfileId"
+        - name: price
+          in: query
+          required: true
+          description: A USD amount from 0.01 to 100, such as 0.01.
+          schema: { type: string }
+      responses:
+        "200":
+          description: The x402 version and the requirements
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [x402Version, accepts]
+                properties:
+                  x402Version: { type: integer, enum: [2] }
+                  accepts:
+                    type: array
+                    items: { $ref: "#/components/schemas/X402Requirements" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/InvalidValue" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/X402Unavailable" }
+  /v1/profiles/{profileId}/x402/payments:
+    post:
+      operationId: payX402
+      summary: Verify an AI agent's payment and reserve it
+      description: |
+        R-260. The merchant's server sends the agent's PAYMENT-SIGNATURE header, the route's price and what it serves.
+        Forwend checks the payment against its own requirements for the price, then the facilitator verifies it, and
+        its EIP-3009 nonce is reserved: one signature pays once. Then the server runs its handler and settles the
+        payment, or releases it when the handler failed. The same Idempotency-Key and body answer the same payment
+        with 200.
+      parameters:
+        - $ref: "#/components/parameters/ProfileId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [paymentSignature, price, resource]
+              properties:
+                paymentSignature: { type: string, maxLength: 16384, description: The PAYMENT-SIGNATURE header as the agent sent it. }
+                price: { type: string, description: A USD amount from 0.01 to 100. }
+                resource:
+                  type: object
+                  additionalProperties: false
+                  required: [url]
+                  properties:
+                    url: { type: string, maxLength: 2048, description: The absolute http or https URL the agent asked for. }
+                    description: { type: string, maxLength: 500 }
+                    mimeType: { type: string, maxLength: 100 }
+      responses:
+        "200":
+          description: The payment this key and body made before
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentPayment" }
+        "201":
+          description: Verified and reserved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentPayment" }
+        "400": { $ref: "#/components/responses/MalformedRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: |
+            The signature already paid or is reserved (payment_used), or the Idempotency-Key was used with another
+            body (idempotency_conflict).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: |
+            A value is invalid (invalid_value), or the agent must pay again (payment_invalid). Then message is the x402
+            error code for the agent, such as no_matching_requirements or invalid_exact_evm_payload_signature.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/X402Unavailable" }
+    get:
+      operationId: listX402Payments
+      summary: The settling and settled agent payments, newest first
+      description: |
+        R-260. Settling payments may have moved money; settled ones did. A store's member or key sees only its
+        stores' payments, and every caller only its mode's.
+      parameters:
+        - $ref: "#/components/parameters/ProfileId"
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+        - name: cursor
+          in: query
+          description: The nextCursor of the page before.
+          schema: { type: string }
+      responses:
+        "200":
+          description: One page of payments
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/AgentPayment" }
+                  nextCursor: { type: [string, "null"], description: Null on the last page. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/InvalidValue" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /v1/profiles/{profileId}/x402/payments/{agentPaymentId}/settle:
+    post:
+      operationId: settleX402Payment
+      summary: Settle a verified agent payment
+      description: |
+        R-260. The payment is marked settling, then the facilitator sends the transfer once and waits for it to be
+        mined. paymentResponse is the PAYMENT-RESPONSE header for the agent. Unless status is settled, the server
+        answers the agent 402 and drops its handler's response. A pending or lost answer leaves the payment settling,
+        with settlement_pending in paymentResponse: a later settle reads the chain and never asks the facilitator
+        again. Only a transaction that moved the amount from the payer to payTo makes it settled. A nonce spent
+        elsewhere fails it (authorization_used_elsewhere), and so does an authorization expired unused
+        (authorization_expired). A settled or failed payment answers as it is.
+      parameters:
+        - $ref: "#/components/parameters/ProfileId"
+        - name: agentPaymentId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: The payment, settling, settled or failed
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/AgentPayment"
+                  - type: object
+                    required: [paymentResponse]
+                    properties:
+                      paymentResponse: { type: string, description: Base64 of the x402 SettleResponse JSON. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/AgentPaymentNotFound" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "503": { $ref: "#/components/responses/X402Unavailable" }
+  /v1/profiles/{profileId}/x402/payments/{agentPaymentId}/release:
+    post:
+      operationId: releaseX402Payment
+      summary: Release a verified agent payment whose request failed
+      description: R-260. Nothing moved, so the agent's signature can pay again.
+      parameters:
+        - $ref: "#/components/parameters/ProfileId"
+        - name: agentPaymentId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204": { description: Released }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/AgentPaymentNotFound" }
+        "409":
+          description: The payment is settling, settled or failed (agent_payment_settled)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
   /v1/profiles/{profileId}/owed:
     get:
       operationId: listOwed
@@ -5269,6 +5458,51 @@ components:
       properties:
         decimals: { type: integer, minimum: 0 }
         amount: { $ref: "#/components/schemas/Uint256" }
+    X402Requirements:
+      type: object
+      description: x402's PaymentRequirements for scheme exact on EVM.
+      required: [scheme, network, amount, asset, payTo, maxTimeoutSeconds, extra]
+      properties:
+        scheme: { type: string, enum: [exact] }
+        network: { type: string, description: "CAIP-2, such as eip155:8453 for Base." }
+        amount: { type: string, description: The price in the token's base units. }
+        asset: { type: string, description: The token contract. }
+        payTo: { type: string, description: The profile wallet. }
+        maxTimeoutSeconds: { type: integer }
+        extra:
+          type: object
+          required: [name, version]
+          description: The token's EIP-712 domain, which the agent's EIP-3009 signature uses.
+          properties:
+            name: { type: string }
+            version: { type: string }
+    AgentPayment:
+      type: object
+      required: [paymentId, status, network, chainId, token, symbol, decimals, amount, payer, payTo, resource, txHash,
+        failure, storeId, livemode, createdAt, settledAt]
+      properties:
+        paymentId: { type: string, format: uuid }
+        status: { type: string, enum: [verified, settling, settled, failed] }
+        network: { type: string }
+        chainId: { type: integer }
+        token: { type: string }
+        symbol: { type: string }
+        decimals: { type: integer }
+        amount: { type: string, description: Base units. }
+        payer: { type: string, description: The agent's wallet. }
+        payTo: { type: string }
+        resource:
+          type: object
+          required: [url, description]
+          properties:
+            url: { type: string }
+            description: { type: string }
+        txHash: { type: [string, "null"], description: The transfer's transaction; null until the facilitator or the chain names it. }
+        failure: { type: [string, "null"], description: The facilitator's error code when the settle failed. }
+        storeId: { type: [string, "null"] }
+        livemode: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        settledAt: { type: [string, "null"], format: date-time }
     Notifications:
       type: object
       required: [email, address]
@@ -6702,9 +6936,22 @@ components:
                 payment_not_found, checkout_not_found, checkout_not_expirable, too_many_movements, link_not_ready, link_changed,
                 pick_locked, webhook_queue_full, payment_reconciliation_pending, crosschain_unavailable, below_minimum,
                 too_many_quotes, provider_unavailable, no_liquidity, quote_refused,
+                payment_invalid, payment_used, agent_payment_not_found, agent_payment_settled, x402_unavailable,
                 invalid_value, rate_limited, network_not_ready, network_unavailable, network_fee_unavailable, internal]
             message: { type: string }
   responses:
+    AgentPaymentNotFound:
+      description: No such agent payment in the caller's profile, mode and stores (agent_payment_not_found)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    X402Unavailable:
+      description: |
+        The server has no X402_FACILITATOR_URL, or the facilitator didn't answer (x402_unavailable). A settle that got
+        no answer leaves the payment settling.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
     SendNotFound:
       description: No such send of this profile (send_not_found)
       content:

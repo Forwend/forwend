@@ -273,3 +273,33 @@ func TestOneClickSignerKeyOnlyForAFakeOnLoopback(t *testing.T) {
 		t.Fatalf("CROSSCHAIN_OFF=1: cross-chain off %v, %v", a.CrossChainOff, err)
 	}
 }
+
+func TestX402FacilitatorIsHTTPSAndTheCDPKeyComesWhole(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://x")
+	t.Setenv("API_ADDR", ":9")
+	t.Setenv("PRIVY_APP_ID", "app")
+	t.Setenv("PRIVY_JWKS_URL", "https://jwks")
+	t.Setenv("PRIVY_APP_SECRET", "secret")
+	t.Setenv("PUBLIC_WEB_URL", "https://forwend.app")
+	t.Setenv("RPC_RATE_PER_SECOND", "10")
+	for _, c := range []struct {
+		url, id, secret string
+		ok              bool
+	}{
+		{"", "", "", true}, {"https://api.cdp.coinbase.com/platform/v2/x402/", "id", "secret", true},
+		{"http://127.0.0.1:4402", "", "", true}, {"http://facilitator.example", "", "", false},
+		{"https://x402.org/facilitator", "id", "", false}, {"https://x402.org/facilitator", "", "secret", false},
+	} {
+		t.Setenv("X402_FACILITATOR_URL", c.url)
+		t.Setenv("CDP_API_KEY_ID", c.id)
+		t.Setenv("CDP_API_KEY_SECRET", c.secret)
+		got, err := config.LoadAPI()
+		if c.ok != (err == nil) || err != nil && (!strings.Contains(err.Error(), "X402_FACILITATOR_URL") &&
+			!strings.Contains(err.Error(), "CDP_API_KEY_ID") || strings.Contains(err.Error(), "secret")) {
+			t.Fatalf("%+v: %v", c, err)
+		}
+		if c.ok && got.X402 != (config.X402{FacilitatorURL: strings.TrimSuffix(c.url, "/"), CDPKeyID: c.id, CDPKeySecret: c.secret}) {
+			t.Fatalf("%+v: got %+v", c, got.X402)
+		}
+	}
+}

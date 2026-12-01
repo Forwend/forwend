@@ -329,6 +329,13 @@ Built in `internal/database/migrations` (R-17). Postgres enforces the rules belo
 - `tokens.native_gas`: the token is its chain's gas coin (Arc USDC), so a send of it can pay its own gas (R-216).
 - `tokens.fee_asset`: the Privy user-pays asset a send of the token pays its fee in, through Privy's paymaster (R-225).
   - Set to match the Privy dashboard's custom gas payment tokens: `usdc` on Base, Arbitrum and their testnets.
+- `tokens.eip3009_name` and `eip3009_version`: the token's EIP-712 domain for x402 signatures, both or neither (R-260).
+  - Read from each USDC contract's `name()` and `version()`. Testnet rows get them at startup with the tokens.
+- `x402_payments` (R-260, D-129): an agent's payment, `verified`, `settling`, then `settled` or `failed`.
+  - One row per EIP-3009 nonce of a payer and token, so one signature pays once.
+  - It keeps the payload as Forwend read it and the requirements it matched, which the facilitator settles.
+  - A settled row has its `settled_at` and the `tx_hash` that moved the amount to `pay_to`.
+  - Release deletes a verified row. A store key's store is one of the profile's.
 - `sends.fee_asset` and `sends.privy_transaction_id`: a paymaster send, and the Privy transaction that carries it.
   - Its hash is NULL until Privy gives it; nothing else sets it (D-49).
   - A paymaster's fee Transfer in a send's transaction is not money sent: activity hides it and it tells nobody (R-224).

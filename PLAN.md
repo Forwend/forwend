@@ -25,6 +25,11 @@ What is left before Forwend takes other people's money, and what comes after.
   - Before its first run, the owner creates the `npm` environment with required reviewers and main-only deploys.
   - `NPM_TOKEN` lives only in that environment's secrets. Until then no run can publish.
 
+- Agent payments with x402 (R-260, D-129): the backend is built on Coinbase's facilitator.
+  - Next: the `forwend/x402` middleware in the Node package, and an AI agents page in the app.
+  - Later: Arc through Circle's facilitator, batched settles for prices under a cent, agent wallets with spend limits.
+  - Before production: a CDP API key, and a check that CDP's terms allow one account for every merchant.
+
 ### Stuck money
 
 - Deploy the Safe at its address on every enabled chain, and on chains payers often confuse with them.
@@ -72,8 +77,6 @@ The owner chose to leave these out of the MVP.
   - A quote shows the stablecoin debit, expected fiat, rate, every fee and its expiry. The user confirms it once.
   - States: quoted, awaiting approval, processing, sent, paid, rejected and returned.
   - A held withdrawal shows its reason, what is needed, a case ID, the last change and the next update.
-- Agent payments with x402: an AI agent pays for an API or content per request.
-  - The public roadmap lists them next.
 - Card and wallet payments: the payer uses a card, Apple Pay or Google Pay, and the merchant still gets stablecoins.
   - It needs an on-ramp or card acquirer that settles in stablecoins. Pick one after Q-2, with a test integration first.
   - Consumer on-ramps forbid buying for another person's address, and cards bring chargebacks back.

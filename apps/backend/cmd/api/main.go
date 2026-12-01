@@ -30,6 +30,7 @@ import (
 	"github.com/forwend/forwend/apps/backend/internal/privy"
 	"github.com/forwend/forwend/apps/backend/internal/reauth"
 	"github.com/forwend/forwend/apps/backend/internal/settlement"
+	"github.com/forwend/forwend/apps/backend/internal/x402"
 )
 
 func main() {
@@ -103,12 +104,20 @@ func run() error {
 			crossChain.Signer = cfg.OneClick.Signer // a test's fake 1Click
 		}
 	}
+	var facilitator *x402.Facilitator // none without X402_FACILITATOR_URL: agent payments answer 503
+	if cfg.X402.FacilitatorURL != "" {
+		if facilitator, err = x402.NewFacilitator(cfg.X402.FacilitatorURL, cfg.X402.CDPKeyID, cfg.X402.CDPKeySecret,
+			cfg.RPCAllowLoopback); err != nil {
+			return err
+		}
+	}
 	quotes := settlement.NewQuotes(balances.Client)
 	go quotes.Keep(ctx, slices.Sorted(maps.Keys(specs)))
 	server := &http.Server{
 		Addr: cfg.Addr,
 		Handler: httpapi.NewMux(pool, verifier, users, balances.Read, balances.Client, codes, cfg.PublicWebURL,
-			cfg.UserBurst, cfg.WebhookKey, cfg.TrustProxyHeader, invoice.Pricing{Quotes: quotes, Plan: invoice.FeePlan(cfg.Fees)}, crossChain),
+			cfg.UserBurst, cfg.WebhookKey, cfg.TrustProxyHeader, invoice.Pricing{Quotes: quotes, Plan: invoice.FeePlan(cfg.Fees)}, crossChain,
+			facilitator),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,

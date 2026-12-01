@@ -28,6 +28,13 @@ type API struct {
 	Fees              Fees
 	OneClick          OneClick
 	CrossChainOff     bool
+	X402              X402
+}
+
+// X402 is the facilitator that verifies and settles agent payments (D-129); an empty URL leaves x402 off.
+type X402 struct {
+	FacilitatorURL         string
+	CDPKeyID, CDPKeySecret string // a Coinbase CDP API key, both or neither; never log
 }
 
 // OneClick is NEAR Intents' 1Click API. Signer replaces its pinned quote key, only for a loopback test fake.
@@ -133,7 +140,7 @@ func LoadAPI() (API, error) {
 		CodesPerHour:      r.count("API_CODES_PER_HOUR"),
 		EnableTestnetUSDC: r.flag("ENABLE_TESTNET_USDC"), EnableMainnets: r.chainIDs("ENABLE_MAINNETS"),
 		WebhookKey: r.base64Key("WEBHOOK_SECRET_KEY"), Email: email(), Fees: r.fees(), OneClick: r.oneClick(),
-		CrossChainOff: r.flag("CROSSCHAIN_OFF")}
+		CrossChainOff: r.flag("CROSSCHAIN_OFF"), X402: r.x402()}
 	c.Email.PublicWebURL = c.PublicWebURL
 	return c, r.err()
 }

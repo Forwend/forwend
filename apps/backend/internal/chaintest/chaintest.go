@@ -117,6 +117,14 @@ func (a *Anvil) DeployToken() string {
 	return strings.ToLower(receipt.ContractAddress)
 }
 
+// DeployAuthToken deploys a MockAuthToken: a MockToken that also takes EIP-3009 signed transfers, EIP-712 domain
+// "Mock USD" version "2".
+func (a *Anvil) DeployAuthToken() string {
+	a.t.Helper()
+	receipt := a.transact(Sender, "", bytecode(a.t, "MockAuthToken"))
+	return strings.ToLower(receipt.ContractAddress)
+}
+
 // The CREATE2 deployer Anvil and every testnet have, and script/Deploy.s.sol's salt (contracts test Deploy.t.sol).
 var (
 	create2Deployer = common.HexToAddress("0x4e59b44847b379578588920ca78fbf26c0b4956c")
