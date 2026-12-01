@@ -1166,7 +1166,7 @@
         "The startup never talks to another process, and a failed Anvil start shows Anvil's own error"
       ],
       "dependsOn": [],
-      "state": "verified",
+      "state": "passing",
       "verification": [
         "backend",
         "backend-e2e"
@@ -1216,8 +1216,8 @@
         "taskHash": "1f90d6089c7845b3",
         "filesHash": "5507b89e82efe993",
         "proof": {
-          "1": "backend-e2e: Anvil runs with --port 0 and the helper reads its Listening line; the e2e api runs with API_ADDR=127.0.0.1:0 and the stack reads 'api listening addr='; all 5 e2e tests pass. Before: CI run 46609164571 failed with 'anvil exited: exit status 1' (Anvil: Address already in use); fixed by design, since no port is picked before the bind",
-          "2": "backend: every chaintest caller starts through the new path (backend suite passes); a failed start prints Anvil's stderr, e.g. 'failed to fetch network chain ID' on a bad fork URL (seen by the reviewer under -race)"
+          "1": "backend-e2e: Anvil runs with --port 0 and the e2e api with API_ADDR=127.0.0.1:0; each names its bound address; all 5 e2e tests pass",
+          "2": "backend: every chaintest caller starts through the new path; a failed start prints Anvil's stderr"
         },
         "review": {
           "result": "pass",
@@ -1225,11 +1225,18 @@
           "summary": "Pass (f9a6e120). The parallel-start test is gone. After a failed cmd.Start, both pipe ends close, and nothing reads them later. startAPI: the output type locks every Write and String; exec uses one copy goroutine for the shared writer, so -race finds no race. cmd/api logs listener.Addr(), not API_ADDR, through the default slog handler. That handler prints 'INFO api listening addr=127.0.0.1:PORT', and the regex matches it, IPv6 too (checked). If the api crashes before logging, waitFor fails after 60 s with 'timed out waiting for api listening', and cleanup prints the api output. The old healthz wait took the same 60 s. load_test.go (e2e && loadtest) builds with gate_test.go (e2e): go vet -tags e2e,privylive,loadtest,mainnetfork ./e2e/ ./internal/chaintest/ ok; gofmt clean. bun run --cwd apps/backend e2e: all 5 pass. No freeAddr or apiStart is left. Remaining start() callers (worker, signer, webhooks) bind no port.",
           "at": "2026-12-01T09:09:48Z",
           "filesHash": "5507b89e82efe993"
-        }
+        },
+        "commit": "3c09abe4",
+        "doneAt": "2026-12-01T09:09:59Z"
       },
       "branch": "fix/f509-test-chain-starts",
       "baseCommit": "0758a4ad4c44dcee69b17ef66da8f518fd86a536",
-      "failedVerifies": 0
+      "failedVerifies": 0,
+      "delivery": {
+        "mode": "pr",
+        "branch": "fix/f509-test-chain-starts",
+        "base": "main"
+      }
     }
   ],
   "lastWrapup": {
