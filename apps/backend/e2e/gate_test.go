@@ -12,12 +12,12 @@ import (
 	"fmt"
 	"io"
 	"math/big"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -308,23 +308,9 @@ func newStack(t *testing.T, singleRPC bool, apiEnv ...string) *stack {
 	t.Cleanup(coinGeckoFake.Close)
 	common := []string{"DATABASE_URL=" + dbURL}
 	rpcs := []string{"RPC_ENDPOINT_SECRETS=", "RPC_ALLOW_LOOPBACK=1", "RPC_RATE_PER_SECOND=100"}
-	api := func() string {
-		apiStart.Lock()
-		defer apiStart.Unlock()
-		apiAddr := freeAddr(t)
-		start(t, bin, "api", append(append(append(common, rpcs...), "API_ADDR="+apiAddr, "PRIVY_APP_ID="+appID,
-			"PRIVY_JWKS_URL="+privy.JWKSURL, "PRIVY_APP_SECRET=unused", // this test makes its profile in the database
-			"PUBLIC_WEB_URL=http://localhost:3000", "WEBHOOK_SECRET_KEY="+webhookKey), apiEnv...))
-		api := "http://" + apiAddr
-		waitFor(t, "api healthy", func() bool {
-			res, err := http.Get(api + "/healthz")
-			if err == nil {
-				res.Body.Close()
-			}
-			return err == nil && res.StatusCode == http.StatusOK
-		})
-		return api
-	}()
+	api := startAPI(t, bin, "api", append(append(append(common, rpcs...), "PRIVY_APP_ID="+appID,
+		"PRIVY_JWKS_URL="+privy.JWKSURL, "PRIVY_APP_SECRET=unused", // this test makes its profile in the database
+		"PUBLIC_WEB_URL=http://localhost:3000", "WEBHOOK_SECRET_KEY="+webhookKey), apiEnv...))
 
 	conn, err := pgx.Connect(ctx, dbURL)
 	if err != nil {
@@ -419,10 +405,58 @@ func build(t *testing.T) string {
 
 func start(t *testing.T, bin, name string, env []string) (stop func()) {
 	t.Helper()
-	var logs bytes.Buffer
+	stop, _ = run(t, bin, name, env)
+	return stop
+}
+
+// output is a process's stdout and stderr, readable while it runs.
+type output struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (o *output) Write(p []byte) (int, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.buf.Write(p)
+}
+
+func (o *output) String() string {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.buf.String()
+}
+
+var listening = regexp.MustCompile(`api listening addr=(\S+)`)
+
+// startAPI starts the api on a port it binds itself, so no other process can take the port first, and returns its URL
+// once it answers there.
+func startAPI(t *testing.T, bin, name string, env []string) string {
+	t.Helper()
+	_, logs := run(t, bin, name, append(env, "API_ADDR=127.0.0.1:0"))
+	var api string
+	waitFor(t, "api listening", func() bool {
+		if m := listening.FindStringSubmatch(logs.String()); m != nil {
+			api = "http://" + m[1]
+		}
+		return api != ""
+	})
+	waitFor(t, "api healthy", func() bool {
+		res, err := http.Get(api + "/healthz")
+		if err == nil {
+			res.Body.Close()
+		}
+		return err == nil && res.StatusCode == http.StatusOK
+	})
+	return api
+}
+
+func run(t *testing.T, bin, name string, env []string) (stop func(), logs *output) {
+	t.Helper()
+	logs = &output{}
 	cmd := exec.Command(filepath.Join(bin, name))
 	cmd.Env = append(env, "PATH="+os.Getenv("PATH"), "HOME="+os.Getenv("HOME"))
-	cmd.Stdout, cmd.Stderr = &logs, &logs
+	cmd.Stdout, cmd.Stderr = logs, logs
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -439,21 +473,7 @@ func start(t *testing.T, bin, name string, env []string) (stop func()) {
 			t.Logf("%s output:\n%s", name, logs.String())
 		}
 	})
-	return stop
-}
-
-// Parallel stacks start their apis one at a time: freeAddr's port is free again until the api binds it,
-// and another stack's api answering /healthz there would pass for this one.
-var apiStart sync.Mutex
-
-func freeAddr(t *testing.T) string {
-	t.Helper()
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer l.Close()
-	return l.Addr().String()
+	return stop, logs
 }
 
 func post(t *testing.T, url string, privy *authtest.Privy, key, body string) (int, map[string]any) {

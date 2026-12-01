@@ -2,11 +2,13 @@
 package chaintest
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"math/big"
-	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -57,43 +59,52 @@ func StartFork(t *testing.T, url string) *Anvil {
 
 func startChain(t *testing.T, chainID uint64, fork ...string) *Anvil {
 	t.Helper()
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	port := l.Addr().(*net.TCPAddr).Port
-	l.Close()
+	// Port 0: Anvil binds a free port itself and names it, so no other process can take the port first.
 	// One slot per epoch: safe = latest - 1, finalized = latest - 2. No states on disk: Anvil otherwise writes them to
 	// ~/.foundry/anvil/tmp and never removes them, even on a clean exit (Anvil 1.5); tests read only recent blocks.
-	cmd := exec.Command("anvil", append([]string{"--port", fmt.Sprint(port), "--slots-in-an-epoch", "1", "--silent",
+	cmd := exec.Command("anvil", append([]string{"--port", "0", "--slots-in-an-epoch", "1",
 		"--max-persisted-states", "0"}, fork...)...)
 	if chainID != 0 {
 		cmd.Args = append(cmd.Args, "--chain-id", fmt.Sprint(chainID))
 	}
-	if err := cmd.Start(); err != nil {
+	out, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = w, &stderr
+	err = cmd.Start()
+	w.Close()
+	if err != nil {
+		out.Close()
 		t.Fatalf("start anvil (install Foundry): %v", err)
 	}
 	exited := make(chan error, 1)
 	go func() { exited <- cmd.Wait(); close(exited) }()
-	t.Cleanup(func() { _ = cmd.Process.Kill(); <-exited })
+	t.Cleanup(func() { _ = cmd.Process.Kill(); <-exited; out.Close() })
 
-	a := &Anvil{t: t, URL: fmt.Sprintf("http://127.0.0.1:%d", port)}
-	for i := 0; ; i++ {
-		select {
-		case err := <-exited: // e.g. the port was taken: never talk to another process on it
-			t.Fatalf("anvil exited: %v", err)
-		default:
-		}
-		if a.RPC, err = rpc.Dial(a.URL); err == nil {
-			var id string
-			if err = a.RPC.Call(&id, "eth_chainId"); err == nil {
+	listening := make(chan string, 1)
+	go func() {
+		lines := bufio.NewScanner(out)
+		for lines.Scan() {
+			if addr, ok := strings.CutPrefix(lines.Text(), "Listening on "); ok {
+				listening <- addr
 				break
 			}
 		}
-		if i == 100 {
-			t.Fatalf("anvil did not start: %v", err)
-		}
-		time.Sleep(50 * time.Millisecond)
+		_, _ = io.Copy(io.Discard, out) // Anvil logs every call: a full pipe would stop it
+	}()
+	var addr string
+	select {
+	case addr = <-listening:
+	case err := <-exited:
+		t.Fatalf("anvil exited: %v: %s", err, strings.TrimSpace(stderr.String()))
+	case <-time.After(30 * time.Second):
+		t.Fatal("anvil did not start in 30 s")
+	}
+	a := &Anvil{t: t, URL: "http://" + addr}
+	if a.RPC, err = rpc.Dial(a.URL); err != nil {
+		t.Fatal(err)
 	}
 	t.Cleanup(a.RPC.Close)
 	return a
