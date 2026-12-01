@@ -151,9 +151,12 @@ R-80, D-65; the full schema is in openapi.yaml. The owner's alone (`notification
   - It is read from Privy once on `POST /v1/me` and kept in `users.login_email`.
   - `''` means the account has none, so it is not read again.
   - A request can never set it, so nobody can point another person's notifications at an inbox.
+- A new merchant profile starts with email off; a new personal or freelancer profile starts with it on.
 - The ledger and the signer queue `invoice.paid`, `invoice.held` and `invoice.settled` in `outbox_events` (`internal/outbox`).
   - They queue it in the transaction that makes the change.
   - `invoice.held` carries the amount newly held; `invoice.settled` what reached the wallet, less any fees.
+  - `invoice.settled` sends no email: the paid email usually came minutes before.
+    - The bell still lists it.
 - The worker sends them through Resend (`internal/notify`), one at a time with `FOR UPDATE SKIP LOCKED`, at most 20 a round.
   - The Idempotency-Key is `forwend-<invoiceId>-<eventId>-<hash of the address and the message>`.
   - A failed send is retried after 1 min doubling to 1 h, and given up after 10 tries.

@@ -994,7 +994,7 @@ paths:
     get:
       operationId: listEvents
       summary: The bell's events of the profile's invoices, newest first
-      description: R-81. The same paid, settled and held-money events as the owner's email (R-80).
+      description: R-81. The paid, settled and held-money events, from the same outbox as the owner's email (R-80). Settling sends no email.
       parameters:
         - $ref: "#/components/parameters/ProfileId"
         - name: limit
@@ -1102,8 +1102,8 @@ paths:
       operationId: getNotifications
       summary: The profile's owner email setting
       description: |
-        R-80. email says whether the owner gets an email when one of this profile's invoices is paid, settled or gets
-        money held for the payer. address is the account's verified login email (read once from Privy on POST /v1/me);
+        R-80. email says whether the owner gets an email when one of this profile's invoices is paid or gets money
+        held for the payer. address is the account's verified login email (read once from Privy on POST /v1/me);
         null when the account has none.
       parameters:
         - $ref: "#/components/parameters/ProfileId"
@@ -5275,7 +5275,7 @@ components:
       properties:
         email:
           type: boolean
-          description: On (the default) or off for this profile.
+          description: On or off for this profile. A new merchant profile starts off; the others start on.
         address:
           type: [string, "null"]
           description: The account's verified login email that the email goes to; null when the account has none.

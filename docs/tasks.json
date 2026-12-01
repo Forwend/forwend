@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "nextId": 510,
+  "nextId": 511,
   "tasks": [
     {
       "id": "F332",
@@ -1235,6 +1235,118 @@
       "delivery": {
         "mode": "pr",
         "branch": "fix/f509-test-chain-starts",
+        "base": "main"
+      }
+    },
+    {
+      "id": "F510",
+      "type": "feat",
+      "behavior": "A paid invoice sends its owner one email, not two, and a new merchant profile starts with payment emails off",
+      "acceptance": [
+        "The owner gets the paid and held-money emails; the settled event no longer emails, and still shows in the bell and webhooks",
+        "A merchant profile made by create or onboarding starts with email off; personal and freelancer profiles start with it on; existing profiles keep their setting",
+        "The welcome email, the Notifications page note, R-80 and the API docs describe the new behavior"
+      ],
+      "dependsOn": [],
+      "state": "passing",
+      "verification": [
+        "backend",
+        "backend-affected",
+        "backend-e2e",
+        "docs-check",
+        "web-unit"
+      ],
+      "refs": [
+        "R-80",
+        "R-84",
+        "D-65"
+      ],
+      "keep": [],
+      "review": true,
+      "notes": [
+        "2026-12-01 review fail by reviewer: Blocking: apps/backend/api/openapi.yaml:997 (listEvents) still says 'R-81. The same paid, settled and held-money events as the owner's email (R-80).' The owner's email no longer covers settled, so acceptance 3 (API docs describe the new behavior) is not met. Fix: e.g. 'R-81. The paid, settled and held-money events of the profile's invoices, from the same outbox as the owner's email (R-80). Settling sends no email.' Nits: docs/backend/api.md:158 puts two facts in one bullet (D-84), split 'The bell still lists it.' into a sub-bullet; api.md:158 and PROJECT.md:146 say settling comes 'minutes' after paid, but the daily settle cap can delay it a day (settlement.waiting covers that), so 'usually within minutes' is exact. Checked and fine: read.go:39 returns on=false with nil error for invoice.settled, so deliver.go:110 sets published_at in the claim tx; no retry, no failed_at, no history row (settled is not in emailed). Bell (invoice/events.go:39) reads outbox_events whatever published_at; webhooks come from history_events, untouched. All 3 non-test profile inserts: create.go:86 and onboard.go:81 pass emailByDefault(kind); signup.go:24 personal keeps the column default true; no migration, so existing rows keep their value. Mutations via go test -overlay (no file edits): dropping the Settled case fails TestDeliverEmailsPaidAndHeldButNotSettled (sent 3); emailByDefault=true, onboard true, create true each fail TestANewMerchantProfileStartsWithEmailOff. e2e 4->3 is right: before the restart only A paid, A receipt and D held can exist (B is partial, C unpaid). Ran: go test ./internal/notify/ ./internal/profile/ ./internal/httpapi/tests/ ok; go test -tags e2e -run TestExceptionsCancelAndEmail ./e2e/ ok, no Anvil left; check-docs.py 0 errors. No other reader of the settled email (web copy, node SDK, previews, R-83) left. Security: address source and PUT unchanged; the change only turns emails off by default.",
+        "2026-12-01 review pass by reviewer: Re-review after fixes. All three findings fixed: openapi.yaml:997 listEvents now says the bell lists paid, settled and held events from the same outbox as the owner's email and that settling sends no email (YAML parses, value checked with ruby YAML.load_file); api.md:158-159 splits 'The bell still lists it.' into a sub-bullet (D-84); api.md:158 and PROJECT.md:146 now say 'usually' within minutes, which covers the daily settle cap. Code diff unchanged since the first review (same files and line counts): read.go:39 marks invoice.settled done with no email, retry or history row; the bell and webhooks still get it; create.go and onboard.go start merchant profiles off; signup's personal profile keeps the default on; existing rows are unchanged. Earlier evidence still holds: overlay mutations fail both new tests; go test notify/profile/httpapi ok; e2e TestExceptionsCancelAndEmail ok (4->3 is right); check-docs.py 0 errors now; verify passed at 19:16:26Z. No new findings."
+      ],
+      "blockedReason": null,
+      "evidence": {
+        "version": 3,
+        "status": "passed",
+        "at": "2026-12-01T19:16:26Z",
+        "checks": [
+          {
+            "id": "docs-check",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": ""
+          },
+          {
+            "id": "lint",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.4,
+            "log": ""
+          },
+          {
+            "id": "typecheck",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.2,
+            "log": ""
+          },
+          {
+            "id": "backend",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 55.1,
+            "log": ""
+          },
+          {
+            "id": "backend-affected",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 53.4,
+            "log": ""
+          },
+          {
+            "id": "backend-e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 19.0,
+            "log": ""
+          },
+          {
+            "id": "web-unit",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": "",
+            "cached": true
+          }
+        ],
+        "taskHash": "97ba3d59d7767301",
+        "filesHash": "93bcc24ed9f4d1ce",
+        "proof": {
+          "1": "backend: TestDeliverEmailsPaidAndHeldButNotSettled sends the paid and held emails and marks the settled event done without an email; the bell's events test still lists invoice.settled",
+          "2": "backend: TestANewMerchantProfileStartsWithEmailOff creates merchant profiles by onboarding and by POST /v1/profiles and reads email off, freelancer and personal on",
+          "3": "docs-check: R-80, api.md, architecture.md and openapi (notifications and the bell's events) say settling sends no email and merchant profiles start off; the welcome copy and page note match"
+        },
+        "review": {
+          "result": "pass",
+          "by": "reviewer",
+          "summary": "Re-review after fixes. All three findings fixed: openapi.yaml:997 listEvents now says the bell lists paid, settled and held events from the same outbox as the owner's email and that settling sends no email (YAML parses, value checked with ruby YAML.load_file); api.md:158-159 splits 'The bell still lists it.' into a sub-bullet (D-84); api.md:158 and PROJECT.md:146 now say 'usually' within minutes, which covers the daily settle cap. Code diff unchanged since the first review (same files and line counts): read.go:39 marks invoice.settled done with no email, retry or history row; the bell and webhooks still get it; create.go and onboard.go start merchant profiles off; signup's personal profile keeps the default on; existing rows are unchanged. Earlier evidence still holds: overlay mutations fail both new tests; go test notify/profile/httpapi ok; e2e TestExceptionsCancelAndEmail ok (4->3 is right); check-docs.py 0 errors now; verify passed at 19:16:26Z. No new findings.",
+          "at": "2026-12-01T19:18:37Z",
+          "filesHash": "93bcc24ed9f4d1ce"
+        },
+        "commit": "10b56002",
+        "doneAt": "2026-12-01T19:18:52Z"
+      },
+      "branch": "feat/f510-paid-invoice-sends",
+      "baseCommit": "dcc5b778d201cc17d04674872fb8328b2e4b3346",
+      "failedVerifies": 0,
+      "delivery": {
+        "mode": "pr",
+        "branch": "feat/f510-paid-invoice-sends",
         "base": "main"
       }
     }

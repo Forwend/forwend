@@ -10,6 +10,10 @@ const (
 	Merchant   = "merchant"
 )
 
+// emailByDefault is whether a new profile's payment emails start on: a merchant's checkout can bring more payments
+// a day than one inbox can read.
+func emailByDefault(kind string) bool { return kind != Merchant }
+
 const MaxNameLength = 64 // characters
 
 const MaxProfiles = 10 // per user, the personal profile included

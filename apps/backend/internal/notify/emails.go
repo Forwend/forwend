@@ -21,11 +21,6 @@ func compose(kind, number, amount, network, link, settings string) view {
 		v.Subject = number + " paid: " + amount
 		v.Preheader = "Paid on " + network + "."
 		v.Lead = []string{number + " was paid.", "The money is on its way to your wallet."}
-	case outbox.Settled:
-		v.Subject = number + ": " + amount + " is in your wallet"
-		v.Preheader = "Settled on " + network + " and ready to use."
-		v.Lead = []string{"The money for " + number + " is in your wallet.", "This is the amount that reached your " +
-			"wallet, after any fees. You can see it in your balance now."}
 	default: // outbox.Held
 		v.Subject = number + ": " + amount + " held for the payer"
 		v.Preheader = "Received on " + network + "."
@@ -42,9 +37,9 @@ func compose(kind, number, amount, network, link, settings string) view {
 func welcome(app string) view {
 	return view{Subject: "Welcome to Forwend", Preheader: "Here’s how to get started.",
 		Lead: []string{"Your Forwend account is ready.", "You can create an invoice or a payment request, share its " +
-			"pay link, and get paid in stablecoins to your wallet.", "We email you when an invoice is paid, when the " +
-			"money reaches your wallet, and when money is held for a payer. You can turn these emails off for each " +
-			"profile."},
+			"pay link, and get paid in stablecoins to your wallet.", "We can email you when an invoice is paid and when " +
+			"money is held for a payer. You turn these emails on or off for each profile, and a merchant profile " +
+			"starts with them off."},
 		Button: button{"Open Forwend", app}, Reason: "You get this email once, because you created a Forwend account."}
 }
 

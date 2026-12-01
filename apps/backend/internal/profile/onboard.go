@@ -78,8 +78,8 @@ func (s *Service) Onboard(ctx context.Context, privyUserID string, choices []str
 			if !kinds[kind] {
 				continue
 			}
-			if _, err := tx.Exec(ctx, "INSERT INTO profiles (user_id, kind, name) VALUES ($1, $2, NULLIF($3, ''))",
-				userID, kind, names[kind]); err != nil {
+			if _, err := tx.Exec(ctx, `INSERT INTO profiles (user_id, kind, name, email_notifications)
+				VALUES ($1, $2, NULLIF($3, ''), $4)`, userID, kind, names[kind], emailByDefault(kind)); err != nil {
 				return fmt.Errorf("insert %s profile: %w", kind, err)
 			}
 		}

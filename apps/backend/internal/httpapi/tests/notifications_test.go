@@ -72,3 +72,22 @@ func TestNotificationsWithoutLoginEmail(t *testing.T) {
 		t.Fatalf("GET: %d %v, want a null address", r.status, r.body)
 	}
 }
+
+func TestANewMerchantProfileStartsWithEmailOff(t *testing.T) {
+	t.Parallel()
+	e := invoiceAPI(t)
+	const frank = "did:privy:frank"
+	e.call(t, "POST", "/v1/me", frank, "", "")
+	onboarded := e.call(t, "POST", "/v1/me/onboarding", frank, "", `{"choices": ["get_paid_by_clients", "build_integration"]}`)
+	created := e.call(t, "POST", "/v1/profiles", frank, "key-1", `{"name": "Frank's shop", "kind": "merchant"}`)
+	profiles := append(profilesOf(onboarded), created.body)
+	if len(profiles) != 4 {
+		t.Fatalf("profiles %v", profiles)
+	}
+	for _, p := range profiles {
+		r := e.call(t, "GET", "/v1/profiles/"+p["profileId"].(string)+"/notifications", frank, "", "")
+		if want := p["kind"] != "merchant"; r.status != http.StatusOK || r.body["email"] != want {
+			t.Fatalf("%s profile: %d %v, want email %v", p["kind"], r.status, r.body, want)
+		}
+	}
+}
