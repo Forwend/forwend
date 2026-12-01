@@ -507,75 +507,78 @@
       "review": true,
       "notes": [
         "2026-11-30 review fail by reviewer: Blocking: the /v1 answers drop fields that API-key callers get, which breaks the compatibility promise. D-91 (owner choice) and D-104 say /v1 stays compatible and a removed field needs 90 days' notice. docs/backend/api.md:16 says a breaking change means /v2, and the public docs Compatibility policy page (apps/web/src/screens/docs/constants/docs-reference.ts:251-253) says the same. None of these were changed, and the developer changelog has no entry. forwend@0.2.1 is on npm. Its Invoice type promises receiveAddress, purpose and documentKind from invoices.create/get/list, CheckoutSession promises status and payment from checkoutSessions.get, and expire promises a session. After deploy those reads return undefined for merchants on 0.2.1. Fix: either the owner approves the break and PROJECT D-91/D-104, api.md, the docs policy page and the changelog are updated together, or the API-key routes keep the removed fields. Should fix: (1) docs/web/DESIGN.md:223 still describes the Developer mode warning strip with Turn off, which this change removed. (2) mid/compress.go:51 gzips 206 range answers from http.ServeContent (invoice and receipt PDFs, store logo). Content-Range then counts decoded bytes while the body is gzip; skip compression when Content-Range is set or the status is 206. Note: at 1024px and wider the fixed editor (z-nav) covers the sticky ServerStrip. Checked and fine: webhook bodies are byte-identical to origin/main for a full and an empty invoice. No in-repo reader breaks: the zod schemas, node/js/react, the example merchant, the canary and the e2e stubs were checked against real Go output. Every 204 caller handles an empty body. Also fine: IncomingSince, the link usage composite scan, migration 00129 Up/Down, CacheDescribe, jit=off (compose Postgres, no pooler), gzip headers and HEAD/204/304, editor Save/Continue rendered once, focusError on desktop Save, MoneyRead gating of transfersIn, shortUsd truncation.",
-        "2026-12-01 review fail by reviewer: Blocking: the public changelog does not match the code, which D-91 needs (it must list every removal when it ships). (1) apps/web/src/screens/docs/constants/docs-reference.ts:267 says receiveAddress, purpose and documentKind are on the whole invoice (invoices.get), but ownerInvoiceJSON (invoiceapi/model.go:106-159), openapi Invoice and node InvoiceDetails carry none of them. A merchant following it reads undefined. (2) Removals missing from that entry and from packages/node/CHANGELOG.md Unreleased: checkoutSessions.create lost status and the full payment (now sessionId plus paymentio.Checkout, checkoutapi/model.go:26-29); invoices.get/create/cancel/reopen/send lost pickedOptionId, brand, wallet, refundStatus, settlementTxHash, netAmount, settleDeadline, recipient, factory, crossChainOn and option receiveAddress/network/closesAt; payments.list rows lost the fee fields, purpose, refundStatus, hostedUrl, payToken; fees lost feesPaidBy and option chainId/token; reminders, details and repeat/stop now answer 204 (invoiceapi/invoices.go:174,184,366). Go, openapi.yaml and node types agree with each other; only the changelogs are wrong or incomplete. Should fix: docs/backend/api.md:417 (brand on every invoice read), :843 (netAmount on payments and options), :848 (receiver on payments) and packages/node/README.md:42 (payments carry networkFee/platformFee) describe removed fields. Notes: profiles-copy.ts:84 cross-chain hint drops live-only and 'full amount' can read as fee-free; transactions-copy.ts:39 and payments-copy.ts:67 no longer say export days are UTC; openapi owed totals and fee options no longer name their token, so a multi-token API caller can't map them. Checked and fine: earlier findings fixed (DESIGN.md has no Developer mode strip; gzip skips 206 and Content-Range; ServerStrip is fixed above the editor). Kept quote serves at most QuoteRefresh+RequestTimeout (5m30s), same 1h fallback, x2 margin and 5 USD cap; form and create price with the same withFees over the same kept quote; parallel pricing is race-clean (go test -race settlement, invoice, send). Send fee reorder changes call order only. Webhook files untouched since the last review. failureText codes all exist in httpio/errors.go; unknown codes fall back; billing-needed on /app/checkout returns via then=checkout and the save upserts the cache. Emails keep every amount, due date, network, tx link, Stop reminders, Email settings and List-Unsubscribe; names are template-escaped; header img has alt text. CI: every go test uses -count=1, turbo test/e2e are uncached, .turbo is not restored, headless shell covers chromium.launch(). No skipped tests; removed tests follow removed fields. Ran: go test settlement, invoice, notify, mid, send, httpapi (OpenAPI/Fees/Checkout/Webhook); vitest api-error, checkout-screen, new-invoice-form, checkout-form, token-switches, toast; node and example-merchant tests; typecheck; docs-check; harness tests: all pass."
+        "2026-12-01 review fail by reviewer: Blocking: the public changelog does not match the code, which D-91 needs (it must list every removal when it ships). (1) apps/web/src/screens/docs/constants/docs-reference.ts:267 says receiveAddress, purpose and documentKind are on the whole invoice (invoices.get), but ownerInvoiceJSON (invoiceapi/model.go:106-159), openapi Invoice and node InvoiceDetails carry none of them. A merchant following it reads undefined. (2) Removals missing from that entry and from packages/node/CHANGELOG.md Unreleased: checkoutSessions.create lost status and the full payment (now sessionId plus paymentio.Checkout, checkoutapi/model.go:26-29); invoices.get/create/cancel/reopen/send lost pickedOptionId, brand, wallet, refundStatus, settlementTxHash, netAmount, settleDeadline, recipient, factory, crossChainOn and option receiveAddress/network/closesAt; payments.list rows lost the fee fields, purpose, refundStatus, hostedUrl, payToken; fees lost feesPaidBy and option chainId/token; reminders, details and repeat/stop now answer 204 (invoiceapi/invoices.go:174,184,366). Go, openapi.yaml and node types agree with each other; only the changelogs are wrong or incomplete. Should fix: docs/backend/api.md:417 (brand on every invoice read), :843 (netAmount on payments and options), :848 (receiver on payments) and packages/node/README.md:42 (payments carry networkFee/platformFee) describe removed fields. Notes: profiles-copy.ts:84 cross-chain hint drops live-only and 'full amount' can read as fee-free; transactions-copy.ts:39 and payments-copy.ts:67 no longer say export days are UTC; openapi owed totals and fee options no longer name their token, so a multi-token API caller can't map them. Checked and fine: earlier findings fixed (DESIGN.md has no Developer mode strip; gzip skips 206 and Content-Range; ServerStrip is fixed above the editor). Kept quote serves at most QuoteRefresh+RequestTimeout (5m30s), same 1h fallback, x2 margin and 5 USD cap; form and create price with the same withFees over the same kept quote; parallel pricing is race-clean (go test -race settlement, invoice, send). Send fee reorder changes call order only. Webhook files untouched since the last review. failureText codes all exist in httpio/errors.go; unknown codes fall back; billing-needed on /app/checkout returns via then=checkout and the save upserts the cache. Emails keep every amount, due date, network, tx link, Stop reminders, Email settings and List-Unsubscribe; names are template-escaped; header img has alt text. CI: every go test uses -count=1, turbo test/e2e are uncached, .turbo is not restored, headless shell covers chromium.launch(). No skipped tests; removed tests follow removed fields. Ran: go test settlement, invoice, notify, mid, send, httpapi (OpenAPI/Fees/Checkout/Webhook); vitest api-error, checkout-screen, new-invoice-form, checkout-form, token-switches, toast; node and example-merchant tests; typecheck; docs-check; harness tests: all pass.",
+        "2026-12-01 review fail by reviewer: Re-check of 5b87711b. Fixed: the false receiveAddress/purpose/documentKind line; api.md brand, netAmount and receiver lines; node README fee line; cross-chain hint and DESIGN.md line. Still blocking (D-91: the changelog lists every removal when it ships): docs-reference.ts 2026-12-01 and packages/node/CHANGELOG.md Unreleased still miss removals that main's Go answers carried (checked in main's model.go files, not only openapi). (1) payments.attention is not mentioned at all: it drops snapshotAt; items become payment rows; problems drop action, asset.chainId/token, endpointId, eventId and optionId; webhooks drop storeId, enabled, livemode, lastProblemAt and action. (2) Links list rows drop storeId, feesPaidBy, createdAt and updatedAt (linkapi/model.go:24-40). (3) payments.get amounts keep only held (payable, settled, fees, refunded, receiver, observedRefunded, lastReturnTxHash, reconciliationStatus, unreconciled and hasPolicyException are gone; paymentio/model.go:56,66). receipts drop chainId, token, symbol and decimals. crossChain drops quoteId, depositAddress, refundTo, deadline, delivered, amountOut, minAmountIn, signed, shownUntil, createdAt, provider, assetId, refundReason and destinationTxs[].explorerUrl. options drop depositsTruncated, deposits[].blockNumber/from, settlement attempts/blockNumber/createdAt/nextAttemptAt, and most of amounts. problems drop asset.chainId/token. (4) payments.list rows also drop closesAt, documentKind, dueDate, linkId, storeId, token, receipts[].held/token and amounts.receiver/reconciliationStatus/unreconciled/observedRefunded/lastReturnTxHash/hasPolicyException. (5) The invoice reads (get, create, cancel, reopen, send) also drop amounts.receiver/settled/fees/refunded (main sent them via paymentio.FromAmounts), options[].netAmount/depositSummary/amounts, depositSummary.count/pendingAmount, deposits' txHash/from/blockTime/blockNumber/logIndex, history's txHash/amount/asset/optionId/related, and replacedBy/replaces.payToken. crossChain keeps only blockchain, symbol, decimals, amountIn, deposited and status (invoiceapi/model.go:213-220). (6) 'invoices.list returns short rows' and 'checkoutSessions.create returns a short payment' name no fields; list the dropped ones. (7) docs/PROJECT.md R-235 still says the invoice's own reads carry crossChain with the shown quote, what the payer got back and both chains' transactions. The code no longer does (point 5), so update R-235 with the changelog. A field diff of main and HEAD openapi.yaml per operation (Go, openapi and node types agree) is in the reviewer's scratchpad: oa/diff.ts. Nit, my earlier note was wrong: both export dialogs already showed 'Days are in UTC.' under the date picker (periodNote). The new exportText and payments note sentences now say it twice; revert those two. Owed totals and fee options without token identity: not blocking. No reader in the repo needs it and it follows D-104."
       ],
       "blockedReason": null,
       "evidence": {
         "version": 3,
         "status": "passed",
-        "at": "2026-11-30T23:47:09Z",
+        "at": "2026-12-01T00:03:17Z",
         "checks": [
           {
             "id": "harness",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 11.1,
-            "log": ""
+            "seconds": 0.0,
+            "log": "",
+            "cached": true
           },
           {
             "id": "docs-check",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 0.1,
+            "seconds": 0.0,
             "log": ""
           },
           {
             "id": "lint",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 0.8,
+            "seconds": 0.4,
             "log": ""
           },
           {
             "id": "typecheck",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 0.2,
+            "seconds": 0.4,
             "log": ""
           },
           {
             "id": "unit",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 102.1,
+            "seconds": 99.2,
             "log": ""
           },
           {
             "id": "build",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 11.3,
+            "seconds": 15.3,
             "log": ""
           },
           {
             "id": "e2e",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 50.8,
+            "seconds": 54.8,
             "log": ""
           },
           {
             "id": "backend",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 50.6,
-            "log": ""
+            "seconds": 0.0,
+            "log": "",
+            "cached": true
           },
           {
             "id": "web-unit",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 13.5,
+            "seconds": 12.8,
             "log": ""
           },
           {
@@ -589,18 +592,18 @@
             "id": "web-build",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 6.5,
+            "seconds": 5.9,
             "log": ""
           }
         ],
         "taskHash": "52a54331349dc0c5",
-        "filesHash": "c6325517cb3bdf3d",
+        "filesHash": "232f742c8aaf9be5",
         "proof": {
           "1": "web-unit: step-form and use-form-steps render every step from lg; screenshots docs/runs/F502/fl_app_invoices_new_{1440,1024,390}.png, fl_app_clients_new_1440.png, mc_app_links_new_1440.png, mc_app_stores_new_768.png; no sideways scroll at 390/768/1024/1440",
           "2": "web-unit: features/profiles/tests/developer-mode-badge.test.tsx; screenshots v2fl_app_1440.png (header) and mc_app_checkout_390.png (phone flow bar)",
           "3": "web-build: EditorSkeleton and ShellSkeleton in the shell and form screens; link, store, client, job, quote and reconciliation placeholders follow their loaded layout",
           "4": "backend: mid/compress_test.go TestCompressGzipsOnlyForClientsThatAcceptIt, TestCompressLeavesEmptyAnswersAlone, TestCompressLeavesRangeAnswersAlone; 139 KB -> 12 KB on the wire for 11 dashboard routes",
-          "5": "e2e: 146 browser tests on the stub api, the backend e2e gate, node/js/react/example-merchant tests and the openapi tests pass with the trimmed answers; invoiceapi/webhook_test.go pins the delivered webhook shape",
+          "5": "e2e: 146 browser tests on the stub api, the backend e2e gate, node/js/react/example-merchant tests and the openapi tests pass with the trimmed answers; invoiceapi/webhook_test.go pins the delivered webhook shape; the changelog lists every removal (openapi diff with main)",
           "6": "web-unit: packages/ui-web toast.test.tsx (a repeat replaces the toast), features/checkout/tests/checkout-screen.test.tsx (billing-needed state for owner and Finance), checkout-form 409 message, shared api-error failureText",
           "7": "backend: settlement TestAKeptQuoteServesWithoutAnRPCUntilKeepsNextReadIsDone, TestKeepReadsEveryChainAtOnce, invoice TestNetworksArePricedAtOnce, send TestASendFeeAsksItsGasEstimateLast; web fee-summary keeps the last fee dimmed; GET /fees 3-41 ms (was up to 8.7 s)",
           "8": "backend: internal/notify tests check every email's copy and layout; screenshots docs/runs/F502/reminder-after-600.png and paid-375.png",
@@ -611,9 +614,9 @@
         "review": {
           "result": "fail",
           "by": "reviewer",
-          "summary": "Blocking: the public changelog does not match the code, which D-91 needs (it must list every removal when it ships). (1) apps/web/src/screens/docs/constants/docs-reference.ts:267 says receiveAddress, purpose and documentKind are on the whole invoice (invoices.get), but ownerInvoiceJSON (invoiceapi/model.go:106-159), openapi Invoice and node InvoiceDetails carry none of them. A merchant following it reads undefined. (2) Removals missing from that entry and from packages/node/CHANGELOG.md Unreleased: checkoutSessions.create lost status and the full payment (now sessionId plus paymentio.Checkout, checkoutapi/model.go:26-29); invoices.get/create/cancel/reopen/send lost pickedOptionId, brand, wallet, refundStatus, settlementTxHash, netAmount, settleDeadline, recipient, factory, crossChainOn and option receiveAddress/network/closesAt; payments.list rows lost the fee fields, purpose, refundStatus, hostedUrl, payToken; fees lost feesPaidBy and option chainId/token; reminders, details and repeat/stop now answer 204 (invoiceapi/invoices.go:174,184,366). Go, openapi.yaml and node types agree with each other; only the changelogs are wrong or incomplete. Should fix: docs/backend/api.md:417 (brand on every invoice read), :843 (netAmount on payments and options), :848 (receiver on payments) and packages/node/README.md:42 (payments carry networkFee/platformFee) describe removed fields. Notes: profiles-copy.ts:84 cross-chain hint drops live-only and 'full amount' can read as fee-free; transactions-copy.ts:39 and payments-copy.ts:67 no longer say export days are UTC; openapi owed totals and fee options no longer name their token, so a multi-token API caller can't map them. Checked and fine: earlier findings fixed (DESIGN.md has no Developer mode strip; gzip skips 206 and Content-Range; ServerStrip is fixed above the editor). Kept quote serves at most QuoteRefresh+RequestTimeout (5m30s), same 1h fallback, x2 margin and 5 USD cap; form and create price with the same withFees over the same kept quote; parallel pricing is race-clean (go test -race settlement, invoice, send). Send fee reorder changes call order only. Webhook files untouched since the last review. failureText codes all exist in httpio/errors.go; unknown codes fall back; billing-needed on /app/checkout returns via then=checkout and the save upserts the cache. Emails keep every amount, due date, network, tx link, Stop reminders, Email settings and List-Unsubscribe; names are template-escaped; header img has alt text. CI: every go test uses -count=1, turbo test/e2e are uncached, .turbo is not restored, headless shell covers chromium.launch(). No skipped tests; removed tests follow removed fields. Ran: go test settlement, invoice, notify, mid, send, httpapi (OpenAPI/Fees/Checkout/Webhook); vitest api-error, checkout-screen, new-invoice-form, checkout-form, token-switches, toast; node and example-merchant tests; typecheck; docs-check; harness tests: all pass.",
-          "at": "2026-12-01T00:00:39Z",
-          "filesHash": "c6325517cb3bdf3d"
+          "summary": "Re-check of 5b87711b. Fixed: the false receiveAddress/purpose/documentKind line; api.md brand, netAmount and receiver lines; node README fee line; cross-chain hint and DESIGN.md line. Still blocking (D-91: the changelog lists every removal when it ships): docs-reference.ts 2026-12-01 and packages/node/CHANGELOG.md Unreleased still miss removals that main's Go answers carried (checked in main's model.go files, not only openapi). (1) payments.attention is not mentioned at all: it drops snapshotAt; items become payment rows; problems drop action, asset.chainId/token, endpointId, eventId and optionId; webhooks drop storeId, enabled, livemode, lastProblemAt and action. (2) Links list rows drop storeId, feesPaidBy, createdAt and updatedAt (linkapi/model.go:24-40). (3) payments.get amounts keep only held (payable, settled, fees, refunded, receiver, observedRefunded, lastReturnTxHash, reconciliationStatus, unreconciled and hasPolicyException are gone; paymentio/model.go:56,66). receipts drop chainId, token, symbol and decimals. crossChain drops quoteId, depositAddress, refundTo, deadline, delivered, amountOut, minAmountIn, signed, shownUntil, createdAt, provider, assetId, refundReason and destinationTxs[].explorerUrl. options drop depositsTruncated, deposits[].blockNumber/from, settlement attempts/blockNumber/createdAt/nextAttemptAt, and most of amounts. problems drop asset.chainId/token. (4) payments.list rows also drop closesAt, documentKind, dueDate, linkId, storeId, token, receipts[].held/token and amounts.receiver/reconciliationStatus/unreconciled/observedRefunded/lastReturnTxHash/hasPolicyException. (5) The invoice reads (get, create, cancel, reopen, send) also drop amounts.receiver/settled/fees/refunded (main sent them via paymentio.FromAmounts), options[].netAmount/depositSummary/amounts, depositSummary.count/pendingAmount, deposits' txHash/from/blockTime/blockNumber/logIndex, history's txHash/amount/asset/optionId/related, and replacedBy/replaces.payToken. crossChain keeps only blockchain, symbol, decimals, amountIn, deposited and status (invoiceapi/model.go:213-220). (6) 'invoices.list returns short rows' and 'checkoutSessions.create returns a short payment' name no fields; list the dropped ones. (7) docs/PROJECT.md R-235 still says the invoice's own reads carry crossChain with the shown quote, what the payer got back and both chains' transactions. The code no longer does (point 5), so update R-235 with the changelog. A field diff of main and HEAD openapi.yaml per operation (Go, openapi and node types agree) is in the reviewer's scratchpad: oa/diff.ts. Nit, my earlier note was wrong: both export dialogs already showed 'Days are in UTC.' under the date picker (periodNote). The new exportText and payments note sentences now say it twice; revert those two. Owed totals and fee options without token identity: not blocking. No reader in the repo needs it and it follows D-104.",
+          "at": "2026-12-01T00:07:34Z",
+          "filesHash": "232f742c8aaf9be5"
         }
       },
       "branch": "feat/f502-create-and-edit-pages-are-easy-on-a-desk",

@@ -64,7 +64,7 @@ export const PAYMENTS_COPY = {
     title: "Export payment records",
     trigger: "Export payments",
     short: "Export",
-    note: "Uses the current filters. Days are in UTC. USD counts each accepted stablecoin as $1.",
+    note: "Uses the current filters. USD counts each accepted stablecoin as $1.",
     download: "Download CSV",
     badRange: "Choose a To day on or after From.",
     tooMany: "This period has more than 10,000 records. Choose a shorter period.",
