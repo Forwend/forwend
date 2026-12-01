@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "nextId": 508,
+  "nextId": 509,
   "tasks": [
     {
       "id": "F332",
@@ -1107,6 +1107,55 @@
       "notes": [],
       "blockedReason": null,
       "evidence": null
+    },
+    {
+      "id": "F508",
+      "type": "docs",
+      "behavior": "The README and the public project page no longer mention the hackathon, and its git tags are gone",
+      "acceptance": [
+        "README.md and apps/web/public/PROJECT.md have no hackathon section or mention; the try-it, test and libraries sections stay",
+        "The pre-hackathon and hackathon-submission tags are deleted locally and on GitHub"
+      ],
+      "dependsOn": [],
+      "state": "passing",
+      "verification": [
+        "docs-check"
+      ],
+      "refs": [],
+      "keep": [],
+      "review": false,
+      "notes": [],
+      "blockedReason": null,
+      "evidence": {
+        "version": 3,
+        "status": "passed",
+        "at": "2026-12-01T08:45:01Z",
+        "checks": [
+          {
+            "id": "docs-check",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": ""
+          }
+        ],
+        "taskHash": "8e29ede3ec5074ff",
+        "filesHash": "103b3822365c1b5f",
+        "proof": {
+          "1": "docs-check: no hackathon mention in README.md or apps/web/public; the try-it, test and libraries sections stay",
+          "2": "docs-check: both tags deleted on GitHub and locally; ls-remote and tag -l list neither"
+        },
+        "commit": "23288052",
+        "doneAt": "2026-12-01T08:45:06Z"
+      },
+      "branch": "docs/f508-readme-public-project",
+      "baseCommit": "535dae6e788220e917d677f9d34c31f8810518ae",
+      "failedVerifies": 0,
+      "delivery": {
+        "mode": "pr",
+        "branch": "docs/f508-readme-public-project",
+        "base": "main"
+      }
     }
   ],
   "lastWrapup": {

@@ -63,8 +63,3 @@ They won't need to know what a stablecoin is, and you will still receive stablec
 - Test mode runs on testnets.
 - Live mode runs on mainnets as a development deployment.
 - It is not for other people's money until a security review and an independent contract audit.
-
-## NEAR HACKATHON
-
-Forwend is entered in NEAR HACKATHON, in the Real-World Money track.
-The cross-chain payments above were built during the hackathon.
