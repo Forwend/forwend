@@ -1,7 +1,7 @@
 import { EmptyState } from "@forwend/ui-web";
 import { Ban, Clock, LoaderCircle } from "lucide-react";
 import { CheckStatus } from "@/features/invoices/components/check-status";
-import type { Invoice } from "@/features/invoices/types/invoices";
+import type { PublicInvoice } from "@/features/invoices/types/invoices";
 import { GetItBack } from "@/features/pay/components/held-note";
 import { PAY_STATES } from "@/features/pay/constants/pay";
 import { PAY_COPY as COPY } from "@/features/pay/constants/pay-copy";
@@ -13,7 +13,7 @@ import { amountText } from "@/shared/lib/money";
 const ICON = "size-[var(--fw-icon-md)] shrink-0";
 
 export interface PayStatusLineProps {
-  invoice: Invoice;
+  invoice: PublicInvoice;
   linkToken: string;
   pay: PayStatus;
   token: PayToken;

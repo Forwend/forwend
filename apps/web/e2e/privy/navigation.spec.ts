@@ -81,7 +81,7 @@ test("app pages navigate from the breadcrumb and rows, filter and search, link t
   // The number is the heading; the title leads the quiet line under it.
   await expect(main.getByRole("heading", { level: 1, name: "INV-0004" })).toBeVisible();
   await expect(
-    main.locator("header").getByText("Brand site · Billed to Brightline Studio", { exact: true }),
+    main.locator("header").getByText("Billed to Brightline Studio", { exact: true }),
   ).toBeVisible();
   await expect(main.getByRole("link", { name: "Invoices" })).toHaveCount(0);
   await expect(main.getByRole("region", { name: "Billed to" })).toContainText("Brightline Studio");
@@ -97,7 +97,7 @@ test("app pages navigate from the breadcrumb and rows, filter and search, link t
   expect(await blockingViolations(page)).toEqual([]);
   await crumbs.getByRole("link", { name: "Invoices" }).click();
   await expect(page).toHaveURL("/app/invoices");
-  await crumbs.getByRole("link", { name: "Merchant · Sample shop" }).click();
+  await crumbs.getByRole("link", { name: "Sample shop (Merchant)" }).click();
   await expect(page).toHaveURL("/app");
 
   await sidebar.getByRole("link", { name: "Activity" }).click();
@@ -295,7 +295,6 @@ test("a paid invoice that is still settling says why its money waits", async ({ 
   const paid = {
     ...SETTLED_INVOICE,
     settlementStatus: "none",
-    settlementTxHash: null,
     deposits: [],
   };
   const wait = { kind: "finalizing", until: null, secondsLeft: 720 };
@@ -311,7 +310,7 @@ test("a paid invoice that is still settling says why its money waits", async ({ 
       .getByRole("main")
       .getByRole("status")
       .filter({ hasText: /^Sending/ }),
-  ).toHaveText("Sending to your wallet · waiting for Base Sepolia to finalize, about 12 min left");
+  ).toHaveText("Sending to your wallet. Waiting for Base Sepolia to finalize, about 12 min left");
   expect(await blockingViolations(page)).toEqual([]);
   await context.close();
 });
@@ -434,12 +433,7 @@ test("the owner's invoice page shows each state once, in its header", async ({ b
     (route) => route.fulfill({ json: body }),
   );
   const deposit = (status: string, amount: string, blocksLeft: number) => ({
-    txHash: hash("9"),
-    logIndex: 0,
-    from: `0x${"c".repeat(40)}`,
     amount,
-    blockNumber: 1000,
-    blockTime: "2026-10-09T08:30:00Z",
     status,
     late: false,
     paid: status === "confirmed" ? amount : null,
@@ -588,12 +582,7 @@ test("the owner's invoice page names the next step of every exception", async ({
     (route) => route.fulfill({ json: body }),
   );
   const paid = (amount: string, late = false) => ({
-    txHash: late ? hash("8") : hash("9"),
-    logIndex: 0,
-    from: `0x${"c".repeat(40)}`,
     amount,
-    blockNumber: 1000,
-    blockTime: "2026-10-09T08:30:00Z",
     status: "confirmed",
     late,
     paid: late ? "0" : amount,
@@ -840,7 +829,7 @@ test("Settings opens Accepted assets, where a box turns a token off", async ({ b
       puts.push(off);
       tokens = tokens.map((t) => ({ ...t, on: !off.some((o) => o.chainId === t.chainId) }));
     }
-    await route.fulfill({ json: { tokens } });
+    await route.fulfill({ json: { tokens, crossChain: true } });
   });
   await page.goto("/app/account");
   await page
@@ -857,7 +846,9 @@ test("Settings opens Accepted assets, where a box turns a token off", async ({ b
   expect(await blockingViolations(page)).toEqual([]);
   await arb.click();
   await expect(arb).not.toBeChecked();
-  await expect(main.getByText("Changes saved.")).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Notifications" }).getByText("Changes saved"),
+  ).toBeVisible();
   expect(puts).toEqual([[{ chainId: 421614, token: arbitrum }]]);
   // The last one on stays on, as the API refuses turning every token off.
   await expect(base).toBeDisabled();
@@ -919,7 +910,6 @@ test("the bell names each payment's event and opens the payment; plain money in 
     invoiceId: OPEN_INVOICE.invoiceId,
     number: OPEN_INVOICE.number,
     chainId: 84532,
-    token: OPEN_INVOICE.token,
     symbol: "USDC",
     decimals: 6,
     amount,
@@ -944,11 +934,11 @@ test("the bell names each payment's event and opens the payment; plain money in 
   const items = page.getByRole("menu").getByRole("menuitem");
   // Newest first, whatever the kind; each row names what happened, then the payment or the sender.
   const rows = [
-    [/In your wallet · INV-0002/i, "2.00 USDC", `/app/payments/${OPEN_INVOICE.invoiceId}`],
-    [/Held for the payer · INV-0002/i, "0.50 USDC", `/app/payments/${OPEN_INVOICE.invoiceId}`],
-    [/Received · 0x01bb/i, "2.00 USDC", `/app/transactions?q=${plain.txHash}`],
-    [/Paid · INV-0002/i, "2.00 USDC", `/app/payments/${OPEN_INVOICE.invoiceId}`],
-    [/In your wallet · INV-0004/i, "1.00 USDC", `/app/payments/${CONFIRMING_INVOICE.invoiceId}`],
+    [/In your wallet INV-0002/i, "2.00 USDC", `/app/payments/${OPEN_INVOICE.invoiceId}`],
+    [/Held for the payer INV-0002/i, "0.50 USDC", `/app/payments/${OPEN_INVOICE.invoiceId}`],
+    [/Received 0x01bb/i, "2.00 USDC", `/app/transactions?q=${plain.txHash}`],
+    [/Paid INV-0002/i, "2.00 USDC", `/app/payments/${OPEN_INVOICE.invoiceId}`],
+    [/In your wallet INV-0004/i, "1.00 USDC", `/app/payments/${CONFIRMING_INVOICE.invoiceId}`],
   ] as const;
   for (const [i, [name, amount, href]] of rows.entries()) {
     await expect(items.nth(i)).toContainText(name);
@@ -1068,7 +1058,7 @@ test("switching profile opens the new profile's overview", async ({ browser }) =
   const switchTo = async (kind: string) => {
     await sidebar.getByRole("button", { name: /^Switch profile/ }).click();
     await page
-      .getByRole("menuitemradio", { name: new RegExp(`^${kind}`) })
+      .getByRole("menuitemradio", { name: new RegExp(`^${kind}$|\\(${kind}\\)$`) })
       .first()
       .click();
     await expect(page.getByRole("menu")).toBeHidden();

@@ -27,17 +27,28 @@ func TestWebhookEndpoints(t *testing.T) {
 	hooks := "/v1/profiles/" + shop + "/webhooks/"
 	const id = "cccccccc-0000-4000-8000-000000000001"
 
-	made := e.call(t, "PUT", hooks+id, alice, "", `{"url": "https://shop.example.com/hooks", "description": " Orders ",
-		"events": ["invoice.settled", "invoice.paid", "invoice.paid"]}`)
-	if made.status != http.StatusCreated || made.body["url"] != "https://shop.example.com/hooks" ||
-		made.body["description"] != "Orders" || made.body["storeId"] != nil || made.body["enabled"] != true ||
-		made.body["livemode"] != false || strings.Join(toStrings(made.body["events"]), ",") != "invoice.paid,invoice.settled" {
-		t.Fatalf("a new endpoint: %d %v", made.status, made.body)
+	newest := func() map[string]any {
+		t.Helper()
+		endpoints, _ := e.call(t, "GET", "/v1/profiles/"+shop+"/webhooks", alice, "", "").body["endpoints"].([]any)
+		return endpoints[0].(map[string]any)
+	}
+	if r := e.call(t, "PUT", hooks+id, alice, "", `{"url": "https://shop.example.com/hooks", "description": " Orders ",
+		"events": ["invoice.settled", "invoice.paid", "invoice.paid"]}`); r.status != http.StatusNoContent {
+		t.Fatalf("a new endpoint: %d %v", r.status, r.body)
+	}
+	if made := newest(); len(made) != 8 || made["endpointId"] != id || made["url"] != "https://shop.example.com/hooks" ||
+		made["description"] != "Orders" || made["storeId"] != nil || made["enabled"] != true ||
+		made["livemode"] != false || strings.Join(toStrings(made["events"]), ",") != "invoice.paid,invoice.settled" ||
+		made["lastDelivery"] != nil {
+		t.Fatalf("a new endpoint: %v", made)
 	}
 	if r := e.call(t, "PUT", hooks+id, alice, "", `{"url": "https://shop.example.com/v2", "storeId": "`+first+`",
-		"events": ["invoice.held"], "enabled": false}`); r.status != http.StatusOK || r.body["storeId"] != first ||
-		r.body["enabled"] != false || r.body["url"] != "https://shop.example.com/v2" {
+		"events": ["invoice.held"], "enabled": false}`); r.status != http.StatusNoContent {
 		t.Fatalf("the endpoint saved again: %d %v", r.status, r.body)
+	}
+	if saved := newest(); saved["storeId"] != first || saved["enabled"] != false ||
+		saved["url"] != "https://shop.example.com/v2" {
+		t.Fatalf("the endpoint saved again: %v", saved)
 	}
 	for _, url := range []string{"http://shop.example.com/hooks", "https://localhost/hooks", "https://10.0.0.7/hooks",
 		"https://169.254.169.254/latest", "https://[::1]/hooks", "https://[fd00:ec2::254]/", "https://100.64.0.1/",
@@ -95,10 +106,10 @@ func TestWebhookEndpoints(t *testing.T) {
 		Scan(&sealed); err != nil || bytes.Contains(sealed, []byte(secret[6:])) {
 		t.Fatalf("the stored secret: %v", err)
 	}
-	other := e.call(t, "PUT", hooks+"cccccccc-0000-4000-8000-000000000004", alice, "",
-		`{"url": "https://a.example/", "events": ["invoice.paid"]}`)
-	e.exec(t, "UPDATE webhook_secrets SET sealed = $1 WHERE endpoint_id = $2", sealed, other.body["endpointId"])
-	if r := e.call(t, "GET", hooks+"cccccccc-0000-4000-8000-000000000004/secret", alice, "", ""); r.status !=
+	const other = "cccccccc-0000-4000-8000-000000000004"
+	e.call(t, "PUT", hooks+other, alice, "", `{"url": "https://a.example/", "events": ["invoice.paid"]}`)
+	e.exec(t, "UPDATE webhook_secrets SET sealed = $1 WHERE endpoint_id = $2", sealed, other)
+	if r := e.call(t, "GET", hooks+other+"/secret", alice, "", ""); r.status !=
 		http.StatusInternalServerError {
 		t.Errorf("a secret moved to another endpoint: %d %v", r.status, r.body)
 	}
@@ -204,14 +215,14 @@ func TestWebhookEndpointsAreCappedPerProfile(t *testing.T) {
 			`{"url": "https://shop.example.com/hooks", "events": ["invoice.paid"]}`)
 	}
 	for n := range webhook.MaxEndpoints {
-		if r := put(n); r.status != http.StatusCreated {
+		if r := put(n); r.status != http.StatusNoContent {
 			t.Fatalf("endpoint %d: %d %v", n, r.status, r.body)
 		}
 	}
 	if r := put(webhook.MaxEndpoints); r.status != http.StatusUnprocessableEntity || errorCode(r) != "invalid_value" {
 		t.Errorf("one more: %d %v", r.status, r.body)
 	}
-	if r := put(0); r.status != http.StatusOK {
+	if r := put(0); r.status != http.StatusNoContent {
 		t.Errorf("changing one at the cap: %d %v", r.status, r.body)
 	}
 }

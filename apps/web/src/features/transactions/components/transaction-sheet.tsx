@@ -54,8 +54,9 @@ function SheetBody({ profileId, t }: { profileId: string; t: Transaction }) {
     <div className="flex flex-col gap-4">
       <div>
         <SignedAmount t={t} className="text-amount" />
-        <p className="mt-1 text-sm text-muted">
-          {typeName(t)} · {chainName(t.chainId)}
+        <p className="mt-1 flex flex-wrap gap-x-4 text-sm text-muted">
+          <span>{typeName(t)}</span>
+          <span>{chainName(t.chainId)}</span>
         </p>
       </div>
       {fee ? (

@@ -8,7 +8,6 @@ const BALANCE = {
   symbol: "USDC",
   decimals: 6,
   wallet: "1250000",
-  finalizedBlock: 10,
   pending: "0",
   held: "0",
 };
@@ -17,10 +16,9 @@ afterEach(() => vi.restoreAllMocks());
 
 it("never hands on a balance that is not whole base units", async () => {
   vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-    new Response(
-      JSON.stringify({ tokens: [{ ...BALANCE, wallet: "1.25" }], estimatedUsdTotal: "1.25" }),
-      { headers: { "Content-Type": "application/json" } },
-    ),
+    new Response(JSON.stringify({ tokens: [{ ...BALANCE, wallet: "1.25" }] }), {
+      headers: { "Content-Type": "application/json" },
+    }),
   );
   vi.spyOn(console, "error").mockImplementation(() => {});
   const store = makeStore({ getAccessToken: async () => null });

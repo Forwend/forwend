@@ -90,7 +90,7 @@ test("transactions show their type, take a label, and export the days chosen; it
   const currency = dialog.getByRole("combobox", { name: "Records currency" });
   await expect(currency).toContainText("USD only");
   await currency.click();
-  await page.getByRole("option", { name: "EUR · Euro" }).click();
+  await page.getByRole("option", { name: "Euro (EUR)" }).click();
   await expect(currency).toContainText("EUR");
   expect(await blockingViolations(page)).toEqual([]);
   await dialog.getByRole("button", { name: "Cancel" }).click();
@@ -164,7 +164,7 @@ test("transactions show their type, take a label, and export the days chosen; it
   await phone.goto("/app/transactions");
   await phone.getByRole("main").getByRole("button", { name: "Export", exact: true }).click();
   await phone.getByRole("combobox", { name: "Records currency" }).click();
-  await phone.getByRole("option", { name: "EUR · Euro" }).click();
+  await phone.getByRole("option", { name: "Euro (EUR)" }).click();
   await phone.getByRole("button", { name: "Cancel" }).click();
   // On a phone the records value is in the row's sheet.
   await phone

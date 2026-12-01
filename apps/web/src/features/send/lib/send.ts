@@ -7,7 +7,7 @@ import type { Profile } from "@/features/profiles/types/profile";
 import { FEE_DECIMALS, FEE_PAYERS, NATIVE_DECIMALS } from "@/features/send/constants/send";
 import { SEND_COPY } from "@/features/send/constants/send-copy";
 import type { Send, SendOption, SendRequest } from "@/features/send/types/send";
-import { apiError } from "@/shared/api/api-error";
+import { apiError, failureText } from "@/shared/api/api-error";
 import { evmAddress } from "@/shared/schemas/api";
 
 // One case, or mixed case with a valid EIP-55 checksum, as the server takes it.
@@ -44,7 +44,7 @@ export function sendError(error: unknown): string {
     const text = body.message.replace(/^invalid send: /, "");
     return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
   }
-  return SEND_COPY.failedToPrepare;
+  return failureText(error, SEND_COPY.failedToPrepare);
 }
 
 // ERC-20 transfer(to, amount): the one call a send signs.

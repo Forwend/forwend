@@ -86,7 +86,12 @@ export function JobDetail({ profileId, job, actions, titleRef }: JobDetailProps)
             {job.acceptedAt ? COPY.acceptedBadge : JOBS_COPY.waiting}
           </Badge>
         }
-        meta={COPY.meta(c.name, shortDate(job.createdAt))}
+        meta={
+          <>
+            <span>{COPY.forClient(c.name)}</span>
+            <span>{COPY.made(shortDate(job.createdAt))}</span>
+          </>
+        }
         figure={{
           label: COPY.total,
           value: (
@@ -125,15 +130,16 @@ export function JobDetail({ profileId, job, actions, titleRef }: JobDetailProps)
                     {p.onAccept ? COPY.onAccept : COPY.afterDone}, {COPY.dueDays(p.dueDays)}
                   </p>
                   {p.proposedAt ? (
-                    <p className="text-sm text-muted">
-                      <span className="font-medium text-ink">{COPY.change}</span>
-                      {" · "}
-                      {p.acceptedAt && p.acceptedName
-                        ? COPY.changeAccepted(p.acceptedName, dateTime(p.acceptedAt))
-                        : COPY.changeWaiting}
-                      {p === pending && p.clientEmailed && job.acceptedEmail
-                        ? ` ${COPY.changeEmailed(job.acceptedEmail)}`
-                        : null}
+                    <p className="flex flex-wrap gap-x-2 text-sm text-muted">
+                      <span className="font-medium text-ink">{COPY.change}</span>{" "}
+                      <span>
+                        {p.acceptedAt && p.acceptedName
+                          ? COPY.changeAccepted(p.acceptedName, dateTime(p.acceptedAt))
+                          : COPY.changeWaiting}
+                        {p === pending && p.clientEmailed && job.acceptedEmail
+                          ? ` ${COPY.changeEmailed(job.acceptedEmail)}`
+                          : null}
+                      </span>
                     </p>
                   ) : null}
                   {p === pending ? (

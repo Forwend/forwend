@@ -132,7 +132,8 @@ export function JobsTable({ profileId }: JobsTableProps) {
             ]}
             phone={(job) => ({
               title: job.title,
-              detail: `${job.clientName} · ${state(job)}`,
+              detail: job.clientName,
+              meta: state(job),
               value: usdText(usdCents(job.totalUsd)),
             })}
             footer={

@@ -66,7 +66,6 @@ export const PAY_COPY = {
     confirmed: (network: string) => `${network} confirmed the transfer`,
     paid: (payee?: string) => `${payee ?? "The recipient"} is paid`,
   },
-  receivedOn: (network: string, time: string) => `on ${network} · ${time}`,
   confirmingLine: (done: number, total: number, seconds: number, final: string | null) => {
     const line = [
       total > 0
@@ -77,7 +76,7 @@ export const PAY_COPY = {
     ]
       .filter((part) => part !== null)
       .map((part) => part.replaceAll(" ", "\u00a0"))
-      .join(" · ");
+      .join(", ");
     return line ? `${line[0]?.toUpperCase()}${line.slice(1)}` : "Confirming";
   },
   exactAmount: "You send",
@@ -230,8 +229,7 @@ export const PAY_COPY = {
     },
     converting: "NEAR Intents is exchanging it.",
     onChain: (symbol: string, chain: string) => `${symbol} on ${chain}`,
-    arrived: (chain: string, time: string | null) =>
-      time ? `arrived on ${chain} · ${time}` : `arrived on ${chain}`,
+    arrived: (chain: string) => `arrived on ${chain}`,
     returnedTo: (amount: string, address: string) => `${amount} returned to ${address}`,
     incomplete: (time: string) =>
       `Less than needed arrived. NEAR Intents holds it until ${time}, then returns it to your refund address.`,
@@ -253,7 +251,6 @@ export const LINK_PAY_COPY = {
     `Min ${min ?? "1.00"} USD${max ? `, max ${max} USD` : ""}`,
   pay: "Pay",
   previous: "Your previous payment",
-  purchaseHelp: "Continue this payment, or start a separate purchase.",
   continue: "Continue payment",
   another: "Start another purchase",
   next: "You pick the token and network on the next page.",

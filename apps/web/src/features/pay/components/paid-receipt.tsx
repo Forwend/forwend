@@ -3,7 +3,7 @@ import { ExternalLink, FileDown } from "lucide-react";
 import type { ReactNode } from "react";
 import { INVOICE_PDFS } from "@/features/invoices/constants/invoices";
 import { invoicePdfUrl, isReturnLink } from "@/features/invoices/lib/invoices";
-import type { Invoice } from "@/features/invoices/types/invoices";
+import type { PublicInvoice } from "@/features/invoices/types/invoices";
 import { Overpaid } from "@/features/pay/components/held-note";
 import { OriginMark, PayTokenMark } from "@/features/pay/components/token-marks";
 import { EMBED_LAYOUTS } from "@/features/pay/constants/embed";
@@ -16,7 +16,7 @@ import { dateTime } from "@/shared/lib/dates";
 import { amountText } from "@/shared/lib/money";
 
 export interface PaidReceiptProps {
-  invoice: Invoice;
+  invoice: PublicInvoice;
   linkToken: string;
   token: PayToken;
   embed?: EmbedLayout;

@@ -63,7 +63,7 @@ Read only the sections your task touches:
     - It reads them at start, every 15 minutes (`COINGECKO_INTERVAL`, at least 1 minute), and 2 minutes after a failure.
     - A read times out after 10 s; a redirect or an answer over 64 KiB fails it.
     - It sends `COINGECKO_API_KEY`, a Demo plan key, when set; only the worker holds it.
-    - A coin the answer gives no price keeps its last one, which turns stale.
+    - A coin the answer gives no price keeps its last one.
     - Only tests set `COINGECKO_API_URL`: the e2e gate points the worker at a fake CoinGecko.
 - `signer`: separate process, own credentials, no public routes, no user sessions. Accepts only
   typed intents ("settle invoice X") and signs only `factory.deploy` and `receiver.settle`, plus the USDC approve and
@@ -172,7 +172,7 @@ and the limit buckets in `internal/httpapi/mid` would move to it. Nothing else i
 
 - Balance reads (`balance.ChainReader`): a chain's finalized block is read once per 3 s (`finalizedTTL`) for every
   request, then `balanceOf` once per chain, token, wallet and that block. Requests asking for the same key meanwhile
-  wait for the one read. A balance is always the one at the block it is returned with (`finalizedBlock`), at most
+  wait for the one read. A balance is always the one at the block it is read at, at most
   3 s behind the chain's. Values are kept 1 min (`balanceTTL`): a balance at a finalized block never changes, so this
   only frees memory. A failed read is not kept: the requests waiting for it get the error and the next request reads
   again. The read keeps the deadline of the request that started it but not its cancel, so one closed tab does not
@@ -184,6 +184,8 @@ and the limit buckets in `internal/httpapi/mid` would move to it. Nothing else i
 - Postgres: `pool_max_conns` in `DATABASE_URL` sets each process's pool (without it pgxpool takes the larger of 4 and
   the CPU count; `.env.example` sets 20). `database.Migrate` parses the URL as the pool does, so `pool_` parameters
   never reach Postgres as settings.
+  - `database.Open` turns Postgres JIT off for every process's pool.
+    - Compiling took 0.40 s of a 0.43 s payment link list; no measured dashboard route got slower without it.
   - Each api replica, the worker and the signer also open a 2-connection pool for the RPC budget.
   - The worker and the signer each hold one more connection for their lock.
   - Keep every process's connections under Postgres `max_connections` (100 by default).
@@ -208,7 +210,24 @@ keeps it there:
 - `/balances` finds a profile's invoice rows through `invoices_money_profile` (migration 00120).
   - Activity deposits use `invoices_profile_created` or `invoices_profile_closes`, which start with `profile_id`.
   - With 220,000 invoices, a profile without payments read its balances in 0.05 ms, not 19 ms.
+- `/activity` finds a transfer's deposit bookings through `ledger_transactions_transfer_deposits` (migration 00129).
+  - With 160,000 ledger transactions, a profile with 5 invoices read its activity in 0.8 ms, not 32 ms.
+- `/transactions` finds a wallet's sends through `sends_wallet` (migration 00129).
+  - With 12,000 sends, a profile with 5 transfers read its transactions in 0.4 ms, not 3.6 ms.
 - The RPC pool keeps up to 100 idle connections per host ([scaling](#scaling)).
+
+The load test's profiles are almost empty. One merchant with 200,000 invoices, 50,000 of them paid, measured these route
+times (p50, one Apple M4 Pro):
+- `/balances` 27 ms, `/activity` 56 ms and `/owed` 94 ms.
+  - Their reads are planned for the profile on every call (pgx `QueryExecModeCacheDescribe`).
+  - A cached generic plan expects an average-sized profile and reads a big one's invoices one by one: 1.6 s each.
+  - Planning on every call adds 1 to 2.5 ms for a small profile.
+- `/payments/attention`: 5 to 7.5 s. Its filter runs for every invoice of the profile, newest first, until a page fills.
+  - Most of each check is the invoice's ledger balances; summing a whole profile's ledger at once takes 0.25 to 1 s.
+- `/links` 17 ms and `/transactions` 25 ms.
+  - Before the generic plan, each `/transactions` run sorts the wallet's 51,000 transfers: 58 ms.
+- `/v1/me`, `/payments`, `/invoices`, `/clients`, `/jobs` and `/notifications`: under 16 ms.
+  - Before the generic plan, the `/invoices` filters `status=open`, `state=waiting` and `state=paid` take 0.1 to 1.4 s.
 
 Not covered: hosted RPC latency (tens of ms, not Anvil's 1 ms), separate machines, and load on the worker, signer and
 Privy.

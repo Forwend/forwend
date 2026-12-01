@@ -1,6 +1,6 @@
 "use client";
 
-import { buttonClasses, Skeleton } from "@forwend/ui-web";
+import { buttonClasses } from "@forwend/ui-web";
 import Link from "next/link";
 import { useGetClientQuery } from "@/features/clients/api/clients-api";
 import { ClientForm } from "@/features/clients/components/client-form";
@@ -9,6 +9,7 @@ import { useAppSession } from "@/features/profiles/hooks/use-app-session";
 import { notFound } from "@/shared/api/api-error";
 import { LoadError } from "@/shared/components/load-error";
 import { PageTitle } from "@/shared/components/page-title";
+import { EditorSkeleton } from "@/shared/components/step-form";
 import { APP_ROUTES } from "@/shared/config/routes";
 
 export interface ClientFormScreenProps {
@@ -24,12 +25,9 @@ export function ClientFormScreen({ clientId }: ClientFormScreenProps) {
   const client = read.currentData;
   return (
     <div className="flex max-w-6xl flex-col gap-6">
-      <div className="flex min-w-0 flex-col gap-2">
-        <PageTitle className="break-words">
-          {clientId ? (client?.name ?? COPY.editTitle) : COPY.newTitle}
-        </PageTitle>
-        <p className="text-sm text-muted">{COPY.intro}</p>
-      </div>
+      <PageTitle className="min-w-0 break-words">
+        {clientId ? (client?.name ?? COPY.editTitle) : COPY.newTitle}
+      </PageTitle>
       {!clientId ? (
         <ClientForm key={profile.profileId} profileId={profile.profileId} />
       ) : client ? (
@@ -42,7 +40,7 @@ export function ClientFormScreen({ clientId }: ClientFormScreenProps) {
           retrying={read.isFetching}
         />
       ) : !read.isError ? (
-        <Skeleton className="h-96" />
+        <EditorSkeleton />
       ) : (
         <div className="flex flex-col items-start gap-3 text-sm text-muted">
           {COPY.gone}

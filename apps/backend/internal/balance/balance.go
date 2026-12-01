@@ -18,7 +18,6 @@ import (
 // Token is one token's wallet balance and the money our records still owe or hold.
 type Token struct {
 	chain.Asset
-	Livemode   bool
 	Sendable   bool
 	Wallet     *big.Int // nil when unread
 	Block      uint64
@@ -30,8 +29,7 @@ type Token struct {
 }
 
 type Balances struct {
-	Tokens       []Token
-	EstimatedUSD string // 1 USD per token; "" if a balance is missing
+	Tokens []Token
 }
 
 type Service struct {
@@ -51,12 +49,12 @@ func (s *Service) Of(ctx context.Context, profileID string) (Balances, error) {
 
 // tokenColumns and profileTokens list the enabled tokens of a profile's mode; Sendable is tokenColumns' last.
 const (
-	tokenColumns  = `t.chain_id, t.contract, t.symbol, t.decimals, c.livemode, t.native_gas OR t.fee_asset IS NOT NULL`
+	tokenColumns  = `t.chain_id, t.contract, t.symbol, t.decimals, t.native_gas OR t.fee_asset IS NOT NULL`
 	profileTokens = `c.enabled AND t.enabled AND c.chain_family = 'evm'
 		AND c.livemode = (SELECT livemode FROM profiles WHERE id = $1) ORDER BY t.chain_id, t.contract`
 )
 
-// of lists only the profile's mode, so USD never adds testnet money; without records pending and held are 0.
+// of lists only the profile's mode; without records pending and held are 0.
 func (s *Service) of(ctx context.Context, profileID string, records bool) (Balances, error) {
 	var wallet string
 	if err := s.pool.QueryRow(ctx, `SELECT coalesce((SELECT address FROM profile_wallets
@@ -101,14 +99,15 @@ func (s *Service) of(ctx context.Context, profileID string, records bool) (Balan
 		query = `SELECT ` + tokenColumns + `, '0', '0', '0', '0' FROM tokens t JOIN chains c ON c.chain_id = t.chain_id
 			WHERE ` + profileTokens
 	}
-	rows, err := s.pool.Query(ctx, query, args...)
+	// Planned for this profile on every call: a cached generic plan reads a big profile's invoices one by one.
+	rows, err := s.pool.Query(ctx, query, append([]any{pgx.QueryExecModeCacheDescribe}, args...)...)
 	if err != nil {
 		return Balances{}, fmt.Errorf("read profile balances: %w", err)
 	}
 	tokens, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Token, error) {
 		var t Token
 		var settling, confirming, partial, held string
-		err := row.Scan(&t.ChainID, &t.Token, &t.Symbol, &t.Decimals, &t.Livemode, &t.Sendable, &settling, &confirming, &partial, &held)
+		err := row.Scan(&t.ChainID, &t.Token, &t.Symbol, &t.Decimals, &t.Sendable, &settling, &confirming, &partial, &held)
 		t.Settling, _ = new(big.Int).SetString(settling, 10)
 		t.Confirming, _ = new(big.Int).SetString(confirming, 10)
 		t.Partial, _ = new(big.Int).SetString(partial, 10)
@@ -139,24 +138,5 @@ func (s *Service) of(ctx context.Context, profileID string, records bool) (Balan
 		}
 		wg.Wait()
 	}
-	usd, complete := new(big.Rat), wallet != ""
-	for _, t := range tokens {
-		if t.Wallet == nil {
-			complete = false
-			continue
-		}
-		usd.Add(usd, new(big.Rat).SetFrac(t.Wallet, new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(t.Decimals)), nil)))
-	}
-	out := Balances{Tokens: tokens}
-	if complete {
-		out.EstimatedUSD = usdString(usd)
-	}
-	return out, nil
-}
-
-// usdString cuts to cents: FloatString would round half up and show money the wallet does not hold.
-func usdString(amount *big.Rat) string {
-	cents := new(big.Int).Quo(new(big.Int).Mul(amount.Num(), big.NewInt(100)), amount.Denom())
-	whole, rest := new(big.Int).QuoRem(cents, big.NewInt(100), new(big.Int))
-	return fmt.Sprintf("%s.%02d", whole, rest.Int64())
+	return Balances{Tokens: tokens}, nil
 }

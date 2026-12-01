@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/forwend/forwend/apps/backend/internal/apikey"
 	"github.com/forwend/forwend/apps/backend/internal/auth"
@@ -27,13 +28,14 @@ func (s *Service) List(ctx context.Context, profileID string) (Team, error) {
 	}
 	members, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Member, error) {
 		var m Member
-		err := row.Scan(&m.UserID, &m.Email, &m.Role, &m.Stores, &m.CreatedAt, new(int))
+		// The time and rank only order the union.
+		err := row.Scan(&m.UserID, &m.Email, &m.Role, &m.Stores, new(time.Time), new(int))
 		return m, err
 	})
 	if err != nil {
 		return Team{}, fmt.Errorf("read team: %w", err)
 	}
-	rows, err = s.pool.Query(ctx, `SELECT id::text, email, role, stores::text[], created_at, expires_at
+	rows, err = s.pool.Query(ctx, `SELECT id::text, email, role, stores::text[], expires_at
 		FROM profile_invites WHERE profile_id = $1 AND `+OpenInviteSQL+` ORDER BY created_at DESC, id`, profileID)
 	if err != nil {
 		return Team{}, fmt.Errorf("read invites: %w", err)
@@ -127,9 +129,9 @@ func (s *Service) SetMember(ctx context.Context, profileID, userID, privyUserID 
 			SELECT $1, $2, unnest($3::uuid[])`, profileID, userID, g.Stores); err != nil {
 			return fmt.Errorf("save member stores: %w", err)
 		}
-		return tx.QueryRow(ctx, `SELECT u.id::text, coalesce(u.login_email, ''), m.role, `+memberStoresSQL+`, m.created_at
+		return tx.QueryRow(ctx, `SELECT u.id::text, coalesce(u.login_email, ''), m.role, `+memberStoresSQL+`
 			FROM profile_members m JOIN users u ON u.id = m.user_id WHERE m.profile_id = $1 AND m.user_id = $2`,
-			profileID, userID).Scan(&m.UserID, &m.Email, &m.Role, &m.Stores, &m.CreatedAt)
+			profileID, userID).Scan(&m.UserID, &m.Email, &m.Role, &m.Stores)
 	})
 	return m, roll, err
 }

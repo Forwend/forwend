@@ -49,9 +49,11 @@ func TestCheckoutPurchaseSettlesWithOneRPCWithoutIssuingAnInvoice(t *testing.T) 
 		return authed(t, base+"/payments/"+id, st.privy)["settlementStatus"] == "settled"
 	})
 	session = authed(t, base+"/checkout-sessions/"+id, st.privy)
-	payment := session["payment"].(map[string]any)
-	if session["status"] != "complete" || payment["paymentStatus"] != "paid" || payment["number"] != nil || payment["documentKind"] != "none" {
+	if payment := session["payment"].(map[string]any); payment["paymentStatus"] != "paid" || payment["reference"] != "order-42" {
 		t.Fatalf("completed checkout: %v", session)
+	}
+	if payment := authed(t, base+"/payments/"+id, st.privy); payment["number"] != nil || payment["documentKind"] != "none" {
+		t.Fatalf("completed checkout payment: %v", payment)
 	}
 	var booked, sequence string
 	if err := st.conn.QueryRow(ctx, `SELECT coalesce(sum(e.amount), 0)::text, (SELECT invoice_seq::text FROM profiles WHERE id = $2)

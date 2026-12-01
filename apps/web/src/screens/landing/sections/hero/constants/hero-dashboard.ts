@@ -55,19 +55,19 @@ export const DASHBOARD = {
   ],
   ranges: ["1W", "1M", "3M", "1Y"],
   unpaid: [
-    { client: "Bob Ltd", detail: "INV-0011 · 12 days late", amount: "3,000.00" },
-    { client: "Studio Nine", detail: "INV-0009 · Partially paid", amount: "240.00" },
+    { client: "Bob Ltd", detail: "12 days late", amount: "3,000.00" },
+    { client: "Studio Nine", detail: "Partially paid", amount: "240.00" },
   ],
   latest: [
     {
       title: "INV-0012",
-      detail: "Alex Morgan · Base",
+      detail: "Alex Morgan",
       amount: "1,250.00",
       status: PAYMENT_STATUS.paid,
     },
     {
       title: "Logo design",
-      detail: "Payment link · Arc",
+      detail: "Payment link",
       amount: "450.00",
       status: PAYMENT_STATUS.confirming,
     },

@@ -23,27 +23,40 @@ func TestOwnerReadsTheInvoiceHistory(t *testing.T) {
 	if r.status != http.StatusOK {
 		t.Fatalf("cancel: %d %v", r.status, r.body)
 	}
-	r = e.call(t, "GET", "/v1/profiles/"+e.aliceProfile+"/invoices/"+id, "did:privy:alice", "", "")
-	var got []any
-	for _, row := range r.body["history"].([]any) {
-		h := row.(map[string]any)
-		if h["at"] == nil || h["id"] == nil {
-			t.Fatalf("row %v has no time or id", h)
+	rows := func(history []any) []any {
+		t.Helper()
+		var got []any
+		for _, row := range history {
+			h := row.(map[string]any)
+			if h["at"] == nil || h["id"] == nil {
+				t.Fatalf("row %v has no time or id", h)
+			}
+			delete(h, "at")
+			delete(h, "id")
+			got = append(got, h)
 		}
-		delete(h, "at")
-		delete(h, "id")
-		got = append(got, h)
+		return got
 	}
 	none := func(kind, actor string) map[string]any {
-		return map[string]any{"kind": kind, "actor": actor, "optionId": nil, "amount": nil, "asset": nil, "txHash": nil,
-			"step": nil, "field": nil, "from": nil, "to": nil, "until": nil, "related": nil}
+		return map[string]any{"kind": kind, "actor": actor, "step": nil, "field": nil, "from": nil, "to": nil,
+			"until": nil, "related": nil}
 	}
-	want := []any{none("invoice.canceled", "owner"),
-		map[string]any{"kind": "invoice.held", "actor": "system", "optionId": id, "amount": "5", "asset": nil, "txHash": hash,
-			"step": nil, "field": nil, "from": nil, "to": nil, "until": nil, "related": nil},
-		none("invoice.created", "owner")}
-	if !reflect.DeepEqual(got, want) {
+	want := []any{none("invoice.canceled", "owner"), none("invoice.held", "system"), none("invoice.created", "owner")}
+	if got := rows(e.aliceInvoice(t, id).body["history"].([]any)); !reflect.DeepEqual(got, want) {
 		t.Fatalf("history %v, want newest first %v", got, want)
+	}
+	// A webhook carries each row's money too.
+	for _, row := range want {
+		row := row.(map[string]any)
+		row["optionId"], row["amount"], row["asset"], row["txHash"] = nil, nil, nil, nil
+	}
+	held := want[1].(map[string]any)
+	held["optionId"], held["amount"], held["txHash"] = id, "5", hash
+	events := e.call(t, "GET", "/v1/profiles/"+e.aliceProfile+"/webhook-events?type=invoice.canceled", "did:privy:alice",
+		"", "").body["items"].([]any)
+	delivered := events[0].(map[string]any)["data"].(map[string]any)["invoice"].(map[string]any)["history"].([]any)
+	if got := rows(delivered); !reflect.DeepEqual(got, want) {
+		t.Fatalf("webhook history %v, want %v", got, want)
 	}
 	if _, ok := e.get(t, id).body["history"]; ok {
 		t.Fatal("the public read lists the history")
@@ -59,7 +72,7 @@ func TestSettingChangesAreInTheHistory(t *testing.T) {
 		"dueDate": "`+due+`", "client": {"email": "ap@bob.example"}, "repeat": {}}`).body["invoiceId"].(string)
 	owned := "/v1/profiles/" + e.aliceProfile + "/invoices/" + id
 	for _, on := range []string{"true", "true", "false", "true"} {
-		if r := e.call(t, "PUT", owned+"/reminders", alice, "", `{"on": `+on+`}`); r.status != http.StatusOK {
+		if r := e.call(t, "PUT", owned+"/reminders", alice, "", `{"on": `+on+`}`); r.status != http.StatusNoContent {
 			t.Fatalf("reminders %s: %d %v", on, r.status, r.body)
 		}
 	}
@@ -72,7 +85,7 @@ func TestSettingChangesAreInTheHistory(t *testing.T) {
 		if r := e.call(t, "POST", "/v1/reminders/"+token+"/stop", "", "", ""); r.status != http.StatusOK {
 			t.Fatalf("stop link: %d %v", r.status, r.body)
 		}
-		if r := e.call(t, "POST", owned+"/repeat/stop", alice, "", ""); r.status != http.StatusOK {
+		if r := e.call(t, "POST", owned+"/repeat/stop", alice, "", ""); r.status != http.StatusNoContent {
 			t.Fatalf("stop repeating: %d %v", r.status, r.body)
 		}
 	}
@@ -119,8 +132,11 @@ func TestFirstReminderChangesAtOnceAreBothInTheHistory(t *testing.T) {
 	if err := on.Commit(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if r := <-off; r.status != http.StatusOK || r.body["reminders"].(map[string]any)["on"] != false {
+	if r := <-off; r.status != http.StatusNoContent {
 		t.Fatalf("reminders off: %d %v", r.status, r.body)
+	}
+	if r := e.aliceInvoice(t, id); r.body["reminders"].(map[string]any)["on"] != false {
+		t.Fatalf("after reminders off: %v", r.body["reminders"])
 	}
 	if got, want := historytest.Events(t, e.pool, id), []string{"invoice.created by owner", "reminders.on by owner",
 		"reminders.off by owner"}; !slices.Equal(got, want) {

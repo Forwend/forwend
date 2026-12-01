@@ -21,32 +21,29 @@ export const storesApi = apiSlice.enhanceEndpoints({ addTagTypes: [STORES_TAG] }
       providesTags: [STORES_TAG],
     }),
     /** PUT to an id the browser picks, so a retried save makes one store. */
-    saveStore: build.mutation<Store, { profileId: string; storeId: string; body: StoreBody }>({
+    saveStore: build.mutation<void, { profileId: string; storeId: string; body: StoreBody }>({
       query: ({ profileId, storeId, body }) => ({
         url: `${storesUrl(profileId)}/${encodeURIComponent(storeId)}`,
         method: "PUT",
         body,
       }),
       argSchema: z.object({ profileId: z.guid(), storeId: z.guid(), body: storeBodySchema }),
-      responseSchema: storeSchema,
       invalidatesTags: [STORES_TAG],
     }),
-    saveStoreLogo: build.mutation<Store, { profileId: string; storeId: string; logo: File }>({
+    saveStoreLogo: build.mutation<void, { profileId: string; storeId: string; logo: File }>({
       query: ({ profileId, storeId, logo }) => ({
         url: `${storesUrl(profileId)}/${encodeURIComponent(storeId)}/logo`,
         method: "PUT",
         body: logo,
         headers: { "Content-Type": logo.type },
       }),
-      responseSchema: storeSchema,
       invalidatesTags: [STORES_TAG],
     }),
-    deleteStoreLogo: build.mutation<Store, { profileId: string; storeId: string }>({
+    deleteStoreLogo: build.mutation<void, { profileId: string; storeId: string }>({
       query: ({ profileId, storeId }) => ({
         url: `${storesUrl(profileId)}/${encodeURIComponent(storeId)}/logo`,
         method: "DELETE",
       }),
-      responseSchema: storeSchema,
       invalidatesTags: [STORES_TAG],
     }),
   }),

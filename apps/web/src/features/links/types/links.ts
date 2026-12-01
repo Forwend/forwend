@@ -4,12 +4,15 @@ import type {
   linkBodySchema,
   linkPayArgSchema,
   linkPaySchema,
+  linkRowSchema,
   linkSchema,
   linksPageSchema,
   publicLinkSchema,
 } from "@/features/links/schemas/links";
 
 export type Link = z.infer<typeof linkSchema>;
+
+export type LinkRow = z.infer<typeof linkRowSchema>;
 
 export type LinksPage = z.infer<typeof linksPageSchema>;
 

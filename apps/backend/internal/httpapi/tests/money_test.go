@@ -17,18 +17,16 @@ func TestGetBalances(t *testing.T) {
 	e := invoiceAPI(t)
 	r := e.call(t, "GET", "/v1/profiles/"+e.aliceProfile+"/balances", "did:privy:alice", "", "")
 	want := map[string]any{
-		"estimatedUsdTotal": "2.50",
 		"tokens": []any{map[string]any{"chainId": float64(84532), "token": usdc, "symbol": "USDC", "decimals": float64(6),
-			"livemode": false, "sendable": true, "wallet": "2500000", "finalizedBlock": float64(100), "pending": "0",
-			"settling": "0", "confirming": "0", "partial": "0", "held": "0"}},
+			"sendable": true, "wallet": "2500000", "pending": "0", "settling": "0", "confirming": "0", "partial": "0",
+			"held": "0"}},
 	}
 	if r.status != http.StatusOK || !reflect.DeepEqual(r.body, want) {
 		t.Fatalf("got %d %v\nwant %v", r.status, r.body, want)
 	}
 	r = e.call(t, "GET", "/v1/profiles/"+e.walletless+"/balances", "did:privy:alice", "", "")
 	tokens, _ := r.body["tokens"].([]any)
-	if r.status != http.StatusOK || r.body["estimatedUsdTotal"] != nil || len(tokens) != 1 ||
-		tokens[0].(map[string]any)["wallet"] != nil || tokens[0].(map[string]any)["finalizedBlock"] != nil {
+	if r.status != http.StatusOK || len(tokens) != 1 || tokens[0].(map[string]any)["wallet"] != nil {
 		t.Fatalf("walletless: %d %v", r.status, r.body)
 	}
 	if r := e.call(t, "GET", "/v1/profiles/"+e.aliceProfile+"/balances", "", "", ""); r.status != http.StatusUnauthorized {
@@ -55,8 +53,8 @@ func TestGetActivity(t *testing.T) {
 	}
 	item := items[0].(map[string]any)
 	if item["kind"] != "invoice" || item["invoiceId"] != second || item["status"] != "open" ||
-		item["settlementStatus"] != "none" || item["amount"] != "5000000" || item["token"] != usdc ||
-		item["symbol"] != "USDC" || item["decimals"] != float64(6) {
+		item["amount"] != "5000000" || item["chainId"] != float64(84532) || item["symbol"] != "USDC" ||
+		item["decimals"] != float64(6) {
 		t.Fatalf("newest item %v, want the second invoice", item)
 	}
 	last := e.call(t, "GET", path+"?limit=1&cursor="+cursor, "did:privy:alice", "", "")
@@ -111,10 +109,10 @@ func TestGetTransactions(t *testing.T) {
 	page := e.call(t, "GET", path+"?limit=1", "did:privy:alice", "", "")
 	items, _ := page.body["items"].([]any)
 	cursor, _ := page.body["nextCursor"].(string)
-	want := map[string]any{"chainId": float64(84532), "token": usdc, "symbol": "USDC", "decimals": float64(6),
+	want := map[string]any{"chainId": float64(84532), "symbol": "USDC", "decimals": float64(6),
 		"direction": "out", "amount": "1000000", "counterparty": counterparty, "txHash": hash(2), "logIndex": float64(0),
-		"blockNumber": float64(2), "at": "2025-10-09T08:54:20Z", "status": "detected", "usdValue": "1.000000",
-		"classification": "sent", "labelable": false, "invoice": nil, "recordsValue": nil, "feePaid": nil}
+		"at": "2025-10-09T08:54:20Z", "status": "detected", "classification": "sent", "labelable": false, "invoice": nil,
+		"recordsValue": nil, "feePaid": nil}
 	if page.status != http.StatusOK || len(items) != 1 || cursor == "" || !reflect.DeepEqual(items[0], want) {
 		t.Fatalf("page 1: %d %v\nwant item %v", page.status, page.body, want)
 	}
@@ -149,17 +147,17 @@ func TestGetBalanceHistory(t *testing.T) {
 	path := "/v1/profiles/" + e.aliceProfile + "/balance-history"
 	r := e.call(t, "GET", path+"?days=2", "did:privy:alice", "", "")
 	points, _ := r.body["points"].([]any)
-	wantTokens := []any{map[string]any{"chainId": float64(84532), "token": usdc, "symbol": "USDC", "decimals": float64(6),
-		"livemode": false, "balances": []any{"2500000", "2500000"}, "received": []any{"0", "0"}, "sent": []any{"0", "0"}}}
-	if r.status != http.StatusOK || len(points) != 2 || !reflect.DeepEqual(r.body["tokens"], wantTokens) {
+	wantTokens := []any{map[string]any{"chainId": float64(84532), "token": usdc, "decimals": float64(6),
+		"balances": []any{"2500000", "2500000"}, "received": []any{"0", "0"}, "sent": []any{"0", "0"}}}
+	if r.status != http.StatusOK || len(points) != 2 || !reflect.DeepEqual(r.body["tokens"], wantTokens) ||
+		r.body["transfersIn"] != float64(0) || r.body["transfersInMore"] != false {
 		t.Fatalf("got %d %v\nwant tokens %v", r.status, r.body, wantTokens)
 	}
 	first, now := points[0].(map[string]any), points[1].(map[string]any)
 	day, _ := time.Parse(time.RFC3339, first["at"].(string))
 	at, _ := time.Parse(time.RFC3339, now["at"].(string))
-	if !day.Equal(day.Truncate(24*time.Hour)) || time.Since(at) > time.Minute || at.Sub(day) > 24*time.Hour ||
-		now["estimatedUsd"] != "2.50" || now["receivedUsd"] != "0.00" || now["sentUsd"] != "0.00" {
-		t.Fatalf("points %v; want the end of yesterday (00:00 UTC), then now at 2.50 USD", points)
+	if !day.Equal(day.Truncate(24*time.Hour)) || time.Since(at) > time.Minute || at.Sub(day) > 24*time.Hour {
+		t.Fatalf("points %v; want the end of yesterday (00:00 UTC), then now", points)
 	}
 
 	if r := e.call(t, "GET", path, "did:privy:alice", "", ""); r.status != http.StatusOK || len(r.body["points"].([]any)) != 30 {
@@ -169,7 +167,7 @@ func TestGetBalanceHistory(t *testing.T) {
 	tokens, _ := r.body["tokens"].([]any)
 	points, _ = r.body["points"].([]any)
 	if r.status != http.StatusOK || len(tokens) != 1 || tokens[0].(map[string]any)["balances"] != nil ||
-		tokens[0].(map[string]any)["received"] != nil || len(points) != 1 || points[0].(map[string]any)["estimatedUsd"] != nil {
+		tokens[0].(map[string]any)["received"] != nil || len(points) != 1 {
 		t.Fatalf("walletless: %d %v", r.status, r.body)
 	}
 
@@ -206,7 +204,7 @@ func TestTransactionRecords(t *testing.T) {
 		n            int
 		counterparty string
 		amount       string
-	}{{1, made.body["receiveAddress"].(string), "5000000"}, {2, stranger, "1500000"}} {
+	}{{1, e.get(t, invoice).body["receiveAddress"].(string), "5000000"}, {2, stranger, "1500000"}} {
 		if _, err := e.pool.Exec(context.Background(), `INSERT INTO wallet_transfers (chain_id, chain_family,
 			    token_contract, wallet_address, direction, counterparty, tx_hash, log_index, block_hash, block_number,
 			    block_time, amount, status)
@@ -218,12 +216,12 @@ func TestTransactionRecords(t *testing.T) {
 	ledgertest.Settlement(t, e.pool, invoice, hash(1), false)
 	items := e.call(t, "GET", path, alice, "", "").body["items"].([]any)
 	paid, other := items[1].(map[string]any), items[0].(map[string]any)
-	if paid["classification"] != "invoice" || paid["usdValue"] != "5.000000" || paid["labelable"] != false ||
+	if paid["classification"] != "invoice" || paid["labelable"] != false ||
 		!reflect.DeepEqual(paid["invoice"],
 			map[string]any{"invoiceId": invoice, "number": float64(1), "clientName": "=Bob Ltd;=1+1;\"=2+2"}) {
 		t.Fatalf("the invoice payment %v", paid)
 	}
-	if other["classification"] != "unclassified" || other["usdValue"] != "1.500000" || other["labelable"] != true ||
+	if other["classification"] != "unclassified" || other["labelable"] != true ||
 		other["invoice"] != nil {
 		t.Fatalf("money in from a stranger %v", other)
 	}
@@ -261,7 +259,7 @@ func TestTransactionRecords(t *testing.T) {
 	export := e.call(t, "GET", path+".csv", alice, "", "")
 	want := "Date (UTC),Direction,Amount,Token,Network,Counterparty,Transaction,Status,USD value,Classification,Invoice,Client,Payment ID,Settlement fees\r\n" +
 		"2025-10-09T08:53:22Z,in,1.500000,USDC,Base Sepolia," + stranger + "," + hash(2) + ",confirmed,1.500000,income,,,,\r\n" +
-		"2025-10-09T08:53:21Z,in,5.000000,USDC,Base Sepolia," + made.body["receiveAddress"].(string) + "," + hash(1) +
+		"2025-10-09T08:53:21Z,in,5.000000,USDC,Base Sepolia," + e.get(t, invoice).body["receiveAddress"].(string) + "," + hash(1) +
 		// A spreadsheet that splits on ";" would run what follows it too, also after a quote.
 		",confirmed,5.000000,invoice,INV-0001,\"'=Bob Ltd;'=1+1;'\"\"=2+2\"," + invoice + ",\r\n"
 	if export.status != http.StatusOK || export.raw != want {
@@ -288,7 +286,7 @@ func TestTransactionRecords(t *testing.T) {
 			t.Fatalf("%s: %d %v, want 422", bad, r.status, r.body)
 		}
 	}
-	if r := e.call(t, "PUT", currency, alice, "", `{"currency": "EUR"}`); r.status != http.StatusOK || r.body["currency"] != "EUR" {
+	if r := e.call(t, "PUT", currency, alice, "", `{"currency": "EUR"}`); r.status != http.StatusNoContent {
 		t.Fatalf("set EUR: %d %v", r.status, r.body)
 	}
 	valued := e.call(t, "GET", path, alice, "", "").body["items"].([]any)
@@ -301,8 +299,11 @@ func TestTransactionRecords(t *testing.T) {
 		!strings.HasSuffix(lines[1], ",income,,,1.20,2025-10-08,,") {
 		t.Fatalf("export in EUR:\n%s", inEUR)
 	}
-	if r := e.call(t, "PUT", currency, alice, "", `{"currency": null}`); r.status != http.StatusOK || r.body["currency"] != nil {
+	if r := e.call(t, "PUT", currency, alice, "", `{"currency": null}`); r.status != http.StatusNoContent {
 		t.Fatalf("clear: %d %v", r.status, r.body)
+	}
+	if r := e.call(t, "GET", currency, alice, "", ""); r.status != http.StatusOK || r.body["currency"] != nil {
+		t.Fatalf("records currency after clear: %d %v", r.status, r.body)
 	}
 }
 
@@ -325,7 +326,8 @@ func TestStatement(t *testing.T) {
 		return hash
 	}
 	day := func(d, h int) time.Time { return time.Date(2025, 10, d, h, 0, 0, 0, time.UTC) }
-	paid := add(1, day(9, 10), "in", made.body["receiveAddress"].(string), "5000000", "confirmed")
+	paid := add(1, day(9, 10), "in", e.get(t, made.body["invoiceId"].(string)).body["receiveAddress"].(string), "5000000",
+		"confirmed")
 	income := add(2, day(9, 12), "in", stranger, "1234567", "confirmed")
 	add(3, day(10, 9), "in", stranger, "2000000", "confirmed")
 	add(4, day(10, 10), "out", stranger, "1000000", "confirmed")
@@ -349,7 +351,7 @@ func TestStatement(t *testing.T) {
 	label(halfB)
 	label(fmt.Sprintf("0x%064x", 5))
 	e.exec(t, "INSERT INTO ecb_rates (currency, day, per_eur) VALUES ('USD', '2025-10-08', 1.25)")
-	if r := e.call(t, "PUT", "/v1/profiles/"+e.aliceProfile+"/records-currency", alice, "", `{"currency": "EUR"}`); r.status != http.StatusOK {
+	if r := e.call(t, "PUT", "/v1/profiles/"+e.aliceProfile+"/records-currency", alice, "", `{"currency": "EUR"}`); r.status != http.StatusNoContent {
 		t.Fatalf("records currency: %d %v", r.status, r.body)
 	}
 

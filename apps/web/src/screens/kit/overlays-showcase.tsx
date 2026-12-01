@@ -35,7 +35,7 @@ export function OverlaysShowcase() {
           <MenuLabel>Profiles</MenuLabel>
           <MenuRadioGroup value={menuChoice} onValueChange={setMenuChoice}>
             <MenuRadioItem value="personal">Personal</MenuRadioItem>
-            <MenuRadioItem value="merchant">Merchant · Studio Lumen</MenuRadioItem>
+            <MenuRadioItem value="merchant">Studio Lumen (Merchant)</MenuRadioItem>
           </MenuRadioGroup>
           <MenuSeparator />
           <MenuItem>

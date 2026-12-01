@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Badge,
   ChoiceCard,
   DatePicker,
   SelectField,
@@ -30,10 +31,11 @@ import type {
   LinkField,
   Link as PaymentLink,
 } from "@/features/links/types/links";
+import { DeveloperModeBadge } from "@/features/profiles/components/developer-mode-badge";
 import { FEES_PAID_BY } from "@/features/profiles/constants/profile";
 import type { FeesPaidBy } from "@/features/profiles/types/profile";
 import type { Store } from "@/features/stores/types/stores";
-import { apiError, namedField } from "@/shared/api/api-error";
+import { apiError, failureText, namedField } from "@/shared/api/api-error";
 import { CopyValue } from "@/shared/components/copy-value";
 import { FieldGroup } from "@/shared/components/field-group";
 import { StepForm } from "@/shared/components/step-form";
@@ -173,13 +175,21 @@ export function LinkForm({
         flow.focusError(form);
       } else if (apiError(error).code === LINK_SETUP_REQUIRED_CODE) {
         setFormError(COPY.errors.notReady);
-      } else setFormError(COPY.errors.failed);
+      } else setFormError(failureText(error, COPY.errors.failed));
       setBusy(false);
     }
   };
 
   return (
     <StepForm
+      title={link?.title ?? COPY.newTitle}
+      status={
+        !link ? (
+          <DeveloperModeBadge />
+        ) : link.livemode ? null : (
+          <Badge tone={TONES.warning}>{COPY.testMode}</Badge>
+        )
+      }
       label={COPY.stepsLabel}
       flow={flow}
       editing={Boolean(link)}
@@ -220,7 +230,6 @@ export function LinkForm({
               autoComplete="off"
               defaultValue={link?.title}
               maxLength={LINK_LIMITS.title}
-              hint={COPY.titleHint}
               error={errors.title}
             />
             {stores.length > 0 ? (
@@ -256,7 +265,6 @@ export function LinkForm({
               onChange={() => setKind(AMOUNT_KINDS.fixed)}
               icon={Tag}
               title={COPY.fixedKind}
-              hint={COPY.fixedHint}
             />
             <ChoiceCard
               type="radio"
@@ -266,7 +274,6 @@ export function LinkForm({
               onChange={() => setKind(AMOUNT_KINDS.open)}
               icon={PencilLine}
               title={COPY.openKind}
-              hint={COPY.openHint}
             />
           </fieldset>
           {kind === AMOUNT_KINDS.fixed ? (
@@ -363,7 +370,6 @@ export function LinkForm({
           <SwitchCard
             icon={<Power />}
             title={COPY.active}
-            description={COPY.activeHint}
             checked={active}
             onCheckedChange={setActive}
           />

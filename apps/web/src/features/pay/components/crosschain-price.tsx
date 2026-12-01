@@ -11,7 +11,7 @@ import {
   slippageCoversRefundFee,
   usdPerToken,
 } from "@/features/pay/lib/crosschain";
-import type { CrossQuote } from "@/features/pay/types/crosschain";
+import type { CrossPrice } from "@/features/pay/types/crosschain";
 import type { PayToken } from "@/features/pay/types/pay";
 import { PoweredByNearIntents } from "@/shared/components/chains/near-intents";
 import { LineSkeleton } from "@/shared/components/rows-skeleton";
@@ -23,7 +23,7 @@ const COPY = PAY_COPY.crossChain;
 const PRICE_LINES = ["fee", "buffer", "refund", "time"] as const;
 
 export interface CrossChainPriceProps {
-  price: CrossQuote | undefined;
+  price: CrossPrice | undefined;
   loading: boolean;
   error: unknown;
   token: PayToken;

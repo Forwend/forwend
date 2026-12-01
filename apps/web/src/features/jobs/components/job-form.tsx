@@ -20,7 +20,8 @@ import type {
   PaymentDraft,
   PaymentField,
 } from "@/features/jobs/types/jobs";
-import { invalidValue, namedField } from "@/shared/api/api-error";
+import { DeveloperModeBadge } from "@/features/profiles/components/developer-mode-badge";
+import { failureText, invalidValue, namedField } from "@/shared/api/api-error";
 import { FieldGroup } from "@/shared/components/field-group";
 import { StepForm } from "@/shared/components/step-form";
 import { APP_ROUTES } from "@/shared/config/routes";
@@ -149,13 +150,18 @@ export function JobForm({ profileId, clientSearch }: JobFormProps) {
       if (field) {
         flushSync(() => setErrors({ [field]: COPY.errors.invalidField[field] }));
         flow.focusError(form);
-      } else setFormError(invalidValue(error) ? COPY.errors.invalid : COPY.errors.failed);
+      } else
+        setFormError(
+          invalidValue(error) ? COPY.errors.invalid : failureText(error, COPY.errors.failed),
+        );
       setBusy(false);
     }
   };
 
   return (
     <StepForm
+      title={JOBS_COPY.newTitle}
+      status={<DeveloperModeBadge />}
       label={COPY.stepsLabel}
       flow={flow}
       editing={false}
@@ -184,7 +190,6 @@ export function JobForm({ profileId, clientSearch }: JobFormProps) {
             name="title"
             autoComplete="off"
             maxLength={JOB_LIMITS.title}
-            hint={COPY.jobTitleHint}
             error={errors[JOB_FIELDS.title]}
             onChange={() => clear(JOB_FIELDS.title)}
           />
@@ -245,7 +250,6 @@ export function JobForm({ profileId, clientSearch }: JobFormProps) {
                 defaultValue={fill.client.email}
                 autoComplete="off"
                 maxLength={CLIENT_LIMITS.email}
-                hint={COPY.clientEmailHint}
                 error={errors[JOB_FIELDS.clientEmail]}
               />
             </div>

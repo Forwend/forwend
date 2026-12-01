@@ -27,7 +27,7 @@ func TestInvoiceChangesBecomeWebhookEvents(t *testing.T) {
 	shop := e.merchant(t)
 	first := storeIDs(t, e, shop)[0]
 	if r := e.call(t, "PUT", "/v1/profiles/"+shop+"/stores/"+storeB, alice, "", `{"name": "Pro shop", "defaultExpiresIn": 3600}`); r.status !=
-		http.StatusCreated {
+		http.StatusNoContent {
 		t.Fatalf("PUT store: %d %v", r.status, r.body)
 	}
 	for id, body := range map[string]string{
@@ -41,7 +41,7 @@ func TestInvoiceChangesBecomeWebhookEvents(t *testing.T) {
 			"events": ` + allEvents + `}`,
 	} {
 		if r := e.call(t, "PUT", "/v1/profiles/"+id, alice, "", `{"url": "https://hooks.example/", `+body[1:]); r.status !=
-			http.StatusCreated {
+			http.StatusNoContent {
 			t.Fatalf("PUT %s: %d %v", id, r.status, r.body)
 		}
 	}

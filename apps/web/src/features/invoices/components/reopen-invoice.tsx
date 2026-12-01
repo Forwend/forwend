@@ -3,7 +3,7 @@
 import { BUTTON_VARIANTS, Button, Dialog, TONES, useToast } from "@forwend/ui-web";
 import { useReopenInvoiceMutation } from "@/features/invoices/api/invoices-api";
 import { INVOICE_COPY } from "@/features/invoices/constants/invoices-copy";
-import { errorStatus, HTTP_STATUS } from "@/shared/api/api-error";
+import { errorStatus, failureText, HTTP_STATUS } from "@/shared/api/api-error";
 import { dateTime } from "@/shared/lib/dates";
 
 const COPY = INVOICE_COPY.reopen;
@@ -58,7 +58,7 @@ export function ReopenInvoice({
       <p>{COPY.body(day, noun)}</p>
       {error ? (
         <p role="alert" className="mt-3 text-sm text-danger">
-          {status === HTTP_STATUS.conflict ? COPY.tooLate : COPY.failed}
+          {status === HTTP_STATUS.conflict ? COPY.tooLate : failureText(error, COPY.failed)}
         </p>
       ) : null}
       <form method="dialog" className="mt-5 flex flex-wrap justify-end gap-2">

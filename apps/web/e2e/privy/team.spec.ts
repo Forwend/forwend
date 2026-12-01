@@ -15,7 +15,6 @@ const shop = (role: string, permissions: readonly string[]) => ({
   kind: "merchant",
   name: "Sample shop",
   walletAddress: `0x${"7a21".repeat(10)}`,
-  createdAt: "2026-09-02T00:00:00Z",
   role,
   permissions,
   livemode: false,
@@ -52,14 +51,12 @@ async function mockTeam(page: Page, me: ReturnType<typeof shop>) {
         email: "owner@example.com",
         role: "owner",
         stores: [],
-        createdAt: "2026-09-02T00:00:00Z",
       },
       {
         memberId: DEV_ID,
         email: "dev@example.com",
         role: "developer",
         stores: [STORE],
-        createdAt: "2026-09-03T00:00:00Z",
       },
     ],
     invites: [] as object[],
@@ -89,11 +86,10 @@ async function mockTeam(page: Page, me: ReturnType<typeof shop>) {
       const invite = {
         inviteId: "99999999-9999-4999-8999-999999999999",
         ...request.postDataJSON(),
-        createdAt: "2026-09-04T00:00:00Z",
         expiresAt: "2026-09-11T00:00:00Z",
       };
       team.invites = [invite];
-      return route.fulfill({ status: 201, json: invite });
+      return route.fulfill({ status: 201, json: { email: invite.email } });
     }
     if (path === `${base}/invites/${"9".repeat(8)}-9999-4999-8999-999999999999`) {
       team.invites = [];
@@ -101,7 +97,7 @@ async function mockTeam(page: Page, me: ReturnType<typeof shop>) {
     }
     if (path === `${base}/members/${DEV_ID}`) {
       team.members[1] = { ...team.members[1], ...request.postDataJSON() };
-      return route.fulfill({ json: team.members[1] });
+      return route.fulfill({ json: {} });
     }
     return route.fallback();
   });
@@ -158,7 +154,7 @@ test("a Developer sees only its pages, and lands on Payments", async ({ browser 
   // Only an Admin manages the team.
   await expect(page.getByRole("heading", { name: "Members" })).toHaveCount(0);
   await page.getByRole("button", { name: "Leave team" }).click();
-  await expect(page.getByRole("dialog", { name: "Leave Merchant · Sample shop?" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Leave Sample shop (Merchant)?" })).toBeVisible();
   expect(await blockingViolations(page)).toEqual([]);
   // Nothing the role can't read was asked for, not even by a poll.
   expect(forbidden).toEqual([]);

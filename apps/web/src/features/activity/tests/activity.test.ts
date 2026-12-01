@@ -8,12 +8,10 @@ const base: ActivityItem = {
   at: "2026-10-10T10:00:00Z",
   invoiceId: `0x${"1".repeat(64)}`,
   chainId: 84532,
-  token: "0x036cbd53842c5426634e7929541ec2318f3dcf7e",
   symbol: "USDC",
   decimals: 6,
   amount: "5000000",
   status: "open",
-  settlementStatus: "none",
   optionCount: 1,
   closed: false,
   held: false,
@@ -35,12 +33,7 @@ describe("activityStatus", () => {
     expect(activityStatus({ ...base, status: "partially_paid" })).toBe(
       PAYMENT_STATUS.partiallyPaid,
     );
-    expect(activityStatus({ ...base, status: "paid", settlementStatus: "pending" })).toBe(
-      PAYMENT_STATUS.paid,
-    );
-    expect(activityStatus({ ...base, status: "paid", settlementStatus: "settled" })).toBe(
-      PAYMENT_STATUS.paid,
-    );
+    expect(activityStatus({ ...base, status: "paid" })).toBe(PAYMENT_STATUS.paid);
     expect(activityStatus({ ...base, status: "expired_partially_paid" })).toBe(
       PAYMENT_STATUS.expiredPartiallyPaid,
     );

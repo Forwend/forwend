@@ -89,11 +89,12 @@ func TestMoneyLoop(t *testing.T) {
 	if status != http.StatusCreated {
 		t.Fatalf("create invoice: %d %v", status, created)
 	}
-	id, pay, receive := created["invoiceId"].(string), created["payToken"].(string), created["receiveAddress"].(string)
+	id, pay := created["invoiceId"].(string), created["payToken"].(string)
+	receive := get(t, api+"/v1/invoices/"+pay)["receiveAddress"].(string)
 	// R-227: the API quoted the network fee into the terms; the owner pays it.
-	if created["networkFee"] != fmt.Sprint(networkFee) || created["netAmount"] != netAmount || created["feesPaidBy"] != "owner" {
+	if created["networkFee"] != fmt.Sprint(networkFee) || created["amount"] != amount || created["feesPaidBy"] != "owner" {
 		t.Fatalf("fees %v %v %v, want the 0.01 network fee taken from the owner's 5.00", created["networkFee"],
-			created["netAmount"], created["feesPaidBy"])
+			created["amount"], created["feesPaidBy"])
 	}
 
 	var seen, deposit []string
@@ -176,7 +177,12 @@ func TestMoneyLoop(t *testing.T) {
 		t.Fatal("the rate-limited RPC refused no request: the loop did not meet a 429")
 	}
 	t.Logf("the first RPC answered %d of %d requests with 429", refused, len(limited.Calls()))
-	hash, _ := get(t, api+"/v1/invoices/"+pay)["settlementTxHash"].(string)
+	// A webhook carries the settle transaction: the events list builds its bodies as they are sent.
+	events, _ := authed(t, api+"/v1/profiles/"+profile+"/webhook-events", privy)["items"].([]any)
+	if len(events) == 0 {
+		t.Fatal("no webhook event to read the settle transaction from")
+	}
+	hash, _ := events[0].(map[string]any)["data"].(map[string]any)["invoice"].(map[string]any)["settlementTxHash"].(string)
 	settleTx, _, err := ethclient.NewClient(anvil.RPC).TransactionByHash(ctx, gethcommon.HexToHash(hash))
 	if err != nil || settleTx.To() == nil || !strings.EqualFold(settleTx.To().Hex(), receive) {
 		t.Fatalf("settlementTxHash %q: %v, want the settle transaction to %s", hash, err, receive)
@@ -217,8 +223,8 @@ func TestMoneyLoop(t *testing.T) {
 	anvil.Mine(2)
 	money := authed(t, api+"/v1/profiles/"+profile+"/balances", privy)
 	tokens, _ := money["tokens"].([]any)
-	if len(tokens) != 1 || money["estimatedUsdTotal"] != "4.99" {
-		t.Fatalf("balances %v, want the one token and an estimated 4.99 USD: 5.00 less its network fee", money)
+	if len(tokens) != 1 {
+		t.Fatalf("balances %v, want the one token", money)
 	}
 	if tk := tokens[0].(map[string]any); tk["wallet"] != netAmount || tk["pending"] != "0" || tk["held"] != "0" {
 		t.Fatalf("balance %v, want wallet %s and nothing pending or held", tk, netAmount)

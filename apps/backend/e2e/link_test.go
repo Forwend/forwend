@@ -31,11 +31,15 @@ func TestReusableLinkReservationsExpireAndPurchasesSettleIndependently(t *testin
 		req, _ := http.NewRequest(http.MethodPut, linkPath, strings.NewReader(`{"storeId":"`+store+`",
 			"title":"Coffee","amountUsd":"5","maxPayments":`+cap+`}`))
 		req.Header.Set("Authorization", "Bearer "+token(t, st.privy))
-		status, result := do(t, req)
-		if status != http.StatusCreated && status != http.StatusOK {
-			t.Fatalf("save link: %d %v", status, result)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
 		}
-		return result
+		res.Body.Close()
+		if res.StatusCode != http.StatusNoContent {
+			t.Fatalf("save link: %d", res.StatusCode)
+		}
+		return authed(t, linkPath, st.privy)
 	}
 	template := save("1")
 	payURL := st.api + "/v1/links/" + template["slug"].(string) + "/pay"
@@ -49,8 +53,7 @@ func TestReusableLinkReservationsExpireAndPurchasesSettleIndependently(t *testin
 	if status != http.StatusCreated {
 		t.Fatalf("reserve first purchase: %d %v", status, first)
 	}
-	firstToken := first["payToken"].(string)
-	firstReceive := get(t, st.api+"/v1/invoices/"+firstToken)["receiveAddress"].(string)
+	firstID, firstReceive := first["invoiceId"].(string), first["receiveAddress"].(string)
 	if status, result := pay("blocked"); status != http.StatusConflict {
 		t.Fatalf("reserved link accepted another purchase: %d %v", status, result)
 	}
@@ -69,9 +72,9 @@ func TestReusableLinkReservationsExpireAndPurchasesSettleIndependently(t *testin
 		if status != http.StatusCreated {
 			t.Fatalf("new purchase: %d %v", status, purchase)
 		}
-		ids = append(ids, purchase["paymentId"].(string))
-		inv := get(t, st.api+"/v1/invoices/"+purchase["payToken"].(string))
-		receivers = append(receivers, inv["receiveAddress"].(string))
+		// The answer is the pay page's invoice, so it opens without another read.
+		ids = append(ids, purchase["invoiceId"].(string))
+		receivers = append(receivers, purchase["receiveAddress"].(string))
 	}
 	if ids[0] == ids[1] || receivers[0] == receivers[1] {
 		t.Fatal("independent customers shared a purchase or receive address")
@@ -92,7 +95,8 @@ func TestReusableLinkReservationsExpireAndPurchasesSettleIndependently(t *testin
 	st.anvil.Transfer(st.token, firstReceive, "1000000")
 	st.anvil.Mine(3)
 	waitFor(t, "late payment remains a payer liability", func() bool {
-		return get(t, st.api+"/v1/invoices/"+firstToken)["refundStatus"] == "held"
+		amounts, _ := authed(t, base+"/payments/"+firstID, st.privy)["amounts"].(map[string]any)
+		return amounts["held"] == "1000000"
 	})
 	usage := authed(t, linkPath, st.privy)
 	if usage["paid"] != 2.0 || usage["reserved"] != 0.0 {

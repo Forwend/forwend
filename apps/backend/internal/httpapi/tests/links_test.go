@@ -14,6 +14,16 @@ import (
 
 var linkSlug = regexp.MustCompile(`^[a-z0-9]{12}$`)
 
+// saveLink PUTs a link, which answers 204 with no body, then reads it back as the owner's page does.
+// A refused PUT comes back as it is.
+func saveLink(t *testing.T, e invoiceEnv, user, path, body string) reply {
+	t.Helper()
+	if r := e.call(t, "PUT", path, user, "", body); r.status != http.StatusNoContent || r.body != nil {
+		return r
+	}
+	return e.call(t, "GET", path, user, "", "")
+}
+
 func TestPaymentLinks(t *testing.T) {
 	t.Parallel()
 	e := invoiceAPI(t)
@@ -23,34 +33,34 @@ func TestPaymentLinks(t *testing.T) {
 	path := func(profile, id string) string { return "/v1/profiles/" + profile + "/links/" + id }
 	const fixedID, openID = "aaaaaaaa-0000-4000-8000-000000000001", "aaaaaaaa-0000-4000-8000-000000000002"
 
-	fixed := e.call(t, "PUT", path(shop, fixedID), alice, "", `{"title": " Logo design ", "amountUsd": "50"}`)
-	if fixed.status != http.StatusCreated || !linkSlug.MatchString(fixed.body["slug"].(string)) ||
+	fixed := saveLink(t, e, alice, path(shop, fixedID), `{"title": " Logo design ", "amountUsd": "50"}`)
+	if fixed.status != http.StatusOK || !linkSlug.MatchString(fixed.body["slug"].(string)) ||
 		fixed.body["title"] != "Logo design" || fixed.body["amountUsd"] != "50.00" || fixed.body["storeId"] != first ||
 		fixed.body["active"] != true || fixed.body["visits"] != 0.0 || fixed.body["paid"] != 0.0 ||
 		fixed.body["minUsd"] != nil || fixed.body["endsAt"] != nil || fixed.body["maxPayments"] != nil {
 		t.Fatalf("a fixed link: %d %v", fixed.status, fixed.body)
 	}
-	again := e.call(t, "PUT", path(shop, fixedID), alice, "", `{"title": "Logo design", "amountUsd": "75.5",
+	again := saveLink(t, e, alice, path(shop, fixedID), `{"title": "Logo design", "amountUsd": "75.5",
 		"endsAt": "2027-01-31T00:00:00Z", "maxPayments": 3, "active": false}`)
 	if again.status != http.StatusOK || again.body["slug"] != fixed.body["slug"] || again.body["amountUsd"] != "75.50" ||
 		again.body["endsAt"] != "2027-01-31T00:00:00Z" || again.body["maxPayments"] != 3.0 || again.body["active"] != false {
 		t.Fatalf("the link saved again: %d %v", again.status, again.body)
 	}
-	open := e.call(t, "PUT", path(shop, openID), alice, "", `{"title": "Top up", "minUsd": "10", "maxUsd": "500.00",
+	open := saveLink(t, e, alice, path(shop, openID), `{"title": "Top up", "minUsd": "10", "maxUsd": "500.00",
 		"storeId": "`+first+`"}`)
-	if open.status != http.StatusCreated || open.body["amountUsd"] != nil || open.body["minUsd"] != "10.00" ||
+	if open.status != http.StatusOK || open.body["amountUsd"] != nil || open.body["minUsd"] != "10.00" ||
 		open.body["maxUsd"] != "500.00" || open.body["slug"] == fixed.body["slug"] {
 		t.Fatalf("an open link: %d %v", open.status, open.body)
 	}
 	for sent, saved := range map[string]string{"12.08": "12.08", "19.09": "19.09", "010": "10.00", "01.08": "1.08",
 		"000000000012": "12.00", "7.5": "7.50"} {
-		if r := e.call(t, "PUT", path(shop, openID), alice, "", `{"title": "Top up", "maxUsd": "`+sent+`"}`); r.status !=
+		if r := saveLink(t, e, alice, path(shop, openID), `{"title": "Top up", "maxUsd": "`+sent+`"}`); r.status !=
 			http.StatusOK || r.body["maxUsd"] != saved {
 			t.Errorf("maxUsd %s: %d %v, want %s", sent, r.status, r.body["maxUsd"], saved)
 		}
 	}
-	if r := e.call(t, "PUT", path(shop, "aaaaaaaa-0000-4000-8000-000000000003"), alice, "", `{"title": "Any"}`); r.status !=
-		http.StatusCreated || r.body["minUsd"] != nil || r.body["maxUsd"] != nil {
+	if r := saveLink(t, e, alice, path(shop, "aaaaaaaa-0000-4000-8000-000000000003"), `{"title": "Any"}`); r.status !=
+		http.StatusOK || r.body["minUsd"] != nil || r.body["maxUsd"] != nil {
 		t.Fatalf("an open link with no limits (D-94): %d %v", r.status, r.body)
 	}
 
@@ -77,8 +87,8 @@ func TestPaymentLinks(t *testing.T) {
 		"invalid_value" {
 		t.Errorf("an upper-case link id: %d %v", r.status, r.body)
 	}
-	if r := e.call(t, "PUT", path(e.aliceProfile, someID), alice, "", `{"title": "Hourly", "amountUsd": "80"}`); r.status !=
-		http.StatusCreated || r.body["storeId"] != nil {
+	if r := saveLink(t, e, alice, path(e.aliceProfile, someID), `{"title": "Hourly", "amountUsd": "80"}`); r.status !=
+		http.StatusOK || r.body["storeId"] != nil {
 		t.Fatalf("a freelancer's link: %d %v", r.status, r.body)
 	}
 	if r := e.call(t, "PUT", path(e.aliceProfile, "aaaaaaaa-0000-4000-8000-000000000008"), alice, "",
@@ -137,7 +147,7 @@ func TestPaymentLinkPages(t *testing.T) {
 	for i := 1; i <= 5; i++ {
 		id := fmt.Sprintf("aaaaaaaa-0000-4000-8000-00000000000%d", i)
 		if r := e.call(t, "PUT", base+"/"+id, alice, "", fmt.Sprintf(`{"title": "Link %d", "amountUsd": "5"}`, i)); r.status !=
-			http.StatusCreated {
+			http.StatusNoContent || r.body != nil {
 			t.Fatalf("create link %d: %d %v", i, r.status, r.body)
 		}
 	}
@@ -178,10 +188,17 @@ func TestPaymentLinkPages(t *testing.T) {
 			t.Fatalf("limit %d: %v, want %v", limit, got, want)
 		}
 	}
+	// A list row is the link without its store, fee choice and times.
 	for _, l := range all {
 		item := l.(map[string]any)
-		if r := e.call(t, "GET", base+"/"+item["linkId"].(string), alice, "", ""); r.status != http.StatusOK ||
-			fmt.Sprint(r.body) != fmt.Sprint(item) {
+		r := e.call(t, "GET", base+"/"+item["linkId"].(string), alice, "", "")
+		row := map[string]any{}
+		for k, v := range r.body {
+			if k != "storeId" && k != "feesPaidBy" && k != "createdAt" && k != "updatedAt" {
+				row[k] = v
+			}
+		}
+		if r.status != http.StatusOK || fmt.Sprint(row) != fmt.Sprint(item) || r.body["createdAt"] == nil {
 			t.Fatalf("GET one link: %d %v, want its list item %v", r.status, r.body, item)
 		}
 	}
@@ -201,7 +218,7 @@ func TestPaymentLinksOfAMembersStores(t *testing.T) {
 	shop := e.merchant(t)
 	first := storeIDs(t, e, shop)[0]
 	if r := e.call(t, "PUT", "/v1/profiles/"+shop+"/stores/"+storeB, alice, "", `{"name": "Pro shop",
-		"defaultExpiresIn": 3600}`); r.status != http.StatusCreated {
+		"defaultExpiresIn": 3600}`); r.status != http.StatusNoContent {
 		t.Fatalf("PUT store: %d %v", r.status, r.body)
 	}
 	e.exec(t, `WITH u AS (INSERT INTO users (privy_user_id) VALUES ('did:privy:erin') RETURNING id),
@@ -210,10 +227,10 @@ func TestPaymentLinksOfAMembersStores(t *testing.T) {
 	path := func(id string) string { return "/v1/profiles/" + shop + "/links/" + id }
 	const theirs, other = "bbbbbbbb-0000-4000-8000-000000000001", "bbbbbbbb-0000-4000-8000-000000000002"
 	if r := e.call(t, "PUT", path(other), alice, "", `{"title": "Main", "storeId": "`+first+`"}`); r.status !=
-		http.StatusCreated {
+		http.StatusNoContent {
 		t.Fatalf("the owner's link: %d %v", r.status, r.body)
 	}
-	if r := e.call(t, "PUT", path(theirs), dev, "", `{"title": "Pro"}`); r.status != http.StatusCreated ||
+	if r := saveLink(t, e, dev, path(theirs), `{"title": "Pro"}`); r.status != http.StatusOK ||
 		r.body["storeId"] != storeB {
 		t.Fatalf("a Developer's link takes their store: %d %v", r.status, r.body)
 	}
@@ -238,7 +255,7 @@ func TestLinkInvoiceNumbers(t *testing.T) {
 	const alice = "did:privy:alice"
 	const linkID = "cccccccc-0000-4000-8000-000000000001"
 	if r := e.call(t, "PUT", "/v1/profiles/"+e.aliceProfile+"/links/"+linkID, alice, "", `{"title": "Hourly"}`); r.status !=
-		http.StatusCreated {
+		http.StatusNoContent {
 		t.Fatalf("PUT link: %d %v", r.status, r.body)
 	}
 	body := `{"chainId": 84532, "token": "` + usdc + `", "amount": "2000000"}`

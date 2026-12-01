@@ -13,36 +13,39 @@ import (
 )
 
 func compose(kind, number, amount, network, link, settings string) view {
-	v := view{Amount: amount, Tone: "success", Button: button{"View invoice", link},
+	v := view{Amount: amount, Button: button{"View invoice", link},
 		Details: []row{{Label: "Network", Value: network}},
-		Reason:  "Sent because email is on for this profile.", Settings: settings}
+		Reason:  "You get this email because email is on for this profile.", Settings: settings}
 	switch kind {
 	case outbox.Paid:
-		v.Subject, v.Title = number+" paid: "+amount, number+" was paid"
+		v.Subject = number + " paid: " + amount
 		v.Preheader = "Paid on " + network + "."
-		v.Lead = []string{"The money is on its way to your wallet."}
+		v.Lead = []string{number + " was paid.", "The money is on its way to your wallet."}
 	case outbox.Settled:
-		v.Subject, v.Title = number+": "+amount+" is in your wallet", "Money for "+number+" is in your wallet"
+		v.Subject = number + ": " + amount + " is in your wallet"
 		v.Preheader = "Settled on " + network + " and ready to use."
-		v.Lead = []string{"That’s what reached your wallet, less any fees. It now shows in your balance."}
+		v.Lead = []string{"The money for " + number + " is in your wallet.", "This is the amount that reached your " +
+			"wallet, after any fees. You can see it in your balance now."}
 	default: // outbox.Held
-		v.Subject, v.Tone, v.Title = number+": "+amount+" held for the payer", "warning",
-			number+": money held for the payer"
+		v.Subject = number + ": " + amount + " held for the payer"
 		v.Preheader = "Received on " + network + "."
-		v.Lead = []string{"It doesn’t count toward the invoice, so it isn’t paid to you. Forwend support handles any " +
-			"return to the payer, so you don’t need to do anything."}
-		v.Note = "Money is held when it’s over the amount due, part of a payment when checkout closed, arrives " +
-			"after checkout closed or the invoice was canceled, or goes to another payment option."
+		v.Lead = []string{"Money arrived for " + number + ", but it is held for the payer.", "It does not count " +
+			"toward the invoice, so it is not paid to you.", "Forwend support handles any return to the payer. You " +
+			"don’t need to do anything."}
+		v.Note = "Money is held when it is more than the amount due, or when only part of the amount was paid when " +
+			"checkout closed. Money is also held when it arrives after checkout closed or after the invoice was " +
+			"canceled, or when it goes to another payment option."
 	}
 	return v
 }
 
 func welcome(app string) view {
-	return view{Subject: "Welcome to Forwend", Preheader: "Your account is ready.", Title: "Welcome to Forwend",
-		Lead: []string{"Create an invoice or a payment request, share its pay link, and get paid in stablecoins " +
-			"to your wallet.", "Forwend emails you when an invoice is paid, when the money reaches your wallet, and if " +
-			"money is held for a payer. You can turn these emails off for each profile."},
-		Button: button{"Open Forwend", app}, Reason: "Sent once, because you created a Forwend account."}
+	return view{Subject: "Welcome to Forwend", Preheader: "Here’s how to get started.",
+		Lead: []string{"Your Forwend account is ready.", "You can create an invoice or a payment request, share its " +
+			"pay link, and get paid in stablecoins to your wallet.", "We email you when an invoice is paid, when the " +
+			"money reaches your wallet, and when money is held for a payer. You can turn these emails off for each " +
+			"profile."},
+		Button: button{"Open Forwend", app}, Reason: "You get this email once, because you created a Forwend account."}
 }
 
 // CodeMessage is the Confirm it's you email; the api sends it at once, outside the outbox.
@@ -52,32 +55,33 @@ func CodeMessage(site Site, code string, ttl time.Duration) (email.Message, erro
 
 // confirm ends the subject with the code: the browser tests read it there (apps/web/e2e/privy/fake-resend.mjs).
 func confirm(app, code string, ttl time.Duration) view {
-	return view{Subject: "Your Forwend code: " + code, Preheader: "Use it to confirm it’s you.",
-		Title: "Confirm it’s you", Amount: code,
-		Lead:   []string{fmt.Sprintf("Enter this code in Forwend. It works for %d minutes.", int(ttl.Minutes()))},
-		Note:   "Didn’t ask for it? Don’t share it, and sign out of all devices in Forwend’s Settings.",
+	return view{Subject: "Your Forwend code: " + code, Preheader: "Use it to confirm it’s you.", Amount: code,
+		Lead: []string{"Enter this code in Forwend to confirm it’s you.",
+			fmt.Sprintf("It works for %d minutes.", int(ttl.Minutes()))},
+		Note: "Didn’t ask for this code? Don’t share it with anyone, and sign out of all devices in Forwend’s " +
+			"Settings.",
 		Button: button{"Open Forwend", app},
-		Reason: "Sent because someone asked to confirm it’s you in Forwend."}
+		Reason: "You get this email because someone asked to confirm it’s you in Forwend."}
 }
 
 // unchecked follows a typed name in emails only: the PDF is the sender's own document.
-const unchecked = "This name is what the invoice’s creator gave. Forwend doesn’t check it."
+const unchecked = "The invoice’s creator typed this name. Forwend doesn’t check it."
 
 // receipt is the payer's one email: nothing else is ever sent to this address.
 func receipt(number, amount, network, issuer, sender, tx, pdf string) view {
-	v := view{Subject: "Your receipt for " + number, Preheader: amount + " paid on " + network + ".", Tone: "success",
-		Title: "Receipt for " + number, Amount: amount,
-		Lead:    []string{"Your payment is complete. You don’t need to do anything else."},
+	v := view{Subject: "Your receipt for " + number, Preheader: amount + " paid on " + network + ".", Amount: amount,
+		Lead: []string{"Here is your receipt for " + number + ".", "Your payment is complete. You don’t need to do " +
+			"anything else."},
 		Details: []row{{Label: "Network", Value: network}}, Button: button{"Download receipt (PDF)", pdf},
-		Reason: "Sent once, because you asked for a receipt on the payment page. Forwend sends nothing else to this " +
-			"address."}
+		Reason: "You get this email because you asked for a receipt on the payment page. We send nothing else to " +
+			"this address."}
 	to := issuer
 	if to == "" && sender != "" {
 		to, v.Note = sender, unchecked
 	}
 	if to != "" {
 		v.Preheader = amount + " paid to " + to + "."
-		v.Lead[0] = "Your payment to " + to + " is complete. You don’t need to do anything else."
+		v.Lead[1] = "Your payment to " + to + " is complete. You don’t need to do anything else."
 	}
 	if tx != "" {
 		v.Details = append(v.Details, row{Label: "Transaction", Value: "View on the block explorer", Href: tx})
@@ -94,11 +98,11 @@ func marked(v view, live bool) view {
 
 const payHow = "from a crypto wallet or an exchange. You don’t need a Forwend account."
 
-// sent's network is empty when the client chooses.
-func sent(number, amount, network, issuer, sender, due, replyTo, pay, pdf string) view {
-	v := view{Subject: "Invoice " + number, Preheader: amount + " to pay online.", Amount: amount,
-		Lead: []string{"Pay it online " + payHow}, Button: button{"View and pay", pay},
-		Link: button{"Download the invoice (PDF)", pdf}, ReplyTo: replyTo,
+// sent's network is empty when the client chooses; client is the client's name, for the greeting.
+func sent(number, amount, network, issuer, sender, client, due, replyTo, pay, pdf string) view {
+	v := view{Subject: "Invoice " + number, Preheader: amount + " to pay online.", Name: client, Amount: amount,
+		Lead:   []string{"You have a new invoice: " + number + ".", "You can pay it online " + payHow},
+		Button: button{"View and pay", pay}, Link: button{"Download the invoice (PDF)", pdf}, ReplyTo: replyTo,
 		Reason: "Someone sent you this invoice through Forwend."}
 	from := issuer
 	if from == "" && sender != "" {
@@ -106,9 +110,9 @@ func sent(number, amount, network, issuer, sender, due, replyTo, pay, pdf string
 	}
 	if from != "" {
 		v.Subject += " from " + from
+		v.Lead[0] = from + " sent you invoice " + number + "."
 		v.Reason = from + " sent you this invoice through Forwend."
 	}
-	v.Title = v.Subject
 	if due != "" {
 		v.Preheader = amount + ", due " + due + "."
 		v.Details = append(v.Details, row{Label: "Due date", Value: due})
@@ -126,12 +130,13 @@ func sent(number, amount, network, issuer, sender, due, replyTo, pay, pdf string
 // outflow exists because a stolen session can sign through Privy without Forwend's screens.
 func outflow(amount, to, network, tx, link string) view {
 	v := view{Subject: "Money left your wallet: " + amount,
-		Preheader: "Sent on " + network + ", not through Forwend. Was it you?", Tone: "warning",
-		Title: "Money left your wallet", Amount: amount, Button: button{"Open Account and security", link},
-		Lead: []string{"It wasn’t a send you approved in Forwend. If you moved it yourself, for example from another " +
-			"wallet app, nothing is wrong.", "If you didn’t, sign out of all devices now and contact support."},
+		Preheader: "Sent on " + network + ", not through Forwend. Was it you?", Amount: amount,
+		Button: button{"Open Account and security", link},
+		Lead: []string{"Money left your wallet, but not through a send you approved in Forwend.", "Did you move it " +
+			"yourself, for example from another wallet app? Then nothing is wrong.", "If you didn’t, sign out of all " +
+			"devices now and contact support."},
 		Details: []row{{Label: "To", Value: to}, {Label: "Network", Value: network}},
-		Reason:  "Sent because money left one of your Forwend wallets."}
+		Reason:  "You get this email because money left one of your Forwend wallets."}
 	if tx != "" {
 		v.Details = append(v.Details, row{Label: "Transaction", Value: "View on the block explorer", Href: tx})
 	}
@@ -140,96 +145,100 @@ func outflow(amount, to, network, tx, link string) view {
 
 func waiting(link string) view {
 	return view{Subject: "Some payments are waiting to settle", Preheader: "The money is safe and settles as the daily " +
-		"limit frees up.", Tone: "warning", Title: "Some payments are waiting to settle",
-		Button: button{"Open Transactions", link},
-		Lead: []string{"You were paid for more invoices in 24 hours than Forwend settles to your wallets in a day. The " +
-			"rest wait safely at their receive addresses.", "If payments keep coming at this pace, contact support so " +
-			"none waits past its settle deadline."},
-		Reason: "Sent because payments to your profiles are waiting to settle."}
+		"limit frees up.", Button: button{"Open Transactions", link},
+		Lead: []string{"Some of your payments are waiting to settle.", "In 24 hours you were paid for more invoices " +
+			"than Forwend settles to your wallets in one day. The rest wait safely at their receive addresses.", "If " +
+			"payments keep coming this fast, contact support, so that no payment waits past its settle deadline."},
+		Reason: "You get this email because payments to your profiles are waiting to settle."}
 }
 
 func retainerFailed(number, client, due, link string) view {
 	return view{Subject: "Repeating invoice not made: " + number, Preheader: "The invoice for " + client + " due " + due +
-		" isn’t made yet.", Tone: "warning", Title: "A repeating invoice wasn’t made", Button: button{"View invoice", link},
-		Lead: []string{"Forwend couldn’t make the next invoice for " + client + ". It keeps trying until the due date, " +
-			"then skips the month.", "Check the profile’s tokens and billing details, or stop the repeat on the invoice page."},
+		" isn’t made yet.", Button: button{"View invoice", link},
+		Lead: []string{"We couldn’t make the next repeating invoice for " + client + ".", "We keep trying until the " +
+			"due date. After that, we skip that month’s invoice.", "Please check the profile’s tokens and billing " +
+			"details, or stop the repeat on the invoice page."},
 		Details: []row{{Label: "Repeats", Value: number}, {Label: "Due date", Value: due}},
-		Reason:  "Sent because a repeating invoice of your profile couldn’t be made."}
+		Reason:  "You get this email because a repeating invoice of your profile couldn’t be made."}
 }
 
 // disabled names only the endpoint's host: its path or query may hold the receiver's own token.
 func disabled(host, reason, link string) view {
-	why := "Forwend couldn’t deliver events to " + host + " for about 3 days, so it stopped sending them."
+	why := "We couldn’t deliver events to it for about 3 days."
 	if reason == webhook.Gone {
-		why = host + " answered 410 Gone, so Forwend stopped sending events there."
+		why = "It answered 410 Gone."
 	}
 	return view{Subject: "Webhook endpoint turned off: " + host, Preheader: "No events go there until you turn it " +
-		"back on.", Tone: "warning", Title: "Webhook endpoint turned off", Button: button{"Open Developers", link},
-		Lead: []string{why, "Fix the endpoint, then turn it back on in Developers. Events from while it was off aren’t " +
-			"sent to it."},
-		Reason: "Sent because a webhook endpoint of your profile was turned off."}
+		"back on.", Button: button{"Open Developers", link},
+		Lead: []string{"We turned off your webhook endpoint at " + host + " and stopped sending events to it.", why,
+			"Fix the endpoint, then turn it back on in Developers. Events from the time it was off are not sent to it."},
+		Reason: "You get this email because a webhook endpoint of your profile was turned off."}
 }
 
 var roleNames = map[auth.Role]string{auth.Admin: "Admin", auth.Developer: "Developer", auth.Finance: "Finance"}
 
 func invitation(team, role, replyTo, link string) view {
 	return view{Subject: "Join " + team + " on Forwend", Preheader: "Invited as " + role + ".",
-		Title: "Join " + team + " on Forwend", Button: button{"Accept the invite", link}, ReplyTo: replyTo,
-		Lead: []string{"You’re invited as " + role + ". To accept, sign in to Forwend with this email address. The " +
-			"link works once, within 7 days."},
-		Reason: "Sent because a member of " + team + " invited this address. Not expecting it? Ignore it: nothing " +
+		Button: button{"Accept the invite", link}, ReplyTo: replyTo,
+		Lead: []string{"You’re invited to join " + team + " on Forwend as " + role + ".", "To accept, sign in to " +
+			"Forwend with this email address. The link works once, within 7 days."},
+		Reason: "A member of " + team + " invited this address. Not expecting this email? You can ignore it. Nothing " +
 			"happens until you accept."}
 }
 
-func change(issuer, job, title, amount string, days int, replyTo, link string) view {
-	due := fmt.Sprintf("due %d days after", days)
+// change's name is the client's, as typed accepting the quote.
+func change(issuer, job, title, amount string, days int, name, replyTo, link string) view {
+	due := fmt.Sprintf("It is due %d days after the invoice date.", days)
 	switch days {
 	case 0:
-		due = "due the day it is invoiced"
+		due = "It is due on the invoice date."
 	case 1:
-		due = "due 1 day after"
+		due = "It is due 1 day after the invoice date."
 	}
 	return view{Subject: issuer + " proposed a change to " + job, Preheader: "“" + title + "” for " + amount +
-		", billed only if you accept.", Title: "A change to " + job, Amount: amount,
+		", billed only if you accept.", Name: name, Amount: amount,
 		Button: button{"Review the change", link}, ReplyTo: replyTo,
-		Lead: []string{issuer + " proposed “" + title + "”.", "You pay for it only if you accept. Its invoice comes " +
-			"when the work is done, " + due + "."},
-		Reason: "Sent because you accepted " + issuer + "’s quote for " + job + " through Forwend. Reply to this email " +
-			"to reach them."}
+		Lead: []string{issuer + " proposed a change to " + job + ": “" + title + "”.", "You pay for it only if you " +
+			"accept it. Its invoice comes when the work is done. " + due},
+		Reason: "You get this email because you accepted " + issuer + "’s quote for " + job + " through Forwend. " +
+			"Reply to this email to reach them."}
 }
 
-// reminder's network is empty when the client chooses.
-func reminder(step, number, left, network, issuer, sender, due, replyTo, pay, pdf string) view {
-	v := view{Amount: left, Button: button{"View and pay", pay},
+// reminder's network is empty when the client chooses; client is the client's name, for the greeting.
+func reminder(step, number, left, network, issuer, sender, client, due, replyTo, pay, pdf string) view {
+	v := view{Name: client, Amount: left, Button: button{"View and pay", pay},
 		Link: button{"Download the invoice (PDF)", pdf}, ReplyTo: replyTo}
 	from := issuer
 	if from == "" && sender != "" {
 		from, v.Note = sender, unchecked
 	}
-	who, owed, by := number, "That’s what’s left to pay", "The sender"
+	who, by := number, "The sender"
 	if from != "" {
-		who, owed, by = number+" from "+from, owed+" to "+from, from
+		who, by = number+" from "+from, from
 	}
 	var is string
 	switch step {
 	case invoice.ReminderBefore:
 		is, v.Preheader = "is due "+due, left+" left to pay by "+due+"."
-		v.Lead = []string{owed + ". Pay it online " + payHow}
+		v.Lead = []string{"A reminder: " + who + " is due on " + due + ".", "This is what is left to pay. You can " +
+			"pay it online " + payHow}
 	case invoice.ReminderDue:
 		is, v.Preheader = "is due today", left+" left to pay today."
-		v.Lead = []string{owed + ". Pay it online " + payHow}
+		v.Lead = []string{"A reminder: " + who + " is due today.", "This is what is left to pay. You can pay it " +
+			"online " + payHow}
 		v.Details = []row{{Label: "Due date", Value: due}}
 	default: // invoice.ReminderAfter
-		is, v.Preheader, v.Tone = "is overdue", left+" left to pay. It was due "+due+".", "warning"
-		v.Lead = []string{owed + ". Please pay it online as soon as you can, " + payHow}
+		is, v.Preheader = "is overdue", left+" left to pay. It was due "+due+"."
+		v.Lead = []string{who + " is overdue.", "This is what is left to pay. Please " +
+			"pay it online as soon as you can, " + payHow}
 		v.Details = []row{{Label: "Due date", Value: due}}
 	}
-	v.Subject, v.Title = "Reminder: "+who+" "+is, number+" "+is
+	v.Subject = "Reminder: " + who + " " + is
 	if network == "" {
 		network = "You choose on the payment page"
 	}
 	v.Details = append(v.Details, row{Label: "Network", Value: network})
-	v.Reason = by + " turned on payment reminders for this invoice: at most 3, and none once it’s paid."
+	v.Reason = by + " turned on payment reminders for this invoice. You get at most 3, and none after it’s paid."
 	if replyTo != "" {
 		v.Reason += " Reply to this email to reach them."
 	}

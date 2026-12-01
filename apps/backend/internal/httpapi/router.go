@@ -61,5 +61,5 @@ func NewMux(pool *pgxpool.Pool, verifier *auth.Verifier, wallets *privy.Client, 
 	keyapi.Routes(mux, guards, keys)
 	webhookapi.Routes(mux, guards, hooks)
 	priceapi.Routes(mux, guards, pool)
-	return mid.SecureHeaders(mux)
+	return mid.SecureHeaders(mid.Compress(mux))
 }

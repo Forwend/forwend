@@ -1,9 +1,10 @@
-import { TIMELINE_STATES, Timeline } from "@forwend/ui-web";
+import { Skeleton, TIMELINE_STATES, Timeline } from "@forwend/ui-web";
 import { invoiceNumber } from "@/features/invoices/lib/invoices";
 import { RECORD_EVENTS } from "@/features/jobs/constants/jobs";
 import { RECORD_COPY as COPY } from "@/features/jobs/constants/jobs-copy";
 import { jobRecord } from "@/features/jobs/lib/jobs";
 import type { Job, PublicJob, RecordEvent } from "@/features/jobs/types/jobs";
+import { LineSkeleton } from "@/shared/components/rows-skeleton";
 import { PANEL_TITLE } from "@/shared/constants/panel";
 import { dateTime } from "@/shared/lib/dates";
 import { usdCents, usdText } from "@/shared/lib/money";
@@ -13,7 +14,7 @@ const number = (event: RecordEvent) => invoiceNumber(event.payment?.number ?? 0)
 const acceptedEmail = (read: object) =>
   "acceptedEmail" in read ? (read.acceptedEmail as string | null) : null;
 
-function describeEvent(event: RecordEvent, job: PublicJob): string {
+function describeEvent(event: RecordEvent, job: PublicJob | Job): string {
   const title = event.payment?.title ?? "";
   switch (event.kind) {
     case RECORD_EVENTS.created:
@@ -39,6 +40,22 @@ function describeEvent(event: RecordEvent, job: PublicJob): string {
 
 export interface JobRecordProps {
   job: PublicJob | Job;
+}
+
+/** The record while the job loads: its first entry, as every job has one. */
+export function JobRecordSkeleton() {
+  return (
+    <div className="fw-panel">
+      <p className={PANEL_TITLE}>{COPY.title}</p>
+      <div aria-hidden className="grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-3 px-4 py-4 sm:px-5">
+        <Skeleton className="mt-0.5 size-5 rounded-pill" />
+        <span className="flex flex-wrap items-center gap-x-2">
+          <LineSkeleton size="text-sm" className="w-28" />
+          <LineSkeleton size="text-xs" className="w-32" />
+        </span>
+      </div>
+    </div>
+  );
 }
 
 // Dispute evidence: every time shown is the server's.

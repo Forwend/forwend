@@ -18,13 +18,7 @@
   flex-direction: column;
   align-items: flex-start;
 }
-.number {
-  font-family: var(--fw-font-mono);
-  font-size: 0.875rem;
-  color: var(--fw-muted);
-}
 .copy h2 {
-  margin-top: 1rem;
   max-width: 16ch;
   font-size: clamp(2rem, 3.4vw, 3rem);
   line-height: 1.08;
@@ -50,12 +44,6 @@
   font-weight: 500;
   text-decoration: underline;
   text-underline-offset: 0.3em;
-}
-.link svg {
-  transition: translate var(--fw-duration-base) var(--fw-ease-out);
-}
-.link:hover svg {
-  translate: 0.25rem 0;
 }
 .copy ul {
   display: flex;

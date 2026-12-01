@@ -17,7 +17,6 @@ const token = (wallet: string | null, sendable: boolean, chainId = 84532) => ({
   symbol: "USDC",
   decimals: 6,
   wallet,
-  finalizedBlock: 1,
   pending: "0",
   held: "0",
   sendable,
@@ -47,7 +46,6 @@ describe("send", () => {
         token(null, true),
         token("7", true, 421614),
       ],
-      estimatedUsdTotal: null,
     });
     expect(options.map((o) => [o.chainId, o.balance, o.sendable])).toEqual([
       [421614, 7n, true],

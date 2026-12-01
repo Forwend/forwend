@@ -35,47 +35,27 @@ type crossTokenJSON struct {
 	Blockchain  string  `json:"blockchain"`
 	Symbol      string  `json:"symbol"`
 	Decimals    int     `json:"decimals"`
-	Contract    *string `json:"contract"`
 	PriceUSD    string  `json:"priceUsd"`
-	Estimate    *string `json:"estimate"` // in the list only
-	Minimum     *string `json:"minimum"`  // list only: least Base USDC base units
+	Estimate    *string `json:"estimate"`
+	Minimum     *string `json:"minimum"` // least Base USDC base units
 	CoingeckoID *string `json:"coingeckoId"`
 }
 
-func toCrossToken(t intents.Token) crossTokenJSON {
-	return crossTokenJSON{AssetID: t.AssetID, Blockchain: t.Blockchain, Symbol: t.Symbol, Decimals: t.Decimals,
-		Contract: httpio.OrNull(t.Contract), PriceUSD: t.USD, CoingeckoID: httpio.OrNull(t.CoingeckoID)}
+// crossPriceJSON is a dry quote: what the payer would send, before an address is asked for.
+type crossPriceJSON struct {
+	AmountIn     string `json:"amountIn"`
+	MinAmountIn  string `json:"minAmountIn"`
+	AmountInUSD  string `json:"amountInUsd"`
+	AmountOutUSD string `json:"amountOutUsd"`
+	RefundFee    string `json:"refundFee"`
+	TimeEstimate int64  `json:"timeEstimate"`
 }
 
+// crossQuoteJSON is a kept quote: the pay page reads the address and amounts from 1Click's signed answer.
 type crossQuoteJSON struct {
-	QuoteID        *string         `json:"quoteId"`
-	Token          crossTokenJSON  `json:"token"`
-	DepositAddress *string         `json:"depositAddress"`
-	AmountIn       string          `json:"amountIn"`
-	MinAmountIn    string          `json:"minAmountIn"`
-	AmountOut      string          `json:"amountOut"`
-	AmountInUSD    string          `json:"amountInUsd"`
-	AmountOutUSD   string          `json:"amountOutUsd"`
-	RefundFee      string          `json:"refundFee"`
-	TimeEstimate   int64           `json:"timeEstimate"`
-	RefundTo       *string         `json:"refundTo"`
-	ShownUntil     *string         `json:"shownUntil"`
-	Deadline       *string         `json:"deadline"`
-	CreatedAt      *string         `json:"createdAt"`
-	Signed         json.RawMessage `json:"signed"`
-}
-
-func toCrossQuote(q invoice.CrossQuote) crossQuoteJSON {
-	signed := json.RawMessage("null")
-	if q.Signed != nil {
-		signed = q.Signed
-	}
-	return crossQuoteJSON{QuoteID: httpio.OrNull(q.ID), Token: toCrossToken(q.Token),
-		DepositAddress: httpio.OrNull(q.DepositAddress), AmountIn: q.AmountIn.String(), MinAmountIn: q.MinAmountIn.String(),
-		AmountOut: q.AmountOut.String(), AmountInUSD: q.AmountInUSD, AmountOutUSD: q.AmountOutUSD, RefundFee: q.RefundFee,
-		TimeEstimate: q.TimeEstimate,
-		RefundTo:     httpio.OrNull(q.RefundTo), ShownUntil: httpio.OrNullTime(q.ShownUntil),
-		Deadline: httpio.OrNullTime(q.Deadline), CreatedAt: httpio.OrNullTime(q.CreatedAt), Signed: signed}
+	QuoteID    *string         `json:"quoteId"`
+	ShownUntil *string         `json:"shownUntil"`
+	Signed     json.RawMessage `json:"signed"`
 }
 
 func getCrossTokens(invoices *invoice.Service) http.HandlerFunc {
@@ -87,11 +67,11 @@ func getCrossTokens(invoices *invoice.Service) http.HandlerFunc {
 		}
 		out := crossTokensJSON{Due: due.String(), Decimals: decimals, Tokens: []crossTokenJSON{}}
 		for _, t := range tokens {
-			j := toCrossToken(t.Token)
+			j := crossTokenJSON{AssetID: t.AssetID, Blockchain: t.Blockchain, Symbol: t.Symbol, Decimals: t.Decimals,
+				PriceUSD: t.USD, Minimum: httpio.OrNull(t.Minimum), CoingeckoID: httpio.OrNull(t.CoingeckoID)}
 			if t.Estimate != nil {
 				j.Estimate = httpio.OrNull(t.Estimate.String())
 			}
-			j.Minimum = httpio.OrNull(t.Minimum)
 			out.Tokens = append(out.Tokens, j)
 		}
 		httpio.WriteJSON(w, http.StatusOK, out)
@@ -103,7 +83,12 @@ func getCrossPrice(invoices *invoice.Service, all *mid.Buckets) http.HandlerFunc
 		allow := func() time.Duration { return all.Wait(mid.Everyone(r)) }
 		q, err := invoices.QuoteCrossChain(r.Context(), r.PathValue("payToken"), r.URL.Query().Get("originAsset"), "", true,
 			false, allow)
-		writeCrossQuote(w, r, q, err, http.StatusOK)
+		if quoteFailed(w, r, err) {
+			return
+		}
+		httpio.WriteJSON(w, http.StatusOK, crossPriceJSON{AmountIn: q.AmountIn.String(),
+			MinAmountIn: q.MinAmountIn.String(), AmountInUSD: q.AmountInUSD, AmountOutUSD: q.AmountOutUSD,
+			RefundFee: q.RefundFee, TimeEstimate: q.TimeEstimate})
 	}
 }
 
@@ -121,21 +106,30 @@ func postCrossQuote(invoices *invoice.Service, all *mid.Buckets) http.HandlerFun
 		allow := func() time.Duration { return all.Wait(mid.Everyone(r)) }
 		q, err := invoices.QuoteCrossChain(r.Context(), r.PathValue("payToken"), body.OriginAsset, body.RefundTo, false,
 			body.Preview, allow)
-		writeCrossQuote(w, r, q, err, http.StatusCreated)
+		if quoteFailed(w, r, err) {
+			return
+		}
+		signed := json.RawMessage("null")
+		if q.Signed != nil {
+			signed = q.Signed
+		}
+		httpio.WriteJSON(w, http.StatusCreated, crossQuoteJSON{QuoteID: httpio.OrNull(q.ID),
+			ShownUntil: httpio.OrNullTime(q.ShownUntil), Signed: signed})
 	}
 }
 
-func writeCrossQuote(w http.ResponseWriter, r *http.Request, q invoice.CrossQuote, err error, status int) {
+// quoteFailed writes the error of a failed quote, with the route's minimum when the amount is below it.
+func quoteFailed(w http.ResponseWriter, r *http.Request, err error) bool {
 	var below *intents.BelowMinimum
 	if errors.As(err, &below) {
 		httpio.WriteJSON(w, http.StatusUnprocessableEntity, map[string]map[string]string{"error": {
 			"code": "below_minimum", "message": "this token's route needs a larger amount: choose another token",
 			"minimum": below.Minimum}})
-		return
+		return true
 	}
 	if err != nil {
 		httpio.WriteError(w, r, err)
-		return
+		return true
 	}
-	httpio.WriteJSON(w, status, toCrossQuote(q))
+	return false
 }

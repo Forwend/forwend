@@ -111,8 +111,9 @@ export function PaymentDetail({ profileId, paymentId, actions, notFound }: Payme
         }
         meta={
           <>
-            {SOURCE_LABELS[payment.source]}
-            {payment.storeName ? ` · ${payment.storeName}` : ""} · {dateTime(payment.createdAt)}
+            <span>{SOURCE_LABELS[payment.source]}</span>
+            {payment.storeName ? <span>{payment.storeName}</span> : null}
+            <time dateTime={payment.createdAt}>{dateTime(payment.createdAt)}</time>
           </>
         }
       />

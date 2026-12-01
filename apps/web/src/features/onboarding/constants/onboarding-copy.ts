@@ -11,19 +11,19 @@ export const FIRST_RUN_COPY = {
   failed: "We could not save that. Try again.",
   use: {
     title: "What will you use Forwend for?",
-    intro: "Pick all that fit. We set up a profile for each, and you can add more later.",
+    intro: "Pick all that fit. Each one adds a profile.",
     legend: "Uses",
     skip: "Skip setup",
     pickOne: "Pick at least one, or skip setup.",
     choices: {
       [ONBOARDING_CHOICES.receiveAndSend]: {
         title: "Send and receive",
-        hint: "Hold stablecoins, pay people back and request money.",
+        hint: "Hold, send and request stablecoins.",
         result: "Personal profile",
       },
       [ONBOARDING_CHOICES.getPaidByClients]: {
         title: "Invoice clients",
-        hint: "Bill for your work with your details and a link to pay.",
+        hint: "Send invoices with a link to pay.",
         result: "Freelancer profile",
       },
       [ONBOARDING_CHOICES.acceptBusinessPayments]: {
@@ -41,13 +41,13 @@ export const FIRST_RUN_COPY = {
   details: {
     [PROFILE_KINDS.freelancer]: {
       title: "How should clients see you?",
-      intro: "This goes on your invoices and pay pages. You can change it any time.",
+      intro: "Shown on your invoices and pay pages.",
       name: "Name on invoices",
       previewName: "Your name",
     },
     [PROFILE_KINDS.merchant]: {
       title: "Tell customers who you are",
-      intro: "Your business name and details go on invoices, payment links and checkout.",
+      intro: "Shown on invoices, payment links and checkout.",
       name: "Business name",
       previewName: "Your business",
     },
@@ -61,7 +61,7 @@ export const FIRST_RUN_COPY = {
     websiteInvalid: "Use an address like https://shop.example, with nothing after the domain.",
     preview: "How it looks on an invoice",
     previewLabel: "Preview of an invoice with these details",
-    sampleNote: "The client and items are an example.",
+    sampleNote: "Sample client and items.",
     sample: {
       number: "INV-0001",
       client: { name: "Northwind Studio GmbH", lines: ["Torstraße 12", "10119 Berlin", "Germany"] },
@@ -85,9 +85,9 @@ export const FIRST_RUN_COPY = {
   },
   tokens: {
     title: "Where you get paid",
-    intro: "Paid invoices settle into the profile's wallet. Payers can use only what you accept.",
-    testnet: "Test money only.",
-    testnetDetail: "These are test networks; the tokens have no value.",
+    intro: "Payers can pay only with the tokens you accept.",
+    testnet: "Test networks only.",
+    testnetDetail: "The tokens have no value.",
     faucet: "Get free test USDC",
     faucetLabel: "Get free test USDC from Circle's faucet (opens a new tab)",
     label: "Accept",
@@ -97,9 +97,8 @@ export const FIRST_RUN_COPY = {
   },
   passkey: {
     title: "Sign in faster next time",
-    intro:
-      "Add a passkey: your fingerprint, face or screen lock instead of an email code. It stays on your device.",
-    points: ["No code to wait for", "Can't be phished like a code", "Email sign-in keeps working"],
+    intro: "Use your fingerprint, face or screen lock instead of an email code.",
+    points: ["No code to wait for", "Safer than a code", "Email sign-in still works"],
     add: "Add a passkey",
     notNow: "Not now",
     failed: "The passkey was not added. Try again, or skip for now.",
@@ -113,11 +112,11 @@ export const FIRST_RUN_COPY = {
     actions: {
       [PROFILE_KINDS.freelancer]: {
         title: "Create your first invoice",
-        hint: "Your details are already on it. Send the link to a client, or pay it yourself to try it.",
+        hint: "Send it to a client, or pay it yourself to test it.",
       },
       [PROFILE_KINDS.merchant]: {
         title: "Create a payment link",
-        hint: "Share it with a customer, or open it and pay it yourself to try it.",
+        hint: "Share it, or pay it yourself to test it.",
       },
       developer: {
         title: "Create an API key",
@@ -125,7 +124,7 @@ export const FIRST_RUN_COPY = {
       },
       [PROFILE_KINDS.personal]: {
         title: "Open your wallet",
-        hint: "Receive shows your address and the networks it takes.",
+        hint: "Your address is under Receive.",
       },
     },
     faucet: "Get free test USDC",
@@ -133,7 +132,7 @@ export const FIRST_RUN_COPY = {
     newTab: "(opens a new tab)",
     guide: "Your first test payment",
     guideHint: "A 5-minute guide in the docs.",
-    later: "Tax ID and the rest wait in your setup guide.",
+    later: "The setup guide has the rest, like your tax ID.",
     overview: "Go to overview",
     done: "Set up",
   },
@@ -159,12 +158,12 @@ export const CHECKLIST_COPY = {
     [CHECKLIST_STEPS.firstInvoice]: {
       [PROFILE_KINDS.freelancer]: {
         title: "Send your first invoice",
-        hint: "Create an invoice and send its pay link to your client.",
+        hint: "Send its pay link to your client.",
         action: "New invoice",
       },
       [PROFILE_KINDS.personal]: {
         title: "Request money",
-        hint: "Create a request and send its link.",
+        hint: "Send its link to the payer.",
         action: "Request",
       },
     },

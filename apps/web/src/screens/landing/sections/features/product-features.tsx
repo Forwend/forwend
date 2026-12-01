@@ -1,4 +1,4 @@
-import { ArrowRight, Check } from "lucide-react";
+import { Check } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { docsPath } from "@/shared/config/docs-routes";
@@ -66,7 +66,7 @@ const FEATURES: readonly {
 
 type Feature = (typeof FEATURES)[number];
 
-function FeatureArticle({ feature, number }: { feature: Feature; number: number }) {
+function FeatureArticle({ feature }: { feature: Feature }) {
   return (
     <article
       className={styles.feature}
@@ -74,7 +74,6 @@ function FeatureArticle({ feature, number }: { feature: Feature; number: number 
       data-flip={FEATURES.indexOf(feature) % 2 === 1 || undefined}
     >
       <div className={`${styles.copy} fw-reveal`}>
-        <span className={styles.number}>{String(number).padStart(2, "0")}</span>
         <h2 id={`feature-${feature.id}`}>{feature.title}</h2>
         <p>{feature.body}</p>
         <ul>
@@ -86,7 +85,7 @@ function FeatureArticle({ feature, number }: { feature: Feature; number: number 
           ))}
         </ul>
         <Link prefetch={false} href={docsPath(feature.link.slug)} className={styles.link}>
-          {feature.link.label} <ArrowRight aria-hidden className="size-4" />
+          {feature.link.label}
         </Link>
       </div>
       <div className={`${styles.visual} fw-reveal fw-reveal-late`} aria-hidden="true">
@@ -105,14 +104,14 @@ export function ProductFeatures() {
   return (
     <section id="product" aria-label="Product">
       <div className={styles.features}>
-        {ASKING.map((feature, index) => (
-          <FeatureArticle key={feature.id} feature={feature} number={index + 1} />
+        {ASKING.map((feature) => (
+          <FeatureArticle key={feature.id} feature={feature} />
         ))}
       </div>
-      <CrossChainPayments number={String(ASKING.length + 1).padStart(2, "0")} />
+      <CrossChainPayments />
       <div className={styles.features}>
-        {FOLLOWING.map((feature, index) => (
-          <FeatureArticle key={feature.id} feature={feature} number={ASKING.length + 2 + index} />
+        {FOLLOWING.map((feature) => (
+          <FeatureArticle key={feature.id} feature={feature} />
         ))}
       </div>
     </section>

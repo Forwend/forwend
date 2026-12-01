@@ -21,13 +21,13 @@ const OPEN_LINK = { ...FIXED, title: "Top up", amountUsd: null, minUsd: "10.00",
 // The checkout's read: the list sample plus its deposits.
 const INVOICE = { ...sampleInvoice(2, "open", "none", "Logo design", null), deposits: [] };
 
-/** The link, its visits and its Pay; Pay answers each refusal in turn, then 201. */
+/** The link, its visits and its Pay; Pay answers each refusal in turn, then 201 with the invoice. */
 async function mockLink(
   page: Page,
   first: object,
   ...refusals: { status: number; code: string }[]
 ) {
-  const calls = { visits: 0, pays: [] as { key: string | undefined; body: unknown }[] };
+  const calls = { visits: 0, reads: 0, pays: [] as { key: string | undefined; body: unknown }[] };
   let link = first;
   await page.route(`**/api/v1/links/${SLUG}`, (route) => route.fulfill({ json: link }));
   await page.route(`**/api/v1/links/${SLUG}/visits`, (route) => {
@@ -41,15 +41,15 @@ async function mockLink(
     return route.fulfill(
       refusal
         ? { status: refusal.status, json: { error: { code: refusal.code, message: refusal.code } } }
-        : { status: 201, json: { payToken: INVOICE.payToken } },
+        : { status: 201, json: INVOICE },
     );
   });
-  // The pay page the new invoice opens; null answers 500.
-  await page.route("**/api/v1/invoices/**", (route) =>
-    route.request().method() !== "GET"
-      ? route.fulfill({ status: 204 })
-      : route.fulfill({ json: INVOICE }),
-  );
+  // The pay page opens from Pay's answer; it reads the invoice again only on its next poll.
+  await page.route("**/api/v1/invoices/**", (route) => {
+    if (route.request().method() !== "GET") return route.fulfill({ status: 204 });
+    calls.reads++;
+    return route.fulfill({ json: INVOICE });
+  });
   return {
     calls,
     setLink: (next: object) => {
@@ -95,14 +95,12 @@ test.describe("payment link page", () => {
   test("Pay keeps the link page still and the checkout opens whole, with no empty page between", async ({
     page,
   }) => {
-    await mockLink(page, FIXED);
-    // Pay and the checkout's invoice answer late, so the pages are seen while they wait.
-    for (const path of [`**/api/v1/links/${SLUG}/pay`, "**/api/v1/invoices/*"]) {
-      await page.route(path, async (route) => {
-        await new Promise((resolve) => setTimeout(resolve, 600));
-        await route.fallback();
-      });
-    }
+    const { calls } = await mockLink(page, FIXED);
+    // Pay answers late, so the link page is seen while it waits.
+    await page.route(`**/api/v1/links/${SLUG}/pay`, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      await route.fallback();
+    });
     await page.goto(`/l/${SLUG}`);
     await expect(page.locator("[data-money]")).toHaveText("50.00 USD");
     await page.evaluate(() => {
@@ -132,6 +130,7 @@ test.describe("payment link page", () => {
     );
     expect(frames.filter((f) => f.previous)).toEqual([]);
     expect(frames.filter((f) => f.path.startsWith("/pay/") && !f.whole)).toEqual([]);
+    expect(calls.reads).toBe(0);
   });
 
   test("an uncertain response survives reload when browser storage is unavailable", async ({
@@ -310,7 +309,7 @@ test.describe("payment link page", () => {
       }),
     );
     await page.goto(`/l/${SLUG}`);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("This path ends here.");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Page not found");
   });
 
   test("fits a 390 px phone without sideways scrolling", async ({ page }) => {

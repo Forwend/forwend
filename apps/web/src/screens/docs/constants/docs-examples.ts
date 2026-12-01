@@ -54,9 +54,9 @@ export async function POST(request: Request) {
   } catch {
     return new Response("Invalid webhook", { status: 400 });
   }
-  // Persist event.id in your durable job queue before acknowledging.
-  // Deduplicate by event.id; read canonical API state before fulfillment.
-  // This example verifies only. Add your queue before using it for orders.
+  // Save event.id in your job queue before you answer.
+  // Skip an event.id you have seen; read the current state from the API before you fulfill.
+  // This example only verifies. Add your queue before you use it for orders.
   return Response.json({ verifiedEventId: event.id });
 }`;
 

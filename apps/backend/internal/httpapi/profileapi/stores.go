@@ -51,19 +51,14 @@ func putStore(profiles *profile.Service) http.HandlerFunc {
 			httpio.WriteError(w, r, err)
 			return
 		}
-		s, created, err := profiles.SaveStore(r.Context(), r.PathValue("profileId"), r.PathValue("storeId"),
+		if _, _, err := profiles.SaveStore(r.Context(), r.PathValue("profileId"), r.PathValue("storeId"),
 			profile.StoreDetails{Name: body.Name, DefaultExpiresIn: body.DefaultExpiresIn,
 				AllowedOrigins: body.AllowedOrigins, BrandColor: body.BrandColor, TokensOff: toPairs(body.TokensOff),
-				TokensFixed: !mid.ProfileAccess(r).Can(auth.TokensWrite)})
-		if err != nil {
+				TokensFixed: !mid.ProfileAccess(r).Can(auth.TokensWrite)}); err != nil {
 			httpio.WriteError(w, r, err)
 			return
 		}
-		status := http.StatusOK
-		if created {
-			status = http.StatusCreated
-		}
-		httpio.WriteJSON(w, status, toStoreJSON(s))
+		w.WriteHeader(http.StatusNoContent)
 	}
 }
 
@@ -76,23 +71,22 @@ func putStoreLogo(profiles *profile.Service) http.HandlerFunc {
 			httpio.WriteError(w, r, err)
 			return
 		}
-		s, err := profiles.SaveStoreLogo(r.Context(), r.PathValue("profileId"), r.PathValue("storeId"), upload)
-		if err != nil {
+		if _, err := profiles.SaveStoreLogo(r.Context(), r.PathValue("profileId"), r.PathValue("storeId"),
+			upload); err != nil {
 			httpio.WriteError(w, r, err)
 			return
 		}
-		httpio.WriteJSON(w, http.StatusOK, toStoreJSON(s))
+		w.WriteHeader(http.StatusNoContent)
 	}
 }
 
 func deleteStoreLogo(profiles *profile.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		s, err := profiles.DeleteStoreLogo(r.Context(), r.PathValue("profileId"), r.PathValue("storeId"))
-		if err != nil {
+		if _, err := profiles.DeleteStoreLogo(r.Context(), r.PathValue("profileId"), r.PathValue("storeId")); err != nil {
 			httpio.WriteError(w, r, err)
 			return
 		}
-		httpio.WriteJSON(w, http.StatusOK, toStoreJSON(s))
+		w.WriteHeader(http.StatusNoContent)
 	}
 }
 

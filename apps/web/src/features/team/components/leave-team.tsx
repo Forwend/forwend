@@ -4,6 +4,7 @@ import { BUTTON_VARIANTS, Button, Dialog, TONES, useToast } from "@forwend/ui-we
 import { useRouter } from "next/navigation";
 import { useLeaveTeamMutation } from "@/features/team/api/team-api";
 import { TEAM_COPY as COPY } from "@/features/team/constants/team-copy";
+import { failureText } from "@/shared/api/api-error";
 import { APP_ROUTES } from "@/shared/config/routes";
 
 export interface LeaveTeamProps {
@@ -12,7 +13,7 @@ export interface LeaveTeamProps {
 }
 
 export function LeaveTeam({ profileId, team }: LeaveTeamProps) {
-  const [leave, { isLoading, isError, reset }] = useLeaveTeamMutation();
+  const [leave, { isLoading, error, reset }] = useLeaveTeamMutation();
   const toast = useToast();
   const router = useRouter();
   const confirm = async () => {
@@ -33,9 +34,9 @@ export function LeaveTeam({ profileId, team }: LeaveTeamProps) {
       onClose={reset}
     >
       <p>{COPY.leaveBody}</p>
-      {isError ? (
+      {error ? (
         <p role="alert" className="mt-3 text-sm text-danger">
-          {COPY.leaveFailed}
+          {failureText(error, COPY.leaveFailed)}
         </p>
       ) : null}
       <form method="dialog" className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

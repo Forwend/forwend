@@ -7,7 +7,6 @@ import (
 	"net/mail"
 	"regexp"
 	"strings"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -32,7 +31,6 @@ type Issuer struct {
 
 type BillingDetails struct {
 	Issuer
-	UpdatedAt time.Time
 }
 
 // The 249 assigned ISO 3166-1 alpha-2 codes, as in the tz database's iso3166.tab.
@@ -87,13 +85,12 @@ func (s *Service) SaveBillingDetails(ctx context.Context, profileID string, d Bi
 	if err := d.check(); err != nil {
 		return BillingDetails{}, err
 	}
-	err := s.pool.QueryRow(ctx, `
+	_, err := s.pool.Exec(ctx, `
 		INSERT INTO profile_billing_details (profile_id, name, address, country, tax_id, contact_email)
 		VALUES ($1, $2, $3, $4, NULLIF($5, ''), $6)
 		ON CONFLICT (profile_id) DO UPDATE SET name = excluded.name, address = excluded.address,
 		    country = excluded.country, tax_id = excluded.tax_id, contact_email = excluded.contact_email,
-		    updated_at = now()
-		RETURNING updated_at`, profileID, d.Name, d.Address, d.Country, d.TaxID, d.Email).Scan(&d.UpdatedAt)
+		    updated_at = now()`, profileID, d.Name, d.Address, d.Country, d.TaxID, d.Email)
 	if err != nil {
 		return BillingDetails{}, fmt.Errorf("save billing details: %w", err)
 	}
@@ -102,8 +99,8 @@ func (s *Service) SaveBillingDetails(ctx context.Context, profileID string, d Bi
 
 func (s *Service) BillingDetails(ctx context.Context, profileID string) (BillingDetails, error) {
 	var d BillingDetails
-	err := s.pool.QueryRow(ctx, `SELECT name, address, country, coalesce(tax_id, ''), contact_email, updated_at FROM profile_billing_details WHERE profile_id = $1`, profileID).
-		Scan(&d.Name, &d.Address, &d.Country, &d.TaxID, &d.Email, &d.UpdatedAt)
+	err := s.pool.QueryRow(ctx, `SELECT name, address, country, coalesce(tax_id, ''), contact_email FROM profile_billing_details WHERE profile_id = $1`, profileID).
+		Scan(&d.Name, &d.Address, &d.Country, &d.TaxID, &d.Email)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return BillingDetails{}, ErrNoBillingDetails
 	}

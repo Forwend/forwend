@@ -18,6 +18,7 @@ import {
 } from "@/features/webhooks/constants/webhooks";
 import { WEBHOOKS_COPY as COPY } from "@/features/webhooks/constants/webhooks-copy";
 import type { Delivery, WebhookEndpoint } from "@/features/webhooks/types/webhooks";
+import { failureText } from "@/shared/api/api-error";
 import { LoadError } from "@/shared/components/load-error";
 import { RecordLink } from "@/shared/components/record-link";
 import { LIVE_QUERY } from "@/shared/config/refresh";
@@ -40,14 +41,15 @@ export function Deliveries({ profileId, endpoint }: DeliveriesProps) {
   const [resendFailed, resending] = useResendFailedMutation();
   const [hours, setHours] = useState(String(DEFAULT_FAILED_SINCE_HOURS));
   const [said, setSaid] = useState<Said>(null);
-  const failed = () => setSaid({ failed: true, text: COPY.errors.action });
+  const failed = (error: unknown) =>
+    setSaid({ failed: true, text: failureText(error, COPY.errors.action) });
   const test = async () => {
     setSaid(null);
     try {
       await sendTest(arg).unwrap();
       setSaid({ failed: false, text: COPY.testSent });
-    } catch {
-      failed();
+    } catch (error) {
+      failed(error);
     }
   };
   const recover = async () => {
@@ -56,8 +58,8 @@ export function Deliveries({ profileId, endpoint }: DeliveriesProps) {
       const since = new Date(Date.now() - Number(hours) * HOUR).toISOString();
       const n = await resendFailed({ ...arg, since }).unwrap();
       setSaid({ failed: false, text: COPY.resentCount(n) });
-    } catch {
-      failed();
+    } catch (error) {
+      failed(error);
     }
   };
 
@@ -166,8 +168,8 @@ function DeliveryRow({
     try {
       await resend({ profileId, endpointId, eventId: d.eventId }).unwrap();
       onSaid({ failed: false, text: COPY.resent });
-    } catch {
-      onSaid({ failed: true, text: COPY.errors.action });
+    } catch (error) {
+      onSaid({ failed: true, text: failureText(error, COPY.errors.action) });
     }
   };
   return (
@@ -177,17 +179,18 @@ function DeliveryRow({
           <span className="block truncate text-sm font-medium text-ink">
             {name}
             {d.invoiceId && d.number !== null ? (
-              <>
-                {" · "}
+              <span className="ml-2">
                 <RecordLink href={`${APP_ROUTES.invoices}/${d.invoiceId}`}>
                   {invoiceNumber(d.number)}
                 </RecordLink>
-              </>
+              </span>
             ) : null}
           </span>
           <span className="block text-xs text-muted tabular-nums">
             {WHEN.format(new Date(d.createdAt))}
-            {d.nextAttemptAt ? ` · ${COPY.nextTry(WHEN.format(new Date(d.nextAttemptAt)))}` : null}
+            {d.nextAttemptAt ? (
+              <span className="ml-3">{COPY.nextTry(WHEN.format(new Date(d.nextAttemptAt)))}</span>
+            ) : null}
           </span>
         </span>
         <DeliveryStatusBadge status={d.status} />

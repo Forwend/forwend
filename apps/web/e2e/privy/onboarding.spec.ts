@@ -13,7 +13,6 @@ const newProfile = (profileId: string, kind: string, name: string | null = null)
   kind,
   name,
   walletAddress: `0x${profileId.slice(0, 1).repeat(40)}`,
-  createdAt: "2026-10-11T00:00:00Z",
   ...OWNER,
 });
 interface NewUser {
@@ -78,12 +77,7 @@ async function mockNewUser(page: Page, user: NewUser) {
     const profileId = path.split("/")[3] ?? "";
     const what = path.split("/").slice(4).join("/");
     if (what === "billing-details") {
-      if (request.method() === "PUT") {
-        user.billing[profileId] = {
-          ...request.postDataJSON(),
-          updatedAt: new Date().toISOString(),
-        };
-      }
+      if (request.method() === "PUT") user.billing[profileId] = request.postDataJSON();
       const saved = user.billing[profileId];
       return saved
         ? route.fulfill({ json: saved })
@@ -98,15 +92,21 @@ async function mockNewUser(page: Page, user: NewUser) {
         token: string;
       }[];
       return route.fulfill({
-        json: { tokens: TOKENS.map((t) => ({ ...t, on: !off.some((o) => o.token === t.token) })) },
+        json: {
+          tokens: TOKENS.map((t) => ({ ...t, on: !off.some((o) => o.token === t.token) })),
+          crossChain: true,
+        },
       });
     }
     const list = (items: object[]) => route.fulfill({ json: { items, nextCursor: null } });
     if (what === "invoices") return list(user.invoices);
     if (what === "transactions") return list(user.transfers);
     if (what === "activity") return list([]);
-    if (what === "balances") return route.fulfill({ json: { tokens: [], estimatedUsdTotal: "0" } });
-    if (what === "balance-history") return route.fulfill({ json: { points: [], tokens: [] } });
+    if (what === "balances") return route.fulfill({ json: { tokens: [] } });
+    if (what === "balance-history")
+      return route.fulfill({
+        json: { points: [], tokens: [], transfersIn: 0, transfersInMore: false },
+      });
     return route.fulfill({ status: 404, json: {} });
   });
 }

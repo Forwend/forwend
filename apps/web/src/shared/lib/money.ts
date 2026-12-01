@@ -18,12 +18,51 @@ export function exactAmount(baseUnits: bigint, decimals: number): string {
   });
 }
 
+// Past a million an amount is read at a glance; under 1 it shows at most this many decimals.
+const COMPACT_STEPS = [
+  [9, "B"],
+  [6, "M"],
+] as const;
+const SMALL_DIGITS = 4;
+
+/** Fraction digits for a glance: 2 from 1 up, at most 4 below; never rounds up, so the exact amount goes in a title. */
+export function shortDigits(baseUnits: bigint, decimals: number): number {
+  return baseUnits >= 10n ** BigInt(decimals)
+    ? Math.min(decimals, 2)
+    : Math.min(SMALL_DIGITS, exactDigits(baseUnits, decimals));
+}
+
+/** An amount for a glance: "2.12B", "8.28M", "1,250.50", "0.0012", "<0.0001". */
+export function shortAmount(baseUnits: bigint, decimals: number): string {
+  const sign = baseUnits < 0n ? "-" : "";
+  const units = baseUnits < 0n ? -baseUnits : baseUnits;
+  const one = 10n ** BigInt(decimals);
+  for (const [power, suffix] of COMPACT_STEPS) {
+    if (units >= one * 10n ** BigInt(power)) {
+      const figures = formatTokenAmount({ baseUnits: units, decimals: decimals + power });
+      return `${sign}${figures.replace(/\.?0+$/, "")}${suffix}`;
+    }
+  }
+  if (units > 0n && decimals > SMALL_DIGITS && units < 10n ** BigInt(decimals - SMALL_DIGITS)) {
+    return `${sign}<0.${"0".repeat(SMALL_DIGITS - 1)}1`;
+  }
+  return (
+    sign +
+    formatTokenAmount({ baseUnits: units, decimals, fractionDigits: shortDigits(units, decimals) })
+  );
+}
+
 export function amountText(units: bigint, of: { decimals: number; symbol: string }): string {
   return `${exactAmount(units, of.decimals)} ${of.symbol}`;
 }
 
 export function formatUsd(cents: bigint): string {
   return formatTokenAmount({ baseUnits: cents, decimals: USD_DECIMALS });
+}
+
+/** USD for a glance: "2.12M" past a million, else as formatUsd. */
+export function shortUsd(cents: bigint): string {
+  return shortAmount(cents, USD_DECIMALS);
 }
 
 export function usdText(cents: bigint): string {

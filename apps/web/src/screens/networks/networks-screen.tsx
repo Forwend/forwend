@@ -7,7 +7,7 @@ import { TokenSwitches } from "@/features/profiles/components/token-switches";
 import { TOKENS_COPY as COPY } from "@/features/profiles/constants/profiles-copy";
 import { useAppSession } from "@/features/profiles/hooks/use-app-session";
 import { LoadError } from "@/shared/components/load-error";
-import { SETTINGS_TITLE, SettingsGroup } from "@/shared/components/settings-group";
+import { SETTINGS_TITLE } from "@/shared/components/settings-group";
 
 export function NetworksScreen() {
   const { profile } = useAppSession();
@@ -32,13 +32,11 @@ export function NetworksScreen() {
         </ul>
       ) : (
         <>
-          <SettingsGroup note={COPY.note}>
-            <TokenSwitches
-              key={profile.profileId}
-              profileId={profile.profileId}
-              saved={tokens.currentData}
-            />
-          </SettingsGroup>
+          <TokenSwitches
+            key={profile.profileId}
+            profileId={profile.profileId}
+            saved={tokens.currentData}
+          />
           <CrossChainSwitch profileId={profile.profileId} />
         </>
       )}

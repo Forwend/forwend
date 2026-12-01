@@ -34,6 +34,15 @@ func (q *quote) NetworkFee(_ context.Context, chainID uint64) (*big.Rat, error) 
 	return q.usd, q.err
 }
 
+// netOf is what the owner receives of an invoice answer: its amount less both fees.
+func netOf(b map[string]any) string {
+	n := func(key string) *big.Int { v, _ := new(big.Int).SetString(fmt.Sprint(b[key]), 10); return v }
+	if n("amount") == nil || n("networkFee") == nil || n("platformFee") == nil {
+		return fmt.Sprintf("no fee terms in %v", b)
+	}
+	return new(big.Int).Sub(n("amount"), new(big.Int).Add(n("networkFee"), n("platformFee"))).String()
+}
+
 func TestInvoicesCarryTheirNetworkFee(t *testing.T) {
 	t.Parallel()
 	q := &quote{usd: big.NewRat(5, 100)}
@@ -46,7 +55,7 @@ func TestInvoicesCarryTheirNetworkFee(t *testing.T) {
 		}
 		b := r.body
 		return b["amount"].(string) + " " + b["networkFee"].(string) + " " + b["platformFee"].(string) + " " +
-			b["netAmount"].(string) + " " + b["feesPaidBy"].(string)
+			netOf(b) + " " + b["feesPaidBy"].(string)
 	}
 	owner := e.post(t, alice, e.aliceProfile, "fee-1", basicBody)
 	if got := fees(owner); got != "5000000 50000 0 4950000 owner" {
@@ -64,8 +73,9 @@ func TestInvoicesCarryTheirNetworkFee(t *testing.T) {
 	receive, err := address.Receive(address.Terms{InvoiceID: [32]byte(unhex(t, id)), Recipient: [20]byte(unhex(t, recipient)),
 		Token: [20]byte(unhex(t, usdc)), Amount: n(amount), ExpiresAt: exp, SettleDeadline: deadline,
 		IntendedChainID: 84532, NetworkFee: n(network), PlatformFee: n(platform)})
-	if err != nil || "0x"+hex.EncodeToString(receive[:]) != owner.body["receiveAddress"] {
-		t.Fatalf("receive address %v, the stored terms compute %x (%v)", owner.body["receiveAddress"], receive, err)
+	shown := e.get(t, id).body["receiveAddress"]
+	if err != nil || "0x"+hex.EncodeToString(receive[:]) != shown {
+		t.Fatalf("receive address %v, the stored terms compute %x (%v)", shown, receive, err)
 	}
 
 	client := e.post(t, alice, e.aliceProfile, "fee-2", `{"chainId": 84532, "token": "`+usdc+`", "amount": "5000000",
@@ -88,7 +98,7 @@ func TestInvoicesCarryTheirNetworkFee(t *testing.T) {
 	quoted := e.call(t, "GET", "/v1/profiles/"+e.aliceProfile+"/fees?chainId=84532&token="+usdc+"&amount=5000000",
 		alice, "", "")
 	options, _ := quoted.body["options"].([]any)
-	if quoted.status != http.StatusOK || quoted.body["feesPaidBy"] != "client" || len(options) != 1 ||
+	if _, paidBy := quoted.body["feesPaidBy"]; quoted.status != http.StatusOK || paidBy || len(options) != 1 ||
 		options[0].(map[string]any)["networkFee"] != "50000" || options[0].(map[string]any)["price"] != "5000000" {
 		t.Fatalf("quote: %d %v", quoted.status, quoted.body)
 	}
@@ -118,7 +128,7 @@ func TestTransactionsShowASettlementsFees(t *testing.T) {
 	e.exec(t, `INSERT INTO wallet_transfers (chain_id, chain_family, token_contract, wallet_address, direction,
 		    counterparty, tx_hash, log_index, block_hash, block_number, block_time, amount, status)
 		VALUES (84532, 'evm', $1, $2, 'in', $3, $4, 0, $4, 1, $5, 4950000, 'confirmed')`,
-		usdc, aliceWallet, made.body["receiveAddress"], hash, time.Now().Unix())
+		usdc, aliceWallet, e.get(t, made.body["invoiceId"].(string)).body["receiveAddress"], hash, time.Now().Unix())
 	ledgertest.Settlement(t, e.pool, made.body["invoiceId"].(string), hash, false)
 	path := "/v1/profiles/" + e.aliceProfile + "/transactions"
 	items := e.call(t, "GET", path, alice, "", "").body["items"].([]any)
@@ -138,8 +148,8 @@ func TestAPaymentLinkChoosesWhoPaysTheFees(t *testing.T) {
 	const alice = "did:privy:alice"
 	shop := e.merchant(t)
 	path := "/v1/profiles/" + shop + "/links/eeeeeeee-0000-4000-8000-000000000046"
-	made := e.call(t, "PUT", path, alice, "", `{"title": "Coffee", "amountUsd": "2", "feesPaidBy": "client"}`)
-	if made.status != http.StatusCreated || made.body["feesPaidBy"] != "client" {
+	made := saveLink(t, e, alice, path, `{"title": "Coffee", "amountUsd": "2", "feesPaidBy": "client"}`)
+	if made.status != http.StatusOK || made.body["feesPaidBy"] != "client" {
 		t.Fatalf("link: %d %v", made.status, made.body)
 	}
 	paid := e.call(t, "POST", "/v1/links/"+made.body["slug"].(string)+"/pay", "", "purchase-1", `{}`)
@@ -147,12 +157,12 @@ func TestAPaymentLinkChoosesWhoPaysTheFees(t *testing.T) {
 		t.Fatalf("pay: %d %v", paid.status, paid.body)
 	}
 	inv := e.call(t, "GET", "/v1/invoices/"+paid.body["payToken"].(string), "", "", "")
-	if inv.body["feesPaidBy"] != "client" || inv.body["amount"] != "2050000" || inv.body["netAmount"] != "2000000" {
+	if inv.body["feesPaidBy"] != "client" || inv.body["amount"] != "2050000" || netOf(inv.body) != "2000000" {
 		t.Fatalf("the payer's invoice %v %v %v, want the client paying 2.05", inv.body["feesPaidBy"], inv.body["amount"],
-			inv.body["netAmount"])
+			netOf(inv.body))
 	}
 	before := e.call(t, "GET", "/v1/links/"+made.body["slug"].(string), "", "", "").body["version"]
-	if r := e.call(t, "PUT", path, alice, "", `{"title": "Coffee", "amountUsd": "2"}`); r.status != http.StatusOK || r.body["feesPaidBy"] != nil {
+	if r := saveLink(t, e, alice, path, `{"title": "Coffee", "amountUsd": "2"}`); r.status != http.StatusOK || r.body["feesPaidBy"] != nil {
 		t.Fatalf("back to the profile's choice: %d %v", r.status, r.body)
 	}
 	if after := e.call(t, "GET", "/v1/links/"+made.body["slug"].(string), "", "", "").body["version"]; after == before {
@@ -219,7 +229,7 @@ func TestEveryOptionCarriesTheHighestNetworkFee(t *testing.T) {
 	shop := e.merchant(t)
 	store := storeIDs(t, e, shop)[0]
 	if r := e.call(t, "PUT", "/v1/profiles/"+shop+"/stores/"+store, alice, "", `{"name": "Shop", "defaultExpiresIn": 3600,
-		"tokensOff": [{"chainId": 421614, "token": "`+arbitrum+`"}]}`); r.status != http.StatusOK {
+		"tokensOff": [{"chainId": 421614, "token": "`+arbitrum+`"}]}`); r.status != http.StatusNoContent {
 		t.Fatalf("turn Arbitrum off for the store: %d %v", r.status, r.body)
 	}
 	for _, query := range []string{"", "&storeId=" + store} {

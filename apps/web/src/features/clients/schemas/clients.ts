@@ -24,7 +24,9 @@ export const clientSchema = z.object({
   taxId: z.string().nullable(),
   reference: z.string().nullable(),
   reminders: z.boolean(),
-  updatedAt: apiTime,
 });
+
+/** One client's read; the list leaves out when it last changed. */
+export const clientDetailSchema = clientSchema.extend({ updatedAt: apiTime });
 
 export const clientsPageSchema = pageOf(clientSchema);

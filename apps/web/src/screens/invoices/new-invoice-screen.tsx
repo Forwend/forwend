@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Skeleton } from "@forwend/ui-web";
+import { Button } from "@forwend/ui-web";
 import { useSearchParams } from "next/navigation";
 import { useGetClientQuery } from "@/features/clients/api/clients-api";
 import { useClientSearch } from "@/features/clients/hooks/use-client-search";
@@ -24,6 +24,7 @@ import { useAppSession } from "@/features/profiles/hooks/use-app-session";
 import { can } from "@/features/profiles/lib/profile";
 import { useListStoresQuery } from "@/features/stores/api/stores-api";
 import { PageTitle } from "@/shared/components/page-title";
+import { EditorSkeleton } from "@/shared/components/step-form";
 import { tokensOn } from "@/shared/lib/chains";
 import { dateTime } from "@/shared/lib/dates";
 
@@ -79,10 +80,7 @@ export function NewInvoiceScreen() {
   const COPY = request ? NEW_REQUEST_COPY : NEW_INVOICE_COPY;
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2 max-sm:[body:has([data-phone-flow])_&]:sr-only">
-        <PageTitle>{COPY.title}</PageTitle>
-        <p className="text-muted">{COPY.intro}</p>
-      </div>
+      <PageTitle className="max-sm:[body:has([data-phone-flow])_&]:sr-only">{COPY.title}</PageTitle>
       {!tokens && switches.isError ? (
         <div role="alert" className="flex flex-wrap items-center gap-4 text-sm text-muted">
           {COPY.tokensFailed}
@@ -117,36 +115,31 @@ export function NewInvoiceScreen() {
           </Button>
         </div>
       ) : !tokens || loadingStart || loadingBilling || loadingStores ? (
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,35rem)_minmax(0,1fr)]">
-          <Skeleton className="h-96 rounded-lg xl:h-[calc(100dvh-11.5rem)] xl:min-h-[32rem]" />
-          <Skeleton className="rounded-lg max-xl:hidden xl:h-[calc(100dvh-11.5rem)] xl:min-h-[32rem]" />
-        </div>
+        <EditorSkeleton />
       ) : billingNeeded ? (
         <BillingNeeded why={NEW_INVOICE_COPY.billingNeeded} then={BILLING_THEN.newInvoice} />
       ) : tokens.length === 0 ? (
         <p className="text-muted">{COPY.noTokens}</p>
       ) : (
-        <>
-          {replaced ? <ReviseNotice invoice={replaced} /> : null}
-          <NewInvoiceForm
-            key={`${profile.profileId}:${from ?? ""}:${clientId ?? ""}`}
-            profileId={profile.profileId}
-            testnet={!profile.livemode}
-            feesPaidBy={profile.feesPaidBy}
-            issuer={billing.currentData}
-            tokens={tokens}
-            start={start}
-            startClient={startClient}
-            clientSearch={clientSearch}
-            stores={stores.currentData}
-            replaces={
-              replaced
-                ? { invoiceId: replaced.invoiceId, number: invoiceNumber(replaced.number) }
-                : undefined
-            }
-            request={request ? { senderName: profile.name ?? "" } : undefined}
-          />
-        </>
+        <NewInvoiceForm
+          key={`${profile.profileId}:${from ?? ""}:${clientId ?? ""}`}
+          profileId={profile.profileId}
+          testnet={!profile.livemode}
+          feesPaidBy={profile.feesPaidBy}
+          issuer={billing.currentData}
+          tokens={tokens}
+          start={start}
+          startClient={startClient}
+          clientSearch={clientSearch}
+          stores={stores.currentData}
+          replaces={
+            replaced
+              ? { invoiceId: replaced.invoiceId, number: invoiceNumber(replaced.number) }
+              : undefined
+          }
+          request={request ? { senderName: profile.name ?? "" } : undefined}
+          notice={replaced ? <ReviseNotice invoice={replaced} /> : undefined}
+        />
       )}
     </div>
   );

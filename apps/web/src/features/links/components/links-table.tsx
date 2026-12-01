@@ -7,9 +7,8 @@ import { useListLinksInfiniteQuery } from "@/features/links/api/links-api";
 import { LINK_STATES } from "@/features/links/constants/links";
 import { LINKS_COPY as COPY } from "@/features/links/constants/links-copy";
 import { amountLabel, linkState } from "@/features/links/lib/links";
-import type { Link as PaymentLink } from "@/features/links/types/links";
+import type { LinkRow as PaymentLink } from "@/features/links/types/links";
 import { DataTable, DataTableSkeleton } from "@/shared/components/data-table";
-import { ListToolbar } from "@/shared/components/list-toolbar";
 import { LoadError } from "@/shared/components/load-error";
 import { PageTitle } from "@/shared/components/page-title";
 import { APP_ROUTES } from "@/shared/config/routes";
@@ -56,12 +55,7 @@ export function LinksTable({ profileId, canWrite }: LinksTableProps) {
         <PageTitle id="links-title">{COPY.title}</PageTitle>
         {canWrite && !noLinks ? <NewLinkLink size="sm" className="lg:hidden" /> : null}
       </div>
-      {noLinks ? null : (
-        <ListToolbar
-          search={<p className="flex-1 text-sm text-muted">{COPY.intro}</p>}
-          actions={canWrite ? <NewLinkLink className="max-lg:hidden" /> : undefined}
-        />
-      )}
+      {canWrite && !noLinks ? <NewLinkLink className="self-end max-lg:hidden" /> : null}
 
       {list.isError && !list.currentData ? (
         <LoadError
@@ -119,7 +113,8 @@ export function LinksTable({ profileId, canWrite }: LinksTableProps) {
           ]}
           phone={(link) => ({
             title: link.title,
-            detail: `${amountLabel(link)} · ${COPY.activity(link.visits, link.paid, link.reserved)}`,
+            detail: COPY.activity(link.visits, link.paid, link.reserved),
+            value: amountLabel(link),
             meta: <StateBadge link={link} />,
           })}
           footer={

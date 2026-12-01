@@ -10,6 +10,7 @@ import { AUTH_COPY } from "@/features/auth/constants/auth-copy";
 import { BALANCES_COPY } from "@/features/balances/constants/balances-copy";
 import { useGetProfileInvoiceQuery } from "@/features/invoices/api/invoices-api";
 import { invoiceNumber } from "@/features/invoices/lib/invoices";
+import { DeveloperModeBadge } from "@/features/profiles/components/developer-mode-badge";
 import { PERMISSIONS, PROFILE_KINDS } from "@/features/profiles/constants/profile";
 import { useAppSession } from "@/features/profiles/hooks/use-app-session";
 import { can, profileLabel } from "@/features/profiles/lib/profile";
@@ -57,7 +58,7 @@ export function AppHeader({
       ? APP_ROUTES.payments
       : APP_ROUTES.transactions;
   return (
-    <header className="max-sm:[body:has([data-phone-flow])_&]:hidden sticky top-0 z-[var(--fw-z-nav)] flex min-h-16 items-center gap-2 border-b border-line bg-[color-mix(in_oklab,var(--fw-bg)_88%,transparent)] fw-safe-x pt-[env(safe-area-inset-top)] backdrop-blur-md sm:gap-3">
+    <header className="max-sm:[body:has([data-phone-flow])_&]:hidden lg:[body:has([data-editor])_&]:hidden sticky top-0 z-[var(--fw-z-nav)] flex min-h-16 items-center gap-2 border-b border-line bg-[color-mix(in_oklab,var(--fw-bg)_88%,transparent)] fw-safe-x pt-[env(safe-area-inset-top)] backdrop-blur-md sm:gap-3">
       <div className="lg:hidden">
         <AccountMenu
           email={email}
@@ -90,6 +91,7 @@ export function AppHeader({
         </IconButton>
       </div>
       <Breadcrumb active={active} pathname={pathname} />
+      <DeveloperModeBadge />
       <button type="button" onClick={onSearch} className={`${SEARCH_TRIGGER} hidden w-72 lg:flex`}>
         <Search aria-hidden className="size-[var(--fw-icon-sm)]" />
         <span className="flex-1 text-left">{HEADER_COPY.searchOrJump}</span>

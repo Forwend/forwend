@@ -22,7 +22,7 @@ export function DevelopersScreen() {
       <div className="flex flex-col gap-2">
         <PageTitle>{COPY.title}</PageTitle>
         <p className="text-sm text-muted">
-          {personal ? COPY.notPersonal : COPY.intro}{" "}
+          {personal ? `${COPY.notPersonal} ` : null}
           <Link href={APP_ROUTES.docs} className={buttonClasses({ variant: BUTTON_VARIANTS.link })}>
             {COPY.docs}
           </Link>

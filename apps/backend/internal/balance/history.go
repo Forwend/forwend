@@ -18,20 +18,19 @@ const (
 
 var ErrInvalid = errors.New("invalid balance history request")
 
-// At is the day's end (00:00 UTC next day), or now for today. USD is 1 USD per token; "" if missing.
+// At is the day's end (00:00 UTC next day), or now for today.
 type Point struct {
-	At                                 time.Time
-	EstimatedUSD, ReceivedUSD, SentUSD string
+	At time.Time
 }
 
 // One value per point: the balance at At and the final transfers in its bucket; all nil when the balance is missing.
 type TokenHistory struct {
 	chain.Asset
-	Livemode                 bool
 	Balances, Received, Sent []*big.Int
 }
 
 type History struct {
+	Start  time.Time // 00:00 UTC of the first day
 	Points []Point
 	Tokens []TokenHistory
 }
@@ -46,7 +45,7 @@ func (s *Service) History(ctx context.Context, profileID string, days int, now t
 		return History{}, err
 	}
 	start := now.UTC().Truncate(24*time.Hour).AddDate(0, 0, 1-days)
-	h := History{Points: make([]Point, days)}
+	h := History{Start: start, Points: make([]Point, days)}
 	for i := range h.Points {
 		h.Points[i].At = start.AddDate(0, 0, i+1)
 	}
@@ -90,7 +89,7 @@ func (s *Service) History(ctx context.Context, profileID string, days int, now t
 	}
 
 	for _, t := range current.Tokens {
-		th := TokenHistory{Asset: t.Asset, Livemode: t.Livemode}
+		th := TokenHistory{Asset: t.Asset}
 		if t.Wallet != nil {
 			th.Balances, th.Received, th.Sent = make([]*big.Int, days), make([]*big.Int, days), make([]*big.Int, days)
 			balance := new(big.Int).Set(t.Wallet)
@@ -111,21 +110,5 @@ func (s *Service) History(ctx context.Context, profileID string, days int, now t
 		}
 		h.Tokens = append(h.Tokens, th)
 	}
-
-	if current.EstimatedUSD != "" { // every wallet balance was read
-		for i := range h.Points {
-			h.Points[i].EstimatedUSD = usd(h.Tokens, func(t TokenHistory) *big.Int { return t.Balances[i] })
-			h.Points[i].ReceivedUSD = usd(h.Tokens, func(t TokenHistory) *big.Int { return t.Received[i] })
-			h.Points[i].SentUSD = usd(h.Tokens, func(t TokenHistory) *big.Int { return t.Sent[i] })
-		}
-	}
 	return h, nil
-}
-
-func usd(tokens []TokenHistory, amount func(TokenHistory) *big.Int) string {
-	sum := new(big.Rat)
-	for _, t := range tokens {
-		sum.Add(sum, new(big.Rat).SetFrac(amount(t), new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(t.Decimals)), nil)))
-	}
-	return usdString(sum)
 }

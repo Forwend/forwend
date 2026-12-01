@@ -31,34 +31,39 @@ type acceptBody struct {
 	Email string `json:"email"`
 }
 
+// jobTermsJSON is what the owner and the client both read of a job.
+type jobTermsJSON struct {
+	Title        string  `json:"title"`
+	Scope        *string `json:"scope"`
+	TotalUSD     string  `json:"totalUsd"`
+	AcceptedName *string `json:"acceptedName"`
+	AcceptedAt   *string `json:"acceptedAt"`
+	CreatedAt    string  `json:"createdAt"`
+}
+
+// publicJobJSON is the client's quote page: the owner's pages read the issuer and pay links elsewhere.
 type publicJobJSON struct {
-	Title        string        `json:"title"`
-	Scope        *string       `json:"scope"`
-	Issuer       issuerJSON    `json:"issuer"`
-	Payments     []paymentJSON `json:"payments"`
-	TotalUSD     string        `json:"totalUsd"`
-	AcceptedName *string       `json:"acceptedName"`
-	AcceptedAt   *string       `json:"acceptedAt"`
-	CreatedAt    string        `json:"createdAt"`
+	jobTermsJSON
+	Issuer   issuerJSON    `json:"issuer"`
+	Payments []paymentJSON `json:"payments"`
 }
 
 type jobJSON struct {
 	JobID string `json:"jobId"`
 	Token string `json:"token"`
-	publicJobJSON
-	Payments      []ownerPaymentJSON `json:"payments"` // shadows publicJobJSON.Payments
+	jobTermsJSON
+	Payments      []ownerPaymentJSON `json:"payments"`
 	Client        clientJSON         `json:"client"`
 	AcceptedEmail *string            `json:"acceptedEmail"`
 }
 
-type paymentJSON struct {
+type jobPaymentJSON struct {
 	Position     int     `json:"position"`
 	Title        string  `json:"title"`
 	AmountUSD    string  `json:"amountUsd"`
 	DueDays      int     `json:"dueDays"`
 	OnAccept     bool    `json:"onAccept"`
 	InvoiceID    *string `json:"invoiceId"`
-	PayToken     *string `json:"payToken"`
 	Number       *int64  `json:"number"`
 	Status       *string `json:"status"`
 	DoneAt       *string `json:"doneAt"`
@@ -70,8 +75,13 @@ type paymentJSON struct {
 	AcceptedAt   *string `json:"acceptedAt"`
 }
 
+type paymentJSON struct {
+	jobPaymentJSON
+	PayToken *string `json:"payToken"`
+}
+
 type ownerPaymentJSON struct {
-	paymentJSON
+	jobPaymentJSON
 	AcceptedEmail *string `json:"acceptedEmail"`
 	ClientEmailed bool    `json:"clientEmailed"`
 }
@@ -103,24 +113,32 @@ type jobSummaryJSON struct {
 	CreatedAt  string  `json:"createdAt"`
 }
 
-func toPublicJobJSON(j job.Job) publicJobJSON {
-	out := publicJobJSON{Title: j.Title, Scope: httpio.OrNull(j.Scope), TotalUSD: invoice.USD(j.TotalCents()),
-		Issuer: issuerJSON{Name: j.Issuer.Name, Address: j.Issuer.Address, Country: j.Issuer.Country,
-			TaxID: httpio.OrNull(j.Issuer.TaxID), Email: j.Issuer.Email},
+func toJobTermsJSON(j job.Job) jobTermsJSON {
+	return jobTermsJSON{Title: j.Title, Scope: httpio.OrNull(j.Scope), TotalUSD: invoice.USD(j.TotalCents()),
 		AcceptedName: httpio.OrNull(j.AcceptedName), AcceptedAt: httpio.OrNullTime(j.AcceptedAt),
-		CreatedAt: j.CreatedAt.Format(time.RFC3339), Payments: []paymentJSON{}}
+		CreatedAt: j.CreatedAt.Format(time.RFC3339)}
+}
+
+func toJobPaymentJSON(p job.Payment) jobPaymentJSON {
+	out := jobPaymentJSON{Position: p.Position, Title: p.Title, AmountUSD: invoice.USD(p.AmountCents), DueDays: p.DueDays,
+		OnAccept: p.OnAccept, InvoiceID: httpio.OrNull(p.InvoiceID), Status: httpio.OrNull(p.Status),
+		DoneAt: httpio.OrNullTime(p.DoneAt), DeliveryLink: httpio.OrNull(p.DeliveryLink),
+		InvoicedAt: httpio.OrNullTime(p.InvoicedAt), PaidAt: httpio.OrNullTime(p.PaidAt),
+		ProposedAt: proposedAt(p.ProposedAt), AcceptedName: httpio.OrNull(p.AcceptedName),
+		AcceptedAt: httpio.OrNullTime(p.AcceptedAt)}
+	if p.InvoiceID != "" {
+		out.Number = &p.Number
+	}
+	return out
+}
+
+func toPublicJobJSON(j job.Job) publicJobJSON {
+	out := publicJobJSON{jobTermsJSON: toJobTermsJSON(j),
+		Issuer: issuerJSON{Name: j.Issuer.Name, Address: j.Issuer.Address, Country: j.Issuer.Country,
+			TaxID: httpio.OrNull(j.Issuer.TaxID), Email: j.Issuer.Email}, Payments: []paymentJSON{}}
 	for _, p := range j.Payments {
-		pj := paymentJSON{Position: p.Position, Title: p.Title, AmountUSD: invoice.USD(p.AmountCents), DueDays: p.DueDays,
-			OnAccept: p.OnAccept, InvoiceID: httpio.OrNull(p.InvoiceID), PayToken: httpio.OrNull(p.PayToken),
-			Status: httpio.OrNull(p.Status),
-			DoneAt: httpio.OrNullTime(p.DoneAt), DeliveryLink: httpio.OrNull(p.DeliveryLink),
-			InvoicedAt: httpio.OrNullTime(p.InvoicedAt), PaidAt: httpio.OrNullTime(p.PaidAt),
-			ProposedAt: proposedAt(p.ProposedAt), AcceptedName: httpio.OrNull(p.AcceptedName),
-			AcceptedAt: httpio.OrNullTime(p.AcceptedAt)}
-		if p.InvoiceID != "" {
-			pj.Number = &p.Number
-		}
-		out.Payments = append(out.Payments, pj)
+		out.Payments = append(out.Payments, paymentJSON{jobPaymentJSON: toJobPaymentJSON(p),
+			PayToken: httpio.OrNull(p.PayToken)})
 	}
 	return out
 }
@@ -135,13 +153,13 @@ func proposedAt(t time.Time) *string {
 
 func toJobJSON(j job.Job) jobJSON {
 	c := j.Client
-	out := jobJSON{JobID: j.ID, Token: j.Token, publicJobJSON: toPublicJobJSON(j), Payments: []ownerPaymentJSON{},
+	out := jobJSON{JobID: j.ID, Token: j.Token, jobTermsJSON: toJobTermsJSON(j), Payments: []ownerPaymentJSON{},
 		Client: clientJSON{Name: c.Name, Email: c.Email, Address: httpio.OrNull(c.Address),
 			Country: httpio.OrNull(c.Country), TaxID: httpio.OrNull(c.TaxID)},
 		AcceptedEmail: httpio.OrNull(j.AcceptedEmail)}
-	for i, p := range out.publicJobJSON.Payments {
-		out.Payments = append(out.Payments, ownerPaymentJSON{paymentJSON: p,
-			AcceptedEmail: httpio.OrNull(j.Payments[i].AcceptedEmail), ClientEmailed: j.Payments[i].ClientEmailed})
+	for _, p := range j.Payments {
+		out.Payments = append(out.Payments, ownerPaymentJSON{jobPaymentJSON: toJobPaymentJSON(p),
+			AcceptedEmail: httpio.OrNull(p.AcceptedEmail), ClientEmailed: p.ClientEmailed})
 	}
 	return out
 }

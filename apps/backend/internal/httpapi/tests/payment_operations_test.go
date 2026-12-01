@@ -21,7 +21,7 @@ func TestMerchantPaymentFiltersSeparateSourcesAndKeepUnpaidAttempts(t *testing.T
 	shop := e.merchant(t)
 	first := storeIDs(t, e, shop)[0]
 	base := "/v1/profiles/" + shop
-	if r := e.call(t, "PUT", base+"/stores/"+storeB, alice, "", `{"name":"Other shop","defaultExpiresIn":3600}`); r.status != http.StatusCreated {
+	if r := e.call(t, "PUT", base+"/stores/"+storeB, alice, "", `{"name":"Other shop","defaultExpiresIn":3600}`); r.status != http.StatusNoContent {
 		t.Fatalf("second store: %d %v", r.status, r.body)
 	}
 	bill := e.post(t, alice, shop, "bill", `{"chainId":84532,"token":"`+usdc+`","amount":"2000000","storeId":"`+first+`"}`)
@@ -33,8 +33,8 @@ func TestMerchantPaymentFiltersSeparateSourcesAndKeepUnpaidAttempts(t *testing.T
 		t.Fatalf("checkout: %d %v", checkout.status, checkout.body)
 	}
 	linkID := "33000000-0000-4000-8000-000000000001"
-	link := e.call(t, "PUT", base+"/links/"+linkID, alice, "", `{"storeId":"`+storeB+`","title":"Coffee","amountUsd":"2"}`)
-	if link.status != http.StatusCreated {
+	link := saveLink(t, e, alice, base+"/links/"+linkID, `{"storeId":"`+storeB+`","title":"Coffee","amountUsd":"2"}`)
+	if link.status != http.StatusOK {
 		t.Fatalf("link: %d %v", link.status, link.body)
 	}
 	purchase := e.call(t, "POST", "/v1/links/"+link.body["slug"].(string)+"/pay", "", "buyer-1", `{}`)
@@ -49,8 +49,8 @@ func TestMerchantPaymentFiltersSeparateSourcesAndKeepUnpaidAttempts(t *testing.T
 			t.Fatalf("source %s returned %d %v", source, got.status, got.body)
 		}
 		item := items[0].(map[string]any)
-		if item["amounts"].(map[string]any)["reconciliationStatus"] != "verified" {
-			t.Errorf("an unpaid option with no movement was classified as needing work: %v", item["amounts"])
+		if amounts, err := ledger.ReadAmounts(t.Context(), e.pool, want); err != nil || amounts.ReconciliationStatus != ledger.ReconciliationVerified {
+			t.Errorf("an unpaid option with no movement was classified as needing work: %+v, %v", amounts, err)
 		}
 		if item["source"] != source || item["amounts"] == nil {
 			t.Fatalf("missing source or net amounts: %v", item)
@@ -117,8 +117,8 @@ func TestConfirmingPaymentFilterIncludesUncreditedDeposits(t *testing.T) {
 	if pending.status != http.StatusOK || len(pending.body["items"].([]any)) != 1 {
 		t.Fatalf("pending partial payment missing: %v", pending.body)
 	}
-	session := e.call(t, "GET", base+"/checkout-sessions/"+id, alice, "", "")
-	receipt := session.body["payment"].(map[string]any)["receipts"].([]any)
+	payment := e.call(t, "GET", base+"/payments/"+id, alice, "", "")
+	receipt := payment.body["receipts"].([]any)
 	if len(receipt) != 1 || receipt[0].(map[string]any)["received"] != "1" || receipt[0].(map[string]any)["pending"] != "1" {
 		t.Fatalf("checkout pending receipt disagrees: %v", receipt)
 	}
@@ -143,7 +143,7 @@ func TestPaymentAttentionShowsNetFundsAndDeliveryWithoutChangingPaymentTruth(t *
 	partial := makePayment("partial")
 	e.deposit(t, partial, "1000000")
 	endpoint := "33000000-0000-4000-8000-000000000002"
-	if got := e.call(t, "PUT", base+"/webhooks/"+endpoint, alice, "", `{"url":"https://merchant.example/hooks","events":["invoice.paid"],"storeId":"`+first+`"}`); got.status != http.StatusCreated {
+	if got := e.call(t, "PUT", base+"/webhooks/"+endpoint, alice, "", `{"url":"https://merchant.example/hooks","events":["invoice.paid"],"storeId":"`+first+`"}`); got.status != http.StatusNoContent {
 		t.Fatalf("webhook: %d %v", got.status, got.body)
 	}
 	paid := makePayment("held")
@@ -159,13 +159,13 @@ func TestPaymentAttentionShowsNetFundsAndDeliveryWithoutChangingPaymentTruth(t *
 	} else {
 		for _, entry := range events.body["items"].([]any) {
 			event := entry.(map[string]any)
-			if event["number"] != nil || event["documentKind"] != "none" || event["invoiceId"] != paid {
+			if _, kind := event["documentKind"]; event["number"] != nil || kind || event["invoiceId"] != paid {
 				t.Errorf("checkout notification identity: %v", event)
 			}
 		}
 	}
 	detail := e.call(t, "GET", base+"/payments/"+paid, alice, "", "")
-	if detail.status != http.StatusOK || detail.body["paymentStatus"] != "paid" || detail.body["settlementStatus"] != "pending" || detail.body["snapshotAt"] == nil {
+	if detail.status != http.StatusOK || detail.body["paymentStatus"] != "paid" || detail.body["settlementStatus"] != "pending" {
 		t.Fatalf("detail conflated delivery/payment: %d %v", detail.status, detail.body)
 	}
 	options, ok := detail.body["options"].([]any)
@@ -189,7 +189,7 @@ func TestPaymentAttentionShowsNetFundsAndDeliveryWithoutChangingPaymentTruth(t *
 		}
 		return got.body["options"].([]any)[0].(map[string]any)["settlement"].(map[string]any)
 	}
-	if got := progress(); got["blocksLeft"] != float64(20) || got["secondsLeft"] != float64(40) || got["blockNumber"] != float64(120) {
+	if got := progress(); got["blocksLeft"] != float64(20) || got["secondsLeft"] != float64(40) || got["receiptTxHash"] != "0x"+strings.Repeat("ab", 32) {
 		t.Fatalf("settlement progress missing from summary: %v", got)
 	}
 	e.exec(t, "UPDATE chain_cursors SET last_scanned_block=greatest(last_scanned_block,120),last_finalized_block=110,last_finalized_time=last_finalized_time+20 WHERE chain_id=84532")
@@ -203,11 +203,11 @@ func TestPaymentAttentionShowsNetFundsAndDeliveryWithoutChangingPaymentTruth(t *
 	e.exec(t, "UPDATE chain_cursors SET last_finalized_block=100,last_finalized_time=last_finalized_time-40 WHERE chain_id=84532")
 	option := options[0].(map[string]any)
 	amounts := option["amounts"].(map[string]any)
-	if amounts["reconciliationStatus"] != "verified" {
-		t.Errorf("complete source evidence classified incorrectly: %v", amounts)
+	if booked, err := ledger.ReadAmounts(t.Context(), e.pool, paid); err != nil || booked.ReconciliationStatus != ledger.ReconciliationVerified {
+		t.Errorf("complete source evidence classified incorrectly: %+v, %v", booked, err)
 	}
-	if amounts["held"] != "500000" || amounts["payable"] != "2000000" || amounts["refunded"] != "0" {
-		t.Fatalf("wrong net liabilities: %v", amounts)
+	if detail.body["amounts"].(map[string]any)["held"] != "500000" || amounts["payable"] != "2000000" || amounts["refunded"] != "0" {
+		t.Fatalf("wrong net liabilities: %v, held %v", amounts, detail.body["amounts"])
 	}
 	movements := e.call(t, "GET", base+"/payments/"+paid+"/movements", alice, "", "")
 	if movements.status != http.StatusOK {
@@ -229,13 +229,15 @@ func TestPaymentAttentionShowsNetFundsAndDeliveryWithoutChangingPaymentTruth(t *
 	if asset["closing"].(map[string]any)["receiver"] != "2500000" || asset["checkpointDifference"] != nil {
 		t.Fatalf("reconciliation totals: %v", asset)
 	}
-	coverage := option["coverage"].(map[string]any)
-	if coverage["historyComplete"] != true || coverage["balanceDifference"] != nil || len(option["deposits"].([]any)) != 1 {
+	if len(option["deposits"].([]any)) != 1 {
 		t.Fatalf("receiver evidence missing: %v", option)
 	}
-	deliveries := detail.body["deliveries"].([]any)
-	if len(deliveries) != 1 || deliveries[0].(map[string]any)["lastStatusCode"] != float64(503) || deliveries[0].(map[string]any)["enabled"] != false {
-		t.Fatalf("delivery evidence missing: %v", deliveries)
+	delivery := false
+	for _, problem := range detail.body["problems"].([]any) {
+		delivery = delivery || problem.(map[string]any)["code"] == "webhook_delivery"
+	}
+	if !delivery {
+		t.Fatalf("the failed delivery is not a problem: %v", detail.body["problems"])
 	}
 	attention := e.call(t, "GET", base+"/payments/attention", alice, "", "")
 	if attention.status != http.StatusOK {
@@ -429,7 +431,7 @@ func TestPaymentMovementExportPreservesLargeBaseUnitsAndRejectsMoreThanTenThousa
 	}
 	detail := e.call(t, "GET", base+"/payments/"+id, alice, "", "")
 	option := detail.body["options"].([]any)[0].(map[string]any)
-	if option["depositsTruncated"] != true || len(option["deposits"].([]any)) != 100 {
+	if len(option["deposits"].([]any)) != 100 {
 		t.Fatalf("unbounded detail: %v", option)
 	}
 }
@@ -488,20 +490,14 @@ func TestPaymentVerificationWaitsForExplainedSourcesAndAutomaticRescans(t *testi
 		if got.status != http.StatusOK {
 			t.Fatalf("detail: %d %v", got.status, got.body)
 		}
-		amounts := got.body["amounts"].(map[string]any)
-		if amounts["reconciliationStatus"] != want || amounts["unreconciled"] != true {
-			t.Fatalf("verification classification: %v, want %s with safety gate retained", amounts, want)
+		amounts, err := ledger.ReadAmounts(t.Context(), e.pool, id)
+		if err != nil || string(amounts.ReconciliationStatus) != want || !amounts.Unreconciled {
+			t.Fatalf("verification classification: %+v, %v, want %s with safety gate retained", amounts, err, want)
 		}
 		if want == "pending" {
-			attention := e.call(t, "GET", base+"/payments/attention", alice, "", "")
-			if attention.status != http.StatusOK {
-				t.Fatalf("attention: %d %v", attention.status, attention.body)
-			}
-			for _, entry := range attention.body["items"].([]any) {
-				for _, issue := range entry.(map[string]any)["problems"].([]any) {
-					if issue.(map[string]any)["action"] != "wait" {
-						t.Fatalf("automatic verification asks for manual review: %v", issue)
-					}
+			for _, issue := range got.body["problems"].([]any) {
+				if issue.(map[string]any)["action"] != "wait" {
+					t.Fatalf("automatic verification asks for manual review: %v", issue)
 				}
 			}
 		}
@@ -532,19 +528,18 @@ func TestPaymentReconciliationVerifiesOnlyReceiversWithNothingUnexplained(t *tes
 	}
 	id := made.body["invoiceId"].(string)
 	path := "/v1/profiles/" + shop + "/payments/" + id
-	read := func() (asset, coverage map[string]any) {
+	read := func() (asset map[string]any, coverage *ledger.ReceiverState) {
 		t.Helper()
 		report := e.call(t, "GET", path+"/reconciliation", alice, "", "")
-		detail := e.call(t, "GET", path, alice, "", "")
-		if report.status != http.StatusOK || detail.status != http.StatusOK {
-			t.Fatalf("report %d %v, detail %d %v", report.status, report.body, detail.status, detail.body)
+		states, err := ledger.ReadReceiverStates(t.Context(), e.pool, []string{id})
+		if report.status != http.StatusOK || err != nil {
+			t.Fatalf("report %d %v, receiver state %v", report.status, report.body, err)
 		}
-		return report.body["assets"].([]any)[0].(map[string]any),
-			detail.body["options"].([]any)[0].(map[string]any)["coverage"].(map[string]any)
+		return report.body["assets"].([]any)[0].(map[string]any), states[id]
 	}
 	asset, coverage := read()
 	if asset["receiverCount"] != float64(1) || asset["verifiedReceivers"] != float64(1) || asset["unprovedDeposits"] != float64(0) ||
-		coverage["historyComplete"] != true || coverage["unprovedDeposits"] != float64(0) {
+		!coverage.HistoryComplete || coverage.UnprovedDeposits != 0 {
 		t.Fatalf("a quiet receiver: %v, coverage %v", asset, coverage)
 	}
 	e.exec(t, "INSERT INTO invoice_balance_alerts (invoice_id, alerts, next_check_at, excess) VALUES ($1, 1, now(), true)", id)
@@ -554,12 +549,12 @@ func TestPaymentReconciliationVerifiesOnlyReceiversWithNothingUnexplained(t *tes
 	e.exec(t, "ALTER TABLE invoices ENABLE TRIGGER invoices_guard")
 	asset, coverage = read()
 	if asset["verifiedReceivers"] != float64(0) || asset["unreconciledReceivers"] != float64(1) || asset["unprovedDeposits"] != float64(1) ||
-		coverage["historyComplete"] != false || coverage["unprovedDeposits"] != float64(1) {
+		coverage.HistoryComplete || coverage.UnprovedDeposits != 1 {
 		t.Fatalf("a receiver holding a deposit the scan missed, past its watch window: %v, coverage %v", asset, coverage)
 	}
 	e.exec(t, `INSERT INTO chain_transfers (chain_id,chain_family,token_contract,invoice_id,tx_hash,log_index,block_hash,block_number,block_time,from_address,to_address,amount,status)
  SELECT chain_id,chain_family,token_contract,id,id,0,id,90,extract(epoch FROM now())::bigint,$2,receive_address,1,'detected' FROM invoices WHERE id = $1`, id, aliceWallet)
-	if _, coverage = read(); coverage["historyComplete"] != true {
+	if _, coverage = read(); !coverage.HistoryComplete {
 		t.Fatalf("past its watch window with a detected deposit: coverage %v, want historyComplete", coverage)
 	}
 }
@@ -614,9 +609,9 @@ func TestPaymentSummaryOmitsUnusedOptionsWithoutCertifyingTheirHistory(t *testin
 	if len(full.body["options"].([]any)) != 300 || len(summary.body["options"].([]any)) != 1 {
 		t.Fatal("summary still includes unused option diagnostics")
 	}
-	amounts := summary.body["amounts"].(map[string]any)
-	if amounts["reconciliationStatus"] != "verified" || amounts["unreconciled"] != false {
-		t.Fatalf("a payment with no movement has nothing to reconcile: %v", amounts)
+	if amounts, err := ledger.ReadAmounts(t.Context(), e.pool, id); err != nil ||
+		amounts.ReconciliationStatus != ledger.ReconciliationVerified || amounts.Unreconciled {
+		t.Fatalf("a payment with no movement has nothing to reconcile: %+v, %v", amounts, err)
 	}
 	attention := e.call(t, "GET", "/v1/profiles/"+shop+"/payments/attention", alice, "", "")
 	if attention.status != http.StatusOK || len(attention.body["items"].([]any)) != 0 {
@@ -632,10 +627,11 @@ func TestPaymentSummaryOmitsUnusedOptionsWithoutCertifyingTheirHistory(t *testin
 	if summary.status != http.StatusOK || len(summary.body["options"].([]any)) != 2 {
 		t.Fatalf("summary hid money on another option: %v", summary.body)
 	}
-	for _, response := range []map[string]any{
-		summary.body,
-		e.call(t, "GET", "/v1/profiles/"+shop+"/payments?status=confirming", alice, "", "").body["items"].([]any)[0].(map[string]any),
-	} {
+	row := e.call(t, "GET", "/v1/profiles/"+shop+"/payments?status=confirming", alice, "", "").body["items"].([]any)[0].(map[string]any)
+	if row["amounts"].(map[string]any)["payable"] != "0" {
+		t.Fatalf("uncredited money booked as payable: %v", row)
+	}
+	for _, response := range []map[string]any{summary.body, row} {
 		receipts := response["receipts"].([]any)
 		if len(receipts) != 1 {
 			t.Fatalf("receipts: %v", receipts)
@@ -644,7 +640,7 @@ func TestPaymentSummaryOmitsUnusedOptionsWithoutCertifyingTheirHistory(t *testin
 		if receipt["optionId"] != other || receipt["received"] != "1000000" || receipt["pending"] != "1000000" {
 			t.Fatalf("observed money lost or attributed to unused option: %v", receipt)
 		}
-		if response["paymentStatus"] == "paid" || response["amounts"].(map[string]any)["payable"] != "0" || response["confirming"] != true {
+		if response["paymentStatus"] == "paid" || response["confirming"] != true {
 			t.Fatalf("uncredited money treated as paid: %v", response)
 		}
 	}
@@ -772,8 +768,7 @@ func TestPaymentStateAndWalletAgreeAcrossReadsAndFilters(t *testing.T) {
 	want[settled] = [2]string{"paid", "in_wallet"}
 
 	expiredByAction := checkout("expired-by-action")
-	if r := e.call(t, "POST", base+"/checkout-sessions/"+expiredByAction+"/expire", alice, "", ""); r.status != http.StatusOK ||
-		r.body["status"] != "expired" || r.body["payment"].(map[string]any)["state"] != "expired" {
+	if r := e.call(t, "POST", base+"/checkout-sessions/"+expiredByAction+"/expire", alice, "", ""); r.status != http.StatusNoContent {
 		t.Fatalf("expire: %d %v", r.status, r.body)
 	}
 	want[expiredByAction] = [2]string{"expired", "none"}
@@ -848,7 +843,8 @@ func TestPaymentStateAndWalletAgreeAcrossReadsAndFilters(t *testing.T) {
 	if byID[expiredByAction]["paymentStatus"] != "canceled" {
 		t.Fatalf("the raw status of an expired checkout changed: %v", byID[expiredByAction])
 	}
-	if receipts := byID[overpaid]["receipts"].([]any); len(receipts) != 1 || receipts[0].(map[string]any)["held"] != "500000" {
+	overpaidDetail := e.call(t, "GET", base+"/payments/"+overpaid, alice, "", "")
+	if receipts := overpaidDetail.body["receipts"].([]any); len(receipts) != 1 || receipts[0].(map[string]any)["held"] != "500000" {
 		t.Fatalf("held money missing from receipts: %v", receipts)
 	}
 }
@@ -897,8 +893,7 @@ func TestPaymentHeldOnAnotherOptionAndLookupByNumberHashAddressOrReference(t *te
 	}
 
 	detail := e.call(t, "GET", base+"/payments/"+id+"?view=summary", alice, "", "")
-	if detail.status != http.StatusOK || detail.body["paymentStatus"] != "paid" || detail.body["refundStatus"] != "none" ||
-		detail.body["state"] != "overpaid" {
+	if detail.status != http.StatusOK || detail.body["paymentStatus"] != "paid" || detail.body["state"] != "overpaid" {
 		t.Fatalf("held money on the other option: %d %v", detail.status, detail.body)
 	}
 	held := map[string]string{}
@@ -910,7 +905,7 @@ func TestPaymentHeldOnAnotherOptionAndLookupByNumberHashAddressOrReference(t *te
 		t.Fatalf("held per option: %v", held)
 	}
 	items := detail.body["items"].([]any)
-	if detail.body["dueDate"] != due || detail.body["number"] == nil || len(items) != 1 ||
+	if detail.body["number"] == nil || len(items) != 1 ||
 		items[0].(map[string]any)["unitPrice"] != "1000000" || items[0].(map[string]any)["amount"] != "2000000" {
 		t.Fatalf("detail document fields: %v", detail.body)
 	}

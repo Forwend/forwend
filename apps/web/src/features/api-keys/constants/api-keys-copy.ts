@@ -7,11 +7,10 @@ const keyText = (last4: string, livemode: boolean) =>
 
 export const API_KEYS_COPY = {
   title: "Developers",
-  intro: "Keys for your server. Never put one in a web page or an app.",
   notPersonal: "A personal profile has no API keys. A freelancer or merchant profile makes them.",
   keys: "API keys",
   profileId: "Profile ID",
-  profileIdHint: "The API's routes name it: /v1/profiles/{profileId}/…",
+  profileIdHint: "Used in API paths like /v1/profiles/{profileId}/…",
   copyProfileId: "Copy the profile ID",
   docs: "Read the API docs",
   testMode: "Test mode",
@@ -48,7 +47,7 @@ export const API_KEYS_COPY = {
   cancel: "Cancel",
   secretTitle: "Copy your key now",
   secretBody:
-    "This is the only time it shows. Keep it secret: anyone who has it can act for this profile.",
+    "It shows only this once. Anyone who has it can act for this profile, so keep it secret.",
   secretLabel: "Secret key",
   secretHint: "Store it in your server's secrets, not in your code.",
   copyLabel: "Copy the secret key",

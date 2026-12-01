@@ -1,22 +1,19 @@
 import { describe, expect, it } from "vitest";
-import type { Send } from "@/features/send/types/send";
+import type { PendingSend } from "@/features/send/types/send";
 import { TRANSACTION_STATUSES } from "@/features/transactions/constants/transactions";
 import { sendingRows } from "@/features/transactions/lib/transactions";
 import type { Transaction } from "@/features/transactions/types/transactions";
 
-const send = (txHash: string | null) =>
-  ({
-    sendId: txHash ?? "unsigned",
-    chainId: 84532,
-    token: "0xaa",
-    symbol: "USDC",
-    decimals: 6,
-    amount: "100",
-    to: "0xbb",
-    toProfileId: null,
-    txHash,
-    createdAt: "2026-11-06T10:00:00Z",
-  }) as Send;
+const send = (txHash: string | null): PendingSend => ({
+  chainId: 84532,
+  symbol: "USDC",
+  decimals: 6,
+  amount: "100",
+  to: "0xbb",
+  toProfileId: null,
+  txHash,
+  createdAt: "2026-11-06T10:00:00Z",
+});
 
 describe("sending rows (R-215)", () => {
   it("shows each signed send until a recorded row carries its hash", () => {

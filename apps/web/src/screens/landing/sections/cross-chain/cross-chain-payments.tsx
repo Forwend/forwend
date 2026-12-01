@@ -1,4 +1,4 @@
-import { ArrowRight, ReceiptText, ToggleRight, Undo2 } from "lucide-react";
+import { ReceiptText, ToggleRight, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { NearIntents } from "@/shared/components/chains/near-intents";
 import { docsPath } from "@/shared/config/docs-routes";
@@ -25,12 +25,11 @@ const FACTS = [
   },
 ] as const;
 
-export function CrossChainPayments({ number }: { number: string }) {
+export function CrossChainPayments() {
   return (
     <section id="cross-chain" className={styles.section} aria-labelledby="cross-chain-title">
       <div className={layout.content}>
         <div className={`${styles.head} fw-reveal`}>
-          <span className={features.number}>{number}</span>
           <h2 id="cross-chain-title">Cross-chain payments</h2>
           <p className={styles.powered}>
             Powered by <NearIntents />
@@ -58,7 +57,7 @@ export function CrossChainPayments({ number }: { number: string }) {
           href={docsPath("payments/cross-chain")}
           className={`${features.link} ${styles.docs}`}
         >
-          How cross-chain payments work <ArrowRight aria-hidden className="size-4" />
+          How cross-chain payments work
         </Link>
       </div>
     </section>

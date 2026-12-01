@@ -460,9 +460,9 @@ func TestPendingListsSignedSendsUntilTheWatcherRecordsThem(t *testing.T) {
 func TestAWalletPaysItsOwnGas(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
-	fee, paymaster, err := e.sends.Fee(ctx, e.profile, chaintest.ChainID, e.token, outsider)
-	if err != nil || fee.Sign() <= 0 || paymaster {
-		t.Fatalf("self-paid fee = %v, paymaster %v, %v", fee, paymaster, err)
+	fee, err := e.sends.Fee(ctx, e.profile, chaintest.ChainID, e.token, outsider)
+	if err != nil || fee.Sign() <= 0 {
+		t.Fatalf("self-paid fee = %v, %v", fee, err)
 	}
 	s, err := e.prepare(t, outsider, "", 1_000_000)
 	if err != nil {
@@ -485,6 +485,30 @@ func TestAWalletPaysItsOwnGas(t *testing.T) {
 	}
 }
 
+func TestASendFeeAsksItsGasEstimateLast(t *testing.T) {
+	e := newEnv(t)
+	proxy := e.anvil.Proxy()
+	client, err := ethclient.Dial(proxy.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(client.Close)
+	sends := NewService(e.pool, func(uint64) (*ethclient.Client, error) { return client, nil }, nil)
+	for _, paymaster := range []bool{false, true} {
+		if paymaster {
+			e.paymaster(t)
+		}
+		before := len(proxy.Calls())
+		if _, err := sends.Fee(context.Background(), e.profile, chaintest.ChainID, e.token, outsider); err != nil {
+			t.Fatal(err)
+		}
+		calls := proxy.Calls()[before:]
+		if len(calls) < 2 || calls[len(calls)-1].Method != "eth_estimateGas" {
+			t.Errorf("paymaster %v: calls %v, want the estimate last", paymaster, calls)
+		}
+	}
+}
+
 func TestMaxFitsTheFeeShown(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
@@ -494,7 +518,7 @@ func TestMaxFitsTheFeeShown(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	fee, _, err := e.sends.Fee(ctx, e.profile, chaintest.ChainID, e.token, outsider)
+	fee, err := e.sends.Fee(ctx, e.profile, chaintest.ChainID, e.token, outsider)
 	if err != nil {
 		t.Fatal(err)
 	}

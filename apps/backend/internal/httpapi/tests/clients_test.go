@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 const (
@@ -29,27 +30,33 @@ func TestClients(t *testing.T) {
 	}
 	full := `{"name": "Bob Ltd", "email": "ap@bob.example", "address": "Main St 1\nBerlin", "country": "DE",
 		"taxId": "DE999999999", "reference": "PO-4500012345"}`
-	made := e.call(t, "PUT", path+"/"+clientB, alice, "", full)
-	if made.status != http.StatusCreated {
+	read := func(id string) map[string]any { return e.call(t, "GET", path+"/"+id, alice, "", "").body }
+	if made := e.call(t, "PUT", path+"/"+clientB, alice, "", full); made.status != http.StatusNoContent {
 		t.Fatalf("PUT new: %d %v", made.status, made.body)
 	}
-	delete(made.body, "updatedAt")
+	saved := read(clientB)
+	if _, err := time.Parse(time.RFC3339, fmt.Sprint(saved["updatedAt"])); err != nil {
+		t.Fatalf("updatedAt %v", saved["updatedAt"])
+	}
+	delete(saved, "updatedAt")
 	want := map[string]any{"clientId": clientB, "name": "Bob Ltd", "email": "ap@bob.example",
 		"address": "Main St 1\nBerlin", "country": "DE", "taxId": "DE999999999", "reference": "PO-4500012345",
 		"reminders": false}
-	if !reflect.DeepEqual(made.body, want) {
-		t.Fatalf("PUT returned %v, want %v", made.body, want)
+	if !reflect.DeepEqual(saved, want) {
+		t.Fatalf("GET returned %v, want %v", saved, want)
 	}
-	if again := e.call(t, "PUT", path+"/"+clientB, alice, "", full); again.status != http.StatusOK {
+	if again := e.call(t, "PUT", path+"/"+clientB, alice, "", full); again.status != http.StatusNoContent {
 		t.Fatalf("PUT again: %d %v", again.status, again.body)
 	}
-	if r := e.call(t, "PUT", path+"/"+clientA, alice, "", `{"name": "anna"}`); r.status != http.StatusCreated ||
-		r.body["email"] != nil || r.body["country"] != nil || r.body["taxId"] != nil || r.body["reference"] != nil {
+	if r := e.call(t, "PUT", path+"/"+clientA, alice, "", `{"name": "anna"}`); r.status != http.StatusNoContent {
 		t.Fatalf("PUT name only: %d %v", r.status, r.body)
 	}
+	if c := read(clientA); c["email"] != nil || c["country"] != nil || c["taxId"] != nil || c["reference"] != nil {
+		t.Fatalf("name only: %v", c)
+	}
 	if got := clients(list(alice)); len(got) != 2 || got[0].(map[string]any)["name"] != "anna" ||
-		got[1].(map[string]any)["name"] != "Bob Ltd" {
-		t.Fatalf("list by name: %v", got)
+		!reflect.DeepEqual(got[1], want) {
+		t.Fatalf("list by name, without updatedAt: %v", got)
 	}
 
 	invoice := e.post(t, alice, e.aliceProfile, "key-1", `{"chainId": 84532, "token": "`+usdc+`", "amount": "1000000",
@@ -57,9 +64,11 @@ func TestClients(t *testing.T) {
 	if invoice.status != http.StatusCreated {
 		t.Fatalf("invoice: %d %v", invoice.status, invoice.body)
 	}
-	if r := e.call(t, "PUT", path+"/"+clientB, alice, "", `{"name": "Bob GmbH"}`); r.status != http.StatusOK ||
-		r.body["name"] != "Bob GmbH" || r.body["taxId"] != nil {
-		t.Fatalf("PUT replaces every field: %d %v", r.status, r.body)
+	if r := e.call(t, "PUT", path+"/"+clientB, alice, "", `{"name": "Bob GmbH"}`); r.status != http.StatusNoContent {
+		t.Fatalf("PUT again: %d %v", r.status, r.body)
+	}
+	if c := read(clientB); c["name"] != "Bob GmbH" || c["taxId"] != nil {
+		t.Fatalf("PUT replaces every field: %v", c)
 	}
 	if r := e.call(t, "DELETE", path+"/"+clientB, alice, "", ""); r.status != http.StatusNoContent {
 		t.Fatalf("DELETE: %d %v", r.status, r.body)
@@ -133,7 +142,7 @@ func TestClients(t *testing.T) {
 	if r := e.call(t, "PUT", path+"/"+clientB, alice, "", `{"name": "one too many"}`); r.status != http.StatusUnprocessableEntity {
 		t.Fatalf("PUT the 1001st client: %d %v", r.status, r.body)
 	}
-	if r := e.call(t, "PUT", path+"/"+clientA, alice, "", `{"name": "Anna"}`); r.status != http.StatusOK {
+	if r := e.call(t, "PUT", path+"/"+clientA, alice, "", `{"name": "Anna"}`); r.status != http.StatusNoContent {
 		t.Fatalf("PUT an existing client when full: %d %v", r.status, r.body)
 	}
 }
@@ -144,12 +153,15 @@ func TestClientReadByID(t *testing.T) {
 	const alice, bob = "did:privy:alice", "did:privy:bob"
 	path := "/v1/profiles/" + e.aliceProfile + "/clients/"
 	if r := e.call(t, "PUT", path+clientA, alice, "", `{"name": "Bob Ltd", "email": "ap@bob.example"}`); r.status !=
-		http.StatusCreated {
+		http.StatusNoContent {
 		t.Fatalf("PUT client: %d %v", r.status, r.body)
 	}
 	listed := e.call(t, "GET", "/v1/profiles/"+e.aliceProfile+"/clients", alice, "", "").body["items"].([]any)[0]
-	if r := e.call(t, "GET", path+clientA, alice, "", ""); r.status != http.StatusOK || !reflect.DeepEqual(r.body, listed) {
-		t.Fatalf("GET one client: %d %v, want its list item %v", r.status, r.body, listed)
+	r := e.call(t, "GET", path+clientA, alice, "", "")
+	updated := r.body["updatedAt"]
+	delete(r.body, "updatedAt")
+	if r.status != http.StatusOK || updated == nil || !reflect.DeepEqual(r.body, listed) {
+		t.Fatalf("GET one client: %d %v, want its list item %v and updatedAt", r.status, r.body, listed)
 	}
 	for _, id := range []string{clientB, "not-a-uuid"} {
 		if r := e.call(t, "GET", path+id, alice, "", ""); r.status != http.StatusNotFound || errorCode(r) != "client_not_found" {
@@ -173,7 +185,7 @@ func TestClientPages(t *testing.T) {
 	for i, name := range []string{"bob", "Alice", "Émile", "alice", "Zoë", "Bob"} {
 		id := fmt.Sprintf("aaaaaaaa-0000-4000-8000-%012d", i+1)
 		body := fmt.Sprintf(`{"name": %q, "email": "client%d@example.com", "taxId": "DE00%d"}`, name, i+1, i+1)
-		if r := e.call(t, "PUT", path+"/"+id, alice, "", body); r.status != http.StatusCreated {
+		if r := e.call(t, "PUT", path+"/"+id, alice, "", body); r.status != http.StatusNoContent {
 			t.Fatalf("PUT %s: %d %v", name, r.status, r.body)
 		}
 	}

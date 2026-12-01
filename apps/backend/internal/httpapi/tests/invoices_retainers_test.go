@@ -61,10 +61,12 @@ func TestRepeatFromCreate(t *testing.T) {
 		return e.call(t, "POST", "/v1/profiles/"+profile+"/invoices/"+id+"/repeat/stop", as, "", "")
 	}
 	for range 2 {
-		r := stop(e.aliceProfile, alice)
-		ret, _ := r.body["retainer"].(map[string]any)
-		if r.status != http.StatusOK || ret["stoppedAt"] == nil || ret["nextDueDate"] != nil || ret["nextOn"] != nil {
+		if r := stop(e.aliceProfile, alice); r.status != http.StatusNoContent || r.body != nil {
 			t.Fatalf("stop: %d %v", r.status, r.body)
+		}
+		ret, _ := e.aliceInvoice(t, id).body["retainer"].(map[string]any)
+		if ret["stoppedAt"] == nil || ret["nextDueDate"] != nil || ret["nextOn"] != nil {
+			t.Fatalf("after the stop: %v", ret)
 		}
 	}
 	if r := stop(e.bobProfile, alice); r.status != http.StatusForbidden {

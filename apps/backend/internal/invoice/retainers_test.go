@@ -149,7 +149,10 @@ func TestStoppedRetainerMakesNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 2 {
-		r, err := s.StopRetainer(ctx, profile, first.ID)
+		if err := s.StopRetainer(ctx, profile, first.ID); err != nil {
+			t.Fatal(err)
+		}
+		r, err := s.GetOfProfile(ctx, profile, first.ID)
 		if err != nil || r.Retainer.StoppedAt.IsZero() || r.Retainer.NextDue != "" {
 			t.Fatalf("stop: %+v %v", r.Retainer, err)
 		}

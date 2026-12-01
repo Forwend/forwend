@@ -13,14 +13,17 @@ import { useAppSession } from "@/features/profiles/hooks/use-app-session";
 import { can } from "@/features/profiles/lib/profile";
 import { ClientInvoices } from "@/screens/clients/client-invoices";
 import { notFound } from "@/shared/api/api-error";
+import { DataTableSkeleton } from "@/shared/components/data-table";
 import {
   DetailHeader,
   DetailHeaderSkeleton,
+  DetailsPanelSkeleton,
   RECORD_COLUMNS,
 } from "@/shared/components/detail-header";
 import { initials } from "@/shared/components/initials-avatar";
 import { LoadError } from "@/shared/components/load-error";
 import { RecordLink } from "@/shared/components/record-link";
+import { LineSkeleton } from "@/shared/components/rows-skeleton";
 import { APP_ROUTES } from "@/shared/config/routes";
 import { PANEL_TITLE } from "@/shared/constants/panel";
 import { countryName } from "@/shared/lib/countries";
@@ -53,10 +56,26 @@ export function ClientScreen({ clientId }: ClientScreenProps) {
         <DetailHeaderSkeleton
           back={{ href: APP_ROUTES.clients, label: COPY.title }}
           icon={<UserRound aria-hidden />}
+          actions={
+            <>
+              <Skeleton className="h-10 w-32" />
+              <Skeleton className="h-10 w-20" />
+              <Skeleton className="size-10" />
+            </>
+          }
         />
-        <div className={RECORD_COLUMNS}>
-          <Skeleton className="h-72" />
-          <Skeleton className="h-56" />
+        <div aria-hidden className={RECORD_COLUMNS}>
+          <div className="flex min-w-0 flex-col gap-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-base font-semibold text-ink">{COPY.invoices}</p>
+                <LineSkeleton size="text-xs" className="w-48 max-w-full" />
+              </div>
+              <Skeleton className="h-8 w-28 shrink-0" />
+            </div>
+            <DataTableSkeleton status count={3} className="fw-panel" />
+          </div>
+          <DetailsPanelSkeleton title={COPY.details} rows={7} />
         </div>
       </div>
     );
@@ -78,7 +97,14 @@ export function ClientScreen({ clientId }: ClientScreenProps) {
           )
         }
         title={client.name}
-        meta={[client.email, countryName(client.country)].filter(Boolean).join(" · ") || null}
+        meta={
+          client.email || client.country ? (
+            <>
+              {client.email ? <span>{client.email}</span> : null}
+              {client.country ? <span>{countryName(client.country)}</span> : null}
+            </>
+          ) : null
+        }
         actions={
           <>
             {can(profile, PERMISSIONS.invoicesWrite) ? (

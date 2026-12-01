@@ -8,7 +8,6 @@ const developer: Profile = {
   kind: "merchant",
   name: "Shop",
   walletAddress: null,
-  createdAt: "2026-10-10T00:00:00Z",
   role: "developer",
   permissions: [
     "invoices.read",

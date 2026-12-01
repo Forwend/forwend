@@ -11,6 +11,7 @@ import {
 import { useRouter } from "next/navigation";
 import { type FormEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { DeveloperModeBadge } from "@/features/profiles/components/developer-mode-badge";
 import type { TokenSwitch } from "@/features/profiles/types/tokens";
 import { useSaveStoreLogoMutation, useSaveStoreMutation } from "@/features/stores/api/stores-api";
 import { Payee } from "@/features/stores/components/payee";
@@ -25,7 +26,7 @@ import { STORES_COPY as COPY } from "@/features/stores/constants/stores-copy";
 import { useObjectUrl } from "@/features/stores/hooks/use-object-url";
 import { originLines } from "@/features/stores/lib/stores";
 import type { Store, StoreBody, StoreField } from "@/features/stores/types/stores";
-import { namedField } from "@/shared/api/api-error";
+import { failureText, namedField } from "@/shared/api/api-error";
 import { AssetSelection } from "@/shared/components/chains/asset-selection";
 import { AssetStack } from "@/shared/components/chains/asset-stack";
 import { TokenMark } from "@/shared/components/chains/token-mark";
@@ -129,7 +130,9 @@ export function StoreForm({
         // The store is saved either way; the logo can be added again on Edit.
         await saveLogo({ profileId, storeId: storeId.current, logo })
           .unwrap()
-          .catch(() => toast({ tone: TONES.danger, title: COPY.errors.logoFailed }));
+          .catch((failure) =>
+            toast({ tone: TONES.danger, title: failureText(failure, COPY.errors.logoFailed) }),
+          );
       }
       router.push(`${APP_ROUTES.stores}/${storeId.current}`);
     } catch (error) {
@@ -137,13 +140,15 @@ export function StoreForm({
       if (field) {
         flushSync(() => setErrors({ [field]: COPY.errors.invalid[field] }));
         flow.focusError(form);
-      } else setFormError(COPY.errors.failed);
+      } else setFormError(failureText(error, COPY.errors.failed));
       setBusy(false);
     }
   };
 
   return (
     <StepForm
+      title={store?.name ?? COPY.newTitle}
+      status={<DeveloperModeBadge />}
       label={COPY.stepsLabel}
       flow={flow}
       editing={Boolean(store)}
@@ -163,7 +168,7 @@ export function StoreForm({
       onSubmit={submit}
       error={formError}
       preview={
-        <FormPreview title={COPY.preview.title} note={COPY.preview.note}>
+        <FormPreview title={COPY.preview.title}>
           <div className="flex flex-col gap-4 rounded-md bg-surface p-5 shadow-sm ring-1 ring-line">
             <Payee
               as="p"
@@ -233,7 +238,6 @@ export function StoreForm({
             autoComplete="off"
             spellCheck={false}
             maxLength={7}
-            hint={COPY.colorHint}
             error={errors.brandColor}
             action={
               // The kit has no color picker (docs/web/structure.md).

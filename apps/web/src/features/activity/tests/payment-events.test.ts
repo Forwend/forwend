@@ -9,7 +9,6 @@ const item = (id: number, kind: string, number: number | null = null): InvoiceEv
   at: "2026-10-11T10:00:00Z",
   invoiceId: "0xinv1",
   chainId: 84532,
-  token: "0xtoken",
   symbol: "USDC",
   decimals: 6,
   amount: "12500000",

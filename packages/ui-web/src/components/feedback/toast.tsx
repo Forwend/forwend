@@ -71,10 +71,21 @@ export interface ToastProviderProps {
 export function ToastProvider({ children, className }: ToastProviderProps) {
   const [toasts, setToasts] = useState<(ToastMessage & { id: number })[]>([]);
   const lastId = useRef(0);
+  // The same message again replaces the one shown: it starts its time over and is announced once more.
   const show = useCallback((toast: ToastMessage) => {
     lastId.current += 1;
     const id = lastId.current;
-    setToasts((shown) => [...shown, { ...toast, id }].slice(-MAX_TOASTS));
+    setToasts((shown) =>
+      [
+        ...shown.filter(
+          (old) =>
+            old.title !== toast.title ||
+            old.description !== toast.description ||
+            old.tone !== toast.tone,
+        ),
+        { ...toast, id },
+      ].slice(-MAX_TOASTS),
+    );
   }, []);
   const close = useCallback(
     (id: number) => setToasts((shown) => shown.filter((toast) => toast.id !== id)),

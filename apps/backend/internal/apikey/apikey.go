@@ -33,7 +33,6 @@ type Key struct {
 	Livemode   bool
 	Last4      string
 	Scopes     []auth.Permission
-	CreatedAt  time.Time
 	LastUsedAt *time.Time
 	ExpiresAt  *time.Time // set once rolled
 }

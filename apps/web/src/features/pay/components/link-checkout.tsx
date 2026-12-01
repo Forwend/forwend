@@ -4,7 +4,6 @@ import { Button, Form, Money, Skeleton, TextField } from "@forwend/ui-web";
 import { notFound, useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { useLazyGetInvoiceQuery } from "@/features/invoices/api/invoices-api";
 import {
   useCountLinkVisitMutation,
   useGetPublicLinkQuery,
@@ -56,7 +55,6 @@ export function LinkCheckout({ slug }: { slug: string }) {
 function Loaded({ link, onClosed }: { link: PublicLink; onClosed: () => void }) {
   const router = useRouter();
   const [pay] = usePayLinkMutation();
-  const [readInvoice] = useLazyGetInvoiceQuery();
   const [purchase, setPurchase] = useState(() => readPurchase(window.location.search));
   const [error, setError] = useState("");
   const [formError, setFormError] = useState("");
@@ -108,9 +106,7 @@ function Loaded({ link, onClosed }: { link: PublicLink; onClosed: () => void }) 
         expectedAmountUsd: usdFromCents(BigInt(request.cents)),
         expectedVersion: request.offerVersion ?? undefined,
       }).unwrap();
-      // The checkout shares this page's store: read its invoice first, so it opens whole.
       router.prefetch(`/pay/${payToken}`);
-      await readInvoice(payToken);
       router.push(`/pay/${payToken}`);
     } catch (err) {
       const code = apiError(err).code ?? "";
@@ -210,7 +206,6 @@ function Loaded({ link, onClosed }: { link: PublicLink; onClosed: () => void }) 
                 token="USD"
                 className="text-amount-lg text-ink"
               />
-              <p className="text-sm text-muted">{COPY.purchaseHelp}</p>
               <div className="flex flex-col gap-2 sm:flex-row sm:gap-3">
                 <Button size="lg" loading={busy} onClick={() => void startPurchase(purchase)}>
                   {COPY.continue}

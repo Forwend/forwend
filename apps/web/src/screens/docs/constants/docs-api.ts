@@ -43,7 +43,7 @@ const ERRORS: DocsSection = {
   id: "errors",
   title: "Errors",
   paragraphs: [
-    "Responses use {error: {code, message}}. Missing or invalid credentials return 401; missing scope or a different profile returns 403. Objects outside the caller’s store or mode are hidden with 404.",
+    "Responses use {error: {code, message}}. Missing or invalid credentials return 401; missing scope or a different profile returns 403. An object in another store or mode returns 404.",
     "Invalid values return 422 invalid_value. Rate limiting returns 429 rate_limited with Retry-After. A starting network can return 503 network_not_ready; an unexpected server error returns 500 internal.",
   ],
   links: [{ label: "All error handling rules", slug: "reference/errors" }],
@@ -54,7 +54,7 @@ export const API_PAGES: readonly DocsArticle[] = [
     slug: "api/invoices",
     group: "API reference",
     title: "Invoices",
-    description: "Create, read and list billing invoices using a profile-scoped server key.",
+    description: "Create, read and list invoices with your server key.",
     sections: [
       {
         id: "create",
@@ -64,7 +64,7 @@ export const API_PAGES: readonly DocsArticle[] = [
         scope: "invoices.write",
         paragraphs: [
           "Returns 201 for a new invoice, or 200 for an exact replay. Save billing details first; otherwise the response is 409 billing_details_required.",
-          "Choose amountUsd, or the complete chainId + token + amount set. Do not send both pricing forms. Store and profile token switches apply.",
+          "Send amountUsd, or chainId, token and amount together, never both. The store’s and profile’s token switches apply.",
         ],
         fields: PATH,
         fieldLabel: "Path parameters",
@@ -138,7 +138,7 @@ export const API_PAGES: readonly DocsArticle[] = [
             name: "returnUrl",
             type: "string · optional",
             description:
-              "HTTPS return URL, without userinfo. For a merchant, it must use a store allowed origin. HTTP return URLs are not accepted.",
+              "HTTPS URL without userinfo. For a merchant, it must use one of the store’s allowed origins.",
           },
           {
             name: "reminders",
@@ -161,7 +161,7 @@ export const API_PAGES: readonly DocsArticle[] = [
             name: "replaces",
             type: "string · optional",
             description:
-              "Invoice being revised. Cancellation checks apply; the replaced invoice must belong to the profile.",
+              "The invoice this one replaces. It must belong to the profile, and the cancel rules apply.",
           },
           {
             name: "senderName",
@@ -186,7 +186,7 @@ export const API_PAGES: readonly DocsArticle[] = [
           },
         ],
         paragraphs: [
-          "Returns 200 with the invoice detail. No request body. An unknown or inaccessible invoice returns 404 invoice_not_found.",
+          "Returns 200 with the whole invoice. No request body. An unknown invoice, or one the key can’t read, returns 404 invoice_not_found.",
         ],
       },
       {
@@ -213,12 +213,12 @@ export const API_PAGES: readonly DocsArticle[] = [
           {
             name: "q",
             type: "query · string",
-            description:
-              "Optional search text. Omit when unused; a present but blank q is rejected.",
+            description: "Optional search text. A blank q is rejected; leave it out instead.",
           },
         ],
         paragraphs: [
           "Returns 200 with {items, nextCursor}, newest first. nextCursor is null on the last page. No request body.",
+          "Each item is a short row: invoiceId, payToken, number, title, note, dueDate, client name and email, store name, metadata, chainId, token, amount, closesAt, paymentStatus, state, confirming, closed and optionCount. Read one invoice for the rest.",
         ],
       },
       {
@@ -247,7 +247,7 @@ export const API_PAGES: readonly DocsArticle[] = [
           },
         ],
         paragraphs: [
-          "Returns 200 with the profile’s feesPaidBy and options: each option’s chainId, token, decimals, price, networkFee and platformFee in base units. No request body.",
+          "Returns 200 with options: each option’s decimals, price, networkFee and platformFee in base units. No request body.",
           "It leaves out networks as a create does. The invoice gets its own quote when it is made.",
         ],
       },
@@ -268,10 +268,10 @@ export const API_PAGES: readonly DocsArticle[] = [
             description: "Token identity and amount in integer base units.",
           },
           {
-            name: "networkFee, platformFee, netAmount",
+            name: "networkFee, platformFee",
             type: "strings",
             description:
-              "Fees in the token’s base units; settlement pays both out of amount. netAmount is amount less both fees: what you receive.",
+              "Fees in the token’s base units; settlement pays both out of amount. You receive amount less both fees.",
           },
           {
             name: "feesPaidBy",
@@ -286,19 +286,14 @@ export const API_PAGES: readonly DocsArticle[] = [
               "Recorded payment status and whether observed transfers await confirmation.",
           },
           {
-            name: "settlementStatus, refundStatus",
-            type: "strings",
-            description: "Settlement and held-money handling are separate from payment status.",
+            name: "settlementStatus",
+            type: "string",
+            description: "Settlement is separate from payment status.",
           },
           {
             name: "livemode",
             type: "boolean",
             description: "true on the live networks; false in test mode, on the test networks.",
-          },
-          {
-            name: "receiveAddress, recipient",
-            type: "addresses",
-            description: "Payment contract address and settlement destination.",
           },
           {
             name: "expiresAt, closesAt, createdAt",
@@ -313,10 +308,10 @@ export const API_PAGES: readonly DocsArticle[] = [
           },
         ],
         paragraphs: [
-          "Responses can add fields. Ignore unknown fields and read paymentStatus independently from settlementStatus.",
+          "Responses can gain fields; ignore the ones you don’t know. Read paymentStatus and settlementStatus separately.",
           "Create conflicts include 409 idempotency_conflict and billing_details_required. Invalid JSON or headers return 400 malformed_request.",
         ],
-        links: [{ label: "Payment-state semantics", slug: "integrate/payment-status" }],
+        links: [{ label: "Payment status", slug: "integrate/payment-status" }],
       },
       ERRORS,
     ],
@@ -366,7 +361,7 @@ export const API_PAGES: readonly DocsArticle[] = [
           {
             name: "reference",
             type: "string · optional",
-            description: "Immutable order reference; up to 100 characters.",
+            description: "Order reference, up to 100 characters. It can’t be changed.",
           },
           {
             name: "title",
@@ -413,7 +408,8 @@ export const API_PAGES: readonly DocsArticle[] = [
           },
         ],
         paragraphs: [
-          "Returns 200 with canonical session state. No request body. Another store’s or mode’s session is hidden with 404.",
+          "Returns 200 with {payment: {paymentStatus, reference}}: what your server checks before it fulfills the order. No request body.",
+          "A session in another store or mode returns 404.",
         ],
       },
       {
@@ -432,7 +428,8 @@ export const API_PAGES: readonly DocsArticle[] = [
           },
         ],
         paragraphs: [
-          "Returns 200 with {items, nextCursor}. Items are session objects, newest first. Includes attempts without invoice numbers. No request body.",
+          "Returns 200 with {items, nextCursor}. Items are {sessionId, status, payment} objects with the full payment record, newest first. No request body.",
+          "status is open, complete or expired. Includes attempts without invoice numbers.",
         ],
       },
       {
@@ -450,25 +447,19 @@ export const API_PAGES: readonly DocsArticle[] = [
           },
         ],
         paragraphs: [
-          "No request body. Returns 200 with the closed session and is idempotent once expired. Payment already seen or confirming returns 409.",
-          "Later funds remain held for the payer. Expiration does not erase receive addresses or financial records.",
+          "No request body. Returns 204, also when the session has already expired. If a payment was already seen or is confirming, it returns 409.",
+          "Money sent later is held for the payer. Expiring keeps the receive addresses and payment records.",
         ],
       },
       {
         id: "response",
-        title: "Session response",
+        title: "Create response",
         fields: [
           { name: "sessionId", type: "string", description: "Purchase attempt identifier." },
           {
-            name: "status",
-            type: "string",
-            description:
-              "open, complete or expired. Read paymentStatus to determine whether the order is paid.",
-          },
-          {
-            name: "payment.paymentId, reference, storeId",
+            name: "payment.paymentId, reference, number, title",
             type: "string / nullable strings",
-            description: "The payment and its original order/store relationship.",
+            description: "The payment and how it is labeled.",
           },
           {
             name: "payment.hostedUrl",
@@ -482,27 +473,15 @@ export const API_PAGES: readonly DocsArticle[] = [
               "The public pay token, the URL's last segment, for @forwend/js and @forwend/react.",
           },
           {
-            name: "payment.chainId, token, amount, symbol, decimals",
-            type: "token and money fields",
+            name: "payment.chainId, symbol, optionLocked, optionCount",
+            type: "number, string, boolean, number",
             description:
-              "Amount is a string in integer base units; identify money by chain and contract.",
+              "The token and network the price is in. With more than one option, the customer picks.",
           },
           {
-            name: "payment.networkFee, platformFee, netAmount",
+            name: "payment.paymentStatus, state",
             type: "strings",
-            description:
-              "Fees in the token’s base units; settlement pays both out of amount. netAmount is amount less both fees: what you receive.",
-          },
-          {
-            name: "payment.feesPaidBy",
-            type: "string",
-            description:
-              "owner, deducted at settlement, or client, added on top of the price. When the client pays, amount is the price plus the fees.",
-          },
-          {
-            name: "payment.paymentStatus, settlementStatus, refundStatus",
-            type: "strings",
-            description: "Separate payment, wallet settlement and held-money processing.",
+            description: "The raw payment status and the merchant state, such as waiting or paid.",
           },
           {
             name: "payment.livemode, confirming, closed",
@@ -510,27 +489,14 @@ export const API_PAGES: readonly DocsArticle[] = [
             description: "Mode, pending network confirmation and whether checkout has closed.",
           },
           {
-            name: "payment.receipts",
-            type: "array",
-            description:
-              "Per-option chainId, token, symbol, decimals, received, pending and held integer strings.",
+            name: "payment.storeName, closesAt",
+            type: "string | null, string",
+            description: "The store's name and when checkout closes.",
           },
           {
-            name: "payment.amounts",
-            type: "object · optional",
-            description:
-              "Exact receiver, payable, held, settled and refunded balances, with reconciliation information. settled is what reached your wallet, net of fees.",
-          },
-          {
-            name: "payment.amounts.fees",
-            type: "string",
-            description: "The network and platform fees settlement paid.",
-          },
-          {
-            name: "payment.amounts.observedRefunded, lastReturnTxHash",
-            type: "string, string | null",
-            description:
-              "Confirmed returns of held money to the payer, and the last return’s transaction hash.",
+            name: "payment.amounts.held",
+            type: "string · optional",
+            description: "Money held for the payer, in the token’s base units.",
           },
         ],
         paragraphs: [
@@ -544,7 +510,7 @@ export const API_PAGES: readonly DocsArticle[] = [
     slug: "api/tokens",
     group: "API reference",
     title: "Tokens",
-    description: "Read enabled assets and the profile’s acceptance settings.",
+    description: "Read the enabled tokens and which ones the profile accepts.",
     sections: [
       {
         id: "list",
@@ -556,7 +522,7 @@ export const API_PAGES: readonly DocsArticle[] = [
         fieldLabel: "Path parameters",
         paragraphs: [
           "No query parameters or body. Send Authorization: Bearer with your server key. Returns 200 with {tokens: […]}.",
-          "The response includes globally enabled tokens. on indicates the profile switch; a merchant store can further restrict these choices.",
+          "It lists every enabled token. on is the profile’s switch; a merchant store can turn more off.",
         ],
       },
       {
@@ -595,7 +561,7 @@ export const API_PAGES: readonly DocsArticle[] = [
     slug: "api/stores",
     group: "API reference",
     title: "Stores",
-    description: "Read store identity, branding and accepted-origin settings.",
+    description: "Read each store’s name, branding and allowed origins.",
     sections: [
       {
         id: "list",
@@ -616,8 +582,7 @@ export const API_PAGES: readonly DocsArticle[] = [
           {
             name: "storeId, name",
             type: "UUID, string",
-            description:
-              "Public project identity and display name. The ID does not authorize access.",
+            description: "The store’s ID and name. The ID alone gives no access.",
           },
           {
             name: "defaultExpiresIn",
@@ -643,7 +608,7 @@ export const API_PAGES: readonly DocsArticle[] = [
         ],
         paragraphs: [
           "Manage stores in the app. A secret API key has stores.read only and cannot create or edit stores.",
-          "Stores in one merchant profile share the profile wallet. They do not provide seller-specific settlement.",
+          "Stores in one merchant profile share its wallet. They do not pay out to separate sellers.",
         ],
       },
       ERRORS,
@@ -653,7 +618,7 @@ export const API_PAGES: readonly DocsArticle[] = [
     slug: "api/webhook-events",
     group: "API reference",
     title: "Webhook events",
-    description: "Recover recent events and understand the signed delivery envelope.",
+    description: "List recent events and read the signed event format.",
     sections: [
       {
         id: "list",
@@ -672,7 +637,7 @@ export const API_PAGES: readonly DocsArticle[] = [
         ],
         paragraphs: [
           "Send Authorization: Bearer. No request body. Returns 200 with {items, nextCursor}, newest first, covering the last 30 days.",
-          "Items contain the invoice as it is when listed. The endpoint excludes webhook.test events, not test-mode payment events. Store and mode boundaries still apply.",
+          "Each item holds the invoice as it is now. webhook.test events are left out; test-mode payment events are not. Store and mode limits still apply.",
         ],
       },
       {
@@ -695,7 +660,7 @@ export const API_PAGES: readonly DocsArticle[] = [
             name: "data.invoice",
             type: "object",
             description:
-              "Owner invoice representation, including metadata and payment/settlement state.",
+              "The full invoice: every field of the owner’s read and the payment page’s read, plus purpose, netAmount, refundStatus, wallet, settlementTxHash and each deposit’s sender.",
           },
           {
             name: "data.held",
@@ -722,12 +687,13 @@ export const API_PAGES: readonly DocsArticle[] = [
           {
             name: "invoice.paid",
             type: "payment",
-            description: "Payment is complete. Verify canonical state before fulfillment.",
+            description:
+              "Payment is complete. Read the current state from the API before you fulfill.",
           },
           {
             name: "invoice.settled",
             type: "settlement",
-            description: "Funds settled into the profile wallet.",
+            description: "The money reached the profile wallet.",
           },
           {
             name: "invoice.expired, invoice.canceled",

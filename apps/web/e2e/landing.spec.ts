@@ -208,7 +208,7 @@ test("the hero dashboard and product sections work without JavaScript", async ({
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   const hero = page.locator('[data-section="hero"]');
-  await expect(hero).toContainText("invoices, payment links, and checkout");
+  await expect(hero).toContainText("share a payment link or add checkout");
   await expect(hero.getByRole("link", { name: "Get started", exact: true })).toHaveAttribute(
     "href",
     "/sign-in",

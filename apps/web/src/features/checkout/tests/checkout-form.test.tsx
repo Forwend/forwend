@@ -6,6 +6,11 @@ import { CheckoutForm } from "@/features/checkout/components/checkout-form";
 import { typeKey } from "@/features/checkout/lib/checkout";
 import { makeStore } from "@/store/store";
 
+// A live profile: the Developer mode badge, which reads the app session, draws nothing.
+vi.mock("@/features/profiles/hooks/use-app-session", () => ({
+  useAppSession: () => ({ profile: { livemode: true, permissions: [] } }),
+}));
+
 const PROFILE = "6f9619ff-8b86-4011-b42d-00c04fc964ff";
 const STORE = {
   storeId: "66666666-6666-4666-8666-666666666666",
@@ -70,6 +75,28 @@ describe("checkout form", () => {
     expect(requests[1]?.key).toBe(requests[0]?.key);
     expect(requests[2]?.key).not.toBe(requests[0]?.key);
   });
+});
+
+it("says what the API refused instead of a bare failure", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () =>
+      Response.json(
+        { error: { code: "billing_details_required", message: "billing details required" } },
+        { status: 409 },
+      ),
+    ),
+  );
+  render(
+    <Provider store={makeStore({ getAccessToken: async () => "token" })}>
+      <CheckoutForm profileId={PROFILE} stores={[STORE]} onStarted={vi.fn()} />
+    </Provider>,
+  );
+  fireEvent.change(screen.getByLabelText("Amount to charge"), { target: { value: "5" } });
+  fireEvent.click(screen.getByRole("button", { name: "Show QR code" }));
+  await screen.findByText(
+    "This profile needs billing details first. Add them in Settings, or ask the owner.",
+  );
 });
 
 describe("checkout keypad", () => {

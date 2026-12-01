@@ -1,11 +1,16 @@
 import { z } from "zod";
 import { CLIENT_PICKER_SIZE, CLIENTS_PAGE_SIZE } from "@/features/clients/constants/clients";
 import {
-  clientSchema,
+  clientDetailSchema,
   clientsPageSchema,
   savedClientBodySchema,
 } from "@/features/clients/schemas/clients";
-import type { Client, ClientsPage, SavedClientBody } from "@/features/clients/types/clients";
+import type {
+  Client,
+  ClientDetail,
+  ClientsPage,
+  SavedClientBody,
+} from "@/features/clients/types/clients";
 import { apiSlice, profilePath } from "@/shared/api/api-slice";
 
 const CLIENTS_TAG = "Clients";
@@ -49,14 +54,14 @@ export const clientsApi = apiSlice
         providesTags: [CLIENTS_TAG],
       }),
       /** 404 for another profile's client or one that was deleted. */
-      getClient: build.query<Client, { profileId: string; clientId: string }>({
+      getClient: build.query<ClientDetail, { profileId: string; clientId: string }>({
         query: ({ profileId, clientId }) => clientUrl(profileId, clientId),
-        responseSchema: clientSchema,
+        responseSchema: clientDetailSchema,
         providesTags: [CLIENTS_TAG],
       }),
       /** PUT to an id the browser picks, so a retried save makes one client. */
       saveClient: build.mutation<
-        Client,
+        void,
         { profileId: string; clientId: string; body: SavedClientBody }
       >({
         query: ({ profileId, clientId, body }) => ({
@@ -69,7 +74,6 @@ export const clientsApi = apiSlice
           clientId: z.guid(),
           body: savedClientBodySchema,
         }),
-        responseSchema: clientSchema,
         invalidatesTags: [CLIENTS_TAG],
       }),
       deleteClient: build.mutation<void, { profileId: string; clientId: string }>({

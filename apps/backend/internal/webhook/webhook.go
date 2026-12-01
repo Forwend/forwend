@@ -23,15 +23,20 @@ var (
 )
 
 type Endpoint struct {
-	ID          string
-	StoreID     string // "" = all stores, or a freelancer
-	URL         string
-	Description string
-	Events      []string
-	Enabled     bool
-	Livemode    bool
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	ID           string
+	StoreID      string // "" = all stores, or a freelancer
+	URL          string
+	Description  string
+	Events       []string
+	Enabled      bool
+	Livemode     bool
+	LastDelivery *LastDelivery // List only; nil before the first delivery
+}
+
+// LastDelivery is an endpoint's newest delivery: its health at a glance.
+type LastDelivery struct {
+	Status    string
+	CreatedAt time.Time
 }
 
 type Details struct {

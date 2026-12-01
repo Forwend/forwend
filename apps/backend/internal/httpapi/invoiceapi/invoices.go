@@ -98,12 +98,12 @@ func listInvoices(invoices *invoice.Service) http.HandlerFunc {
 			httpio.WriteError(w, r, err)
 			return
 		}
-		out := invoicesJSON{Items: []invoiceJSON{}}
+		out := invoicesJSON{Items: []invoiceRowJSON{}}
 		if page.NextCursor != "" {
 			out.NextCursor = &page.NextCursor
 		}
 		for _, inv := range page.Items {
-			out.Items = append(out.Items, toInvoiceJSON(inv, true))
+			out.Items = append(out.Items, toInvoiceRowJSON(inv))
 		}
 		httpio.WriteJSON(w, http.StatusOK, out)
 	}
@@ -117,7 +117,7 @@ func getInvoice(invoices *invoice.Service) http.HandlerFunc {
 			httpio.WriteError(w, r, err)
 			return
 		}
-		httpio.WriteJSON(w, http.StatusOK, toInvoiceDetailJSON(inv, false))
+		httpio.WriteJSON(w, http.StatusOK, paymentio.PublicInvoiceOf(inv))
 	}
 }
 
@@ -166,23 +166,22 @@ func putReminders(invoices *invoice.Service) http.HandlerFunc {
 			httpio.WriteError(w, r, fmt.Errorf("%w: on must be true or false", invoice.ErrInvalid))
 			return
 		}
-		inv, err := invoices.SetReminders(r.Context(), r.PathValue("profileId"), r.PathValue("invoiceId"), *body.On)
-		if err != nil {
+		if err := invoices.SetReminders(r.Context(), r.PathValue("profileId"), r.PathValue("invoiceId"),
+			*body.On); err != nil {
 			httpio.WriteError(w, r, err)
 			return
 		}
-		httpio.WriteJSON(w, http.StatusOK, toOwnerInvoiceJSON(inv))
+		w.WriteHeader(http.StatusNoContent)
 	}
 }
 
 func stopRepeat(invoices *invoice.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		inv, err := invoices.StopRetainer(r.Context(), r.PathValue("profileId"), r.PathValue("invoiceId"))
-		if err != nil {
+		if err := invoices.StopRetainer(r.Context(), r.PathValue("profileId"), r.PathValue("invoiceId")); err != nil {
 			httpio.WriteError(w, r, err)
 			return
 		}
-		httpio.WriteJSON(w, http.StatusOK, toOwnerInvoiceJSON(inv))
+		w.WriteHeader(http.StatusNoContent)
 	}
 }
 
@@ -244,14 +243,13 @@ func listOwed(invoices *invoice.Service) http.HandlerFunc {
 		out := owedListJSON{Items: []owedJSON{}, Count: page.Count, Totals: []owedTotalJSON{}}
 		for _, o := range page.Items {
 			out.Items = append(out.Items, owedJSON{Kind: o.Kind, InvoiceID: o.InvoiceID, Number: o.Number,
-				Purpose: o.Purpose, DocumentKind: o.DocumentKind, Reference: httpio.OrNull(o.Reference),
-				Title: httpio.OrNull(o.Title), ClientName: httpio.OrNull(o.ClientName), DueDate: httpio.OrNull(o.DueDate),
+				Reference: httpio.OrNull(o.Reference),
+				Title:     httpio.OrNull(o.Title), ClientName: httpio.OrNull(o.ClientName), DueDate: httpio.OrNull(o.DueDate),
 				DaysLate: o.DaysLate, OptionCount: o.OptionCount, ChainID: o.ChainID, Token: o.Token, Symbol: o.Symbol,
 				Decimals: o.Decimals, Amount: o.Amount.String()})
 		}
 		for _, t := range page.Totals {
-			out.Totals = append(out.Totals, owedTotalJSON{ChainID: t.ChainID, Token: t.Token, Symbol: t.Symbol,
-				Decimals: t.Decimals, Amount: t.Amount.String()})
+			out.Totals = append(out.Totals, owedTotalJSON{Decimals: t.Decimals, Amount: t.Amount.String()})
 		}
 		httpio.WriteJSON(w, http.StatusOK, out)
 	}
@@ -276,8 +274,8 @@ func listEvents(invoices *invoice.Service) http.HandlerFunc {
 		}
 		out := eventsJSON{Items: []eventJSON{}}
 		for _, e := range events {
-			out.Items = append(out.Items, eventJSON{Purpose: e.Purpose, DocumentKind: e.DocumentKind, Title: httpio.OrNull(e.Title), ID: e.ID, Kind: e.Kind, InvoiceID: e.InvoiceID, Number: e.Number,
-				ChainID: e.ChainID, Token: e.Token, Symbol: e.Symbol, Decimals: e.Decimals, Amount: e.Amount.String(),
+			out.Items = append(out.Items, eventJSON{Title: httpio.OrNull(e.Title), ID: e.ID, Kind: e.Kind, InvoiceID: e.InvoiceID, Number: e.Number,
+				ChainID: e.ChainID, Symbol: e.Symbol, Decimals: e.Decimals, Amount: e.Amount.String(),
 				At: e.At.UTC().Format(time.RFC3339Nano)})
 		}
 		httpio.WriteJSON(w, http.StatusOK, out)
@@ -359,14 +357,13 @@ func putDetails(invoices *invoice.Service) http.HandlerFunc {
 			httpio.WriteError(w, r, err)
 			return
 		}
-		inv, err := invoices.Edit(r.Context(), r.PathValue("profileId"), r.PathValue("invoiceId"),
+		if err := invoices.Edit(r.Context(), r.PathValue("profileId"), r.PathValue("invoiceId"),
 			invoice.Editable{Memo: body.Memo, ClientEmail: body.ClientEmail, ReturnURL: body.ReturnURL,
-				Reference: body.Reference, Note: body.Note, DueDate: body.DueDate})
-		if err != nil {
+				Reference: body.Reference, Note: body.Note, DueDate: body.DueDate}); err != nil {
 			httpio.WriteError(w, r, err)
 			return
 		}
-		httpio.WriteJSON(w, http.StatusOK, toOwnerInvoiceJSON(inv))
+		w.WriteHeader(http.StatusNoContent)
 	}
 }
 

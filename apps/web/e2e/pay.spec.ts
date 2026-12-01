@@ -21,17 +21,14 @@ const CHOOSING = {
       ...MAIN_OPTION,
       optionId: OPTION_ID,
       chainId: 421614,
-      network: "arbitrum-sepolia",
       token: "0x75faf114eafb1bdbe2f0316df893fd58ce46aa4d",
       receiveAddress: OPTION_RECEIVE,
     },
   ],
 };
-const SENDER = "0x8ba1f109551bd432803012645ac136ddd64dba72";
 const DEPOSIT = {
   txHash: `0x${"3".repeat(64)}`,
   logIndex: 0,
-  from: SENDER,
   amount: "1250000000",
   blockNumber: 100,
   blockTime: "2026-10-10T12:04:00Z",
@@ -64,12 +61,7 @@ const PAID = {
   paidAt: "2026-10-10T12:05:00Z",
   deposits: CONFIRMED,
 };
-const SETTLED = {
-  ...PAID,
-  settlementStatus: "settled",
-  settlementTxHash: `0x${"4".repeat(64)}`,
-  settledAt: "2026-10-10T12:20:00Z",
-};
+const SETTLED = { ...PAID, settlementStatus: "settled" };
 
 async function openPay(page: Page, ...bodies: object[]) {
   await page.clock.install({ time: NOW });
@@ -96,7 +88,7 @@ const PARTIAL = {
   ],
 };
 const CLOSED = { ...OPEN, paymentStatus: "expired" };
-const CANCELED = { ...OPEN, paymentStatus: "canceled", canceledAt: "2026-10-10T10:05:00Z" };
+const CANCELED = { ...OPEN, paymentStatus: "canceled" };
 
 // R-68
 test.describe("pay page", () => {
@@ -265,7 +257,6 @@ test.describe("pay page", () => {
   }) => {
     const checkout = {
       ...OPEN,
-      purpose: "checkout",
       documentKind: "none",
       number: null,
       dueDate: null,
@@ -307,7 +298,6 @@ test.describe("pay page", () => {
   }) => {
     await openPay(page, {
       ...CHOOSING,
-      purpose: "checkout",
       documentKind: "none",
       number: null,
       options: CHOOSING.options.map((option) => ({ ...option, decimals: 18 })),
@@ -334,11 +324,8 @@ test.describe("pay page", () => {
 
   test("testnet is marked in the checkout header and live payments are not", async ({ page }) => {
     const amounts = {
-      receiver: "0",
       payable: "0",
       held: "0",
-      settled: "0",
-      refunded: "0",
       observedRefunded: "0",
       lastReturnTxHash: null,
       unreconciled: true,
@@ -430,7 +417,7 @@ test.describe("pay page", () => {
     );
     await page.getByRole("button", { name: "Check status" }).click();
     await expect(page.getByRole("status").filter({ hasText: /did not answer/ })).toHaveText(
-      "Nothing on Base Sepolia yet. · Arbitrum Sepolia did not answer.",
+      "Nothing on Base Sepolia yet. Arbitrum Sepolia did not answer.",
     );
   });
 
@@ -484,7 +471,7 @@ test.describe("pay page", () => {
 
     // R-68: once the full amount is on its way, no address invites a second payment.
     await page.clock.runFor(POLL_MS);
-    await expect(status(page)).toContainText("0 of 12 blocks · about 3 min left · final around ");
+    await expect(status(page)).toContainText("0 of 12 blocks, about 3 min left, final around ");
     await expect(page.getByText(RECEIVE)).toHaveCount(0);
     await expect(page.locator("[data-status]")).toHaveCount(0);
     // The answer to "do I need to do anything?" leads; the first step names the token and network, so no row repeats
@@ -542,11 +529,8 @@ test.describe("pay page", () => {
     page,
   }) => {
     const amounts = {
-      receiver: "0",
       payable: "0",
       held: "0",
-      settled: "0",
-      refunded: "1250000000",
       observedRefunded: "1250000000",
       lastReturnTxHash: `0x${"5".repeat(64)}`,
       unreconciled: false,
@@ -809,11 +793,8 @@ test.describe("pay page", () => {
     // Closed with every unit held: no confirmation is coming, so nothing may wait for one.
     const allHeld = {
       reconciliationStatus: "verified",
-      receiver: "1250000000",
       payable: "0",
       held: "1250000000",
-      settled: "0",
-      refunded: "0",
       observedRefunded: "0",
       lastReturnTxHash: null,
       unreconciled: false,
@@ -887,11 +868,8 @@ test.describe("pay page", () => {
     };
     const amounts = {
       reconciliationStatus: "verified",
-      receiver: "1250000000",
       payable: "1250000000",
       held: "0",
-      settled: "0",
-      refunded: "50000000",
       observedRefunded: "50000000",
       lastReturnTxHash: `0x${"8".repeat(64)}`,
       unreconciled: false,
@@ -940,11 +918,8 @@ test.describe("pay page", () => {
     page,
   }) => {
     const amounts = {
-      receiver: "250000000",
       payable: "0",
       held: "0",
-      settled: "0",
-      refunded: "0",
       observedRefunded: "0",
       lastReturnTxHash: null,
       unreconciled: true,
@@ -1217,7 +1192,7 @@ test.describe("pay page", () => {
       }),
     );
     await page.goto(`/pay/${PAY}`);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("This path ends here.");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Page not found");
   });
 
   test("the address stays on one line once copied, and Copy keeps its width", async ({ page }) => {

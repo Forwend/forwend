@@ -196,7 +196,6 @@ export function InvoiceAmountPanel({
                 className={cx(buttonClasses({ variant: "ghost", size: "sm" }), "-ml-3 self-start")}
               >
                 {COPY.viewPayment}
-                <ChevronRight aria-hidden className={ICON} />
               </Link>
             </div>
           )}

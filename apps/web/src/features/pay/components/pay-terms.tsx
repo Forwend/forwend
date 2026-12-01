@@ -6,7 +6,7 @@ import {
   INVOICE_PDFS,
 } from "@/features/invoices/constants/invoices";
 import { formatAgreed, invoicePdfUrl, linesFigures } from "@/features/invoices/lib/invoices";
-import type { Invoice } from "@/features/invoices/types/invoices";
+import type { PublicInvoice } from "@/features/invoices/types/invoices";
 import { PAY_COPY as COPY } from "@/features/pay/constants/pay-copy";
 import { payToken } from "@/features/pay/lib/pay";
 import { MONEY_COPY } from "@/shared/constants/money-copy";
@@ -14,7 +14,7 @@ import { dateTime, formatDueDate } from "@/shared/lib/dates";
 
 const ICON = "size-[var(--fw-icon-md)] shrink-0";
 
-export function PayTerms({ invoice, linkToken }: { invoice: Invoice; linkToken: string }) {
+export function PayTerms({ invoice, linkToken }: { invoice: PublicInvoice; linkToken: string }) {
   const main = invoice.options.find((o) => o.optionId === invoice.invoiceId);
   const lineToken = main
     ? payToken({ ...invoice, chainId: main.chainId, token: main.token })
@@ -80,17 +80,18 @@ export function PayTerms({ invoice, linkToken }: { invoice: Invoice; linkToken: 
           </h2>
           <ul className="flex flex-col gap-1 text-muted">
             {invoice.updates.map((u) => (
-              <li key={`${u.at}-${u.field}-${u.from}-${u.to}`}>
+              <li key={`${u.at}-${u.field}-${u.from}-${u.to}`} className="flex flex-wrap gap-x-3">
                 <time dateTime={u.at}>{dateTime(u.at)}</time>
-                {" · "}
-                {u.field === HISTORY_FIELDS.dueDate
-                  ? COPY.updates.dueDate(
-                      u.from ? formatDueDate(u.from) : null,
-                      u.to ? formatDueDate(u.to) : null,
-                    )
-                  : u.field === HISTORY_FIELDS.note
-                    ? COPY.updates.note
-                    : COPY.updates.reference}
+                <span>
+                  {u.field === HISTORY_FIELDS.dueDate
+                    ? COPY.updates.dueDate(
+                        u.from ? formatDueDate(u.from) : null,
+                        u.to ? formatDueDate(u.to) : null,
+                      )
+                    : u.field === HISTORY_FIELDS.note
+                      ? COPY.updates.note
+                      : COPY.updates.reference}
+                </span>
               </li>
             ))}
           </ul>

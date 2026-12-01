@@ -120,8 +120,8 @@ export function ApiKeys({ profileId, merchant }: ApiKeysProps) {
                   </span>
                   <span className={NARROW}>
                     <code className="font-mono">{COPY.keyText(key.last4, key.livemode)}</code>
-                    {storeName(key) ? ` · ${storeName(key)}` : null}
-                    {` · ${scopes(key)}`}
+                    {storeName(key) ? <span className="ml-3">{storeName(key)}</span> : null}
+                    <span className="ml-3">{scopes(key)}</span>
                   </span>
                   <span className={NARROW}>
                     {key.lastUsedAt ? COPY.lastUsed(shortDate(key.lastUsedAt)) : COPY.neverUsed}

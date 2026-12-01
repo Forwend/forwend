@@ -6,6 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ExportPayments } from "@/features/payments/components/export-payments";
 import { PaymentList } from "@/features/payments/components/payment-list";
+import { PaymentsTableSkeleton } from "@/features/payments/components/payments-table";
 import { PAYMENT_PARAMS } from "@/features/payments/constants/payments";
 import { paymentsHref } from "@/features/payments/lib/payments";
 import { useGetProfileTokensQuery } from "@/features/profiles/api/profiles-api";
@@ -22,6 +23,7 @@ import { AssetStack } from "@/shared/components/chains/asset-stack";
 import {
   DetailHeader,
   DetailHeaderSkeleton,
+  DetailsPanelSkeleton,
   RECORD_COLUMNS,
 } from "@/shared/components/detail-header";
 import { LoadError } from "@/shared/components/load-error";
@@ -58,10 +60,20 @@ export function StoreScreen({ storeId }: StoreScreenProps) {
           back={{ href: APP_ROUTES.stores, label: COPY.title }}
           icon={<Store aria-hidden />}
           meta={<Skeleton className="h-6 w-64 max-w-full" />}
+          actions={<Skeleton className="h-10 w-20" />}
         />
-        <div className={RECORD_COLUMNS}>
-          <Skeleton className="h-72" />
-          <Skeleton className="h-56" />
+        <div aria-hidden className={RECORD_COLUMNS}>
+          <div className="flex min-w-0 flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-base font-semibold text-ink">{COPY.latestPayments}</p>
+              <div className="flex items-center gap-2">
+                <Skeleton className="h-8 w-24" />
+                <Skeleton className="size-10 sm:w-24" />
+              </div>
+            </div>
+            <PaymentsTableSkeleton />
+          </div>
+          <DetailsPanelSkeleton title={COPY.details} rows={6} />
         </div>
       </div>
     );

@@ -10,7 +10,6 @@ const usdc: TokenBalance = {
   symbol: "USDC",
   decimals: 6,
   wallet: "2500000",
-  finalizedBlock: 100,
   pending: "1000000",
   settling: "1000000",
   confirming: "0",
@@ -24,7 +23,7 @@ describe("OnItsWayCard", () => {
   it("without prices reads a part with money as unknown and a part with none as a real zero", () => {
     render(
       <OnItsWayCard
-        balances={{ tokens: [usdc], estimatedUsdTotal: null }}
+        balances={{ tokens: [usdc] }}
         prices={undefined}
         failed={false}
         onRetry={() => {}}

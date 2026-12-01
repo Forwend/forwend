@@ -1,5 +1,5 @@
 import { Money } from "@forwend/ui-web";
-import { exactDigits } from "@/shared/lib/money";
+import { exactAmount, shortDigits } from "@/shared/lib/money";
 export interface PaymentAmountProps {
   amount: string;
   decimals: number;
@@ -9,11 +9,13 @@ export interface PaymentAmountProps {
 }
 export function PaymentAmount({ amount, decimals, symbol, nowrap, className }: PaymentAmountProps) {
   const units = BigInt(amount);
+  const size = units < 0n ? -units : units;
   return (
     <Money
       baseUnits={units}
       decimals={decimals}
-      fractionDigits={exactDigits(units < 0n ? -units : units, decimals)}
+      fractionDigits={shortDigits(size, decimals)}
+      title={`${exactAmount(units, decimals)} ${symbol}`}
       token={symbol}
       nowrap={nowrap}
       className={className}

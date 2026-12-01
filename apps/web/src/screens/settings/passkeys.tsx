@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, BUTTON_VARIANTS, Button, Dialog, TONES, useToast } from "@forwend/ui-web";
+import { Badge, BUTTON_VARIANTS, Button, Dialog, TONES, Tooltip, useToast } from "@forwend/ui-web";
 import { usePrivy } from "@privy-io/react-auth";
 import { Fingerprint } from "lucide-react";
 import { useId, useRef, useState } from "react";
@@ -105,14 +105,11 @@ function PasskeyItem({
   const reasonId = useId();
   // Privy keeps two-step on when its passkey goes, locking the owner out, so that one stays.
   const blocked = !removable ? COPY.onlyWay : passkey.twoStep ? COPY.twoStepPasskey : null;
-  const meta = [
-    passkey.madeOn,
-    passkey.lastUsed
-      ? COPY.passkeyUsed(shortDate(passkey.lastUsed.toISOString()))
-      : passkey.added
-        ? COPY.passkeyAdded(shortDate(passkey.added.toISOString()))
-        : null,
-  ].filter(Boolean);
+  const meta = passkey.lastUsed
+    ? COPY.passkeyUsed(shortDate(passkey.lastUsed.toISOString()), passkey.madeOn)
+    : passkey.added
+      ? COPY.passkeyAdded(shortDate(passkey.added.toISOString()), passkey.madeOn)
+      : passkey.madeOn;
 
   const remove = async () => {
     setError("");
@@ -140,11 +137,11 @@ function PasskeyItem({
           {name}
           {passkey.twoStep ? <Badge>{COPY.twoStepBadge}</Badge> : null}
         </p>
-        <p className="text-sm text-muted">{meta.join(" · ")}</p>
+        {meta ? <p className="text-sm text-muted">{meta}</p> : null}
         {blocked ? (
-          <p id={reasonId} className="text-sm text-muted">
+          <span id={reasonId} className="sr-only">
             {blocked}
-          </p>
+          </span>
         ) : null}
       </div>
       <Dialog
@@ -154,18 +151,27 @@ function PasskeyItem({
           fresh.cancel();
           setError("");
         }}
-        trigger={(open) => (
-          <Button
-            size="sm"
-            variant={BUTTON_VARIANTS.ghost}
-            disabled={blocked !== null}
-            aria-label={label}
-            aria-describedby={blocked ? reasonId : undefined}
-            onClick={open}
-          >
-            {COPY.remove}
-          </Button>
-        )}
+        trigger={(open) =>
+          blocked ? (
+            // aria-disabled, not disabled: a disabled button gets no hover, focus or tap for the tooltip.
+            <Tooltip content={blocked}>
+              <Button
+                size="sm"
+                variant={BUTTON_VARIANTS.ghost}
+                aria-disabled
+                aria-label={label}
+                aria-describedby={reasonId}
+                className="aria-disabled:cursor-not-allowed aria-disabled:text-subtle aria-disabled:hover:bg-transparent aria-disabled:active:bg-transparent"
+              >
+                {COPY.remove}
+              </Button>
+            </Tooltip>
+          ) : (
+            <Button size="sm" variant={BUTTON_VARIANTS.ghost} aria-label={label} onClick={open}>
+              {COPY.remove}
+            </Button>
+          )
+        }
       >
         <p>{COPY.removeBody}</p>
         {error ? (

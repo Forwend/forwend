@@ -12,11 +12,6 @@
   position: sticky;
   top: calc(var(--landing-nav-height) + 2rem);
 }
-.roadmapIntro p {
-  margin-top: 1.25rem;
-  font-size: 1.125rem;
-  color: var(--fw-muted);
-}
 
 .timeline {
   position: relative;

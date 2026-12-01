@@ -1,7 +1,7 @@
 "use client";
 
 import { buttonClasses, Card, EmptyState, Money, Skeleton } from "@forwend/ui-web";
-import { ChevronRight, Wallet } from "lucide-react";
+import { Wallet } from "lucide-react";
 import Link from "next/link";
 import { BALANCES_COPY } from "@/features/balances/constants/balances-copy";
 import type { Balances } from "@/features/balances/types/balances";
@@ -55,7 +55,6 @@ export function AssetsCard({ balances, failed, onRetry, prices }: AssetsCardProp
           className={`${buttonClasses({ variant: "ghost", size: "sm" })} -mt-1.5 -mr-2`}
         >
           {COPY.viewAll}
-          <ChevronRight aria-hidden className="size-[var(--fw-icon-sm)]" />
         </Link>
       }
       className="flex flex-col"
@@ -129,9 +128,11 @@ export function AssetsCard({ balances, failed, onRetry, prices }: AssetsCardProp
                       />
                     )}
                     {cents !== null ? (
-                      <span className="text-xs text-muted tabular-nums">
-                        {usdText(cents)}
-                        {total > 0n ? ` · ${share(cents, total)}` : null}
+                      <span className="flex gap-2 text-xs text-muted tabular-nums">
+                        <span>{usdText(cents)}</span>
+                        {total > 0n ? (
+                          <span className="text-subtle">{share(cents, total)}</span>
+                        ) : null}
                       </span>
                     ) : null}
                   </span>

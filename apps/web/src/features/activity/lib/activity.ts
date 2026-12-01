@@ -5,10 +5,7 @@ import { API_DEPOSIT_STATUSES } from "@/shared/constants/payment-state";
 import { paymentStatusOf } from "@/shared/lib/payment-state";
 
 export function activityStatus(
-  item: Pick<
-    ActivityItem,
-    "kind" | "status" | "settlementStatus" | "closed" | "paymentStatus" | "confirming"
-  >,
+  item: Pick<ActivityItem, "kind" | "status" | "closed" | "paymentStatus" | "confirming">,
 ): PaymentStatus {
   if (!item.paymentStatus && item.kind === ACTIVITY_KINDS.deposit) {
     return item.status === API_DEPOSIT_STATUSES.confirmed

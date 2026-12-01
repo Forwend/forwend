@@ -24,7 +24,7 @@ import {
 import { WEBHOOKS_COPY as COPY } from "@/features/webhooks/constants/webhooks-copy";
 import { endpointPlace } from "@/features/webhooks/lib/webhooks";
 import type { WebhookEndpoint } from "@/features/webhooks/types/webhooks";
-import { invalidValue } from "@/shared/api/api-error";
+import { failureText, invalidValue } from "@/shared/api/api-error";
 
 export interface EndpointDialogProps {
   profileId: string;
@@ -101,7 +101,7 @@ export function EndpointDialog({ profileId, stores, endpoint, trigger }: Endpoin
       if (fresh.cancelled(error)) return;
       // A 422 is most often an address that is not public.
       setErrors({
-        form: invalidValue(error) ? COPY.errors.refused : COPY.errors.failed,
+        form: invalidValue(error) ? COPY.errors.refused : failureText(error, COPY.errors.failed),
       });
     }
   };
@@ -145,7 +145,6 @@ export function EndpointDialog({ profileId, stores, endpoint, trigger }: Endpoin
             onChange={(event) => set({ description: event.target.value })}
             autoComplete="off"
             maxLength={DESCRIPTION_MAX}
-            hint={COPY.descriptionHint}
             error={errors.description}
           />
           {stores && stores.length > 0 ? (

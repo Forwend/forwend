@@ -2,7 +2,7 @@
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { INVOICE_COPY } from "@/features/invoices/constants/invoices-copy";
-import type { Deposit, Invoice } from "@/features/invoices/types/invoices";
+import type { PublicInvoice } from "@/features/invoices/types/invoices";
 import { useLastSteps } from "@/features/pay/components/pay-progress";
 import { PAY_STATES } from "@/features/pay/constants/pay";
 import { PAY_COPY } from "@/features/pay/constants/pay-copy";
@@ -21,9 +21,8 @@ import {
   withOption,
 } from "@/features/pay/lib/pay";
 
-const invoice: Invoice = {
+const invoice: PublicInvoice = {
   invoiceId: `0x${"1".repeat(64)}`,
-  payToken: "2".repeat(64),
   optionId: `0x${"1".repeat(64)}`,
   optionLocked: false,
   optionCount: 1,
@@ -38,7 +37,6 @@ const invoice: Invoice = {
   title: null,
   note: null,
   dueDate: null,
-  supplyDate: null,
   reference: null,
   agreedValue: null,
   issuer: null,
@@ -51,7 +49,6 @@ const invoice: Invoice = {
   networkFee: "0",
   platformFee: "0",
   feesPaidBy: "owner",
-  purpose: "invoice",
   documentKind: "invoice",
   recipient: `0x${"4".repeat(40)}`,
   factory: `0x${FACTORY}`,
@@ -61,17 +58,14 @@ const invoice: Invoice = {
   settleDeadline: "2026-10-18T10:00:00Z",
   paymentStatus: "open",
   settlementStatus: "none",
-  settlementTxHash: null,
   createdAt: "2026-10-10T10:00:00Z",
   paidAt: null,
-  settledAt: null,
-  canceledAt: null,
   deposits: [],
 };
+type Deposit = PublicInvoice["deposits"][number];
 const deposit = (amount: string, extra: Partial<Deposit> = {}): Deposit => ({
   txHash: `0x${"3".repeat(64)}`,
   logIndex: 0,
-  from: `0x${"5".repeat(40)}`,
   amount,
   blockNumber: 100,
   blockTime: "2026-10-10T12:00:00Z",
@@ -95,11 +89,8 @@ describe("payState", () => {
     };
     expect(payState(preview, before)).toMatchObject({ received: 900n, remaining: 100n, late: 40n });
     const amounts = {
-      receiver: "940",
       payable: "200",
       held: "40",
-      settled: "0",
-      refunded: "0",
       observedRefunded: "0",
       lastReturnTxHash: null,
       unreconciled: false,
@@ -136,11 +127,8 @@ describe("payState", () => {
   });
   it("keeps an unpaid checkout usable while historical evidence is pending, without accepting an unverified payment", () => {
     const amounts = {
-      receiver: "0",
       payable: "0",
       held: "0",
-      settled: "0",
-      refunded: "0",
       observedRefunded: "0",
       lastReturnTxHash: null,
       unreconciled: true,
@@ -195,11 +183,8 @@ describe("payState", () => {
 
   it("keeps net received money visible during the protective close before expiry is booked", () => {
     const amounts = {
-      receiver: "400",
       payable: "400",
       held: "0",
-      settled: "0",
-      refunded: "0",
       observedRefunded: "0",
       lastReturnTxHash: null,
       unreconciled: false,
@@ -266,7 +251,7 @@ describe("payState", () => {
   });
 
   it("takes nothing once canceled, and holds whatever still arrives", () => {
-    const canceled = { ...invoice, paymentStatus: "canceled", canceledAt: "2026-10-10T10:05:00Z" };
+    const canceled = { ...invoice, paymentStatus: "canceled" };
     expect(payState(canceled, before)).toMatchObject({
       state: PAY_STATES.canceled,
       canSend: false,
@@ -303,7 +288,7 @@ describe("payFinal", () => {
       payFinal({ ...expired, deposits: [deposit("1000", { status: "detected", late: true })] }),
     ).toBe(false);
     expect(payFinal({ ...expired, deposits: [deposit("1000", { late: true })] })).toBe(true);
-    const crossChain = (status: string) => ({ status }) as Invoice["crossChain"];
+    const crossChain = (status: string) => ({ status }) as PublicInvoice["crossChain"];
     for (const status of [
       "PENDING_DEPOSIT",
       "KNOWN_DEPOSIT_TX",
@@ -339,7 +324,6 @@ describe("receiptDeposits", () => {
 
 describe("withOption", () => {
   const base = {
-    network: "arbitrum-sepolia",
     token: "0x75faf114eafb1bdbe2f0316df893fd58ce46aa4d",
     symbol: "USDC",
     decimals: 6,
@@ -349,7 +333,7 @@ describe("withOption", () => {
     feesPaidBy: "owner" as const,
     deposits: [],
   };
-  const choosing: Invoice = {
+  const choosing: PublicInvoice = {
     ...invoice,
     options: [
       {
@@ -501,7 +485,7 @@ describe("payToken", () => {
 });
 
 it("formats public return notices with build-owned token metadata and rejects unknown chain-contract pairs", () => {
-  const option: Invoice["options"][number] = {
+  const option: PublicInvoice["options"][number] = {
     optionId: invoice.invoiceId,
     chainId: invoice.chainId,
     token: invoice.token,
@@ -512,7 +496,6 @@ it("formats public return notices with build-owned token metadata and rejects un
     platformFee: "0",
     feesPaidBy: "owner",
     receiveAddress: invoice.receiveAddress,
-    network: "base-sepolia",
     deposits: [],
   };
   const trusted = payerNoticeOptions([option]);
@@ -521,7 +504,7 @@ it("formats public return notices with build-owned token metadata and rejects un
 });
 
 describe("heldOnOtherOptions", () => {
-  const main: Invoice["options"][number] = {
+  const main: PublicInvoice["options"][number] = {
     optionId: invoice.invoiceId,
     chainId: 421614,
     token: "0x75faf114eafb1bdbe2f0316df893fd58ce46aa4d",
@@ -532,7 +515,6 @@ describe("heldOnOtherOptions", () => {
     platformFee: "0",
     feesPaidBy: "owner",
     receiveAddress: invoice.receiveAddress,
-    network: "arbitrum-sepolia",
     deposits: [deposit("1000")],
   };
   const other = {
@@ -542,7 +524,6 @@ describe("heldOnOtherOptions", () => {
     token: invoice.token,
     symbol: "FAKE",
     decimals: 18,
-    network: "base-sepolia",
     deposits: [deposit("500", { logIndex: 1 })],
   };
   const chosen = { ...invoice, optionLocked: true, options: [main, other] };
@@ -569,23 +550,20 @@ describe("heldOnOtherOptions", () => {
 describe("overpaid", () => {
   const booked = {
     reconciliationStatus: "verified",
-    receiver: "0",
     payable: "1000",
     held: "900",
-    settled: "0",
-    refunded: "0",
     observedRefunded: "0",
     lastReturnTxHash: null,
     unreconciled: false,
     hasPolicyException: false,
-  } as unknown as NonNullable<Invoice["amounts"]>;
+  } as unknown as NonNullable<PublicInvoice["amounts"]>;
   const paid = { ...invoice, deposits: [deposit("1900")] };
   it("is the extra on time, until the ledger books it", () => {
     expect(overpaid(paid)).toBe(900n);
     expect(overpaid({ ...paid, amounts: booked })).toBe(900n);
   });
   it("is nothing once the held money went back to the payer", () => {
-    expect(overpaid({ ...paid, amounts: { ...booked, held: "0", refunded: "900" } })).toBe(0n);
+    expect(overpaid({ ...paid, amounts: { ...booked, held: "0" } })).toBe(0n);
   });
   it("leaves late money to its own line", () => {
     const late = { ...paid, deposits: [deposit("1900"), deposit("500", { late: true })] };
@@ -607,11 +585,8 @@ describe("seenInFull", () => {
         deposit("600", { late: true, paid: "0", logIndex: 1 }),
       ],
       amounts: {
-        receiver: "1000",
         payable: "0",
         held: "1000",
-        settled: "0",
-        refunded: "0",
         observedRefunded: "0",
         lastReturnTxHash: null,
         unreconciled: false,
@@ -625,7 +600,7 @@ describe("seenInFull", () => {
 });
 
 describe("the pay box's last steps", () => {
-  const last = (inv: Invoice, extra: Partial<Parameters<typeof useLastSteps>[0]> = {}) =>
+  const last = (inv: PublicInvoice, extra: Partial<Parameters<typeof useLastSteps>[0]> = {}) =>
     renderHook(() =>
       useLastSteps({
         invoice: inv,
@@ -638,7 +613,7 @@ describe("the pay box's last steps", () => {
         ...extra,
       }),
     ).result.current;
-  const steps = (inv: Invoice, extra: Partial<Parameters<typeof useLastSteps>[0]> = {}) =>
+  const steps = (inv: PublicInvoice, extra: Partial<Parameters<typeof useLastSteps>[0]> = {}) =>
     last(inv, extra).steps.map(({ state, progress }) => ({ state, progress }));
   const confirming = deposit("1000", {
     status: "detected",

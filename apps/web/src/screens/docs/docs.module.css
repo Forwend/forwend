@@ -228,6 +228,9 @@
   overflow-wrap: anywhere;
 }
 .scope {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
   color: var(--fw-muted);
   font-size: 0.875rem;
 }
@@ -296,9 +299,6 @@
   gap: 0.5rem;
   min-height: 2.75rem;
   text-decoration: underline;
-}
-.relatedLinks svg {
-  flex-shrink: 0;
 }
 .rightOutline {
   position: sticky;
@@ -382,14 +382,6 @@
 .testNotice a {
   text-decoration: underline;
 }
-.testMark {
-  margin-top: 0.35rem;
-  width: 0.75rem;
-  height: 0.75rem;
-  border: 1px solid var(--fw-accent);
-  border-radius: var(--fw-radius-pill);
-  flex-shrink: 0;
-}
 .quickstart {
   margin-top: 2rem;
   padding: 2rem;
@@ -405,11 +397,6 @@
   font-weight: 500;
   letter-spacing: -0.025em;
   line-height: 1.25;
-  margin-block: 1.25rem 0.75rem;
-}
-.quickstart p {
-  color: var(--fw-muted);
-  line-height: 1.65;
   margin-bottom: 1.5rem;
 }
 .quickstart ol {
@@ -451,7 +438,7 @@
 .paths h3 {
   font-size: 1.125rem;
   font-weight: 500;
-  margin-block: 0.875rem 0.5rem;
+  margin-bottom: 0.5rem;
 }
 .paths p {
   color: var(--fw-muted);
@@ -488,9 +475,6 @@
 .referenceLinks span > span {
   color: var(--fw-muted);
   font-size: 0.8125rem;
-}
-.referenceLinks svg {
-  flex-shrink: 0;
 }
 .legacyTopics {
   margin-top: 2rem;

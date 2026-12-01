@@ -103,12 +103,6 @@
     text-decoration: underline;
   }
 }
-.textLink svg {
-  transition: translate var(--fw-duration-base) var(--fw-ease-out);
-}
-.textLink:hover svg {
-  translate: 0 0.125rem;
-}
 .sectionTitle {
   font-size: clamp(2.25rem, 4.2vw, 3.5rem);
   line-height: 1.06;

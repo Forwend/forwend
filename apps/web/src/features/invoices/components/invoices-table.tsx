@@ -1,15 +1,7 @@
 "use client";
 
-import {
-  Button,
-  COPY_STATUS,
-  EmptyState,
-  IconButton,
-  SearchField,
-  StatusPill,
-  useCopy,
-} from "@forwend/ui-web";
-import { Check, Copy, FileText } from "lucide-react";
+import { Button, CopyButton, EmptyState, SearchField, StatusPill } from "@forwend/ui-web";
+import { FileText } from "lucide-react";
 import { useGetInvoicesInfiniteQuery } from "@/features/invoices/api/invoices-api";
 import { InvoiceAmount } from "@/features/invoices/components/invoice-amount";
 import { InvoicesAttention } from "@/features/invoices/components/invoices-attention";
@@ -257,7 +249,7 @@ export function InvoicesTable({ profileId, tokens, onRequest }: InvoicesTablePro
                 <>
                   {invoiceNumber(inv.number)}
                   {label(inv) ? (
-                    <span className="font-normal text-muted"> · {label(inv)}</span>
+                    <span className="ml-2 font-normal text-muted">{label(inv)}</span>
                   ) : null}
                 </>
               ),
@@ -298,27 +290,15 @@ export function InvoicesTable({ profileId, tokens, onRequest }: InvoicesTablePro
 
 /** It sits over the row's own link. */
 function CopyLink({ payToken, number }: { payToken: string; number: string }) {
-  const [status, copy] = useCopy(payLinkUrl(payToken));
-  const copied = status === COPY_STATUS.copied;
   return (
     <span className="relative z-[1] flex justify-end">
-      <IconButton
+      <CopyButton
+        text={payLinkUrl(payToken)}
         size="xs"
-        label={
-          copied
-            ? INVOICES_COPY.linkCopied(number)
-            : status === COPY_STATUS.failed
-              ? INVOICES_COPY.copyFailed
-              : INVOICES_COPY.copyLink(number)
-        }
-        onClick={() => void copy()}
-      >
-        {copied ? (
-          <Check aria-hidden className="size-[var(--fw-icon-sm)] text-success" />
-        ) : (
-          <Copy aria-hidden className="size-[var(--fw-icon-sm)]" />
-        )}
-      </IconButton>
+        label={INVOICES_COPY.copyLink(number)}
+        copiedLabel={INVOICES_COPY.linkCopied(number)}
+        failedLabel={INVOICES_COPY.copyFailed}
+      />
     </span>
   );
 }

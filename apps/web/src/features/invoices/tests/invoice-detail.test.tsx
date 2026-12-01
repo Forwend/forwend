@@ -31,14 +31,12 @@ const OPEN = {
   senderName: null,
   returnUrl: null,
   nextCheckAt: null,
-  updates: [],
   replacedBy: null,
   lines: [],
   options: [
     {
       optionId: ID,
       chainId: 84532,
-      network: "base-sepolia",
       token: TOKEN.token,
       symbol: "USDC",
       decimals: 6,
@@ -46,7 +44,6 @@ const OPEN = {
       networkFee: "0",
       platformFee: "0",
       feesPaidBy: "owner",
-      receiveAddress: "0x586134f74b654f5835860ca198ae725344670078",
       deposits: [],
     },
   ],
@@ -66,17 +63,10 @@ const OPEN = {
   networkFee: "0",
   platformFee: "0",
   feesPaidBy: "owner",
-  purpose: "invoice",
-  documentKind: "invoice",
-  recipient: "0x1111111111111111111111111111111111111111",
-  factory: "0xf93da73f1308a9b34aab78bf6d84f0bacc600dd2",
-  receiveAddress: "0x586134f74b654f5835860ca198ae725344670078",
   expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
   closesAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
-  settleDeadline: new Date(Date.now() + 8 * 86_400_000).toISOString(),
   paymentStatus: "open",
   settlementStatus: "none",
-  settlementTxHash: null,
   createdAt: "2026-10-10T11:00:00Z",
   paidAt: null,
   settledAt: null,
@@ -86,12 +76,7 @@ const OPEN = {
 };
 
 const DEPOSIT = {
-  txHash: `0x${"3".repeat(64)}`,
-  logIndex: 0,
-  from: `0x${"5".repeat(40)}`,
   amount: "400000000",
-  blockNumber: 100,
-  blockTime: "2026-10-10T12:00:00Z",
   status: "confirmed",
   late: false,
   paid: "400000000",
@@ -180,15 +165,12 @@ describe("owner's invoice page", () => {
       ...OPEN,
       paymentStatus: "paid",
       settlementStatus: "settled",
-      paidAt: full.blockTime,
+      paidAt: "2026-10-10T12:00:00Z",
       settledAt: "2026-10-10T12:05:00Z",
       // Settled: nothing is left in the payment address or on its way, so `payable` is 0.
       amounts: {
-        receiver: "0",
         payable: "0",
         held: "0",
-        settled: "1250000000",
-        refunded: "0",
         observedRefunded: "0",
         lastReturnTxHash: null,
         unreconciled: false,
@@ -212,7 +194,7 @@ describe("owner's invoice page", () => {
       ...OPEN,
       paymentStatus: "paid",
       settlementStatus: "settled",
-      paidAt: over.blockTime,
+      paidAt: "2026-10-10T12:00:00Z",
       settledAt: "2026-10-10T12:05:00Z",
       deposits: [over],
       options: [
@@ -221,11 +203,8 @@ describe("owner's invoice page", () => {
           networkFee: "60000",
           deposits: [over],
           amounts: {
-            receiver: "0",
             payable: "0",
             held: "6000000",
-            settled: "1249940000",
-            refunded: "4000000",
             observedRefunded: "4000000",
             lastReturnTxHash: returnTx,
             unreconciled: false,
@@ -255,29 +234,12 @@ describe("owner's invoice page", () => {
 
   it("names what the client paid through NEAR Intents, and nothing for a deposit 1Click returned", async () => {
     const crossChain = {
-      quoteId: "q",
-      assetId: "nep141:tron-usdt",
       blockchain: "tron",
       symbol: "USDT",
       decimals: 6,
-      depositAddress: "T1",
-      refundTo: "T2",
       amountIn: "101120000",
-      minAmountIn: "100120000",
-      amountOut: "100000000",
       status: "SUCCESS",
       deposited: "101120000",
-      delivered: "100000000",
-      refunded: null,
-      refundReason: null,
-      originTxs: [],
-      destinationTxs: [],
-      shownUntil: "2026-10-10T12:15:00Z",
-      deadline: "2026-10-10T13:00:00Z",
-      createdAt: "2026-10-10T12:00:00Z",
-      depositSeenAt: "2026-10-10T12:03:00Z",
-      convertedAt: "2026-10-10T12:05:00Z",
-      signed: {},
     };
     serve({ ...OPEN, crossChain });
     await show();
@@ -285,7 +247,7 @@ describe("owner's invoice page", () => {
       "101.12 USDT on Tron",
     );
     cleanup();
-    serve({ ...OPEN, crossChain: { ...crossChain, status: "REFUNDED", convertedAt: null } });
+    serve({ ...OPEN, crossChain: { ...crossChain, status: "REFUNDED" } });
     await show();
     expect(screen.queryByText(INVOICE_COPY.paidThrough)).toBeNull();
     cleanup();
@@ -309,7 +271,6 @@ describe("owner's invoice page", () => {
         {
           ...OPEN.options[0],
           optionId: other,
-          token: dai,
           symbol: "DAI",
           decimals: 18,
           amount: "1250000000000000000000",
@@ -334,11 +295,8 @@ describe("owner's invoice page", () => {
       paymentStatus: "canceled",
       canceledAt: "2026-10-11T09:00:00Z",
       amounts: {
-        receiver: "400000000",
         payable: "0",
         held: "400000000",
-        settled: "0",
-        refunded: "0",
         observedRefunded: "0",
         lastReturnTxHash: null,
         unreconciled: false,
@@ -358,11 +316,8 @@ describe("owner's invoice page", () => {
         {
           ...OPEN.options[0],
           amounts: {
-            receiver: "0",
             payable: "0",
             held: "0",
-            settled: "0",
-            refunded: "400000000",
             observedRefunded: "400000000",
             lastReturnTxHash: `0x${"9".repeat(64)}`,
             unreconciled: false,
@@ -391,9 +346,6 @@ describe("owner's invoice page", () => {
           kind: "invoice.reopened",
           actor: "owner",
           at: new Date().toISOString(),
-          optionId: null,
-          amount: null,
-          txHash: null,
           step: null,
           field: null,
           from: null,
@@ -459,7 +411,7 @@ describe("owner's invoice page", () => {
     await show();
     const paid = within(document.body);
     const why = paid.getByText(
-      "Sending to your wallet · waiting for Base Sepolia to finalize, about 12 min left",
+      "Sending to your wallet. Waiting for Base Sepolia to finalize, about 12 min left",
     );
     expect(why.getAttribute("role")).toBe("status");
     expect(more().queryByRole("button", { name: "Check status" })).toBeNull();
@@ -482,11 +434,8 @@ describe("owner's invoice page", () => {
       cleanup();
     }
     const booking = {
-      receiver: "0",
       payable: "1250000000",
       held: "0",
-      settled: "0",
-      refunded: "0",
       observedRefunded: "0",
       lastReturnTxHash: null,
       unreconciled: false,
@@ -499,7 +448,7 @@ describe("owner's invoice page", () => {
         ...OPEN,
         paymentStatus: "canceled",
         canceledAt: past,
-        replacedBy: { invoiceId: `0x${"b".repeat(64)}`, number: 2, payToken: null },
+        replacedBy: { invoiceId: `0x${"b".repeat(64)}`, number: 2 },
       },
       { ...OPEN, expiresAt: past, closesAt: past, closed: true, amounts: booking },
     ]) {
@@ -513,11 +462,8 @@ describe("owner's invoice page", () => {
 
 it("warns about payment verification only for records in review, not ones still pending", async () => {
   const amounts = {
-    receiver: "0",
     payable: "0",
     held: "0",
-    settled: "0",
-    refunded: "0",
     observedRefunded: "0",
     lastReturnTxHash: null,
     unreconciled: true,

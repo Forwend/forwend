@@ -40,7 +40,6 @@ export function GrantFields({
       {role === ROLES.admin ? null : (
         <fieldset className="flex flex-col gap-1">
           <legend className="text-sm font-medium text-ink">{COPY.stores}</legend>
-          <p className="text-sm text-muted">{COPY.storesHint}</p>
           {stores.map((store) => (
             <Checkbox
               key={store.storeId}

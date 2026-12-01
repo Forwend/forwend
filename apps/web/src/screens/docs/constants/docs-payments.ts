@@ -77,7 +77,7 @@ export const PAYMENT_PAGES: readonly DocsArticle[] = [
         id: "when",
         title: "When it is offered",
         points: [
-          "In live mode only: NEAR Intents has no test networks.",
+          "Only in live mode. NEAR Intents has no test networks.",
           "On invoices, payment links and checkout that accept USDC on Base.",
           "While the payment stays open for at least 20 more minutes.",
           "While the profile has Accept other tokens on, in Settings, Accepted assets. It is on by default.",
@@ -123,7 +123,7 @@ export const PAYMENT_PAGES: readonly DocsArticle[] = [
           "Extra money, too little money and failed conversions go back to the customer's refund address.",
           "Too little money waits until the quote's deadline, then goes back.",
           "A deposit sent after the price window still converts or goes back.",
-          "Forwend holds none of this money: NEAR Intents returns it.",
+          "Forwend holds none of this money. NEAR Intents returns it.",
           "USDC that reaches Base after another token already paid the payment is held for the customer, as for a direct payment.",
         ],
       },

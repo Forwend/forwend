@@ -120,9 +120,9 @@ func TestDeliverSendsOneEmailPerEvent(t *testing.T) {
 		t.Fatalf("sent %d, unpublished %d", len(f.sent), count(t, pool, "published_at IS NULL"))
 	}
 	for i, want := range []struct{ subject, text string }{
-		{"INV-0001 paid: 5.00 USDC", "INV-0001 was paid\n5.00 USDC\n"},
-		{"INV-0001: 5.00 USDC is in your wallet", "Money for INV-0001 is in your wallet\n5.00 USDC\n"},
-		{"INV-0001: 1.50 USDC held for the payer", "INV-0001: money held for the payer\n1.50 USDC\n"},
+		{"INV-0001 paid: 5.00 USDC", "Hi there,\n\nINV-0001 was paid.\n5.00 USDC\n"},
+		{"INV-0001: 5.00 USDC is in your wallet", "The money for INV-0001 is in your wallet.\n5.00 USDC\n"},
+		{"INV-0001: 1.50 USDC held for the payer", "Money arrived for INV-0001, but it is held for the payer.\n1.50 USDC\n"},
 	} {
 		m := f.sent[i]
 		if m.To != "owner@example.com" || m.Subject != want.subject || !strings.Contains(m.Text, want.text) ||
@@ -398,7 +398,7 @@ func TestDeliverSendsTheReceiptToThePayer(t *testing.T) {
 		t.Fatalf("sent %d, want the receipt alone", len(f.sent))
 	}
 	m := f.sent[0]
-	for _, want := range []string{"Receipt for INV-0001\n5.00 USDC\n", "Your payment to Mara Ilić is complete.",
+	for _, want := range []string{"Here is your receipt for INV-0001.\n5.00 USDC\n", "Your payment to Mara Ilić is complete.",
 		unchecked, "Test mode: testnet tokens have no value.",
 		"Transaction: https://sepolia.basescan.org/tx/" + hash, "Download receipt (PDF): " + web + "/api/v1/invoices/" + payToken + "/receipt.pdf"} {
 		if !strings.Contains(m.Text, want) {
@@ -493,8 +493,8 @@ func TestDeliverSendsTheInvoiceToTheClient(t *testing.T) {
 	pool, id := setup(t, "owner@example.com")
 	exec(t, pool, "UPDATE profiles SET email_notifications = false")
 	exec(t, pool, "ALTER TABLE invoices DISABLE TRIGGER invoices_guard, DISABLE TRIGGER invoices_number")
-	exec(t, pool, `UPDATE invoices SET client_email = 'ap@client.example', issuer_name = 'Alice Design GmbH',
-		issuer_email = 'billing@alice.example', due_date = '2026-11-30' WHERE id = $1`, id)
+	exec(t, pool, `UPDATE invoices SET client_email = 'ap@client.example', client_name = 'Bob Ltd',
+		issuer_name = 'Alice Design GmbH', issuer_email = 'billing@alice.example', due_date = '2026-11-30' WHERE id = $1`, id)
 	exec(t, pool, "ALTER TABLE invoices ENABLE TRIGGER invoices_guard, ENABLE TRIGGER invoices_number")
 	send := func(invoice, key string) {
 		t.Helper()
@@ -517,7 +517,7 @@ func TestDeliverSendsTheInvoiceToTheClient(t *testing.T) {
 		!strings.HasPrefix(m.Key, "forwend-"+id+"-1-") {
 		t.Fatalf("email %+v", m)
 	}
-	for _, want := range []string{"Invoice INV-0001 from Alice Design GmbH\n5.00 USDC\n", "Due date: 30 Nov 2026",
+	for _, want := range []string{"Hi Bob Ltd,\n\nAlice Design GmbH sent you invoice INV-0001.\n5.00 USDC\n", "Due date: 30 Nov 2026",
 		"Network: Base Sepolia", "Download the invoice (PDF): " + web + "/api/v1/invoices/" + payToken + "/invoice.pdf",
 		"View and pay: " + web + "/pay/" + payToken, "Reply to this email to reach them.",
 		"Test mode: testnet tokens have no value."} {
@@ -556,8 +556,8 @@ func TestDeliverSendsTheInvoiceToTheClient(t *testing.T) {
 func TestDeliverSendsTheReminderToTheClient(t *testing.T) {
 	pool, id := setup(t, "owner@example.com")
 	exec(t, pool, "ALTER TABLE invoices DISABLE TRIGGER invoices_guard, DISABLE TRIGGER invoices_number")
-	exec(t, pool, `UPDATE invoices SET client_email = 'ap@client.example', issuer_name = 'Alice Design GmbH',
-		issuer_email = 'billing@alice.example', due_date = '2026-11-30' WHERE id = $1`, id)
+	exec(t, pool, `UPDATE invoices SET client_email = 'ap@client.example', client_name = 'Bob Ltd',
+		issuer_name = 'Alice Design GmbH', issuer_email = 'billing@alice.example', due_date = '2026-11-30' WHERE id = $1`, id)
 	exec(t, pool, "ALTER TABLE invoices ENABLE TRIGGER invoices_guard, ENABLE TRIGGER invoices_number")
 	token := strings.Repeat("cd", 32)
 	exec(t, pool, "INSERT INTO invoice_reminders (invoice_id, enabled, stop_token) VALUES ($1, true, $2)", id, token)
@@ -584,7 +584,8 @@ func TestDeliverSendsTheReminderToTheClient(t *testing.T) {
 		m.Unsubscribe != web+"/api/v1/reminders/"+token+"/stop" {
 		t.Fatalf("reminder %+v", m)
 	}
-	for _, want := range []string{"INV-0001 is overdue\n5.00 USDC\n", "That’s what’s left to pay to Alice Design GmbH.",
+	for _, want := range []string{"Hi Bob Ltd,\n\nINV-0001 from Alice Design GmbH is overdue.\n5.00 USDC\n",
+		"This is what is left to pay.",
 		"Due date: 30 Nov 2026", "Download the invoice (PDF): " + web + "/api/v1/invoices/" + payToken + "/invoice.pdf",
 		"View and pay: " + web + "/pay/" + payToken, "Stop reminders: " + web + "/reminders/" + token} {
 		if !strings.Contains(m.Text, want) {
@@ -639,8 +640,8 @@ func TestDeliverSendsTheChangeToTheClient(t *testing.T) {
 		m.Subject != "Alice Design GmbH proposed a change to Logo design" || !strings.HasPrefix(m.Key, "forwend-job-"+job+"-") {
 		t.Fatalf("email %+v", m)
 	}
-	for _, want := range []string{"A change to Logo design\n150.00 USD\n", "Alice Design GmbH proposed “Extra page”.",
-		"due 7 days after.", "Review the change: " + web + "/w/" + token, "Reply to this email to reach them."} {
+	for _, want := range []string{"Hi Jane Doe,\n\nAlice Design GmbH proposed a change to Logo design: “Extra page”.\n150.00 USD\n",
+		"It is due 7 days after the invoice date.", "Review the change: " + web + "/w/" + token, "Reply to this email to reach them."} {
 		if !strings.Contains(m.Text, want) {
 			t.Fatalf("text %q lacks %q", m.Text, want)
 		}
@@ -766,7 +767,7 @@ func TestDeliverSendsTheTurnedOffEndpoint(t *testing.T) {
 	}
 	m := f.sent[0]
 	if m.To != "owner@example.com" || m.Subject != "Webhook endpoint turned off: shop.example.com" ||
-		!strings.Contains(m.Text, "shop.example.com answered 410 Gone") || !strings.Contains(m.Text, web+"/app/developers") ||
+		!strings.Contains(m.Text, "It answered 410 Gone.") || !strings.Contains(m.Text, web+"/app/developers") ||
 		strings.Contains(m.Text+m.HTML, "receiver-secret") || !strings.HasPrefix(m.Key, "forwend-endpoint-"+endpoint+"-") {
 		t.Fatalf("email %+v", m)
 	}

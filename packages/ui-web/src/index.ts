@@ -7,6 +7,8 @@ export type {
   ButtonVariant,
 } from "./components/buttons/button";
 export { BUTTON_SIZES, BUTTON_VARIANTS, Button, buttonClasses } from "./components/buttons/button";
+export type { CopyButtonProps } from "./components/buttons/copy-button";
+export { CopyButton } from "./components/buttons/copy-button";
 export type { HoldButtonProps } from "./components/buttons/hold-button";
 export { HoldButton } from "./components/buttons/hold-button";
 export type { IconButtonProps, IconButtonSize } from "./components/buttons/icon-button";

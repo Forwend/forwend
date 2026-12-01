@@ -42,7 +42,7 @@ func TestCheckoutPaymentsNeverIssueInvoiceDocuments(t *testing.T) {
 	e.deposit(t, inv.ID, "2000000")
 	paid := e.get(t, inv.ID)
 	if paid.status != http.StatusOK || paid.body["paymentStatus"] != "paid" || paid.body["number"] != nil ||
-		paid.body["purpose"] != "checkout" || paid.body["documentKind"] != "none" {
+		paid.body["documentKind"] != "none" {
 		t.Fatalf("paid checkout: %d %v", paid.status, paid.body)
 	}
 	if pdf := e.pdf(t, inv.ID, "invoice.pdf", ""); pdf.status != http.StatusNotFound {

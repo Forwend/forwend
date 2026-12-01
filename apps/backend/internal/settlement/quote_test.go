@@ -126,6 +126,62 @@ func TestAStalePriceKeepsTheLastGoodQuote(t *testing.T) {
 	}
 }
 
+func TestAKeptQuoteServesWithoutAnRPCUntilKeepsNextReadIsDone(t *testing.T) {
+	t.Parallel()
+	reads := 0
+	q := NewQuotes(func(uint64) (*ethclient.Client, error) {
+		reads++
+		return nil, errors.New("rpc resting")
+	})
+	q.kept[chaintest.ChainID] = quote{usd: big.NewRat(3, 100), at: time.Now().Add(-QuoteRefresh - chain.RequestTimeout/2)}
+	if got, err := q.NetworkFee(context.Background(), chaintest.ChainID); err != nil || got.Cmp(big.NewRat(3, 100)) != 0 ||
+		reads != 0 {
+		t.Fatalf("quote %v (%v) after %d RPC reads, want the kept 0.03 and none", got, err, reads)
+	}
+}
+
+func TestKeepReadsEveryChainAtOnce(t *testing.T) {
+	t.Parallel()
+	a := chaintest.Start(t)
+	hung := a.Proxy()
+	hung.Fail(func(chaintest.Call) chaintest.Fault { return chaintest.Hang })
+	slow, err := ethclient.Dial(hung.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(slow.Close)
+	fast := ethclient.NewClient(a.RPC)
+	const slowChain = chaintest.ChainID + 1
+	q := NewQuotes(func(id uint64) (*ethclient.Client, error) {
+		if id == slowChain {
+			return slow, nil
+		}
+		return fast, nil
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	stopped := make(chan struct{})
+	go func() {
+		q.Keep(ctx, []uint64{slowChain, chaintest.ChainID})
+		close(stopped)
+	}()
+	t.Cleanup(func() {
+		cancel()
+		<-stopped
+	})
+	// A chain read after the hung one would wait for its chain.RequestTimeout.
+	for wait := time.Now().Add(chain.RequestTimeout / 3); ; time.Sleep(10 * time.Millisecond) {
+		q.mu.Lock()
+		_, kept := q.kept[chaintest.ChainID]
+		q.mu.Unlock()
+		if kept {
+			break
+		}
+		if time.Now().After(wait) {
+			t.Fatal("a hung chain held back another chain's quote")
+		}
+	}
+}
+
 func TestKeepReadsAQuoteAtStartForAnRPCThatFailsLater(t *testing.T) {
 	t.Parallel()
 	a := chaintest.Start(t)

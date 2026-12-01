@@ -15,7 +15,7 @@ export interface JobFormPreviewProps {
 
 export function JobFormPreview({ typed, payments, deposit, total }: JobFormPreviewProps) {
   return (
-    <FormPreview title={COPY.preview.title} note={COPY.preview.note}>
+    <FormPreview title={COPY.preview.title}>
       <div className="flex flex-col gap-4 rounded-md bg-surface p-5 text-sm shadow-sm ring-1 ring-line">
         <div className="flex flex-col gap-1">
           <p className="text-xs font-medium text-muted">

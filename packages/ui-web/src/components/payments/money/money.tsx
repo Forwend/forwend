@@ -7,6 +7,7 @@ export interface MoneyProps extends TokenAmountInput {
   sign?: string;
   nowrap?: boolean;
   className?: string;
+  title?: string; // the exact amount, when the shown one is shortened
 }
 
 export function Money({
@@ -17,11 +18,13 @@ export function Money({
   fractionDigits,
   nowrap = false,
   className,
+  title,
 }: MoneyProps) {
   const groups = formatTokenAmount({ baseUnits, decimals, fractionDigits }).split(",");
   return (
     <span
       data-money
+      title={title}
       className={cx(
         "inline-flex items-baseline gap-x-1.5",
         nowrap ? "flex-nowrap whitespace-nowrap" : "flex-wrap",

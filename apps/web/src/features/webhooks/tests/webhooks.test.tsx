@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import type { ReactNode } from "react";
 import { Provider } from "react-redux";
 import { afterEach, expect, it, vi } from "vitest";
+import { webhooksApi } from "@/features/webhooks/api/webhooks-api";
 import { Deliveries } from "@/features/webhooks/components/deliveries";
 import { Webhooks } from "@/features/webhooks/components/webhooks";
 import type { WebhookEndpoint } from "@/features/webhooks/types/webhooks";
@@ -21,10 +22,10 @@ const endpoint = (fields: Partial<WebhookEndpoint> = {}): WebhookEndpoint => ({
   events: ["invoice.paid", "invoice.settled"],
   enabled: true,
   livemode: false,
-  createdAt: "2026-10-20T10:00:00Z",
-  updatedAt: "2026-10-20T10:00:00Z",
+  lastDelivery: null,
   ...fields,
 });
+const saved = () => new Response(null, { status: 204 });
 const open = (name: string) => {
   const dialog = [...document.querySelectorAll("dialog")].find(
     (d) => d.querySelector("h2")?.textContent === name,
@@ -77,11 +78,46 @@ it("lists each endpoint by its host and path, never the query that may hold a to
   expect(container.textContent).not.toContain("receiver-secret");
 });
 
+it("shows each endpoint's last delivery from the list, with no request per endpoint", async () => {
+  const { calls } = mount(() =>
+    Response.json({
+      endpoints: [
+        endpoint({ lastDelivery: { status: "failed", createdAt: "2026-10-24T10:00:00Z" } }),
+        endpoint({ endpointId: "cccccccc-0000-4000-8000-000000000002", description: "Refunds" }),
+      ],
+    }),
+  );
+  expect(await screen.findAllByText("Failed")).not.toHaveLength(0);
+  expect(screen.getAllByText("No deliveries yet")).not.toHaveLength(0);
+  expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual([
+    `GET /v1/profiles/${PROFILE}/webhooks`,
+  ]);
+});
+
+it("a row's last delivery follows what the deliveries sheet reads", async () => {
+  const sent = {
+    eventId: `evt_${"c".repeat(32)}`,
+    type: "webhook.test",
+    invoiceId: null,
+    number: null,
+    status: "succeeded",
+    nextAttemptAt: null,
+    createdAt: "2026-10-25T10:00:00Z",
+    attempts: [],
+  };
+  const { store } = mount((call) =>
+    call.path.endsWith("/deliveries") ? Response.json({ deliveries: [sent] }) : undefined,
+  );
+  expect(await screen.findAllByText("No deliveries yet")).not.toHaveLength(0);
+  await store.dispatch(
+    webhooksApi.endpoints.listDeliveries.initiate({ profileId: PROFILE, endpointId: ID }),
+  );
+  expect(await screen.findAllByText("Delivered")).not.toHaveLength(0);
+});
+
 it("New endpoint: refuses a non-https URL or no events, then saves under a new id", async () => {
   const { writes } = mount((call) =>
-    call.method === "PUT"
-      ? Response.json(endpoint(), { status: 201 })
-      : Response.json({ endpoints: [] }),
+    call.method === "PUT" ? saved() : Response.json({ endpoints: [] }),
   );
   fireEvent.click(await screen.findByRole("button", { name: "New endpoint" }));
   const form = screen
@@ -111,9 +147,7 @@ it("New endpoint: refuses a non-https URL or no events, then saves under a new i
 });
 
 it("Turn off sends the endpoint unchanged but for enabled", async () => {
-  const { writes } = mount((call) =>
-    call.method === "PUT" ? Response.json(endpoint({ enabled: false })) : undefined,
-  );
+  const { writes } = mount((call) => (call.method === "PUT" ? saved() : undefined));
   await choose("Turn off");
   await waitFor(() => expect(writes()).toHaveLength(1));
   expect(writes()).toEqual([
@@ -189,8 +223,7 @@ it("Deliveries: resends one, sends a test event and resends the failed ones in t
     (call) => {
       if (call.path.endsWith("/deliveries")) return Response.json({ deliveries: [delivery] });
       if (call.path.endsWith("/resend")) return new Response(null, { status: 204 });
-      if (call.path.endsWith("/test"))
-        return Response.json({ eventId: `evt_${"b".repeat(32)}` }, { status: 201 });
+      if (call.path.endsWith("/test")) return new Response(null, { status: 204 });
       if (call.path.endsWith("/resend-failed")) return Response.json({ resent: 2 });
     },
     <Deliveries profileId={PROFILE} endpoint={endpoint()} />,
@@ -218,7 +251,7 @@ it("Edit opens with the endpoint as it is now: after Turn off and a rename it sh
   const { writes } = mount((call) => {
     if (call.method === "PUT") {
       current = endpoint(call.body as Partial<WebhookEndpoint>);
-      return Response.json(current);
+      return saved();
     }
     return Response.json({ endpoints: [current] });
   });
@@ -268,7 +301,7 @@ it("a merchant's New endpoint saves for all stores, naming no store", async () =
             },
           ],
         });
-      if (call.method === "PUT") return Response.json(endpoint(), { status: 201 });
+      if (call.method === "PUT") return saved();
       return Response.json({ endpoints: [] });
     },
     <Webhooks profileId={PROFILE} merchant />,

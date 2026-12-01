@@ -16,8 +16,12 @@ def held(program):
         stub = Path(tmp) / program
         stub.write_text('#!/bin/sh\n' + ''.join(f'[ -n "${{{s}:-}}" ] && echo {s}\n' for s in SECRETS) + 'exit 0\n')
         stub.chmod(0o755)
+        # A copy beside no .env: the script loads apps/backend/.env, whose empty keys would hide the stand-ins.
+        script = Path(tmp) / 'scripts' / SCRIPT.name
+        script.parent.mkdir()
+        script.write_text(SCRIPT.read_text())
         env = {**os.environ, **{s: 'stand-in' for s in SECRETS}}
-        out = subprocess.run(['sh', str(SCRIPT), str(stub)], env=env, capture_output=True, text=True, check=True)
+        out = subprocess.run(['sh', str(script), str(stub)], env=env, capture_output=True, text=True, check=True)
         return set(out.stdout.split())
 
 

@@ -1,7 +1,6 @@
 "use client";
 
 import { BigAmount, Skeleton } from "@forwend/ui-web";
-import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { EstimateHint } from "@/features/balances/components/estimate-hint";
@@ -13,7 +12,7 @@ import type { TokenPrice } from "@/features/prices/types/prices";
 import { LoadError } from "@/shared/components/load-error";
 import { APP_ROUTES } from "@/shared/config/routes";
 import { MONEY_COPY } from "@/shared/constants/money-copy";
-import { formatUsd } from "@/shared/lib/money";
+import { shortUsd } from "@/shared/lib/money";
 
 export interface BalanceFigureProps {
   balances: Balances | null;
@@ -35,7 +34,7 @@ export function BalanceFigure({
 }: BalanceFigureProps) {
   const tokens = balances?.tokens ?? [];
   const total = balances ? marketUsd(balances, BALANCE_FIELDS.wallet, prices) : null;
-  const text = total === null ? "—" : formatUsd(total);
+  const text = total === null ? "—" : shortUsd(total);
   const align = "items-center text-center sm:items-start sm:text-left";
 
   if (!balances && failed) {
@@ -107,11 +106,10 @@ function PendingHeld({
           >
             <span>
               <span className="font-medium tabular-nums text-ink">
-                {total === 0n ? BALANCES_COPY.lessThanCent : formatUsd(total)} {MONEY_COPY.usd}
+                {total === 0n ? BALANCES_COPY.lessThanCent : shortUsd(total)} {MONEY_COPY.usd}
               </span>{" "}
               {label}
             </span>
-            <ChevronRight aria-hidden className="size-3.5 shrink-0" />
           </Link>
         );
       })}

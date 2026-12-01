@@ -17,11 +17,10 @@ var (
 )
 
 type Member struct {
-	UserID    string
-	Email     string // login email; "" when none
-	Role      string
-	Stores    []string // empty for the owner and Admins
-	CreatedAt time.Time
+	UserID string
+	Email  string // login email; "" when none
+	Role   string
+	Stores []string // empty for the owner and Admins
 }
 
 type Invite struct {
@@ -29,7 +28,6 @@ type Invite struct {
 	Email     string
 	Role      string
 	Stores    []string
-	CreatedAt time.Time
 	ExpiresAt time.Time
 }
 

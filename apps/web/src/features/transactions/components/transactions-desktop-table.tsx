@@ -18,7 +18,7 @@ import { ExplorerLink } from "@/shared/components/chains/explorer-link";
 import { NetworkName } from "@/shared/components/chains/network-name";
 import { chainName } from "@/shared/lib/chains";
 import { dayTime } from "@/shared/lib/dates";
-import { exactDigits } from "@/shared/lib/money";
+import { exactAmount, shortDigits } from "@/shared/lib/money";
 
 export interface TransactionsDesktopTableProps {
   profileId: string;
@@ -141,7 +141,8 @@ function Fee({ t }: { t: Transaction }) {
       baseUnits={fee}
       decimals={t.decimals}
       token={t.symbol}
-      fractionDigits={exactDigits(fee, t.decimals)}
+      fractionDigits={shortDigits(fee, t.decimals)}
+      title={`${exactAmount(fee, t.decimals)} ${t.symbol}`}
       nowrap
       className="text-ink"
     />

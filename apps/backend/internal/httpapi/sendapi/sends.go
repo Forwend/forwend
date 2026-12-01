@@ -46,10 +46,10 @@ func listPendingSends(sends *send.Service) http.HandlerFunc {
 			return
 		}
 		out := struct {
-			Sends []sendJSON `json:"sends"`
-		}{Sends: []sendJSON{}}
+			Sends []pendingJSON `json:"sends"`
+		}{Sends: []pendingJSON{}}
 		for _, s := range list {
-			out.Sends = append(out.Sends, toSendJSON(s))
+			out.Sends = append(out.Sends, toPendingJSON(s))
 		}
 		httpio.WriteJSON(w, http.StatusOK, out)
 	}
@@ -62,17 +62,15 @@ func getSendFee(sends *send.Service) http.HandlerFunc {
 			httpio.WriteError(w, r, fmt.Errorf("%w: chainId must be a chain id", send.ErrInvalid))
 			return
 		}
-		fee, paymaster, err := sends.Fee(r.Context(), r.PathValue("profileId"), chainID, r.URL.Query().Get("token"),
+		fee, err := sends.Fee(r.Context(), r.PathValue("profileId"), chainID, r.URL.Query().Get("token"),
 			r.URL.Query().Get("to"))
 		if err != nil {
 			httpio.WriteError(w, r, err)
 			return
 		}
-		paidBy := paidByWallet
-		if paymaster {
-			paidBy = paidByPaymaster
-		}
-		httpio.WriteJSON(w, http.StatusOK, feeJSON{Amount: fee.String(), PaidBy: paidBy})
+		httpio.WriteJSON(w, http.StatusOK, struct {
+			Amount string `json:"amount"` // token base units; a cap for wallet-paid sends
+		}{Amount: fee.String()})
 	}
 }
 

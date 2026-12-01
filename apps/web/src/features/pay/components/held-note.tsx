@@ -1,5 +1,5 @@
 import { BUTTON_VARIANTS, Button } from "@forwend/ui-web";
-import type { Invoice } from "@/features/invoices/types/invoices";
+import type { PublicInvoice } from "@/features/invoices/types/invoices";
 import { NeedHelp } from "@/features/pay/components/need-help";
 import { PAY_COPY as COPY } from "@/features/pay/constants/pay-copy";
 import { overpaid } from "@/features/pay/lib/pay";
@@ -28,7 +28,7 @@ export function GetItBack() {
   );
 }
 
-export function Overpaid({ invoice, token }: { invoice: Invoice; token: PayToken }) {
+export function Overpaid({ invoice, token }: { invoice: PublicInvoice; token: PayToken }) {
   const extra = overpaid(invoice);
   if (extra <= 0n) return null;
   return <HeldNote>{COPY.overpaid(amountText(extra, token))}</HeldNote>;

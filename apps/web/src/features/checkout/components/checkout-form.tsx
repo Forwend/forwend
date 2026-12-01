@@ -38,7 +38,9 @@ import { SaleCard } from "@/features/checkout/components/sale-card";
 import { CHECKOUT_COPY as COPY } from "@/features/checkout/constants/checkout-copy";
 import { typeKey } from "@/features/checkout/lib/checkout";
 import type { CheckoutSession } from "@/features/checkout/types/checkout";
+import { DeveloperModeBadge } from "@/features/profiles/components/developer-mode-badge";
 import type { Store } from "@/features/stores/types/stores";
+import { failureText } from "@/shared/api/api-error";
 import { APP_ROUTES } from "@/shared/config/routes";
 import { USD_PATTERN } from "@/shared/constants/money";
 import { MONEY_COPY } from "@/shared/constants/money-copy";
@@ -107,8 +109,8 @@ export function CheckoutForm({ profileId, stores, onStarted }: CheckoutFormProps
         },
       }).unwrap();
       onStarted(session, amountUsd);
-    } catch {
-      setFormError(COPY.errors.failed);
+    } catch (error) {
+      setFormError(failureText(error, COPY.errors.failed));
       setBusy(false);
     }
   };
@@ -226,7 +228,6 @@ export function CheckoutForm({ profileId, stores, onStarted }: CheckoutFormProps
           <TextField
             label={COPY.reference}
             name="reference"
-            hint={COPY.referenceHint}
             autoComplete="off"
             enterKeyHint="done"
             value={reference}
@@ -262,6 +263,7 @@ function PhoneBar({ children }: { children?: ReactNode }) {
         <ArrowLeft aria-hidden className="size-[var(--fw-icon-md)]" />
       </Link>
       {children}
+      <DeveloperModeBadge className="sm:hidden" />
       <Link
         href="#checkout-recent"
         className={cx(buttonClasses({ variant: "ghost" }), "ml-auto sm:hidden")}

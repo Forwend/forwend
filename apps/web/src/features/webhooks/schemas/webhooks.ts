@@ -14,8 +14,9 @@ export const endpointSchema = z.object({
   events: z.array(z.enum(WEBHOOK_EVENTS)),
   enabled: z.boolean(),
   livemode: z.boolean(),
-  createdAt: apiTime,
-  updatedAt: apiTime,
+  lastDelivery: z
+    .object({ status: z.enum(Object.values(DELIVERY_STATUSES)), createdAt: apiTime })
+    .nullable(), // null before the first
 });
 
 export const endpointsSchema = z.object({ endpoints: z.array(endpointSchema) });
@@ -60,5 +61,3 @@ export const deliverySchema = z.object({
 export const deliveriesSchema = z.object({ deliveries: z.array(deliverySchema) });
 
 export const resentSchema = z.object({ resent: z.number().int().nonnegative() });
-
-export const testSentSchema = z.object({ eventId: z.string() });

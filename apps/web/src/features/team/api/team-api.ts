@@ -5,17 +5,17 @@ import {
   grantBodySchema,
   invitationSchema,
   inviteBodySchema,
-  inviteSchema,
-  memberSchema,
+  invitedSchema,
+  memberChangedSchema,
   teamSchema,
   toRollSchema,
 } from "@/features/team/schemas/team";
 import type {
   GrantBody,
   Invitation,
-  Invite,
   InviteBody,
-  Member,
+  Invited,
+  MemberChanged,
   Team,
   ToRoll,
 } from "@/features/team/types/team";
@@ -45,14 +45,14 @@ export const teamApi = apiSlice.enhanceEndpoints({ addTagTypes: [TEAM_TAG] }).in
       responseSchema: teamSchema,
       providesTags: [TEAM_TAG],
     }),
-    invite: build.mutation<Invite, { profileId: string; body: InviteBody }>({
+    invite: build.mutation<Invited, { profileId: string; body: InviteBody }>({
       query: ({ profileId, body }) => ({
         url: profilePath(profileId, "invites"),
         method: "POST",
         body,
       }),
       argSchema: z.object({ profileId: z.guid(), body: inviteBodySchema }),
-      responseSchema: inviteSchema,
+      responseSchema: invitedSchema,
       invalidatesTags: [TEAM_TAG],
     }),
     revokeInvite: build.mutation<void, { profileId: string; inviteId: string }>({
@@ -62,14 +62,17 @@ export const teamApi = apiSlice.enhanceEndpoints({ addTagTypes: [TEAM_TAG] }).in
       }),
       invalidatesTags: [TEAM_TAG],
     }),
-    setMember: build.mutation<Member, { profileId: string; memberId: string; body: GrantBody }>({
+    setMember: build.mutation<
+      MemberChanged,
+      { profileId: string; memberId: string; body: GrantBody }
+    >({
       query: ({ profileId, memberId, body }) => ({
         url: profilePath(profileId, `members/${encodeURIComponent(memberId)}`),
         method: "PUT",
         body,
       }),
       argSchema: z.object({ profileId: z.guid(), memberId: z.guid(), body: grantBodySchema }),
-      responseSchema: memberSchema,
+      responseSchema: memberChangedSchema,
       invalidatesTags: [TEAM_TAG],
       onQueryStarted: (_, { dispatch, queryFulfilled }) => readMeAgain(dispatch, queryFulfilled),
     }),

@@ -13,7 +13,7 @@ import { STORES_COPY as COPY } from "@/features/stores/constants/stores-copy";
 import { useObjectUrl } from "@/features/stores/hooks/use-object-url";
 import { storeLogoUrl } from "@/features/stores/lib/stores";
 import type { Store } from "@/features/stores/types/stores";
-import { invalidValue } from "@/shared/api/api-error";
+import { failureText, invalidValue } from "@/shared/api/api-error";
 
 export interface StoreLogoProps {
   profileId: string;
@@ -49,7 +49,9 @@ export function StoreLogo({ profileId, store, pending, onPending }: StoreLogoPro
       await saveLogo({ profileId, storeId: store.storeId, logo: file }).unwrap();
       toast({ tone: TONES.success, title: COPY.logoSaved });
     } catch (failure) {
-      setError(invalidValue(failure) ? COPY.errors.logo : COPY.errors.logoFailed);
+      setError(
+        invalidValue(failure) ? COPY.errors.logo : failureText(failure, COPY.errors.logoFailed),
+      );
     }
   };
   const remove = async () => {
@@ -58,8 +60,8 @@ export function StoreLogo({ profileId, store, pending, onPending }: StoreLogoPro
     try {
       await deleteLogo({ profileId, storeId: store.storeId }).unwrap();
       toast({ tone: TONES.success, title: COPY.logoRemoved });
-    } catch {
-      setError(COPY.errors.logoFailed);
+    } catch (failure) {
+      setError(failureText(failure, COPY.errors.logoFailed));
     }
   };
 
@@ -123,7 +125,7 @@ export function StoreLogo({ profileId, store, pending, onPending }: StoreLogoPro
         {error}
       </p>
       <p id={hintId} className="text-sm text-muted">
-        {store ? COPY.logoHint : COPY.logoHintNew}
+        {COPY.logoHint}
       </p>
     </div>
   );

@@ -17,9 +17,6 @@ export const TRANSACTIONS_COPY = {
   ownTransferTo: "Own transfer to",
   setType: "Set type",
   transaction: "Transaction",
-  intro: "Every transfer in and out of this profile's wallet.",
-  introBusiness:
-    "Every transfer in and out of the profile's wallet, across all stores. Payments has each customer payment.",
   recentTransactions: "Recent transactions",
   viewAll: "View all",
   received: "Received",
@@ -39,8 +36,7 @@ export const TRANSACTIONS_COPY = {
   export: "Export",
   csvFile: "forwend-transactions.csv",
   exportTitle: "Export transactions",
-  exportText:
-    "Every transaction in the days you choose (UTC), with its USD value, type, invoice and client. Leave a day empty for no limit; a statement of income needs both.",
+  exportText: "Leave a day empty for no limit. A statement needs both days.",
   exportPeriod: "Period",
   clearPeriod: "Clear period",
   periodNote: "Days are in UTC.",
@@ -56,8 +52,7 @@ export const TRANSACTIONS_COPY = {
   tooManyTransactions:
     "These days have too many transactions for one file. Choose a shorter period.",
   recordsCurrency: "Records currency",
-  recordsCurrencyHint:
-    "Saved for this profile: each amount also shows in it, and the export adds it.",
+  recordsCurrencyHint: "Amounts also show in this currency, and the export adds it.",
   usdOnly: "USD only",
   recordsCurrencyFailed: "We could not save the currency. Try again.",
   recordsCurrencyLoadFailed: "We could not load the saved currency. Close and open this again.",
@@ -74,7 +69,7 @@ export const TRANSACTIONS_COPY = {
     [TRANSACTION_CLASSES.other]: "Other",
   } satisfies Record<TransactionClass, string>,
   invoicePaid: (number: string, client: string | null) =>
-    client ? `${number} · ${client}` : number,
+    client ? `${number} for ${client}` : number,
   typeOf: (amount: string, counterparty: string) => `Type of ${amount} in from ${counterparty}`,
   typeRefused: "This transaction takes no type any more.",
   typeFailed: "We could not save the type. Try again.",

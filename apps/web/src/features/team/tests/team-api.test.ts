@@ -10,7 +10,6 @@ const shop = (role: Profile["role"], permissions: string[]): Profile => ({
   kind: "merchant",
   name: "Shop",
   walletAddress: null,
-  createdAt: "2026-10-10T00:00:00Z",
   role,
   permissions,
   livemode: false,
@@ -28,15 +27,7 @@ describe("team API", () => {
     const fetch = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(answer({ onboardedAt: null, profiles: [before] }))
-      .mockResolvedValueOnce(
-        answer({
-          memberId: MEMBER,
-          email: null,
-          role: "developer",
-          stores: [MEMBER],
-          createdAt: before.createdAt,
-        }),
-      )
+      .mockResolvedValueOnce(answer({}))
       .mockResolvedValueOnce(answer({ onboardedAt: null, profiles: [after] }));
     const store = makeStore({ getAccessToken: async () => "token-1" });
     await store.dispatch(profilesApi.endpoints.signUp.initiate());

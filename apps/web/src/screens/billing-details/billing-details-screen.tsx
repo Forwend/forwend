@@ -22,9 +22,11 @@ export function BillingDetailsScreen() {
       ? APP_ROUTES.newInvoice
       : then === BILLING_THEN.newJob
         ? APP_ROUTES.newJob
-        : then === BILLING_THEN.transactions
-          ? APP_ROUTES.transactions
-          : APP_ROUTES.home;
+        : then === BILLING_THEN.checkout
+          ? APP_ROUTES.checkout
+          : then === BILLING_THEN.transactions
+            ? APP_ROUTES.transactions
+            : APP_ROUTES.home;
   return (
     <div className="flex flex-col gap-6">
       <h1 className={SETTINGS_TITLE}>{COPY.title}</h1>

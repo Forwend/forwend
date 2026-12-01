@@ -253,7 +253,7 @@ test("On Arc the wallet pays its own fee in USDC, shown before the send, and the
   await page.keyboard.press("ControlOrMeta+k");
   const search = page.getByRole("dialog", { name: "Search" });
   await search.getByRole("combobox").fill("E2E shop");
-  await search.getByRole("option", { name: /^Switch to Merchant/ }).click();
+  await search.getByRole("option", { name: /^Switch to E2E shop \(Merchant\)/ }).click();
   await expect(
     page.getByRole("banner").getByRole("button", { name: "Send", exact: true }),
   ).toBeVisible();

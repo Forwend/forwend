@@ -156,12 +156,11 @@ export function PaymentList({
                   key={endpoint.endpointId}
                   className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-sm sm:px-5"
                 >
-                  <span className="text-ink">
-                    {COPY.webhookRow(
-                      endpoint.description,
-                      endpoint.failed,
-                      endpoint.disabledPending,
-                    )}
+                  <span className="flex flex-wrap gap-x-3">
+                    <span className="text-ink">{endpoint.description || COPY.webhookName}</span>
+                    <span className="text-muted">
+                      {COPY.webhookFailed(endpoint.failed, endpoint.disabledPending)}
+                    </span>
                   </span>
                   <Link
                     href={APP_ROUTES.developers}

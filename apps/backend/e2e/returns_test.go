@@ -45,7 +45,7 @@ func TestReturnsThroughSupport(t *testing.T) {
 		if status != http.StatusCreated {
 			t.Fatalf("create %s: %d %v", key, status, made)
 		}
-		return made["invoiceId"].(string), made["receiveAddress"].(string)
+		return made["invoiceId"].(string), get(t, st.api+"/v1/invoices/"+made["payToken"].(string))["receiveAddress"].(string)
 	}
 	read := func(id string) (payment, settlement, refund string) {
 		t.Helper()

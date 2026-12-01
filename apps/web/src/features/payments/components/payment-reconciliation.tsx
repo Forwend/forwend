@@ -26,6 +26,7 @@ import type {
 import { TokenMark } from "@/shared/components/chains/token-mark";
 import { LoadError } from "@/shared/components/load-error";
 import { NoMatch } from "@/shared/components/no-match";
+import { LineSkeleton } from "@/shared/components/rows-skeleton";
 import { tokenMatches } from "@/shared/lib/chains";
 import { foldText } from "@/shared/lib/search";
 
@@ -76,12 +77,9 @@ export function PaymentReconciliation({ profileId, filters }: PaymentReconciliat
   return (
     <section aria-labelledby="reconciliation-title" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 id="reconciliation-title" className="text-base font-semibold text-ink">
-            {COPY.title}
-          </h2>
-          <p className="text-sm text-muted">{COPY.intro}</p>
-        </div>
+        <h2 id="reconciliation-title" className="text-base font-semibold text-ink">
+          {COPY.title}
+        </h2>
         <div className="w-full sm:w-auto">
           <DateRangePicker
             label={COPY.period}
@@ -125,11 +123,41 @@ export function PaymentReconciliation({ profileId, filters }: PaymentReconciliat
         {report.isError && !data ? (
           <LoadError message={COPY.failed} onRetry={() => void report.refetch()} />
         ) : !data ? (
-          <div aria-hidden className="flex flex-col gap-3 p-4 sm:p-5">
-            {[0, 1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-9" />
-            ))}
-          </div>
+          <table aria-hidden className="w-full text-sm">
+            <Head />
+            <tbody className="divide-y divide-line">
+              {[0, 1, 2, 3].map((i) => (
+                <tr key={i} className={ROW}>
+                  <td>
+                    <span className="flex items-center gap-3">
+                      <Skeleton className="size-9 shrink-0 rounded-pill" />
+                      <span>
+                        <LineSkeleton className="w-12" />
+                        <LineSkeleton size="text-xs" className="w-20" />
+                      </span>
+                    </span>
+                  </td>
+                  <td className="max-lg:hidden">
+                    <LineSkeleton className="w-28" />
+                  </td>
+                  <td>
+                    <LineSkeleton className="w-16" />
+                  </td>
+                  {ACCOUNTS.map((account) => (
+                    <td key={account} className="max-md:hidden">
+                      <LineSkeleton className="ml-auto w-16" />
+                    </td>
+                  ))}
+                  <td className="max-sm:hidden">
+                    <LineSkeleton className="ml-auto w-16" />
+                  </td>
+                  <td>
+                    <Skeleton className="ml-auto size-8" />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         ) : assets.length === 0 ? (
           <EmptyState compact icon={Scale} title={COPY.none} />
         ) : shown.length === 0 ? (
@@ -142,26 +170,7 @@ export function PaymentReconciliation({ profileId, filters }: PaymentReconciliat
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <caption className="sr-only">{COPY.title}</caption>
-              <thead>
-                <tr className={TABLE_HEAD_CLASSES}>
-                  <th scope="col">{COPY.columns.asset}</th>
-                  <th scope="col" className="max-lg:hidden">
-                    {COPY.columns.store}
-                  </th>
-                  <th scope="col">{COPY.columns.status}</th>
-                  {ACCOUNTS.map((account) => (
-                    <th key={account} scope="col" className="text-right max-md:hidden">
-                      {COPY.accounts[account]}
-                    </th>
-                  ))}
-                  <th scope="col" className="text-right max-sm:hidden">
-                    {COPY.moved}
-                  </th>
-                  <th scope="col" className="w-12">
-                    <span className="sr-only">{COPY.expand}</span>
-                  </th>
-                </tr>
-              </thead>
+              <Head />
               <tbody className="divide-y divide-line">
                 {shown.map((asset) => (
                   <AssetRow
@@ -207,13 +216,40 @@ export function health(asset: Asset): { label: string; tone: (typeof TONES)[keyo
     : { label: COPY.checking, tone: TONES.neutral };
 }
 
+const ROW = "h-14 [&>td]:px-4 sm:[&>td]:px-5";
+
+function Head() {
+  return (
+    <thead>
+      <tr className={TABLE_HEAD_CLASSES}>
+        <th scope="col">{COPY.columns.asset}</th>
+        <th scope="col" className="max-lg:hidden">
+          {COPY.columns.store}
+        </th>
+        <th scope="col">{COPY.columns.status}</th>
+        {ACCOUNTS.map((account) => (
+          <th key={account} scope="col" className="text-right max-md:hidden">
+            {COPY.accounts[account]}
+          </th>
+        ))}
+        <th scope="col" className="text-right max-sm:hidden">
+          {COPY.moved}
+        </th>
+        <th scope="col" className="w-12">
+          <span className="sr-only">{COPY.expand}</span>
+        </th>
+      </tr>
+    </thead>
+  );
+}
+
 function AssetRow({ asset }: { asset: Asset }) {
   const state = health(asset);
   const [open, setOpen] = useState(false);
   const id = useId();
   return (
     <>
-      <tr className="h-14 [&>td]:px-4 sm:[&>td]:px-5">
+      <tr className={ROW}>
         <td>
           <span className="flex min-w-0 items-center gap-2">
             <TokenMark chainId={asset.chainId} symbol={asset.symbol} />

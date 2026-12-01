@@ -66,7 +66,7 @@ export function NewInvoicePreview({
   return (
     <section
       aria-label={COPY.title}
-      className={`flex h-full min-h-0 flex-col overflow-hidden ${inSheet ? "gap-2" : "fw-panel"}`}
+      className={`flex h-full min-h-0 flex-col overflow-hidden ${inSheet ? "gap-2" : "bg-bg"}`}
     >
       <div
         className={
@@ -132,10 +132,7 @@ export function NewInvoicePreview({
         </div>
       </div>
       {view === VIEWS.invoice && !inSheet ? (
-        <p className="flex justify-between gap-3 border-t border-line px-3 py-2 text-xs text-muted">
-          <span>{COPY.pages(pages)}</span>
-          <span>{COPY.live}</span>
-        </p>
+        <p className="border-t border-line px-3 py-2 text-xs text-muted">{COPY.pages(pages)}</p>
       ) : null}
     </section>
   );

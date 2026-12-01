@@ -4,7 +4,7 @@ import { APP_ROUTES } from "@/shared/config/routes";
 
 export function profileLabel(profile: Profile): string {
   const kind = PROFILE_KIND_LABELS[profile.kind];
-  return profile.name ? `${kind} · ${profile.name}` : kind;
+  return profile.name ? `${profile.name} (${kind})` : kind;
 }
 
 export function can(profile: Profile, permission: Permission): boolean {

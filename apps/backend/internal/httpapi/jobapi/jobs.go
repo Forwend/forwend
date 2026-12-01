@@ -179,8 +179,8 @@ func acceptChange(jobs *job.Service, all *mid.Buckets) http.HandlerFunc {
 			return
 		}
 		allow := func() time.Duration { return all.Wait(mid.Everyone(r)) }
-		j, err := jobs.AcceptChange(r.Context(), r.PathValue("token"), position, proposedAt, body.Name, body.Email, allow)
-		writeAccepted(w, r, j, err)
+		_, err = jobs.AcceptChange(r.Context(), r.PathValue("token"), position, proposedAt, body.Name, body.Email, allow)
+		writeAccepted(w, r, err)
 	}
 }
 
@@ -203,17 +203,18 @@ func acceptJob(jobs *job.Service, all *mid.Buckets) http.HandlerFunc {
 			return
 		}
 		allow := func() time.Duration { return all.Wait(mid.Everyone(r)) }
-		j, err := jobs.Accept(r.Context(), r.PathValue("token"), body.Name, body.Email, allow)
-		writeAccepted(w, r, j, err)
+		_, err := jobs.Accept(r.Context(), r.PathValue("token"), body.Name, body.Email, allow)
+		writeAccepted(w, r, err)
 	}
 }
 
-func writeAccepted(w http.ResponseWriter, r *http.Request, j job.Job, err error) {
+// The quote page reads the job again after an accept.
+func writeAccepted(w http.ResponseWriter, r *http.Request, err error) {
 	if err != nil {
 		httpio.WriteError(w, r, err)
 		return
 	}
-	httpio.WriteJSON(w, http.StatusOK, toPublicJobJSON(j))
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func paymentPosition(r *http.Request) (int, error) {

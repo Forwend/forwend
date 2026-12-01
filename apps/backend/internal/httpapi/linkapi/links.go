@@ -9,6 +9,7 @@ import (
 
 	"github.com/forwend/forwend/apps/backend/internal/httpapi/httpio"
 	"github.com/forwend/forwend/apps/backend/internal/httpapi/mid"
+	"github.com/forwend/forwend/apps/backend/internal/httpapi/paymentio"
 	"github.com/forwend/forwend/apps/backend/internal/link"
 )
 
@@ -27,11 +28,11 @@ func listLinks(links *link.Service) http.HandlerFunc {
 			return
 		}
 		out := struct {
-			Links      []linkJSON `json:"links"`
-			NextCursor *string    `json:"nextCursor"`
-		}{Links: []linkJSON{}, NextCursor: httpio.OrNull(page.NextCursor)}
+			Links      []linkRowJSON `json:"links"`
+			NextCursor *string       `json:"nextCursor"`
+		}{Links: []linkRowJSON{}, NextCursor: httpio.OrNull(page.NextCursor)}
 		for _, l := range page.Links {
-			out.Links = append(out.Links, toLinkJSON(l))
+			out.Links = append(out.Links, toLinkRowJSON(l))
 		}
 		httpio.WriteJSON(w, http.StatusOK, out)
 	}
@@ -79,19 +80,14 @@ func putLink(links *link.Service) http.HandlerFunc {
 		if body.FeesPaidBy != nil {
 			feesPaidBy = *body.FeesPaidBy
 		}
-		l, created, err := links.Save(r.Context(), r.PathValue("profileId"), r.PathValue("linkId"), link.Details{
+		if err := links.Save(r.Context(), r.PathValue("profileId"), r.PathValue("linkId"), link.Details{
 			Title: body.Title, StoreID: body.StoreID, AmountUSD: body.AmountUSD, MinUSD: body.MinUSD,
 			MaxUSD: body.MaxUSD, EndsAt: body.EndsAt, MaxPayments: body.MaxPayments, Active: active,
-			Livemode: mid.ProfileAccess(r).Livemode, FeesPaidBy: feesPaidBy})
-		if err != nil {
+			Livemode: mid.ProfileAccess(r).Livemode, FeesPaidBy: feesPaidBy}); err != nil {
 			httpio.WriteError(w, r, err)
 			return
 		}
-		status := http.StatusOK
-		if created {
-			status = http.StatusCreated
-		}
-		httpio.WriteJSON(w, status, toLinkJSON(l))
+		w.WriteHeader(http.StatusNoContent)
 	}
 }
 
@@ -146,10 +142,10 @@ func payLink(links *link.Service, all *mid.Buckets) http.HandlerFunc {
 		if created {
 			status = http.StatusCreated
 		}
+		// The invoice comes along so the pay page opens without reading it again.
 		httpio.WriteJSON(w, status, struct {
-			PayToken  string `json:"payToken"`
-			PaymentID string `json:"paymentId"`
-			SessionID string `json:"sessionId"`
-		}{inv.PayToken, inv.ID, inv.ID})
+			PayToken string `json:"payToken"`
+			paymentio.PublicInvoice
+		}{inv.PayToken, paymentio.PublicInvoiceOf(inv)})
 	}
 }

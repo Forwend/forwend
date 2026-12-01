@@ -48,12 +48,7 @@ export function CheckStatusNote({
     <p className={`text-sm text-muted ${status.found || status.next ? className : "sr-only"}`}>
       <span role="status">{status.found}</span>
       {/* The countdown sits outside the live region, so screen readers are not told each second. */}
-      {status.next ? (
-        <span>
-          {status.found ? " · " : null}
-          {status.next}
-        </span>
-      ) : null}
+      {status.next ? <span className="block">{status.next}</span> : null}
     </p>
   );
 }

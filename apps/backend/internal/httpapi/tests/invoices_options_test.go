@@ -26,18 +26,21 @@ func TestPayerChoosesInvoice(t *testing.T) {
 	id := made.body["invoiceId"].(string)
 	for i, want := range []struct{ symbol, amount string }{{"EURC", "1250"}, {"USDC", "12500000"}} {
 		o := options[i].(map[string]any)
-		if o["symbol"] != want.symbol || o["amount"] != want.amount || o["network"] != "base-sepolia" ||
-			o["chainId"] != float64(84532) {
+		if o["symbol"] != want.symbol || o["amount"] != want.amount || o["chainId"] != float64(84532) {
 			t.Fatalf("option %d: %v, want %s %s", i, o, want.amount, want.symbol)
 		}
 	}
 	first, second := options[0].(map[string]any), options[1].(map[string]any)
-	if first["receiveAddress"] == second["receiveAddress"] || first["optionId"] == second["optionId"] {
-		t.Fatalf("the options share an id or address: %v", options)
+	// The pay page's read carries the receive addresses.
+	public := e.get(t, id).body
+	paid := public["options"].([]any)
+	if paid[0].(map[string]any)["receiveAddress"] == paid[1].(map[string]any)["receiveAddress"] ||
+		first["optionId"] == second["optionId"] {
+		t.Fatalf("the options share an id or address: %v", paid)
 	}
 	if made.body["optionId"] != id || first["optionId"] != id || made.body["optionLocked"] != false ||
-		made.body["optionCount"] != float64(2) ||
-		made.body["receiveAddress"] != first["receiveAddress"] || made.body["amount"] != "1250" {
+		made.body["optionCount"] != float64(2) || made.body["amount"] != "1250" ||
+		public["receiveAddress"] != paid[0].(map[string]any)["receiveAddress"] {
 		t.Fatalf("the invoice shows %v, want its first option", made.body)
 	}
 	activity := e.call(t, "GET", "/v1/profiles/"+e.aliceProfile+"/activity", "did:privy:alice", "", "")

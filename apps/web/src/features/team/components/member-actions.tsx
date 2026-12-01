@@ -22,6 +22,7 @@ import { GrantFields } from "@/features/team/components/grant-fields";
 import { TEAM_COPY as COPY } from "@/features/team/constants/team-copy";
 import { grant, grantError, memberRole } from "@/features/team/lib/team";
 import type { Member, MemberRole, ToRoll } from "@/features/team/types/team";
+import { failureText } from "@/shared/api/api-error";
 
 const hasAnything = (r: ToRoll) => r.keys.length + r.webhooks.length > 0;
 
@@ -170,7 +171,7 @@ export function MemberActions({ profileId, member, who, stores, onToRoll }: Memb
       <p>{COPY.removeBody}</p>
       {removing.isError ? (
         <p role="alert" className="mt-3 text-sm text-danger">
-          {COPY.removeFailed}
+          {failureText(removing.error, COPY.removeFailed)}
         </p>
       ) : null}
       <form method="dialog" className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

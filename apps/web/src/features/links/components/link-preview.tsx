@@ -37,7 +37,7 @@ export function LinkPreview({ typed, kind, store, endsAt, reusable, active }: Li
         : null,
   ].filter(Boolean);
   return (
-    <FormPreview title={COPY.preview.title} note={COPY.preview.note}>
+    <FormPreview title={COPY.preview.title}>
       <div className="flex flex-col gap-4 rounded-md bg-surface p-5 shadow-sm ring-1 ring-line">
         <Payee
           as="p"
@@ -56,8 +56,8 @@ export function LinkPreview({ typed, kind, store, endsAt, reusable, active }: Li
           <p className="text-2xl font-medium tracking-tight text-ink tabular-nums">{amount}</p>
         </div>
         {limits.length || !active ? (
-          <p className="border-t border-line pt-4 text-sm text-muted">
-            {active ? limits.join(" · ") : COPY.preview.off}
+          <p className="flex flex-wrap gap-x-4 border-t border-line pt-4 text-sm text-muted">
+            {active ? limits.map((limit) => <span key={limit}>{limit}</span>) : COPY.preview.off}
           </p>
         ) : null}
       </div>

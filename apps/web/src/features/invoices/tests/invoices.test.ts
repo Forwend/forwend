@@ -10,10 +10,7 @@ import {
   owedCents,
   restartFrom,
 } from "@/features/invoices/lib/invoices";
-import {
-  invoiceHistoryEventSchema,
-  invoiceSummarySchema,
-} from "@/features/invoices/schemas/invoices";
+import { invoiceHistoryEventSchema, invoiceSchema } from "@/features/invoices/schemas/invoices";
 import type { Deposit, Invoice, Owed } from "@/features/invoices/types/invoices";
 import { AMOUNT_ERRORS } from "@/shared/constants/money";
 import { parseTokenAmount } from "@/shared/lib/money";
@@ -47,7 +44,6 @@ const open: Invoice = {
   confirming: false,
   closed: false,
   nextCheckAt: null,
-  updates: [],
   replacedBy: null,
   lines: [],
   options: [],
@@ -68,17 +64,10 @@ const open: Invoice = {
   networkFee: "0",
   platformFee: "0",
   feesPaidBy: "owner",
-  purpose: "invoice",
-  documentKind: "invoice",
-  recipient: `0x${"4".repeat(40)}`,
-  factory: `0x${"6".repeat(40)}`,
-  receiveAddress: `0x${"2".repeat(40)}`,
   expiresAt: "2026-10-17T10:00:00Z",
   closesAt: "2026-10-17T10:00:00Z",
-  settleDeadline: "2026-10-18T10:00:00Z",
   paymentStatus: "open",
   settlementStatus: "none",
-  settlementTxHash: null,
   createdAt: "2026-10-10T10:00:00Z",
   paidAt: null,
   settledAt: null,
@@ -86,12 +75,7 @@ const open: Invoice = {
   deposits: [],
 };
 const deposit: Deposit = {
-  txHash: `0x${"3".repeat(64)}`,
-  logIndex: 0,
-  from: `0x${"5".repeat(40)}`,
   amount: "5000000",
-  blockNumber: 100,
-  blockTime: "2026-10-10T12:00:00Z",
   status: "detected",
   late: false,
   paid: null,
@@ -110,9 +94,13 @@ describe("invoiceProgress", () => {
     expect(invoiceStatus({ ...open, paymentStatus: "detected", confirming: true })).toBe(
       PAYMENT_STATUS.confirming,
     );
-    expect(
-      invoiceStatus({ ...partly, closed: true, confirming: false, settlementStatus: "settled" }),
-    ).toBe(PAYMENT_STATUS.expiredPartiallyPaid);
+    const settled: Invoice = {
+      ...partly,
+      closed: true,
+      confirming: false,
+      settlementStatus: "settled",
+    };
+    expect(invoiceStatus(settled)).toBe(PAYMENT_STATUS.expiredPartiallyPaid);
     expect(invoiceStatus({ ...open, paymentStatus: "paid", confirming: true })).toBe(
       PAYMENT_STATUS.paid,
     );
@@ -170,18 +158,12 @@ describe("invoiceProgress", () => {
   });
 });
 
-describe("invoiceSummarySchema", () => {
-  it("refuses an answer without the fees, purpose or document kind the API always sends", () => {
-    expect(invoiceSummarySchema.safeParse(open).success).toBe(true);
-    for (const field of [
-      "networkFee",
-      "platformFee",
-      "feesPaidBy",
-      "purpose",
-      "documentKind",
-    ] as const) {
+describe("invoiceSchema", () => {
+  it("refuses an answer without the fees the API always sends", () => {
+    expect(invoiceSchema.safeParse(open).success).toBe(true);
+    for (const field of ["networkFee", "platformFee", "feesPaidBy"] as const) {
       const { [field]: _, ...without } = open;
-      expect(invoiceSummarySchema.safeParse(without).success, field).toBe(false);
+      expect(invoiceSchema.safeParse(without).success, field).toBe(false);
     }
   });
 });
@@ -192,9 +174,6 @@ describe("invoiceHistoryEventSchema", () => {
     kind: "invoice.return_queued",
     actor: "system",
     at: "2026-11-10T18:04:00Z",
-    optionId: null,
-    amount: "50000",
-    txHash: `0x${"7".repeat(64)}`,
     step: null,
     field: null,
     from: null,
@@ -244,12 +223,7 @@ describe("invoiceException", () => {
     const preview = {
       ...open,
       deposits: [],
-      depositSummary: {
-        count: 200,
-        onTimeAmount: "2000000",
-        lateAmount: "500000",
-        pendingAmount: "0",
-      },
+      depositSummary: { onTimeAmount: "2000000", lateAmount: "500000" },
     };
     expect(invoiceException(preview, PAYMENT_STATUS.expiredPartiallyPaid)).toMatchObject({
       received: 2_000_000n,
@@ -303,7 +277,6 @@ describe("restartFrom", () => {
   const option = {
     optionId: open.optionId,
     chainId: open.chainId,
-    network: "base-sepolia",
     token: open.token,
     symbol: "USDC",
     decimals: 6,
@@ -311,7 +284,6 @@ describe("restartFrom", () => {
     networkFee: "0",
     platformFee: "0",
     feesPaidBy: "owner" as const,
-    receiveAddress: open.receiveAddress,
     deposits: [],
   };
 

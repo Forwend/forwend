@@ -22,6 +22,7 @@ import type {
   ClientTextField,
   SavedClientBody,
 } from "@/features/clients/types/clients";
+import { DeveloperModeBadge } from "@/features/profiles/components/developer-mode-badge";
 import { namedField } from "@/shared/api/api-error";
 import { FieldGroup } from "@/shared/components/field-group";
 import { FormPreview, StepForm } from "@/shared/components/step-form";
@@ -125,6 +126,8 @@ export function ClientForm({ profileId, client }: ClientFormProps) {
 
   return (
     <StepForm
+      title={client?.name ?? COPY.newTitle}
+      status={<DeveloperModeBadge />}
       label={COPY.stepsLabel}
       flow={flow}
       editing={Boolean(client)}
@@ -143,7 +146,7 @@ export function ClientForm({ profileId, client }: ClientFormProps) {
       onInput={readTyped}
       error={formError}
       preview={
-        <FormPreview title={COPY.preview.title} note={COPY.preview.note} paper>
+        <FormPreview title={COPY.preview.title} paper>
           <ClientPreview
             {...typed}
             kind={kind}
@@ -174,7 +177,6 @@ export function ClientForm({ profileId, client }: ClientFormProps) {
               autoComplete="off"
               defaultValue={client?.name}
               maxLength={CLIENT_LIMITS.name}
-              hint={person ? undefined : COPY.nameHint}
               error={errors.name}
             />
             <TextField
@@ -184,7 +186,6 @@ export function ClientForm({ profileId, client }: ClientFormProps) {
               autoComplete="off"
               defaultValue={client?.email ?? ""}
               maxLength={CLIENT_LIMITS.email}
-              hint={person ? COPY.personEmailHint : COPY.emailHint}
               error={errors.email}
             />
           </div>
@@ -218,7 +219,6 @@ export function ClientForm({ profileId, client }: ClientFormProps) {
                 name="taxId"
                 defaultValue={client?.taxId ?? ""}
                 maxLength={CLIENT_LIMITS.taxId}
-                hint={COPY.taxIdHint}
                 error={errors.taxId}
               />
             )}
@@ -233,7 +233,6 @@ export function ClientForm({ profileId, client }: ClientFormProps) {
             autoComplete="off"
             defaultValue={client?.reference ?? ""}
             maxLength={CLIENT_LIMITS.reference}
-            hint={COPY.referenceHint}
             error={errors.reference}
           />
           <div className="flex flex-col">

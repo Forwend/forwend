@@ -70,7 +70,7 @@ func TestExceptionsCancelAndEmail(t *testing.T) {
 			t.Fatalf("create %s: %d %v", key, status, made)
 		}
 		pays[made["invoiceId"].(string)] = made["payToken"].(string)
-		return made["invoiceId"].(string), made["receiveAddress"].(string)
+		return made["invoiceId"].(string), get(t, st.api+"/v1/invoices/"+made["payToken"].(string))["receiveAddress"].(string)
 	}
 	state := func(id string) string {
 		inv := get(t, st.api+"/v1/invoices/"+pays[id])

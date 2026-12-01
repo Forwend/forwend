@@ -1,11 +1,11 @@
 import { Clock } from "lucide-react";
-import type { Invoice } from "@/features/invoices/types/invoices";
+import type { PublicInvoice } from "@/features/invoices/types/invoices";
 import { CLOSING_SOON_MS } from "@/features/pay/constants/pay";
 import { PAY_COPY as COPY } from "@/features/pay/constants/pay-copy";
 import { checkoutClosesAt, shortDuration } from "@/features/pay/lib/pay";
 import { dateTime } from "@/shared/lib/dates";
 
-export function Closes({ invoice, now }: { invoice: Invoice; now: number }) {
+export function Closes({ invoice, now }: { invoice: PublicInvoice; now: number }) {
   const closesAt = new Date(checkoutClosesAt(invoice));
   return (
     <p

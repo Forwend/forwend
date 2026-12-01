@@ -14,7 +14,7 @@ import {
   TextAreaField,
   TextField,
 } from "@forwend/ui-web";
-import { ArrowLeft, ArrowRight, Eye, Plus, X } from "lucide-react";
+import { ArrowLeft, Eye, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
@@ -42,6 +42,7 @@ import {
   STEP_IDS,
 } from "@/features/invoices/constants/invoices";
 import {
+  INVOICE_COPY,
   INVOICES_COPY,
   NEW_INVOICE_COPY,
   NEW_REQUEST_COPY,
@@ -69,16 +70,20 @@ import type {
   LineDraft,
   PayWith,
 } from "@/features/invoices/types/invoices";
+import { DeveloperModeBadge } from "@/features/profiles/components/developer-mode-badge";
 import { FEES_PAID_BY } from "@/features/profiles/constants/profile";
 import type { FeesPaidBy } from "@/features/profiles/types/profile";
 import { allowsReturnLink } from "@/features/stores/lib/stores";
 import type { Store } from "@/features/stores/types/stores";
-import { apiError, invalidValue } from "@/shared/api/api-error";
+import { apiError, failureText, invalidValue } from "@/shared/api/api-error";
 import { AssetIcon } from "@/shared/components/chains/asset-icon";
 import { FieldGroup, FlatFieldGroups } from "@/shared/components/field-group";
 import {
-  SPLIT_FIELDS_CLASSES,
-  SPLIT_FORM_CLASSES,
+  EDITOR_BODY_CLASSES,
+  EDITOR_CLASSES,
+  EDITOR_FIELDS_CLASSES,
+  EDITOR_FORM_CLASSES,
+  EditorBar,
   STEP_HEAD_CLASSES,
 } from "@/shared/components/step-form";
 import { APP_ROUTES } from "@/shared/config/routes";
@@ -86,6 +91,7 @@ import { EMAIL_PATTERN } from "@/shared/constants/email";
 import { AMOUNT_ERRORS } from "@/shared/constants/money";
 import { MONEY_COPY } from "@/shared/constants/money-copy";
 import { STEP_IN } from "@/shared/constants/motion";
+import { useDesktop } from "@/shared/hooks/use-desktop";
 import { useFormSteps } from "@/shared/hooks/use-form-steps";
 import { chainName, TOKEN_SEARCH_FROM, tokenKey, tokensOn } from "@/shared/lib/chains";
 import { formatDueDate } from "@/shared/lib/dates";
@@ -103,10 +109,12 @@ const MORE_FIELDS = [
 ] as const;
 const STEP_SHOWN = `flex flex-col gap-8 ${STEP_IN}`;
 
-// Phones: the whole screen (the shell steps aside for data-phone-flow); larger: a card beside the preview.
-const SPLIT =
-  "grid grid-cols-[minmax(0,1fr)] items-start gap-6 xl:h-[calc(100dvh-11.5rem)] xl:min-h-[32rem] xl:grid-cols-[minmax(0,35rem)_minmax(0,1fr)] xl:items-stretch";
-const CARD = "flex min-w-0 flex-col max-sm:min-h-dvh sm:fw-panel xl:h-full xl:min-h-0";
+// Phones: the whole screen (the shell steps aside for data-phone-flow); tablets: a card; from lg the editor
+// (step-form.tsx) with every section beside the preview.
+const CARD =
+  "flex min-w-0 flex-col max-sm:min-h-dvh sm:fw-panel lg:mx-auto lg:w-full lg:max-w-[42rem] lg:rounded-none lg:border-0 lg:bg-transparent lg:px-8 lg:py-10";
+const STEP_HIDDEN = "hidden lg:flex lg:flex-col lg:gap-8";
+const INVOICE_ASIDE = "min-h-0 border-l border-line max-lg:hidden lg:h-full";
 const FOOTER =
   "sticky bottom-0 z-[1] flex flex-wrap items-center gap-2 border-t border-line bg-surface py-3 max-sm:-mx-4 max-sm:bg-bg max-sm:px-4 max-sm:pb-[calc(.75rem+env(safe-area-inset-bottom,0px))] sm:gap-3 sm:rounded-b-lg sm:px-5 sm:max-lg:bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))]";
 
@@ -128,6 +136,7 @@ export interface NewInvoiceFormProps {
   issuer?: InvoiceIssuer | null;
   testnet: boolean;
   feesPaidBy?: FeesPaidBy; // the profile's choice
+  notice?: ReactNode; // above the fields, such as what a Revise cancels
 }
 
 // One idempotency key per filled-in form: a retry makes one invoice; changed values get a new key.
@@ -143,6 +152,7 @@ export function NewInvoiceForm({
   issuer,
   testnet,
   feesPaidBy = FEES_PAID_BY.owner,
+  notice,
 }: NewInvoiceFormProps) {
   const COPY = request ? NEW_REQUEST_COPY : NEW_INVOICE_COPY;
   const router = useRouter();
@@ -188,6 +198,8 @@ export function NewInvoiceForm({
   // Adding the first item or removing the last swaps the fields, so focus follows.
   const amountId = useId();
   const itemsId = useId();
+  const formId = useId();
+  const desktop = useDesktop();
   const hadItems = useRef(items.length > 0);
   useEffect(() => {
     if (hadItems.current && items.length === 0) document.getElementById(amountId)?.focus();
@@ -489,7 +501,7 @@ export function NewInvoiceForm({
         });
       } else if (replaces && apiError(error).code === NOT_CANCELABLE)
         setFormError(INVOICES_COPY.revise.tooLate(replaces.number));
-      else setFormError(invalidValue(error) ? COPY.invalid : COPY.failed);
+      else setFormError(invalidValue(error) ? COPY.invalid : failureText(error, COPY.failed));
       setBusy(false);
     }
   };
@@ -525,14 +537,26 @@ export function NewInvoiceForm({
           {
             step: STEP_IDS.customer,
             term: COPY.client,
-            value: [typed.client, typed.clientEmail].filter(Boolean).join(" · "),
+            value: (
+              <>
+                {typed.client ? <span className="block">{typed.client}</span> : null}
+                {typed.clientEmail ? (
+                  <span className="block text-muted">{typed.clientEmail}</span>
+                ) : null}
+              </>
+            ),
           },
         ]),
     items.length > 0
       ? {
           step: STEP_IDS.items,
           term: COPY.review.items,
-          value: COPY.review.itemsValue(items.length, money(total)),
+          value: (
+            <>
+              <span className="block">{money(total)}</span>
+              <span className="block text-muted">{COPY.review.itemCount(items.length)}</span>
+            </>
+          ),
         }
       : { step: STEP_IDS.items, term: COPY.items.amount, value: money(total) },
     {
@@ -572,404 +596,422 @@ export function NewInvoiceForm({
   if (!moreOpen && MORE_FIELDS.some((field) => errors[field])) setMoreOpen(true);
 
   return (
-    <div data-phone-flow className={SPLIT}>
-      <Form onSubmit={submit} onInput={readTyped} className={SPLIT_FORM_CLASSES}>
-        <div className={CARD}>
-          <div className="sticky top-0 z-[2] -mx-4 bg-bg pt-[env(safe-area-inset-top)] sm:hidden">
-            <div className="flex items-center gap-1 px-2 py-2">
-              {step > 0 ? (
-                <IconButton label={COPY.back} onClick={() => setStep(step - 1)}>
-                  <ArrowLeft aria-hidden className="size-[var(--fw-icon-md)]" />
-                </IconButton>
-              ) : (
-                <Link
-                  href={APP_ROUTES.invoices}
-                  aria-label={COPY.cancel}
-                  className={`${buttonClasses({ variant: "ghost" })} w-10 px-0!`}
-                >
-                  <X aria-hidden className="size-[var(--fw-icon-md)]" />
-                </Link>
-              )}
-              <p className="min-w-0 flex-1 truncate text-base font-semibold text-ink">
-                {COPY.title}
-              </p>
-              <p className="pr-2 text-sm text-muted">{COPY.stepOf(step + 1, steps.length)}</p>
-            </div>
-            <div
-              aria-hidden
-              className="grid auto-cols-fr grid-flow-col gap-1.5 border-b border-line px-4 pb-2.5"
-            >
-              {steps.map((s, i) => (
-                <span
-                  key={s.id}
-                  className={`h-1 rounded-pill transition-colors duration-[var(--fw-duration-base)] ${i <= step ? "bg-ink" : "bg-line"}`}
-                />
-              ))}
-            </div>
-          </div>
-          <div className={`${STEP_HEAD_CLASSES} max-sm:hidden`}>
-            <Stepper label={COPY.stepsLabel} steps={steps} current={step} onStepClick={setStep} />
-          </div>
-          <div className={`${SPLIT_FIELDS_CLASSES} max-sm:flex-1 max-sm:px-0`}>
-            <FlatFieldGroups value>
-              {unavailableToken ? (
-                <p role="alert" className="text-sm text-danger">
-                  {NEW_INVOICE_COPY.tokenGone}
+    <div data-phone-flow data-editor className={EDITOR_CLASSES}>
+      {desktop ? (
+        <EditorBar
+          title={COPY.title}
+          status={<DeveloperModeBadge />}
+          cancelHref={APP_ROUTES.invoices}
+          cancel={COPY.cancel}
+        >
+          <Link href={APP_ROUTES.invoices} className={buttonClasses({ variant: "ghost" })}>
+            {COPY.cancel}
+          </Link>
+          <Button type="submit" form={formId} loading={busy} disabled={unavailableToken}>
+            {COPY.create}
+          </Button>
+        </EditorBar>
+      ) : null}
+      <div className={EDITOR_BODY_CLASSES}>
+        <Form id={formId} onSubmit={submit} onInput={readTyped} className={EDITOR_FORM_CLASSES}>
+          <div className={CARD}>
+            <div className="sticky top-0 z-[2] -mx-4 bg-bg pt-[env(safe-area-inset-top)] sm:hidden">
+              <div className="flex items-center gap-1 px-2 py-2">
+                {step > 0 ? (
+                  <IconButton label={COPY.back} onClick={() => setStep(step - 1)}>
+                    <ArrowLeft aria-hidden className="size-[var(--fw-icon-md)]" />
+                  </IconButton>
+                ) : (
+                  <Link
+                    href={APP_ROUTES.invoices}
+                    aria-label={COPY.cancel}
+                    className={`${buttonClasses({ variant: "ghost" })} w-10 px-0!`}
+                  >
+                    <X aria-hidden className="size-[var(--fw-icon-md)]" />
+                  </Link>
+                )}
+                <p className="min-w-0 flex-1 truncate text-base font-semibold text-ink">
+                  {COPY.title}
                 </p>
-              ) : null}
-              {request ? null : (
-                <div
-                  data-step={STEP_IDS.customer}
-                  className={stepId === STEP_IDS.customer ? STEP_SHOWN : "hidden"}
-                >
-                  <NewInvoiceCustomer
-                    clientSearch={clientSearch}
-                    fill={fill}
-                    kind={kind}
-                    onKind={setKind}
-                    country={country}
-                    onCountry={setCountry}
-                    onPick={pickClient}
-                    errors={errors}
-                    clear={clear}
-                  />
-                </div>
-              )}
-
+                <DeveloperModeBadge />
+                <p className="pr-2 text-sm text-muted">{COPY.stepOf(step + 1, steps.length)}</p>
+              </div>
               <div
-                data-step={STEP_IDS.items}
-                className={stepId === STEP_IDS.items ? STEP_SHOWN : "hidden"}
+                aria-hidden
+                className="grid auto-cols-fr grid-flow-col gap-1.5 border-b border-line px-4 pb-2.5"
               >
-                <FieldGroup title={COPY.amountGroup}>
-                  <div className="grid gap-5 empty:hidden sm:grid-cols-2">
-                    {tokens.length > 1 ? (
-                      <div className="flex flex-col gap-1.5">
-                        <p aria-hidden className="text-sm font-medium text-ink">
-                          {COPY.payWithLabel}
-                        </p>
-                        <SegmentedControl
-                          label={COPY.payWithLabel}
-                          value={payWith}
+                {steps.map((s, i) => (
+                  <span
+                    key={s.id}
+                    className={`h-1 rounded-pill transition-colors duration-[var(--fw-duration-base)] ${i <= step ? "bg-ink" : "bg-line"}`}
+                  />
+                ))}
+              </div>
+            </div>
+            <div className={`${STEP_HEAD_CLASSES} max-sm:hidden`}>
+              <Stepper label={COPY.stepsLabel} steps={steps} current={step} onStepClick={setStep} />
+            </div>
+            <div className={`${EDITOR_FIELDS_CLASSES} max-sm:flex-1 max-sm:px-0`}>
+              {notice}
+              <FlatFieldGroups value>
+                {unavailableToken ? (
+                  <p role="alert" className="text-sm text-danger">
+                    {NEW_INVOICE_COPY.tokenGone}
+                  </p>
+                ) : null}
+                {request ? null : (
+                  <div
+                    data-step={STEP_IDS.customer}
+                    className={stepId === STEP_IDS.customer ? STEP_SHOWN : STEP_HIDDEN}
+                  >
+                    <NewInvoiceCustomer
+                      clientSearch={clientSearch}
+                      fill={fill}
+                      kind={kind}
+                      onKind={setKind}
+                      country={country}
+                      onCountry={setCountry}
+                      onPick={pickClient}
+                      errors={errors}
+                      clear={clear}
+                    />
+                  </div>
+                )}
+
+                <div
+                  data-step={STEP_IDS.items}
+                  className={stepId === STEP_IDS.items ? STEP_SHOWN : STEP_HIDDEN}
+                >
+                  <FieldGroup title={COPY.amountGroup}>
+                    <div className="grid gap-5 empty:hidden sm:grid-cols-2">
+                      {tokens.length > 1 ? (
+                        <div className="flex flex-col gap-1.5">
+                          <p aria-hidden className="text-sm font-medium text-ink">
+                            {COPY.payWithLabel}
+                          </p>
+                          <SegmentedControl
+                            label={COPY.payWithLabel}
+                            value={payWith}
+                            onValueChange={(value) => {
+                              setPayWith(value);
+                              clear(INVOICE_FIELDS.amount);
+                              setLineErrors({});
+                            }}
+                            className="self-start max-sm:self-stretch"
+                            options={Object.values(PAY_WITH).map((value) => ({
+                              value,
+                              label: COPY.payWith[value],
+                            }))}
+                          />
+                        </div>
+                      ) : null}
+                      {any ? null : (
+                        <TokenPick
+                          label={COPY.tokenLabel}
+                          searchLabel={COPY.searchTokens}
+                          noResults={COPY.noTokenMatch}
+                          value={unavailableToken ? "" : tokenKey(token)}
                           onValueChange={(value) => {
-                            setPayWith(value);
-                            clear(INVOICE_FIELDS.amount);
+                            setPicked(value);
+                            setFormError("");
                             setLineErrors({});
                           }}
-                          className="self-start max-sm:self-stretch"
-                          options={Object.values(PAY_WITH).map((value) => ({
-                            value,
-                            label: COPY.payWith[value],
+                          options={tokens.map((t) => ({
+                            value: tokenKey(t),
+                            icon: <AssetIcon chainId={t.chainId} symbol={t.symbol} />,
+                            label: INVOICE_COPY.onNetwork(t.symbol, chainName(t.chainId)),
                           }))}
+                        />
+                      )}
+                    </div>
+                    <div className="overflow-hidden rounded-lg border border-line">
+                      {items.length > 0 ? (
+                        <LineItems
+                          id={itemsId}
+                          items={items}
+                          onChange={(next) => {
+                            if (next.length === 0 && itemsTotal > 0n)
+                              setAmount(decimalText(itemsTotal, decimals));
+                            setItems(next);
+                            setLineErrors({});
+                            clear(INVOICE_FIELDS.lines);
+                          }}
+                          decimals={decimals}
+                          unit={unit}
+                          errors={lineErrors}
+                          error={errors[INVOICE_FIELDS.lines]}
+                        />
+                      ) : (
+                        <div className="flex flex-col gap-2 p-4">
+                          <TextField
+                            id={amountId}
+                            label={any ? COPY.amountUsdLabel : COPY.amountLabel}
+                            inputMode="decimal"
+                            autoComplete="off"
+                            placeholder="0.00"
+                            value={amount}
+                            onChange={(event) => {
+                              setAmount(event.target.value);
+                              clear(INVOICE_FIELDS.amount);
+                            }}
+                            onBlur={() =>
+                              amount.trim() &&
+                              setErrors((shown) => ({
+                                ...shown,
+                                [INVOICE_FIELDS.amount]: amountError(amount),
+                              }))
+                            }
+                            hint={COPY.minimumHint(unit)}
+                            error={errors[INVOICE_FIELDS.amount]}
+                          />
+                          {request ? null : (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="-ml-1 self-start"
+                              onClick={() => {
+                                setItems([
+                                  {
+                                    id: crypto.randomUUID(),
+                                    description: "",
+                                    quantity: "1",
+                                    price: amount.trim(),
+                                  },
+                                ]);
+                                clear(INVOICE_FIELDS.amount);
+                              }}
+                            >
+                              <Plus aria-hidden className="size-[var(--fw-icon-sm)]" />
+                              {COPY.items.add}
+                            </Button>
+                          )}
+                        </div>
+                      )}
+                      <div className="border-t border-line">
+                        <FeeSummary
+                          totals
+                          profileId={profileId}
+                          storeId={storeId || undefined}
+                          any={any}
+                          chainId={token.chainId}
+                          token={token.token}
+                          units={total}
+                          decimals={decimals}
+                          clientPays={clientPays}
+                          onClientPays={setClientPays}
+                          onQuote={setQuote}
+                          onPricing={setPricing}
+                          money={money}
+                        />
+                      </div>
+                      {request ? null : (
+                        <div className="border-t border-line px-4 py-3">
+                          <AgreedValue
+                            value={agreed}
+                            today={today}
+                            errors={{
+                              currency: errors[INVOICE_FIELDS.agreedCurrency],
+                              amount: errors[INVOICE_FIELDS.agreedAmount],
+                              date: errors[INVOICE_FIELDS.agreedDate],
+                            }}
+                            onChange={(next) => {
+                              setAgreed(next);
+                              setErrors((shown) => ({
+                                ...shown,
+                                [INVOICE_FIELDS.agreedCurrency]: undefined,
+                                [INVOICE_FIELDS.agreedAmount]: undefined,
+                                [INVOICE_FIELDS.agreedDate]: undefined,
+                              }));
+                            }}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  </FieldGroup>
+                </div>
+
+                <div
+                  data-step={STEP_IDS.details}
+                  className={stepId === STEP_IDS.details ? STEP_SHOWN : STEP_HIDDEN}
+                >
+                  <FieldGroup title={COPY.detailsGroup}>
+                    {stores && stores.length > 1 ? (
+                      <div className="grid gap-5 sm:grid-cols-2">
+                        <SelectField
+                          label={NEW_INVOICE_COPY.storeLabel}
+                          value={storeId}
+                          onValueChange={(value) => {
+                            setStoreId(value);
+                            close.pickDefault(
+                              stores.find((s) => s.storeId === value)?.defaultExpiresIn,
+                            );
+                            clear(INVOICE_FIELDS.returnUrl);
+                          }}
+                          options={stores.map((s) => ({ value: s.storeId, label: s.name }))}
                         />
                       </div>
                     ) : null}
-                    {any ? null : (
-                      <TokenPick
-                        label={COPY.tokenLabel}
-                        searchLabel={COPY.searchTokens}
-                        noResults={COPY.noTokenMatch}
-                        value={unavailableToken ? "" : tokenKey(token)}
-                        onValueChange={(value) => {
-                          setPicked(value);
-                          setFormError("");
-                          setLineErrors({});
-                        }}
-                        options={tokens.map((t) => ({
-                          value: tokenKey(t),
-                          icon: <AssetIcon chainId={t.chainId} symbol={t.symbol} />,
-                          label: `${t.symbol} · ${chainName(t.chainId)}`,
-                        }))}
-                      />
-                    )}
-                  </div>
-                  <div className="overflow-hidden rounded-lg border border-line">
-                    {items.length > 0 ? (
-                      <LineItems
-                        id={itemsId}
-                        items={items}
-                        onChange={(next) => {
-                          if (next.length === 0 && itemsTotal > 0n)
-                            setAmount(decimalText(itemsTotal, decimals));
-                          setItems(next);
-                          setLineErrors({});
-                          clear(INVOICE_FIELDS.lines);
-                        }}
-                        decimals={decimals}
-                        unit={unit}
-                        errors={lineErrors}
-                        error={errors[INVOICE_FIELDS.lines]}
-                      />
-                    ) : (
-                      <div className="flex flex-col gap-2 p-4">
-                        <TextField
-                          id={amountId}
-                          label={any ? COPY.amountUsdLabel : COPY.amountLabel}
-                          inputMode="decimal"
-                          autoComplete="off"
-                          placeholder="0.00"
-                          value={amount}
-                          onChange={(event) => {
-                            setAmount(event.target.value);
-                            clear(INVOICE_FIELDS.amount);
-                          }}
-                          onBlur={() =>
-                            amount.trim() &&
-                            setErrors((shown) => ({
-                              ...shown,
-                              [INVOICE_FIELDS.amount]: amountError(amount),
-                            }))
-                          }
-                          hint={COPY.minimumHint(unit)}
-                          error={errors[INVOICE_FIELDS.amount]}
-                        />
-                        {request ? null : (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="-ml-1 self-start"
-                            onClick={() => {
-                              setItems([
-                                {
-                                  id: crypto.randomUUID(),
-                                  description: "",
-                                  quantity: "1",
-                                  price: amount.trim(),
-                                },
-                              ]);
-                              clear(INVOICE_FIELDS.amount);
+                    <div className="grid gap-5 empty:hidden sm:grid-cols-2">
+                      {request ? null : (
+                        <>
+                          <TextField
+                            label={COPY.titleLabel}
+                            name="title"
+                            defaultValue={start?.title}
+                            maxLength={INVOICE_LIMITS.title}
+                            placeholder={COPY.titlePlaceholder}
+                            error={errors[INVOICE_FIELDS.title]}
+                          />
+                          <TextField
+                            label={COPY.referenceLabel}
+                            name="reference"
+                            value={reference}
+                            onChange={(event) => {
+                              setReference(event.target.value);
+                              clear(INVOICE_FIELDS.reference);
                             }}
-                          >
-                            <Plus aria-hidden className="size-[var(--fw-icon-sm)]" />
-                            {COPY.items.add}
-                          </Button>
-                        )}
-                      </div>
-                    )}
-                    <div className="border-t border-line">
-                      <FeeSummary
-                        totals
-                        profileId={profileId}
-                        storeId={storeId || undefined}
-                        any={any}
-                        chainId={token.chainId}
-                        token={token.token}
-                        units={total}
-                        decimals={decimals}
-                        clientPays={clientPays}
-                        onClientPays={setClientPays}
-                        onQuote={setQuote}
-                        onPricing={setPricing}
-                        money={money}
-                      />
+                            autoComplete="off"
+                            maxLength={INVOICE_LIMITS.reference}
+                            error={errors[INVOICE_FIELDS.reference]}
+                          />
+                        </>
+                      )}
                     </div>
-                    {request ? null : (
-                      <div className="border-t border-line px-4 py-3">
-                        <AgreedValue
-                          value={agreed}
-                          today={today}
-                          errors={{
-                            currency: errors[INVOICE_FIELDS.agreedCurrency],
-                            amount: errors[INVOICE_FIELDS.agreedAmount],
-                            date: errors[INVOICE_FIELDS.agreedDate],
-                          }}
-                          onChange={(next) => {
-                            setAgreed(next);
-                            setErrors((shown) => ({
-                              ...shown,
-                              [INVOICE_FIELDS.agreedCurrency]: undefined,
-                              [INVOICE_FIELDS.agreedAmount]: undefined,
-                              [INVOICE_FIELDS.agreedDate]: undefined,
-                            }));
-                          }}
+                    <TextAreaField
+                      label={COPY.noteLabel}
+                      name="note"
+                      defaultValue={start?.note}
+                      maxLength={INVOICE_LIMITS.note}
+                      error={errors[INVOICE_FIELDS.note]}
+                    />
+                    {request ? (
+                      <div className="grid gap-5 sm:grid-cols-2">
+                        <TextField
+                          label={NEW_REQUEST_COPY.senderLabel}
+                          name="senderName"
+                          autoComplete="name"
+                          defaultValue={request.senderName}
+                          maxLength={INVOICE_LIMITS.senderName}
+                          error={errors[INVOICE_FIELDS.senderName]}
+                          onChange={() => clear(INVOICE_FIELDS.senderName)}
                         />
                       </div>
-                    )}
-                  </div>
-                </FieldGroup>
-              </div>
+                    ) : null}
+                  </FieldGroup>
 
-              <div
-                data-step={STEP_IDS.details}
-                className={stepId === STEP_IDS.details ? STEP_SHOWN : "hidden"}
-              >
-                <FieldGroup title={COPY.detailsGroup}>
-                  {stores && stores.length > 1 ? (
+                  <FieldGroup title={COPY.datesGroup}>
                     <div className="grid gap-5 sm:grid-cols-2">
-                      <SelectField
-                        label={NEW_INVOICE_COPY.storeLabel}
-                        value={storeId}
-                        onValueChange={(value) => {
-                          setStoreId(value);
-                          close.pickDefault(
-                            stores.find((s) => s.storeId === value)?.defaultExpiresIn,
-                          );
-                          clear(INVOICE_FIELDS.returnUrl);
-                        }}
-                        options={stores.map((s) => ({ value: s.storeId, label: s.name }))}
-                      />
-                    </div>
-                  ) : null}
-                  <div className="grid gap-5 empty:hidden sm:grid-cols-2">
-                    {request ? null : (
-                      <>
-                        <TextField
-                          label={COPY.titleLabel}
-                          name="title"
-                          defaultValue={start?.title}
-                          maxLength={INVOICE_LIMITS.title}
-                          placeholder={COPY.titlePlaceholder}
-                          error={errors[INVOICE_FIELDS.title]}
+                      {request ? null : (
+                        <DatePicker
+                          label={COPY.dueLabel}
+                          name="dueDate"
+                          value={close.dueDate}
+                          onChange={close.pickDueDate}
+                          min={today}
+                          clearLabel={COPY.dueClear}
+                          error={errors[INVOICE_FIELDS.dueDate]}
                         />
-                        <TextField
-                          label={COPY.referenceLabel}
-                          name="reference"
-                          value={reference}
-                          onChange={(event) => {
-                            setReference(event.target.value);
-                            clear(INVOICE_FIELDS.reference);
-                          }}
-                          autoComplete="off"
-                          maxLength={INVOICE_LIMITS.reference}
-                          hint={COPY.referenceHint}
-                          error={errors[INVOICE_FIELDS.reference]}
-                        />
-                      </>
-                    )}
-                  </div>
-                  <TextAreaField
-                    label={COPY.noteLabel}
-                    name="note"
-                    defaultValue={start?.note}
-                    maxLength={INVOICE_LIMITS.note}
-                    error={errors[INVOICE_FIELDS.note]}
-                  />
-                  {request ? (
-                    <div className="grid gap-5 sm:grid-cols-2">
-                      <TextField
-                        label={NEW_REQUEST_COPY.senderLabel}
-                        name="senderName"
-                        autoComplete="name"
-                        defaultValue={request.senderName}
-                        maxLength={INVOICE_LIMITS.senderName}
-                        error={errors[INVOICE_FIELDS.senderName]}
-                        onChange={() => clear(INVOICE_FIELDS.senderName)}
-                      />
+                      )}
                     </div>
-                  ) : null}
-                </FieldGroup>
-
-                <FieldGroup title={COPY.datesGroup}>
-                  <div className="grid gap-5 sm:grid-cols-2">
-                    {request ? null : (
-                      <DatePicker
-                        label={COPY.dueLabel}
-                        name="dueDate"
-                        value={close.dueDate}
-                        onChange={close.pickDueDate}
-                        min={today}
-                        clearLabel={COPY.dueClear}
-                        error={errors[INVOICE_FIELDS.dueDate]}
-                      />
-                    )}
-                  </div>
-                  <CheckoutCloseFields close={close} error={errors[INVOICE_FIELDS.expiresIn]} />
-                  <NewInvoiceMoreOptions
-                    open={moreOpen}
-                    onToggle={() => setMoreOpen((open) => !open)}
-                    request={Boolean(request)}
-                    store={store}
-                    returnUrl={start?.returnUrl}
-                    supplyDate={supplyDate}
-                    onSupplyDate={setSupplyDate}
-                    reminders={reminders}
-                    onReminders={setReminders}
-                    repeat={repeat}
-                    onRepeat={setRepeat}
-                    repeatEnd={repeatEnd}
-                    onRepeatEnd={setRepeatEnd}
-                    repeatEndMin={close.dueDate ?? today}
-                    errors={errors}
-                    clear={clear}
-                  />
-                </FieldGroup>
-              </div>
-
-              {stepId === STEP_IDS.review ? (
-                <div className={STEP_SHOWN}>
-                  <NewInvoiceReview
-                    rows={review}
-                    next={
-                      !request && typed.clientEmail
-                        ? COPY.review.afterCreateEmail(typed.clientEmail)
-                        : COPY.review.afterCreate
-                    }
-                    onEdit={(id) => setStep(steps.findIndex((s) => s.id === id))}
-                  />
+                    <CheckoutCloseFields close={close} error={errors[INVOICE_FIELDS.expiresIn]} />
+                    <NewInvoiceMoreOptions
+                      open={moreOpen}
+                      onToggle={() => setMoreOpen((open) => !open)}
+                      request={Boolean(request)}
+                      store={store}
+                      returnUrl={start?.returnUrl}
+                      supplyDate={supplyDate}
+                      onSupplyDate={setSupplyDate}
+                      reminders={reminders}
+                      onReminders={setReminders}
+                      repeat={repeat}
+                      onRepeat={setRepeat}
+                      repeatEnd={repeatEnd}
+                      onRepeatEnd={setRepeatEnd}
+                      repeatEndMin={close.dueDate ?? today}
+                      errors={errors}
+                      clear={clear}
+                    />
+                  </FieldGroup>
                 </div>
-              ) : null}
-            </FlatFieldGroups>
-            <p role="alert" className="text-sm text-danger empty:hidden">
-              {formError}
-            </p>
-          </div>
 
-          <div className={FOOTER}>
-            {step > 0 ? (
-              <Button
-                variant="secondary"
-                className="max-sm:hidden"
-                onClick={() => setStep(step - 1)}
-              >
-                <ArrowLeft aria-hidden className="size-[var(--fw-icon-sm)]" />
-                {COPY.back}
-              </Button>
-            ) : request ? null : (
-              <Link
-                href={APP_ROUTES.invoices}
-                className={`${buttonClasses({ variant: "ghost" })} max-sm:hidden`}
-              >
-                {COPY.cancel}
-              </Link>
-            )}
-            <p className="flex-1 text-center text-sm text-muted max-sm:hidden">
-              {COPY.stepOf(step + 1, steps.length)}
-            </p>
-            <Button variant="secondary" className="xl:hidden" onClick={() => setPreviewOpen(true)}>
-              <Eye aria-hidden className="size-[var(--fw-icon-sm)]" />
-              {COPY.preview.title}
-            </Button>
-            {/* Keys keep these two separate elements: reusing one would turn Continue into a submit mid-click. */}
-            {stepId === STEP_IDS.review || !nextStep ? (
-              <Button
-                key="create"
-                type="submit"
-                loading={busy}
-                disabled={unavailableToken}
-                className="max-sm:flex-1"
-              >
-                {COPY.create}
-              </Button>
-            ) : (
-              <Button
-                key="continue"
-                // What the client pays and the owner receives wait on the fee quote.
-                disabled={stepId === STEP_IDS.items && pricing}
-                className="max-sm:flex-1"
-                onClick={(event) => {
-                  event.preventDefault();
-                  next(event.currentTarget.form);
-                }}
-              >
-                {COPY.continueTo(nextStep.label)}
-                <ArrowRight aria-hidden className="size-[var(--fw-icon-sm)]" />
-              </Button>
+                {stepId === STEP_IDS.review ? (
+                  <div className={`${STEP_SHOWN} lg:hidden`}>
+                    <NewInvoiceReview
+                      rows={review}
+                      next={
+                        !request && typed.clientEmail
+                          ? COPY.review.afterCreateEmail(typed.clientEmail)
+                          : COPY.review.afterCreate
+                      }
+                      onEdit={(id) => setStep(steps.findIndex((s) => s.id === id))}
+                    />
+                  </div>
+                ) : null}
+              </FlatFieldGroups>
+              <p role="alert" className="text-sm text-danger empty:hidden">
+                {formError}
+              </p>
+            </div>
+
+            {desktop ? null : (
+              <div className={FOOTER}>
+                {step > 0 ? (
+                  <Button
+                    variant="secondary"
+                    className="max-sm:hidden"
+                    onClick={() => setStep(step - 1)}
+                  >
+                    {COPY.back}
+                  </Button>
+                ) : request ? null : (
+                  <Link
+                    href={APP_ROUTES.invoices}
+                    className={`${buttonClasses({ variant: "ghost" })} max-sm:hidden`}
+                  >
+                    {COPY.cancel}
+                  </Link>
+                )}
+                <p className="flex-1 text-center text-sm text-muted max-sm:hidden">
+                  {COPY.stepOf(step + 1, steps.length)}
+                </p>
+                <Button variant="secondary" onClick={() => setPreviewOpen(true)}>
+                  <Eye aria-hidden className="size-[var(--fw-icon-sm)]" />
+                  {COPY.preview.title}
+                </Button>
+                {/* Keys keep these two separate elements: reusing one would turn Continue into a submit mid-click. */}
+                {stepId === STEP_IDS.review || !nextStep ? (
+                  <Button
+                    key="create"
+                    type="submit"
+                    loading={busy}
+                    disabled={unavailableToken}
+                    className="max-sm:flex-1"
+                  >
+                    {COPY.create}
+                  </Button>
+                ) : (
+                  <Button
+                    key="continue"
+                    // What the client pays and the owner receives wait on the fee quote.
+                    disabled={stepId === STEP_IDS.items && pricing}
+                    className="max-sm:flex-1"
+                    onClick={(event) => {
+                      event.preventDefault();
+                      next(event.currentTarget.form);
+                    }}
+                  >
+                    {COPY.continueTo(nextStep.label)}
+                  </Button>
+                )}
+              </div>
             )}
           </div>
-        </div>
-      </Form>
-      <aside aria-label={COPY.preview.title} className="min-h-0 max-xl:hidden xl:h-full">
-        <NewInvoicePreview {...preview} />
-      </aside>
+        </Form>
+        <aside aria-label={COPY.preview.title} className={INVOICE_ASIDE}>
+          <NewInvoicePreview {...preview} />
+        </aside>
+      </div>
       <Sheet open={previewOpen} onOpenChange={setPreviewOpen} title={COPY.preview.title} size="lg">
         <div className="flex flex-col gap-3 pb-5">
           <div className="h-[64dvh]">

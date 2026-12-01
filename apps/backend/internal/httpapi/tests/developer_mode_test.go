@@ -65,10 +65,14 @@ func TestDeveloperModeIsTheProfilesMode(t *testing.T) {
 	if secret, _ := liveKey.body["secret"].(string); !strings.HasPrefix(secret, "fw_live_") {
 		t.Errorf("a key made in live mode: %d %.8s", liveKey.status, secret)
 	}
-	if r := e.call(t, "PUT", base+"/webhooks/"+hook, alice, "", hookBody); r.status != http.StatusCreated ||
-		r.body["livemode"] != true {
+	if r := e.call(t, "PUT", base+"/webhooks/"+hook, alice, "", hookBody); r.status != http.StatusNoContent {
 		t.Fatalf("an endpoint made in live mode: %d %v", r.status, r.body)
 	}
+	if endpoints := listed("/webhooks", "endpoints"); len(endpoints) != 1 ||
+		endpoints[0].(map[string]any)["livemode"] != true {
+		t.Fatalf("the endpoint made in live mode: %v", endpoints)
+	}
+	liveKeyID := listed("/keys", "keys")[0].(map[string]any)["keyId"].(string)
 
 	if r := mode(alice, false); r.status != http.StatusOK {
 		t.Fatalf("the owner turns Developer mode on: %d %v", r.status, r.body)
@@ -92,8 +96,8 @@ func TestDeveloperModeIsTheProfilesMode(t *testing.T) {
 		{"POST", "/webhooks/" + hook + "/deliveries/resend-failed", `{"since": "2026-11-01T00:00:00Z"}`},
 		{"POST", "/webhooks/" + hook + "/test", "{}"},
 		{"DELETE", "/webhooks/" + hook, ""},
-		{"POST", "/keys/" + liveKey.body["keyId"].(string) + "/roll", "{}"},
-		{"DELETE", "/keys/" + liveKey.body["keyId"].(string), ""},
+		{"POST", "/keys/" + liveKeyID + "/roll", "{}"},
+		{"DELETE", "/keys/" + liveKeyID, ""},
 	} {
 		if r := e.call(t, c.method, base+c.path, alice, "", c.body); r.status != http.StatusNotFound {
 			t.Errorf("%s %s in Developer mode: %d %v", c.method, c.path, r.status, r.body)

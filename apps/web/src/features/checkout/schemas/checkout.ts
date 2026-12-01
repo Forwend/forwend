@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { paymentSchema } from "@/features/payments/schemas/payments";
+import { checkoutPaymentSchema } from "@/features/payments/schemas/payments";
 
 export const checkoutBodySchema = z.object({
   storeId: z.guid(),
@@ -10,6 +10,5 @@ export const checkoutBodySchema = z.object({
 
 export const checkoutSessionSchema = z.object({
   sessionId: z.string(),
-  status: z.string(),
-  payment: paymentSchema,
+  payment: checkoutPaymentSchema,
 });

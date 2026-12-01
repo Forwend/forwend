@@ -30,19 +30,28 @@ func TestAPIKeys(t *testing.T) {
 	shop := e.merchant(t)
 	first := storeIDs(t, e, shop)[0]
 	if r := e.call(t, "PUT", "/v1/profiles/"+shop+"/stores/"+storeB, alice, "", `{"name": "Pro shop",
-		"defaultExpiresIn": 3600}`); r.status != http.StatusCreated {
+		"defaultExpiresIn": 3600}`); r.status != http.StatusNoContent {
 		t.Fatalf("PUT store: %d %v", r.status, r.body)
 	}
 	keys := "/v1/profiles/" + shop + "/keys"
+	newest := func(path string) map[string]any {
+		t.Helper()
+		ks, _ := e.call(t, "GET", path, alice, "", "").body["keys"].([]any)
+		return ks[0].(map[string]any)
+	}
 	made := e.call(t, "POST", keys, alice, "", `{"name": " Shop server ", "storeId": "`+first+`",
 		"scopes": ["invoices.write", "invoices.read", "invoices.read"]}`)
 	secret, _ := made.body["secret"].(string)
-	if made.status != http.StatusCreated || !keyText.MatchString(secret) || made.body["last4"] != secret[len(secret)-4:] ||
-		made.body["name"] != "Shop server" || made.body["storeId"] != first || made.body["livemode"] != false ||
-		strings.Join(toStrings(made.body["scopes"]), ",") != "invoices.read,invoices.write" {
+	if made.status != http.StatusCreated || !keyText.MatchString(secret) || len(made.body) != 1 {
 		t.Fatalf("a new key: %d %v", made.status, made.body)
 	}
-	id := made.body["keyId"].(string)
+	key := newest(keys)
+	if key["last4"] != secret[len(secret)-4:] || key["name"] != "Shop server" || key["storeId"] != first ||
+		key["livemode"] != false || strings.Join(toStrings(key["scopes"]), ",") != "invoices.read,invoices.write" ||
+		len(key) != 8 {
+		t.Fatalf("the new key listed: %v", key)
+	}
+	id := key["keyId"].(string)
 	var row string
 	var hash []byte
 	if err := e.pool.QueryRow(context.Background(), "SELECT row_to_json(k)::text, secret_hash FROM api_keys k WHERE id = $1",
@@ -71,8 +80,11 @@ func TestAPIKeys(t *testing.T) {
 		t.Errorf("a personal profile's key: %d %v", r.status, r.body)
 	}
 	if r := e.call(t, "POST", "/v1/profiles/"+e.aliceProfile+"/keys", alice, "",
-		`{"name": "Laptop", "scopes": ["invoices.read"]}`); r.status != http.StatusCreated || r.body["storeId"] != nil {
+		`{"name": "Laptop", "scopes": ["invoices.read"]}`); r.status != http.StatusCreated {
 		t.Errorf("a freelancer's key: %d %v", r.status, r.body)
+	}
+	if laptop := newest("/v1/profiles/" + e.aliceProfile + "/keys"); laptop["storeId"] != nil {
+		t.Errorf("the freelancer's key listed: %v", laptop)
 	}
 
 	invoices := "/v1/profiles/" + shop + "/invoices"
@@ -125,9 +137,14 @@ func TestAPIKeys(t *testing.T) {
 
 	rolled := e.call(t, "POST", keys+"/"+id+"/roll", alice, "", `{"overlapHours": 1}`)
 	next, _ := rolled.body["secret"].(string)
-	if rolled.status != http.StatusCreated || !keyText.MatchString(next) || next == secret || rolled.body["storeId"] != first {
+	if rolled.status != http.StatusCreated || !keyText.MatchString(next) || next == secret || len(rolled.body) != 1 {
 		t.Fatalf("roll: %d %v", rolled.status, rolled.body)
 	}
+	newKey := newest(keys)
+	if newKey["storeId"] != first || newKey["last4"] != next[len(next)-4:] || newKey["expiresAt"] != nil {
+		t.Fatalf("the rolled key's new key: %v", newKey)
+	}
+	nextID := newKey["keyId"].(string)
 	for _, key := range []string{secret, next} {
 		if r := e.withKey(t, "GET", invoices, key, ""); r.status != http.StatusOK {
 			t.Errorf("during the overlap: %d %v", r.status, r.body)
@@ -136,7 +153,7 @@ func TestAPIKeys(t *testing.T) {
 	if r := e.call(t, "POST", keys+"/"+id+"/roll", alice, "", `{}`); errorCode(r) != "key_not_found" {
 		t.Errorf("rolling a rolled key: %d %v", r.status, r.body)
 	}
-	if r := e.call(t, "POST", keys+"/"+rolled.body["keyId"].(string)+"/roll", alice, "", `{"overlapHours": 169}`); errorCode(r) !=
+	if r := e.call(t, "POST", keys+"/"+nextID+"/roll", alice, "", `{"overlapHours": 169}`); errorCode(r) !=
 		"invalid_value" {
 		t.Errorf("an overlap over 7 days: %d %v", r.status, r.body)
 	}
@@ -145,13 +162,13 @@ func TestAPIKeys(t *testing.T) {
 		t.Errorf("after the overlap: %d %v", r.status, r.body)
 	}
 
-	if r := e.call(t, "DELETE", keys+"/"+rolled.body["keyId"].(string), alice, "", ""); r.status != http.StatusNoContent {
+	if r := e.call(t, "DELETE", keys+"/"+nextID, alice, "", ""); r.status != http.StatusNoContent {
 		t.Fatalf("revoke: %d %v", r.status, r.body)
 	}
 	if r := e.withKey(t, "GET", invoices, next, ""); errorCode(r) != "invalid_api_key" {
 		t.Errorf("a revoked key: %d %v", r.status, r.body)
 	}
-	if r := e.call(t, "DELETE", keys+"/"+rolled.body["keyId"].(string), alice, "", ""); errorCode(r) != "key_not_found" {
+	if r := e.call(t, "DELETE", keys+"/"+nextID, alice, "", ""); errorCode(r) != "key_not_found" {
 		t.Errorf("revoking twice: %d %v", r.status, r.body)
 	}
 	if ks, _ := e.call(t, "GET", keys, alice, "", "").body["keys"].([]any); len(ks) != 0 {

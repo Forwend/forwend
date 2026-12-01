@@ -15,11 +15,12 @@ import (
 // NetworkFeeMargin: the fee is quoted at creation and paid at settlement, days later, when gas may cost more.
 const NetworkFeeMargin = 2
 
-// QuoteAge is how long a chain's quote serves new invoices; a failed read falls back on one younger than QuoteStale.
+// QuoteAge is how long a chain's quote serves new invoices: until Keep's next read is done, so while those reads work
+// a request never waits on an RPC. A failed read falls back on one younger than QuoteStale.
 const (
-	QuoteAge     = time.Minute
-	QuoteStale   = time.Hour
 	QuoteRefresh = 5 * time.Minute
+	QuoteAge     = QuoteRefresh + chain.RequestTimeout
+	QuoteStale   = time.Hour
 )
 
 // NetworkFeeMax bounds a quote: real ones are cents, so more is a lying RPC or price feed, never put in terms.
@@ -60,25 +61,32 @@ func (q *Quotes) NetworkFee(ctx context.Context, chainID uint64) (*big.Rat, erro
 	return usd, nil
 }
 
-// Keep reads each chain's quote now and every QuoteRefresh until ctx ends.
+// Keep reads every chain's quote now and every QuoteRefresh until ctx ends, all chains at once: one slow chain holds
+// back no other.
 func (q *Quotes) Keep(ctx context.Context, chainIDs []uint64) {
+	tick := time.NewTicker(QuoteRefresh)
+	defer tick.Stop()
 	for {
+		var reads sync.WaitGroup
 		for _, id := range chainIDs {
-			read, cancel := context.WithTimeout(ctx, chain.RequestTimeout)
-			usd, err := q.read(read, id)
-			cancel()
-			if err != nil {
-				if ctx.Err() == nil {
-					slog.Warn("could not refresh a network fee quote", "chain", id, "err", chain.Redact(err))
+			reads.Go(func() {
+				read, cancel := context.WithTimeout(ctx, chain.RequestTimeout)
+				defer cancel()
+				usd, err := q.read(read, id)
+				if err != nil {
+					if ctx.Err() == nil {
+						slog.Warn("could not refresh a network fee quote", "chain", id, "err", chain.Redact(err))
+					}
+					return
 				}
-				continue
-			}
-			q.store(id, usd)
+				q.store(id, usd)
+			})
 		}
+		reads.Wait()
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(QuoteRefresh):
+		case <-tick.C:
 		}
 	}
 }

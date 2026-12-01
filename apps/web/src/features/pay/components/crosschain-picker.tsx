@@ -218,10 +218,13 @@ export function CrossChainPicker({
                           <span className="flex min-w-0 flex-1 flex-col">
                             <span className="truncate font-medium">{t.symbol}</span>
                             <span className="text-xs text-muted">
-                              {minimum === null
-                                ? blockchainName(t.blockchain)
-                                : `${blockchainName(t.blockchain)} · ${COPY.needsAtLeast(usdc(centsUp(minimum)))}`}
+                              {blockchainName(t.blockchain)}
                             </span>
+                            {minimum === null ? null : (
+                              <span className="text-xs text-muted">
+                                {COPY.needsAtLeast(usdc(centsUp(minimum)))}
+                              </span>
+                            )}
                           </span>
                           {minimum === null && t.estimate ? (
                             <span className="shrink-0 text-sm text-muted tabular-nums">

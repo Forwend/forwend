@@ -12,7 +12,7 @@ func TestDueDateOutranksTheStoreDefault(t *testing.T) {
 	const alice = "did:privy:alice"
 	shop := e.merchant(t)
 	if r := e.call(t, "PUT", "/v1/profiles/"+shop+"/stores/"+storeB, alice, "", `{"name": "Pro shop",
-		"defaultExpiresIn": 3600}`); r.status != http.StatusCreated {
+		"defaultExpiresIn": 3600}`); r.status != http.StatusNoContent {
 		t.Fatalf("PUT store: %d %v", r.status, r.body)
 	}
 	due := time.Now().UTC().AddDate(0, 0, 30).Format(time.DateOnly)

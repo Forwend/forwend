@@ -3,6 +3,7 @@ package tests
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -25,13 +26,13 @@ func TestLinkCheckout(t *testing.T) {
 		VALUES (84532, 'evm', $1, 'EURC', 2, true)`, eurc)
 	if r := e.call(t, "PUT", "/v1/profiles/"+shop+"/stores/"+store, alice, "", `{"name": "Pro shop",
 		"defaultExpiresIn": 7200, "brandColor": "#1F6A8C", "tokensOff": [{"chainId": 84532, "token": "`+eurc+`"}]}`); r.status !=
-		http.StatusCreated {
+		http.StatusNoContent {
 		t.Fatalf("PUT store: %d %v", r.status, r.body)
 	}
 	save := func(id, body string) string {
 		t.Helper()
-		r := e.call(t, "PUT", "/v1/profiles/"+shop+"/links/"+id, alice, "", body)
-		if r.status != http.StatusCreated && r.status != http.StatusOK {
+		r := saveLink(t, e, alice, "/v1/profiles/"+shop+"/links/"+id, body)
+		if r.status != http.StatusOK {
 			t.Fatalf("PUT link %s: %d %v", body, r.status, r.body)
 		}
 		return r.body["slug"].(string)
@@ -96,6 +97,16 @@ func TestLinkCheckout(t *testing.T) {
 		expires.Sub(created) != 2*time.Hour {
 		t.Fatalf("the link's invoice: %d %v", inv.status, inv.body)
 	}
+	// Pay answers the pay page's invoice, so the page opens without reading it again.
+	answered := map[string]any{}
+	for k, v := range made.body {
+		if k != "payToken" {
+			answered[k] = v
+		}
+	}
+	if fmt.Sprint(answered) != fmt.Sprint(inv.body) {
+		t.Fatalf("Pay's invoice %v, want the pay page's %v", answered, inv.body)
+	}
 	var linkID, storeID, actor string
 	if err := e.pool.QueryRow(context.Background(), `SELECT i.link_id::text, i.store_id::text, h.actor FROM invoices i
 		JOIN history_events h ON h.invoice_id = i.id AND h.kind = 'invoice.created' WHERE i.pay_token = $1`, token).
@@ -153,8 +164,8 @@ func TestLinkCheckout(t *testing.T) {
 func TestLinkPayIsRateLimited(t *testing.T) {
 	t.Parallel()
 	e := invoiceAPI(t)
-	r := e.call(t, "PUT", "/v1/profiles/"+e.aliceProfile+"/links/eeeeeeee-0000-4000-8000-000000000001",
-		"did:privy:alice", "", `{"title": "Hourly", "amountUsd": "1"}`)
+	r := saveLink(t, e, "did:privy:alice", "/v1/profiles/"+e.aliceProfile+"/links/eeeeeeee-0000-4000-8000-000000000001",
+		`{"title": "Hourly", "amountUsd": "1"}`)
 	slug := r.body["slug"].(string)
 	for i := range 5 {
 		if r := e.call(t, "POST", "/v1/links/"+slug+"/pay", "", "k-"+strconv.Itoa(i), `{}`); r.status != http.StatusCreated {
@@ -167,8 +178,8 @@ func TestLinkPayIsRateLimited(t *testing.T) {
 	links := link.NewService(e.pool, invoice.NewService(e.pool))
 	asked := 0
 	refuse := func() time.Duration { asked++; return time.Second }
-	off := e.call(t, "PUT", "/v1/profiles/"+e.aliceProfile+"/links/eeeeeeee-0000-4000-8000-000000000002",
-		"did:privy:alice", "", `{"title": "Old", "amountUsd": "1", "active": false}`).body["slug"].(string)
+	off := saveLink(t, e, "did:privy:alice", "/v1/profiles/"+e.aliceProfile+"/links/eeeeeeee-0000-4000-8000-000000000002",
+		`{"title": "Old", "amountUsd": "1", "active": false}`).body["slug"].(string)
 	for _, c := range []struct{ slug, amount string }{{"zzzzzzzzzzzz", ""}, {"Bad", ""}, {off, ""}, {slug, "5"}} {
 		if _, _, err := links.Pay(t.Context(), c.slug, "k-x", link.PayRequest{AmountUSD: c.amount, Allow: refuse}); err == nil {
 			t.Errorf("Pay %s %q: no error", c.slug, c.amount)
@@ -203,10 +214,10 @@ func TestLinkPayRefusedByCreateSpendsNoSharedBudget(t *testing.T) {
 	e := invoiceAPI(t)
 	// Links forced active on a profile that can't invoice: create refuses each Pay.
 	for i := range 5 {
-		r := e.call(t, "PUT", "/v1/profiles/"+e.walletless+"/links/ffffffff-0000-4000-8000-00000000000"+strconv.Itoa(i),
-			"did:privy:alice", "", `{"title": "Junk", "amountUsd": "1", "active": false}`)
+		r := saveLink(t, e, "did:privy:alice", "/v1/profiles/"+e.walletless+"/links/ffffffff-0000-4000-8000-00000000000"+strconv.Itoa(i),
+			`{"title": "Junk", "amountUsd": "1", "active": false}`)
 		slug, _ := r.body["slug"].(string)
-		if r.status != http.StatusCreated {
+		if r.status != http.StatusOK {
 			t.Fatalf("PUT junk link %d: %d %v", i, r.status, r.body)
 		}
 		e.exec(t, "UPDATE payment_links SET active = true WHERE slug = $1", slug)
@@ -217,8 +228,8 @@ func TestLinkPayRefusedByCreateSpendsNoSharedBudget(t *testing.T) {
 			}
 		}
 	}
-	r := e.call(t, "PUT", "/v1/profiles/"+e.aliceProfile+"/links/ffffffff-0000-4000-8000-000000000009",
-		"did:privy:alice", "", `{"title": "Hourly", "amountUsd": "1"}`)
+	r := saveLink(t, e, "did:privy:alice", "/v1/profiles/"+e.aliceProfile+"/links/ffffffff-0000-4000-8000-000000000009",
+		`{"title": "Hourly", "amountUsd": "1"}`)
 	if paid := e.call(t, "POST", "/v1/links/"+r.body["slug"].(string)+"/pay", "", "k", `{}`); paid.status !=
 		http.StatusCreated {
 		t.Fatalf("a payer's Pay after the junk: %d %v", paid.status, paid.body)
@@ -228,8 +239,8 @@ func TestLinkPayRefusedByCreateSpendsNoSharedBudget(t *testing.T) {
 func TestOneStrangerCantStopABusyLink(t *testing.T) {
 	t.Parallel()
 	e := invoiceAPI(t)
-	r := e.call(t, "PUT", "/v1/profiles/"+e.aliceProfile+"/links/eeeeeeee-0000-4000-8000-000000000001",
-		"did:privy:alice", "", `{"title": "Hourly", "amountUsd": "1"}`)
+	r := saveLink(t, e, "did:privy:alice", "/v1/profiles/"+e.aliceProfile+"/links/eeeeeeee-0000-4000-8000-000000000001",
+		`{"title": "Hourly", "amountUsd": "1"}`)
 	slug := r.body["slug"].(string)
 	pay := func(forwarded, key string) reply {
 		t.Helper()
@@ -265,8 +276,8 @@ func TestOneStrangerCantStopABusyLink(t *testing.T) {
 func TestUnpaidClosedLinkCheckoutsDontUseUpTheDaysQuota(t *testing.T) {
 	t.Parallel()
 	e := invoiceAPI(t)
-	r := e.call(t, "PUT", "/v1/profiles/"+e.aliceProfile+"/links/eeeeeeee-0000-4000-8000-000000000001",
-		"did:privy:alice", "", `{"title": "Hourly", "amountUsd": "1"}`)
+	r := saveLink(t, e, "did:privy:alice", "/v1/profiles/"+e.aliceProfile+"/links/eeeeeeee-0000-4000-8000-000000000001",
+		`{"title": "Hourly", "amountUsd": "1"}`)
 	slug := r.body["slug"].(string)
 	first := e.call(t, "POST", "/v1/links/"+slug+"/pay", "", "k-0", `{}`)
 	if first.status != http.StatusCreated {

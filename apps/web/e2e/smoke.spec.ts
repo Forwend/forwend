@@ -9,7 +9,7 @@ test("home page loads with the Forwend title", async ({ page }) => {
 test("an unknown URL returns 404 with a way back home", async ({ page }) => {
   const response = await page.goto("/no-such-page");
   expect(response?.status()).toBe(404);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("This path ends here.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Page not found");
   await page.getByRole("link", { name: "Back to Forwend" }).click();
   await expect(page).toHaveURL("/");
 });

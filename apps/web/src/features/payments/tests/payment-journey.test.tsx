@@ -27,9 +27,9 @@ const delivered = {
   ...crossChain,
   status: "SUCCESS",
   convertedAt: "2026-10-10T12:05:00Z",
-  destinationTxs: [{ hash: BASE_TX, explorerUrl: "https://basescan.org/tx/0x9" }],
+  destinationTxs: [{ hash: BASE_TX }],
 };
-const amounts = { payable: "0", held: "0", settled: "0", fees: "0", refunded: "0" };
+const amounts = { payable: "0", settled: "0", refunded: "0" };
 const deposit = (txHash: string, amount: string, change = {}) => ({
   txHash,
   logIndex: 0,
@@ -100,7 +100,7 @@ describe("payment sum", () => {
   it("takes the network fee from what the customer paid, and adds up to what the wallet got", () => {
     const settled = option({
       settlementStatus: "settled",
-      amounts: { ...amounts, settled: "1170000", fees: "60000" },
+      amounts: { ...amounts, settled: "1170000" },
       deposits: [deposit(BASE_TX, "1230000")],
     });
     expect(sum(payment({ ...paid, options: [settled] }))).toEqual({
@@ -380,7 +380,7 @@ describe("payment journey", () => {
   it("puts the paid mark on the deposit that paid it, then the fee and the wallet transfer", () => {
     const settled = option({
       settlementStatus: "settled",
-      amounts: { ...amounts, settled: "1170000", fees: "60000" },
+      amounts: { ...amounts, settled: "1170000" },
       settlement: {
         status: "confirmed",
         wait: null,

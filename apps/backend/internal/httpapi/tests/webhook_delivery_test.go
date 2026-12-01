@@ -89,7 +89,7 @@ func newHookEnv(t *testing.T) hookEnv {
 func (h hookEnv) addEndpoint(t *testing.T, id, url string) {
 	t.Helper()
 	if r := h.call(t, "PUT", "/v1/profiles/"+h.shop+"/webhooks/"+id, "did:privy:alice", "",
-		`{"url": "https://hooks.example/", "events": ["invoice.canceled"]}`); r.status != http.StatusCreated {
+		`{"url": "https://hooks.example/", "events": ["invoice.canceled"]}`); r.status != http.StatusNoContent {
 		t.Fatalf("PUT endpoint: %d %v", r.status, r.body)
 	}
 	h.exec(t, "UPDATE webhook_endpoints SET url = $2 WHERE id = $1", id, url)
@@ -192,7 +192,7 @@ func TestWebhookManualQueueBudgetPreservesFinancialEvents(t *testing.T) {
 	h := newHookEnv(t)
 	path := "/v1/profiles/" + h.shop + "/webhooks/" + h.endpoint + "/test"
 	for range webhook.ManualPendingLimit {
-		if r := h.call(t, "POST", path, "did:privy:alice", "", ""); r.status != http.StatusCreated {
+		if r := h.call(t, "POST", path, "did:privy:alice", "", ""); r.status != http.StatusNoContent {
 			t.Fatalf("queue: %d %v", r.status, r.body)
 		}
 	}
@@ -487,10 +487,14 @@ func TestOwnerResendsAndTestsDeliveries(t *testing.T) {
 	}
 	h.exec(t, "UPDATE webhook_endpoints SET enabled = true")
 	h.recv.answer(http.StatusOK)
-	r = h.call(t, "POST", hook+"/test", alice, "", "")
-	test, _ := r.body["eventId"].(string)
-	if r.status != http.StatusCreated || test == "" {
+	if r := h.call(t, "POST", hook+"/test", alice, "", ""); r.status != http.StatusNoContent {
 		t.Fatalf("test event: %d %v", r.status, r.body)
+	}
+	list, _ = h.call(t, "GET", hook+"/deliveries", alice, "", "").body["deliveries"].([]any)
+	newest := list[0].(map[string]any)
+	test, _ := newest["eventId"].(string)
+	if newest["type"] != "webhook.test" || test == "" {
+		t.Fatalf("the newest delivery, the test event: %v", newest)
 	}
 	for range 2 {
 		h.deliver(t)
@@ -511,6 +515,11 @@ func TestOwnerResendsAndTestsDeliveries(t *testing.T) {
 	if len(list) != 2 || list[0].(map[string]any)["type"] != "webhook.test" || list[0].(map[string]any)["invoiceId"] != nil ||
 		list[0].(map[string]any)["status"] != "succeeded" || list[1].(map[string]any)["status"] != "succeeded" {
 		t.Fatalf("deliveries, newest first: %v", list)
+	}
+	endpoints, _ := h.call(t, "GET", "/v1/profiles/"+h.shop+"/webhooks", alice, "", "").body["endpoints"].([]any)
+	if last, _ := endpoints[0].(map[string]any)["lastDelivery"].(map[string]any); len(last) != 2 ||
+		last["status"] != "succeeded" || last["createdAt"] != list[0].(map[string]any)["createdAt"] {
+		t.Fatalf("the list's last delivery %v, want the test event's", last)
 	}
 
 	// before failed 2 hours ago; after was made 3 days ago but failed just now.

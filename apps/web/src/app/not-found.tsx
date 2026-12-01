@@ -6,7 +6,7 @@ import { NO_INDEX } from "@/shared/config/site";
 
 const NOT_FOUND = {
   code: "404",
-  title: "This path ends here.",
+  title: "Page not found",
   body: "This page doesn't exist or has moved.",
   action: "Back to Forwend",
 } as const;

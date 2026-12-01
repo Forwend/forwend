@@ -11,6 +11,7 @@ import type { KeyScope } from "@/features/api-keys/types/api-keys";
 import { useFreshSignIn } from "@/features/auth/hooks/use-fresh-sign-in";
 import { PERMISSIONS } from "@/features/profiles/constants/profile";
 import type { Store } from "@/features/stores/types/stores";
+import { failureText } from "@/shared/api/api-error";
 
 export interface NewKeyDialogProps {
   profileId: string;
@@ -59,7 +60,7 @@ export function NewKeyDialog({ profileId, stores, onMade }: NewKeyDialogProps) {
       pending.reset();
       close();
     } catch (error) {
-      if (!fresh.cancelled(error)) setErrors({ form: COPY.errors.failed });
+      if (!fresh.cancelled(error)) setErrors({ form: failureText(error, COPY.errors.failed) });
     }
   };
   return (

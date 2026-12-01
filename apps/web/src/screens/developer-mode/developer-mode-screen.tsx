@@ -27,7 +27,7 @@ export function DeveloperModeScreen() {
   return (
     <div className="flex flex-col gap-6">
       <h1 className={SETTINGS_TITLE}>{COPY.title}</h1>
-      <SettingsGroup note={allowed ? COPY.kept : COPY.ownersOnly}>
+      <SettingsGroup note={allowed ? null : COPY.ownersOnly}>
         <div className="fw-panel flex flex-col gap-1 px-4 py-3 sm:px-5">
           <Switch
             label={COPY.toggle}

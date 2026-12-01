@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSendInvoiceMutation } from "@/features/invoices/api/invoices-api";
 import { INVOICE_COPY as COPY } from "@/features/invoices/constants/invoices-copy";
 import type { InvoiceSend } from "@/features/invoices/types/invoices";
-import { errorStatus, HTTP_STATUS } from "@/shared/api/api-error";
+import { errorStatus, failureText, HTTP_STATUS } from "@/shared/api/api-error";
 import { dateTime } from "@/shared/lib/dates";
 
 // The API takes one send per invoice a day.
@@ -59,7 +59,7 @@ export function SendToClient({ profileId, invoiceId, number, email, sends }: Sen
             ? COPY.send.closed
             : status === HTTP_STATUS.tooManyRequests
               ? COPY.send.limited
-              : COPY.send.error,
+              : failureText(failure, COPY.send.error),
       });
     }
   };

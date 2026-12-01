@@ -4,7 +4,7 @@ import { Switch, TONES, useToast } from "@forwend/ui-web";
 import { useSetRemindersMutation } from "@/features/invoices/api/invoices-api";
 import { INVOICE_COPY } from "@/features/invoices/constants/invoices-copy";
 import type { InvoiceReminders, ReminderStep } from "@/features/invoices/types/invoices";
-import { errorStatus, HTTP_STATUS } from "@/shared/api/api-error";
+import { errorStatus, failureText, HTTP_STATUS } from "@/shared/api/api-error";
 import { dateTime } from "@/shared/lib/dates";
 
 const COPY = INVOICE_COPY.reminders;
@@ -36,7 +36,7 @@ export function PaymentReminders({
       const status = errorStatus(failure);
       toast({
         tone: TONES.warning,
-        title: status === HTTP_STATUS.conflict ? COPY.conflict : COPY.error,
+        title: status === HTTP_STATUS.conflict ? COPY.conflict : failureText(failure, COPY.error),
       });
     }
   };
@@ -62,9 +62,11 @@ export function PaymentReminders({
       {reminders.emails.length > 0 ? (
         <ul className="flex flex-col gap-1 pb-1 text-sm text-muted">
           {reminders.emails.map((r) => (
-            <li key={r.requestedAt} className="break-words">
-              {COPY.steps[r.step as ReminderStep] ?? r.step} ·{" "}
-              {r.sentAt ? COPY.sent(dateTime(r.sentAt)) : r.failedAt ? COPY.failed : COPY.sending}
+            <li key={r.requestedAt} className="flex flex-wrap gap-x-3 break-words">
+              <span>{COPY.steps[r.step as ReminderStep] ?? r.step}</span>
+              <span>
+                {r.sentAt ? COPY.sent(dateTime(r.sentAt)) : r.failedAt ? COPY.failed : COPY.sending}
+              </span>
             </li>
           ))}
         </ul>

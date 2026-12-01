@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import type { CheckoutSession } from "forwend";
+import type { CheckoutSessionRead } from "forwend";
 import { describe, expect, it, vi } from "vitest";
 import { openOrders } from "@/lib/orders";
 import { handleWebhook } from "@/lib/webhook";
@@ -35,8 +35,7 @@ function shop(paymentStatus: string, reference = "order-1") {
   orders.create("order-1", [], 2400);
   orders.attach("order-1", SESSION, "f".repeat(64));
   const readSession = vi.fn(
-    async () =>
-      ({ sessionId: SESSION, payment: { paymentStatus, reference } }) as unknown as CheckoutSession,
+    async () => ({ payment: { paymentStatus, reference } }) as CheckoutSessionRead,
   );
   return { orders, readSession, deps: { secret: SECRET, orders, readSession } };
 }

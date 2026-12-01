@@ -7,6 +7,7 @@ import {
   BUTTON_VARIANTS,
   Button,
   ChoiceCard,
+  CopyButton,
   Form,
   HoldButton,
   IconButton,
@@ -80,6 +81,21 @@ export function ButtonsShowcase() {
           Send
         </Button>
       </KitGroup>
+      <KitGroup title="Copy button: the icon turns into a check">
+        <CopyButton
+          text="0x7f3a9c1e5b2d4086a1c3e5f7092b4d6f8a0c2e4f"
+          label="Copy address"
+          copiedLabel="Address copied"
+          failedLabel="Could not copy. Select the address and copy it."
+        />
+        <CopyButton
+          text="https://forwend.com/pay/sample"
+          size="xs"
+          label="Copy link"
+          copiedLabel="Link copied"
+          failedLabel="Could not copy the link."
+        />
+      </KitGroup>
       <KitGroup title="Row button: a choice in a sheet">
         <div className="w-72">
           <RowButton aria-current>
@@ -88,7 +104,7 @@ export function ButtonsShowcase() {
           </RowButton>
           <RowButton>
             <Landmark aria-hidden className="size-[var(--fw-icon-md)]" />
-            <span className="min-w-0 flex-1 truncate">Merchant · Sample shop</span>
+            <span className="min-w-0 flex-1 truncate">Sample shop (Merchant)</span>
           </RowButton>
         </div>
       </KitGroup>

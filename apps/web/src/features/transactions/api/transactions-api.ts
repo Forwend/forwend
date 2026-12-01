@@ -69,16 +69,12 @@ export const transactionsApi = apiSlice
         responseSchema: recordsCurrencySchema,
         providesTags: [RECORDS_CURRENCY_TAG],
       }),
-      setRecordsCurrency: build.mutation<
-        RecordsCurrencySetting,
-        { profileId: string } & RecordsCurrencySetting
-      >({
+      setRecordsCurrency: build.mutation<void, { profileId: string } & RecordsCurrencySetting>({
         query: ({ profileId, currency }) => ({
           url: profilePath(profileId, "records-currency"),
           method: "PUT",
           body: { currency },
         }),
-        responseSchema: recordsCurrencySchema,
         invalidatesTags: [TRANSACTIONS_TAG, RECORDS_CURRENCY_TAG],
       }),
       // An object URL the caller saves and revokes, so no file sits in the store.

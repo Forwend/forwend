@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { PAYMENT_STEPS } from "@/features/jobs/constants/jobs";
 import { paymentStep } from "@/features/jobs/lib/jobs";
 import type { JobPayment, PaymentStep as Step } from "@/features/jobs/types/jobs";
+import { LineSkeleton } from "@/shared/components/rows-skeleton";
 
 const MARK: Record<Step, string> = {
   [PAYMENT_STEPS.paid]: "border-ink bg-ink text-surface",
@@ -20,18 +21,18 @@ export interface PaymentStepProps {
   amount: ReactNode;
 }
 
+const ROW = "grid grid-cols-[1.5rem_minmax(0,1fr)_auto] gap-x-3 px-4 sm:px-5";
+const MARKER = "grid size-6 shrink-0 place-items-center rounded-pill border-2";
+const body = (last: boolean) =>
+  cx("flex min-w-0 flex-col items-start gap-1 pt-3", last ? "pb-4" : "pb-5");
+
 export function PaymentStep({ payment, first, last, children, amount }: PaymentStepProps) {
   const step = paymentStep(payment);
   return (
-    <li className="grid grid-cols-[1.5rem_minmax(0,1fr)_auto] gap-x-3 px-4 sm:px-5">
+    <li className={ROW}>
       <span aria-hidden className="flex flex-col items-center">
         <span className={cx("h-3 w-px", first ? "bg-transparent" : "bg-line-strong")} />
-        <span
-          className={cx(
-            "grid size-6 shrink-0 place-items-center rounded-pill border-2 text-xs font-medium tabular-nums",
-            MARK[step],
-          )}
-        >
+        <span className={cx(MARKER, "text-xs font-medium tabular-nums", MARK[step])}>
           {step === PAYMENT_STEPS.paid ? (
             <Check className="size-3.5" strokeWidth={3} />
           ) : (
@@ -40,10 +41,33 @@ export function PaymentStep({ payment, first, last, children, amount }: PaymentS
         </span>
         <span className={cx("w-px flex-1", last ? "bg-transparent" : "bg-line-strong")} />
       </span>
-      <div className={cx("flex min-w-0 flex-col items-start gap-1 pt-3", last ? "pb-4" : "pb-5")}>
-        {children}
-      </div>
+      <div className={body(last)}>{children}</div>
       <p className="pt-3 text-right font-medium tabular-nums text-ink">{amount}</p>
     </li>
   );
+}
+
+/** Payment steps while the job loads: a title, its terms and its invoice line. */
+export function PaymentStepsSkeleton({ count }: { count: number }) {
+  return Array.from({ length: count }, (_, i) => {
+    const last = i === count - 1;
+    return (
+      // biome-ignore lint/suspicious/noArrayIndexKey: placeholder steps have nothing else to tell them apart
+      <li key={i} aria-hidden className={ROW}>
+        <span className="flex flex-col items-center">
+          <span className={cx("h-3 w-px", i === 0 ? "bg-transparent" : "bg-line-strong")} />
+          <span className={cx(MARKER, MARK[PAYMENT_STEPS.upcoming])} />
+          <span className={cx("w-px flex-1", last ? "bg-transparent" : "bg-line-strong")} />
+        </span>
+        <div className={body(last)}>
+          <LineSkeleton size="w-full" className="w-40 max-w-full" />
+          <LineSkeleton size="w-full text-sm" className="w-56 max-w-full" />
+          <LineSkeleton size="text-sm" className="w-20" />
+        </div>
+        <span className="pt-3">
+          <LineSkeleton className="w-20" />
+        </span>
+      </li>
+    );
+  });
 }

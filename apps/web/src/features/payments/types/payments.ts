@@ -15,6 +15,7 @@ import type {
 export type Payment = z.infer<typeof paymentSchema>;
 export type PaymentDetail = z.infer<typeof paymentDetailSchema>;
 export type PaymentProblem = z.infer<typeof paymentProblemSchema>;
+export type PaymentDetailProblem = PaymentDetail["problems"][number];
 export type AttentionPage = z.infer<typeof attentionPageSchema>;
 export type PaymentReconciliation = z.infer<typeof reconciliationSchema>;
 export interface PaymentFilters {

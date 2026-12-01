@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { ToastProvider } from "@forwend/ui-web";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { afterEach, expect, it, vi } from "vitest";
 import { useGetProfileTokensQuery } from "@/features/profiles/api/profiles-api";
@@ -36,7 +37,7 @@ function serve(answer: () => Promise<Response>) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (request: Request) => {
-      if (request.method !== "PUT") return Response.json({ tokens });
+      if (request.method !== "PUT") return Response.json({ tokens, crossChain: true });
       save.sent = true;
       const response = await answer();
       if (response.ok) tokens = (await response.clone().json()).tokens;
@@ -45,7 +46,9 @@ function serve(answer: () => Promise<Response>) {
   );
   render(
     <Provider store={makeStore({ getAccessToken: async () => "token" })}>
-      <Page />
+      <ToastProvider>
+        <Page />
+      </ToastProvider>
     </Provider>,
   );
   return save;
@@ -67,7 +70,7 @@ it("checks a box the moment it is pressed, and keeps every box usable while it s
   expect(box("OUSD on every network").checked).toBe(true);
   expect(box("USDC on every network").disabled).toBe(false);
   release();
-  await screen.findByText("Changes saved.");
+  await within(screen.getByRole("region", { name: "Notifications" })).findByText("Changes saved");
   expect(box("OUSD on every network").checked).toBe(true);
 });
 

@@ -9,8 +9,8 @@ import (
 )
 
 type tokensJSON struct {
-	Tokens     []tokenSwitchJSON `json:"tokens"`
-	CrossChain bool              `json:"crossChain"`
+	Tokens     any  `json:"tokens"` // []tokenSwitchJSON on the read, []savedTokenJSON on the save
+	CrossChain bool `json:"crossChain"`
 }
 
 func getTokens(profiles *profile.Service) http.HandlerFunc {
@@ -20,17 +20,21 @@ func getTokens(profiles *profile.Service) http.HandlerFunc {
 			httpio.WriteError(w, r, err)
 			return
 		}
-		writeTokens(w, r, profiles, list)
+		out := make([]tokenSwitchJSON, 0, len(list))
+		for _, t := range list {
+			out = append(out, tokenSwitchJSON{toSavedTokenJSON(t), t.Network})
+		}
+		writeTokens(w, r, profiles, out)
 	}
 }
 
-func writeTokens(w http.ResponseWriter, r *http.Request, profiles *profile.Service, list []profile.TokenSwitch) {
+func writeTokens(w http.ResponseWriter, r *http.Request, profiles *profile.Service, tokens any) {
 	on, err := profiles.CrossChain(r.Context(), r.PathValue("profileId"))
 	if err != nil {
 		httpio.WriteError(w, r, err)
 		return
 	}
-	httpio.WriteJSON(w, http.StatusOK, tokensJSON{Tokens: toTokensJSON(list), CrossChain: on})
+	httpio.WriteJSON(w, http.StatusOK, tokensJSON{Tokens: tokens, CrossChain: on})
 }
 
 func putTokens(profiles *profile.Service) http.HandlerFunc {
@@ -66,6 +70,10 @@ func putTokens(profiles *profile.Service) http.HandlerFunc {
 				return
 			}
 		}
-		writeTokens(w, r, profiles, list)
+		out := make([]savedTokenJSON, 0, len(list))
+		for _, t := range list {
+			out = append(out, toSavedTokenJSON(t))
+		}
+		writeTokens(w, r, profiles, out)
 	}
 }

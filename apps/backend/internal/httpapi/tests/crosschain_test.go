@@ -3,11 +3,11 @@ package tests
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"log/slog"
 	"math/big"
 	"net/http"
 	"net/url"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -51,15 +51,24 @@ func liveInvoice(t *testing.T, e invoiceEnv, key string, expiresIn int) (string,
 	if made.status != http.StatusCreated {
 		t.Fatalf("create: %d %v", made.status, made.body)
 	}
+	pay := e.link(t, made.body["invoiceId"].(string))
+	// The pay page's read carries each option's receive address.
 	options := map[uint64]map[string]any{}
-	for _, o := range made.body["options"].([]any) {
+	for _, o := range e.get(t, pay).body["options"].([]any) {
 		option := o.(map[string]any)
 		options[uint64(option["chainId"].(float64))] = option
 	}
 	if len(options) != 2 {
-		t.Fatalf("options %v", made.body["options"])
+		t.Fatalf("options %v", options)
 	}
-	return e.link(t, made.body["invoiceId"].(string)), options
+	return pay, options
+}
+
+// signedQuote is 1Click's quote in a kept quote's signed answer, where the pay page reads the address and amounts.
+func signedQuote(r reply) map[string]any {
+	signed, _ := r.body["signed"].(map[string]any)
+	quote, _ := signed["quote"].(map[string]any)
+	return quote
 }
 
 func TestCrossChainTokensLeaveOutDirectMemoAndDestinationTokens(t *testing.T) {
@@ -179,11 +188,10 @@ func TestCrossChainQuotePaysExactlyWhatIsDueIntoTheBaseOption(t *testing.T) {
 	base := options[intents.BaseChainID]
 
 	price := e.call(t, "GET", crossPath+pay+"/crosschain/price?originAsset="+url.QueryEscape(tronUSDT), "", "", "")
-	if price.status != http.StatusOK || price.body["amountIn"] != "101120000" || price.body["amountOut"] != "100000000" ||
-		price.body["amountInUsd"] != "101120000" || price.body["amountOutUsd"] != "100000000" || price.body["refundFee"] != "5300" ||
-		price.body["timeEstimate"] != float64(27) || price.body["depositAddress"] != nil || price.body["signed"] != nil ||
-		price.body["quoteId"] != nil {
-		t.Fatalf("price: %d %v", price.status, price.body)
+	if want := (map[string]any{"amountIn": "101120000", "minAmountIn": "100120000", "amountInUsd": "101120000",
+		"amountOutUsd": "100000000", "refundFee": "5300", "timeEstimate": float64(27)}); price.status != http.StatusOK ||
+		!reflect.DeepEqual(price.body, want) {
+		t.Fatalf("price: %d %v, want %v", price.status, price.body, want)
 	}
 	before := fake.QuoteCount()
 	e.call(t, "GET", crossPath+pay+"/crosschain/price?originAsset="+url.QueryEscape(tronUSDT), "", "", "")
@@ -193,24 +201,18 @@ func TestCrossChainQuotePaysExactlyWhatIsDueIntoTheBaseOption(t *testing.T) {
 
 	start := time.Now()
 	r := e.call(t, "POST", crossPath+pay+"/crosschain/quotes", "", "", `{"originAsset": "`+tronUSDT+`", "refundTo": "`+refundTo+`"}`)
-	if r.status != http.StatusCreated || r.body["depositAddress"] == nil || r.body["amountOut"] != "100000000" ||
-		r.body["refundTo"] != refundTo {
+	if r.status != http.StatusCreated || len(r.body) != 3 || r.body["quoteId"] == nil ||
+		signedQuote(r)["depositAddress"] == nil || signedQuote(r)["amountOut"] != "100000000" {
 		t.Fatalf("quote: %d %v", r.status, r.body)
 	}
-	signed, _ := json.Marshal(r.body["signed"])
-	var answer struct {
-		QuoteRequest map[string]any
-	}
-	if err := json.Unmarshal(signed, &answer); err != nil {
-		t.Fatal(err)
-	}
-	req := answer.QuoteRequest
+	req := r.body["signed"].(map[string]any)["quoteRequest"].(map[string]any)
 	if req["recipient"] != base["receiveAddress"] || req["destinationAsset"] != intents.BaseUSDCAsset ||
 		req["swapType"] != "EXACT_OUTPUT" || req["amount"] != "100000000" || req["refundTo"] != refundTo ||
 		req["refundType"] != "ORIGIN_CHAIN" {
 		t.Fatalf("signed request %v", req)
 	}
-	deadline, _ := time.Parse(time.RFC3339, r.body["deadline"].(string))
+	_, kept := keptQuote(t, e, r.body["quoteId"].(string))
+	deadline, _ := time.Parse(time.RFC3339, kept)
 	shown, _ := time.Parse(time.RFC3339, r.body["shownUntil"].(string))
 	if d := deadline.Sub(start); d < 59*time.Minute || d > 61*time.Minute {
 		t.Fatalf("deadline in %s, want an hour", d)
@@ -225,7 +227,7 @@ func TestCrossChainQuotePaysExactlyWhatIsDueIntoTheBaseOption(t *testing.T) {
 	made := fake.QuoteCount()
 	again := e.call(t, "POST", crossPath+pay+"/crosschain/quotes", "", "", `{"originAsset": "`+tronUSDT+`", "refundTo": "`+refundTo+`"}`)
 	if again.status != http.StatusCreated || again.body["quoteId"] != r.body["quoteId"] ||
-		again.body["depositAddress"] != r.body["depositAddress"] || fake.QuoteCount() != made {
+		signedQuote(again)["depositAddress"] != signedQuote(r)["depositAddress"] || fake.QuoteCount() != made {
 		t.Fatalf("again: %d %v", again.status, again.body)
 	}
 	other := e.call(t, "POST", crossPath+pay+"/crosschain/quotes", "", "", `{"originAsset": "`+tronUSDT+`", "refundTo": "TOther"}`)
@@ -257,7 +259,7 @@ func TestCrossChainQuoteFromTheOwnersPreviewKeepsNoPick(t *testing.T) {
 	e, _ := crossChainEnv(t)
 	pay, _ := liveInvoice(t, e, "key-1", 86400)
 	r := e.call(t, "POST", crossPath+pay+"/crosschain/quotes", "", "", `{"originAsset": "`+tronUSDT+`", "refundTo": "`+refundTo+`", "preview": true}`)
-	if r.status != http.StatusCreated || r.body["depositAddress"] == nil {
+	if r.status != http.StatusCreated || signedQuote(r)["depositAddress"] == nil {
 		t.Fatalf("quote: %d %v", r.status, r.body)
 	}
 	if got := e.get(t, pay).body["pickedOptionId"]; got != nil {
@@ -293,7 +295,8 @@ func TestSlowChainQuoteGetsALongerDeadline(t *testing.T) {
 	if r.status != http.StatusCreated {
 		t.Fatalf("LTC: %d %v", r.status, r.body)
 	}
-	deadline, _ := time.Parse(time.RFC3339, r.body["deadline"].(string))
+	_, kept := keptQuote(t, e, r.body["quoteId"].(string))
+	deadline, _ := time.Parse(time.RFC3339, kept)
 	if d := deadline.Sub(start); d < 119*time.Minute || d > 121*time.Minute {
 		t.Fatalf("LTC deadline in %s, want two hours", d)
 	}
@@ -509,7 +512,7 @@ func TestCrossChainQuoteAsksForWhatIsLeftAndEndsBeforeTheClose(t *testing.T) {
 	}
 	pay, options := liveInvoice(t, e, "key-1", 86400)
 	baseDeposit(t, e, options[intents.BaseChainID]["optionId"].(string), "40000000")
-	if r := quote(pay); r.status != http.StatusCreated || r.body["amountOut"] != "60000000" {
+	if r := quote(pay); r.status != http.StatusCreated || signedQuote(r)["amountOut"] != "60000000" {
 		t.Fatalf("partly paid: %d %v", r.status, r.body)
 	}
 	if r := e.call(t, "GET", crossPath+pay+"/crosschain/tokens", "", "", ""); r.body["due"] != "60000000" {
@@ -523,7 +526,8 @@ func TestCrossChainQuoteAsksForWhatIsLeftAndEndsBeforeTheClose(t *testing.T) {
 	if r.status != http.StatusCreated {
 		t.Fatalf("closing soon: %d %v", r.status, r.body)
 	}
-	deadline, _ := time.Parse(time.RFC3339, r.body["deadline"].(string))
+	_, kept := keptQuote(t, e, r.body["quoteId"].(string))
+	deadline, _ := time.Parse(time.RFC3339, kept)
 	shown, _ := time.Parse(time.RFC3339, r.body["shownUntil"].(string))
 	if d := deadline.Sub(start); d < 14*time.Minute || d > 16*time.Minute {
 		t.Fatalf("deadline in %s, want 15 minutes", d)
@@ -681,9 +685,5 @@ func TestCrossChainTokensCarryTheirCoingeckoID(t *testing.T) {
 		if want := any(nil); !listed || token["assetId"] != tronUSDT && id != want || token["assetId"] == tronUSDT && id != "tether" {
 			t.Errorf("%v: coingeckoId %v (listed %v), want tether for Tron's USDT and null for the rest", token["assetId"], id, listed)
 		}
-	}
-	price := e.call(t, "GET", crossPath+pay+"/crosschain/price?originAsset="+url.QueryEscape(tronUSDT), "", "", "")
-	if token, _ := price.body["token"].(map[string]any); price.status != http.StatusOK || token["coingeckoId"] != "tether" {
-		t.Fatalf("price: %d %v", price.status, price.body)
 	}
 }

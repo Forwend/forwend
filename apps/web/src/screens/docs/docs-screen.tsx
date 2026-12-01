@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, ChevronDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { docsPath } from "@/shared/config/docs-routes";
 import { ArticleSection } from "./article-section";
@@ -66,7 +66,6 @@ export function DocsScreen({ article }: DocsScreenProps) {
                 <nav aria-label="Guide sequence" className={styles.sequence}>
                   {previous ? (
                     <Link href={docsPath(previous.slug)}>
-                      <ArrowLeft aria-hidden className="size-4" />
                       <span>
                         <small>Previous</small>
                         {previous.title}
@@ -81,7 +80,6 @@ export function DocsScreen({ article }: DocsScreenProps) {
                         <small>Next</small>
                         {next.title}
                       </span>
-                      <ArrowRight aria-hidden className="size-4" />
                     </Link>
                   ) : null}
                 </nav>
@@ -90,9 +88,7 @@ export function DocsScreen({ article }: DocsScreenProps) {
           ) : (
             <DocsHome />
           )}
-          <footer className={styles.articleFooter}>
-            Forwend documentation <span>Test first. Confirm on your server.</span>
-          </footer>
+          <footer className={styles.articleFooter}>Forwend documentation</footer>
         </main>
         {article ? (
           <aside className={styles.rightOutline}>

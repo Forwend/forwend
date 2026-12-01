@@ -78,12 +78,9 @@ export function NewProfileForm() {
   return (
     <div className="grid justify-center gap-x-18 gap-y-8 pt-2 lg:grid-cols-[minmax(0,37.5rem)_minmax(0,22.5rem)] lg:pt-6">
       <Form onSubmit={submit} className="w-full max-w-[37.5rem]">
-        <div className="flex flex-col gap-2">
-          <h1 className="text-[1.625rem] leading-tight font-medium tracking-tight text-ink sm:text-[1.875rem]">
-            {COPY.title}
-          </h1>
-          <p className="text-base text-pretty text-muted">{COPY.intro}</p>
-        </div>
+        <h1 className="text-[1.625rem] leading-tight font-medium tracking-tight text-ink sm:text-[1.875rem]">
+          {COPY.title}
+        </h1>
         <fieldset className="flex flex-col gap-2.5">
           <legend className="mb-2.5 text-sm font-medium text-ink">{COPY.kindLegend}</legend>
           <div className="grid grid-cols-2 gap-3">
@@ -157,24 +154,16 @@ export function NewProfileForm() {
           {profiles.map((profile) => (
             <li key={profile.profileId} className="flex items-center gap-3 rounded-md px-3 py-2.5">
               <ProfileAvatar kind={profile.kind} />
-              <span className="flex min-w-0 flex-col leading-tight">
-                <span className="truncate text-sm text-ink">
-                  {profile.name ?? PROFILE_KIND_LABELS[profile.kind]}
-                </span>
-                <span className="text-xs text-muted">{PROFILE_KIND_LABELS[profile.kind]}</span>
-              </span>
+              <ProfileName name={profile.name} kind={profile.kind} />
             </li>
           ))}
           <li>{fresh}</li>
         </ul>
         <ul className="mt-2 flex flex-col gap-3 text-sm">
           {COPY.gets.map((point) => (
-            <li key={point.title} className="flex gap-2.5">
-              <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-accent" />
-              <span>
-                <span className="font-medium text-ink">{point.title}</span>{" "}
-                <span className="text-muted">{point.text}</span>
-              </span>
+            <li key={point} className="flex items-center gap-2.5 text-ink">
+              <Check aria-hidden className="size-4 shrink-0 text-accent" />
+              {point}
             </li>
           ))}
         </ul>
@@ -187,13 +176,27 @@ function NewRow({ kind, name }: { kind: ProfileKind; name: string }) {
   return (
     <div className="flex items-center gap-3 rounded-md border border-dashed border-brand-edge bg-surface-2 px-3 py-2.5">
       <ProfileAvatar kind={kind} />
-      <span className="flex min-w-0 flex-1 flex-col leading-tight">
-        <span className="truncate text-sm font-medium text-ink">
-          {name || PROFILE_KIND_LABELS[kind]}
-        </span>
-        <span className="text-xs text-muted">{COPY.newWallet(PROFILE_KIND_LABELS[kind])}</span>
-      </span>
+      <ProfileName name={name || null} kind={kind} grow />
       <Badge tone="success">{COPY.newBadge}</Badge>
     </div>
+  );
+}
+
+// The kind shows under a name only when the name is not the kind itself.
+function ProfileName({
+  name,
+  kind,
+  grow,
+}: {
+  name: string | null;
+  kind: ProfileKind;
+  grow?: boolean;
+}) {
+  const label = PROFILE_KIND_LABELS[kind];
+  return (
+    <span className={`flex min-w-0 flex-col leading-tight ${grow ? "flex-1" : ""}`}>
+      <span className="truncate text-sm text-ink">{name ?? label}</span>
+      {name && name !== label ? <span className="text-xs text-muted">{label}</span> : null}
+    </span>
   );
 }

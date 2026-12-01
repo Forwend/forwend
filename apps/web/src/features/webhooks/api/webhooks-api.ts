@@ -2,11 +2,9 @@ import { z } from "zod";
 import {
   deliveriesSchema,
   endpointBodySchema,
-  endpointSchema,
   endpointsSchema,
   resentSchema,
   secretsSchema,
-  testSentSchema,
 } from "@/features/webhooks/schemas/webhooks";
 import type {
   Delivery,
@@ -36,14 +34,13 @@ export const webhooksApi = apiSlice
         transformResponse: (data: { endpoints: WebhookEndpoint[] }) => data.endpoints,
         providesTags: [ENDPOINTS_TAG],
       }),
-      saveEndpoint: build.mutation<WebhookEndpoint, EndpointArg & { body: EndpointBody }>({
+      saveEndpoint: build.mutation<void, EndpointArg & { body: EndpointBody }>({
         query: ({ profileId, endpointId, body }) => ({
           url: hookUrl(profileId, endpointId),
           method: "PUT",
           body,
         }),
         argSchema: endpointArg.extend({ body: endpointBodySchema }),
-        responseSchema: endpointSchema,
         // Turning an endpoint on sends what waited for it.
         invalidatesTags: [ENDPOINTS_TAG, DELIVERIES_TAG],
       }),
@@ -76,6 +73,24 @@ export const webhooksApi = apiSlice
         rawResponseSchema: deliveriesSchema,
         transformResponse: (data: { deliveries: Delivery[] }) => data.deliveries,
         providesTags: [DELIVERIES_TAG],
+        // The list's last delivery follows each read, so a test the sheet sees delivered shows so in its row too.
+        async onQueryStarted({ profileId, endpointId }, { dispatch, queryFulfilled }) {
+          try {
+            const { data } = await queryFulfilled;
+            dispatch(
+              webhooksApi.util.updateQueryData("listEndpoints", profileId, (list) => {
+                const row = list.find((e) => e.endpointId === endpointId);
+                const newest = data[0];
+                if (row)
+                  row.lastDelivery = newest
+                    ? { status: newest.status, createdAt: newest.createdAt }
+                    : null;
+              }),
+            );
+          } catch {
+            // Shown by the sheet.
+          }
+        },
       }),
       resendDelivery: build.mutation<void, EndpointArg & { eventId: string }>({
         query: ({ profileId, endpointId, eventId }) => ({
@@ -95,14 +110,12 @@ export const webhooksApi = apiSlice
         transformResponse: (data: { resent: number }) => data.resent,
         invalidatesTags: [DELIVERIES_TAG],
       }),
-      sendTest: build.mutation<string, EndpointArg>({
+      sendTest: build.mutation<void, EndpointArg>({
         query: ({ profileId, endpointId }) => ({
           url: `${hookUrl(profileId, endpointId)}/test`,
           method: "POST",
         }),
         argSchema: endpointArg,
-        rawResponseSchema: testSentSchema,
-        transformResponse: (data: { eventId: string }) => data.eventId,
         invalidatesTags: [DELIVERIES_TAG],
       }),
     }),

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useStopRepeatMutation } from "@/features/invoices/api/invoices-api";
 import { INVOICE_COPY } from "@/features/invoices/constants/invoices-copy";
 import type { InvoiceRetainer } from "@/features/invoices/types/invoices";
+import { failureText } from "@/shared/api/api-error";
 import { dateTime, formatDueDate } from "@/shared/lib/dates";
 
 const COPY = INVOICE_COPY.repeat;
@@ -17,7 +18,7 @@ export interface RepeatsMonthlyProps {
 
 // The button goes once stopped, so focus moves to the line that says so.
 export function RepeatsMonthly({ profileId, invoiceId, retainer }: RepeatsMonthlyProps) {
-  const [stop, { isLoading, isError }] = useStopRepeatMutation();
+  const [stop, { isLoading, error }] = useStopRepeatMutation();
   const toast = useToast();
   const line = useRef<HTMLParagraphElement>(null);
   const [stopped, setStopped] = useState(false);
@@ -63,9 +64,9 @@ export function RepeatsMonthly({ profileId, invoiceId, retainer }: RepeatsMonthl
           )}
         >
           <p>{COPY.stopBody}</p>
-          {isError ? (
+          {error ? (
             <p role="alert" className="mt-3 text-sm text-danger">
-              {COPY.error}
+              {failureText(error, COPY.error)}
             </p>
           ) : null}
           <form method="dialog" className="mt-5 flex flex-wrap justify-end gap-2">

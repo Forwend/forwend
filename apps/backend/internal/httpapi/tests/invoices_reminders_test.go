@@ -63,11 +63,13 @@ func TestPaymentReminders(t *testing.T) {
 	off := create("off", day(-7), "ap@client.example")
 	paid := create("paid", day(-7), "ap@client.example")
 	for _, id := range []string{early, before, due, late2, late7, paid} {
-		if r := set(id, `{"on": true}`); r.status != http.StatusOK || r.body["reminders"].(map[string]any)["on"] != true {
+		if r := set(id, `{"on": true}`); r.status != http.StatusNoContent ||
+			e.aliceInvoice(t, id).body["reminders"].(map[string]any)["on"] != true {
 			t.Fatalf("turn on %s: %d %v", id, r.status, r.body)
 		}
 	}
-	if r := set(off, `{"on": false}`); r.status != http.StatusOK || r.body["reminders"].(map[string]any)["on"] != false {
+	if r := set(off, `{"on": false}`); r.status != http.StatusNoContent ||
+		e.aliceInvoice(t, off).body["reminders"].(map[string]any)["on"] != false {
 		t.Fatalf("turn off: %d %v", r.status, r.body)
 	}
 	e.exec(t, `UPDATE invoices SET payment_status = 'paid' WHERE id = $1`, paid)
@@ -110,7 +112,7 @@ func TestPaymentReminders(t *testing.T) {
 	if r := set(early, `{"on": true}`); r.status != http.StatusConflict || errorCode(r) != "reminders_stopped" {
 		t.Fatalf("on after stop: %d %v, want 409 reminders_stopped", r.status, r.body)
 	}
-	if r := set(early, `{"on": false}`); r.status != http.StatusOK {
+	if r := set(early, `{"on": false}`); r.status != http.StatusNoContent {
 		t.Fatalf("off after stop: %d %v", r.status, r.body)
 	}
 	if stopped := e.call(t, "GET", "/v1/profiles/"+e.aliceProfile+"/invoices/"+early, alice, "", "").
@@ -145,12 +147,14 @@ func TestRemindersFromCreate(t *testing.T) {
 	e := invoiceAPI(t)
 	const alice = "did:privy:alice"
 	clients := "/v1/profiles/" + e.aliceProfile + "/clients/"
-	if r := e.call(t, "PUT", clients+clientA, alice, "", `{"name": "Bob Ltd", "reminders": true}`); r.status != http.StatusCreated ||
-		r.body["reminders"] != true {
-		t.Fatalf("save client: %d %v", r.status, r.body)
+	reminders := func() any { return e.call(t, "GET", clients+clientA, alice, "", "").body["reminders"] }
+	if r := e.call(t, "PUT", clients+clientA, alice, "", `{"name": "Bob Ltd", "reminders": true}`); r.status !=
+		http.StatusNoContent || reminders() != true {
+		t.Fatalf("save client: %d %v", r.status, reminders())
 	}
-	if r := e.call(t, "PUT", clients+clientA, alice, "", `{"name": "Bob Ltd"}`); r.status != http.StatusOK || r.body["reminders"] != false {
-		t.Fatalf("left out: %d %v, want false", r.status, r.body)
+	if r := e.call(t, "PUT", clients+clientA, alice, "", `{"name": "Bob Ltd"}`); r.status != http.StatusNoContent ||
+		reminders() != false {
+		t.Fatalf("left out: %d %v, want false", r.status, reminders())
 	}
 
 	due := time.Now().UTC().AddDate(0, 0, 30).Format(time.DateOnly)

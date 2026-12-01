@@ -31,7 +31,7 @@ const PAYMENT = {
 afterEach(cleanup);
 
 function renderSale(payment: Partial<typeof PAYMENT>) {
-  const session = { sessionId: "s1", status: "open", payment: { ...PAYMENT, ...payment } };
+  const session = { sessionId: "s1", payment: { ...PAYMENT, ...payment } };
   render(
     <Provider store={makeStore({ getAccessToken: async () => "token" })}>
       <ToastProvider>

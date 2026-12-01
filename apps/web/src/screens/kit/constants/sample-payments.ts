@@ -5,15 +5,9 @@ const BASE_USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
 const AT = "2026-11-09T14:11:00Z";
 
 const amounts = (change: Partial<PaymentOption["amounts"]>) => ({
-  receiver: "0",
   payable: "0",
-  held: "0",
   settled: "0",
-  fees: "0",
   refunded: "0",
-  observedRefunded: "0",
-  lastReturnTxHash: null,
-  unreconciled: false,
   ...change,
 });
 
@@ -24,9 +18,7 @@ const deposit = (
 ) => ({
   txHash: hash(tx),
   logIndex: 0,
-  from: `0x${"d".repeat(40)}`,
   amount,
-  blockNumber: 100,
   blockTime: "2026-11-09T14:15:00Z",
   status: "confirmed",
   late: false,
@@ -77,13 +69,10 @@ const payment = (change: Partial<PaymentDetail>) =>
 const settledOption = (received: string, extra: Partial<PaymentOption> = {}) =>
   option({
     settlementStatus: "settled",
-    amounts: amounts({ settled: "1170000", fees: "60000" }),
+    amounts: amounts({ settled: "1170000" }),
     settlement: {
       status: "confirmed",
       wait: null,
-      attempts: 1,
-      createdAt: AT,
-      nextAttemptAt: AT,
       signedAt: "2026-11-09T14:16:00Z",
       txHash: hash("5"),
     },
@@ -93,10 +82,6 @@ const settledOption = (received: string, extra: Partial<PaymentOption> = {}) =>
 const receipt = (received: string, pending = "0") => [
   {
     optionId: hash("a"),
-    chainId: 8453,
-    token: BASE_USDC,
-    symbol: "USDC",
-    decimals: 6,
     received,
     pending,
   },
@@ -111,7 +96,7 @@ const crossChain = {
   refunded: null,
   status: "SUCCESS",
   originTxs: [{ hash: hash("7"), explorerUrl: `https://arbiscan.io/tx/${hash("7")}` }],
-  destinationTxs: [{ hash: hash("9"), explorerUrl: `https://basescan.org/tx/${hash("9")}` }],
+  destinationTxs: [{ hash: hash("9") }],
   depositSeenAt: "2026-11-09T14:14:00Z",
   convertedAt: "2026-11-09T14:15:00Z",
 } as NonNullable<PaymentDetail["crossChain"]>;
@@ -152,9 +137,6 @@ export const SAMPLE_PAYMENTS: readonly { title: string; payment: PaymentDetail }
           settlement: {
             status: "sent",
             wait: null,
-            attempts: 1,
-            createdAt: AT,
-            nextAttemptAt: AT,
             signedAt: "2026-11-09T14:16:00Z",
             txHash: hash("5"),
             blocksLeft: 9,
@@ -193,7 +175,7 @@ export const SAMPLE_PAYMENTS: readonly { title: string; payment: PaymentDetail }
     payment: payment({
       options: [
         settledOption("1500000", {
-          amounts: amounts({ settled: "1170000", fees: "60000", refunded: "270000" }),
+          amounts: amounts({ settled: "1170000", refunded: "270000" }),
           returns: [
             {
               txHash: hash("3"),

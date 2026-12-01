@@ -20,8 +20,8 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
         id: "without-code",
         title: "Collect payments without code",
         paragraphs: [
-          "Freelancers can create an invoice for a particular job, or share a payment link. Your customer opens a hosted payment page and needs no Forwend account.",
-          "Businesses can use these same tools. A store groups branding, invoices, checkout attempts and accepted tokens within a merchant profile.",
+          "Freelancers can invoice a client for a job or share a payment link. The customer pays on a Forwend payment page and needs no Forwend account.",
+          "Businesses can use the same tools. In a merchant profile, a store groups its branding, invoices, checkout sessions and accepted tokens.",
         ],
         links: [
           { label: "Create an invoice", slug: "collect/invoices" },
@@ -32,8 +32,8 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
         id: "with-code",
         title: "Connect your business",
         paragraphs: [
-          "Create a checkout session from your server for one purchase attempt. Send the customer to its hosted URL, or embed checkout in your site.",
-          "Builders should start with hosted checkout, then add signed webhooks and server confirmation before fulfilling orders.",
+          "Your server creates a checkout session for each purchase attempt. Send the customer to its hosted URL, or embed checkout in your site.",
+          "Start with hosted checkout. Before you fulfill orders, add signed webhooks and a status check on your server.",
         ],
         links: [
           { label: "Make a first test payment", slug: "start/first-test-payment" },
@@ -44,9 +44,9 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
         id: "boundaries",
         title: "Profiles, stores and settlement",
         paragraphs: [
-          "Each profile has its own wallet. A merchant profile’s stores share that wallet; they organize sales and permissions, not separate settlement destinations.",
-          "A marketplace is a business use case. Store support does not provide split payments, seller payouts or escrow.",
-          "Agentic payments, bank withdrawals and card payments are planned. They are not current integration steps.",
+          "Each profile has its own wallet. All stores in a merchant profile pay into that wallet. Stores organize sales and permissions; they have no wallets of their own.",
+          "A marketplace can use Forwend as a business. Stores do not split payments, pay out to sellers or hold money in escrow.",
+          "Agentic payments, bank withdrawals and card payments are planned, not available yet.",
         ],
       },
     ],
@@ -66,8 +66,8 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
         points: [
           "Sign in, choose business payments or integration, and complete your profile’s billing details.",
           "Create a store. Check that your profile wallet and at least one test token are ready.",
-          "Turn on Developer mode in the profile’s settings. Open Developers and create a key for that store with invoices.write and invoices.read: in Developer mode it is a test key. Save its profile ID and store ID.",
-          "Get test tokens and the network’s fee token for your payer wallet. Use exactly the network shown by checkout. Never send real funds.",
+          "Turn on Developer mode in the profile’s settings. Open Developers and create a key for that store with invoices.write and invoices.read. In Developer mode it is a test key. Save the profile ID and store ID.",
+          "Get test tokens, and the network’s fee token, for your payer wallet. Use exactly the network checkout shows. Never send real money.",
         ],
         links: [
           { label: "Keys and permissions", slug: "integrate/authentication" },
@@ -78,8 +78,8 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
         id: "credentials",
         title: "2. Set server credentials",
         paragraphs: [
-          "Store these values in your server’s environment. The documentation host, your application host and the API origin are different settings.",
-          "The API address below serves live and test mode alike: the key decides. For local development, use http://localhost:8080.",
+          "Put these values in your server’s environment. Use the API address below, not the docs or app address.",
+          "The same API address serves live and test mode; the key decides which. For local development, use http://localhost:8080.",
         ],
         code: {
           language: "Shell",
@@ -90,8 +90,8 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
         id: "request",
         title: "3. Create the purchase attempt",
         paragraphs: [
-          "Save this JavaScript as create-checkout.mjs, then run node create-checkout.mjs with Node 20 or later. Calculate the price from your own order records. Never trust an amount supplied by the browser.",
-          "Keep the idempotency key stable when retrying this purchase attempt. Use a new key for a new attempt.",
+          "Save this as create-checkout.mjs and run node create-checkout.mjs with Node 20 or later. Take the price from your own order records, never from the browser.",
+          "Retry with the same idempotency key. Use a new key for a new purchase attempt.",
         ],
         code: {
           language: "JavaScript",
@@ -102,40 +102,35 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
         id: "response",
         title: "4. Open the hosted checkout",
         paragraphs: [
-          "The script prints sessionId, hostedUrl and livemode. Save the sessionId as SESSION_ID in your terminal: export SESSION_ID=the_returned_id. A new attempt returns HTTP 201. An exact retry returns HTTP 200 with the original attempt. The following excerpt shows the fields to use; IDs and the hosted URL come from your response.",
+          "The script prints sessionId, hostedUrl and livemode. Save the sessionId in your terminal with export SESSION_ID=the_returned_id. A new attempt returns HTTP 201. An exact retry returns HTTP 200 with the original attempt.",
         ],
         fields: [
           { name: "sessionId", type: "string", description: "Save this ID beside your order." },
           {
-            name: "status",
-            type: "string",
-            description: "The checkout state: open, complete or expired.",
-          },
-          {
             name: "payment.hostedUrl",
             type: "string | null",
-            description:
-              "The customer-facing payment URL. Use the returned URL; do not construct a token.",
+            description: "The customer’s payment page. Use this URL; don’t build one yourself.",
           },
           {
             name: "payment.livemode",
             type: "boolean",
-            description: "Must be false for this test integration.",
+            description: "Must be false for this test.",
           },
         ],
         points: [
           "Open payment.hostedUrl in your browser.",
-          "Choose an available token/network pair, then send the exact test amount to the displayed receive address.",
-          "Wait for confirmation. Timing depends on the network; a detected transfer is not a paid order.",
+          "Pick a network and token, then send the exact test amount to the address shown.",
+          "Wait for confirmation; the time depends on the network. A detected transfer is not a paid order.",
         ],
       },
       {
         id: "completion",
         title: "5. Verify completion on your server",
         paragraphs: [
-          "Read the session again with the same store-scoped key. A redirect or browser status callback cannot authorize fulfillment.",
-          "Check the saved session ID, order reference, store, mode, expected amount and token/network identity. Fulfill once only after canonical paymentStatus is paid.",
-          "For unattended orders, verify signed webhooks, queue them durably, deduplicate event IDs, and fetch the current session before fulfilling. Settlement is a separate step.",
+          "Read the session again with the same store key. A redirect or a browser callback is not proof of payment.",
+          "The answer is {payment: {paymentStatus, reference}}. Check the reference against your saved order.",
+          "Fulfill the order once, only after paymentStatus is paid.",
+          "To fulfill orders automatically, verify each signed webhook, save it to a queue that survives restarts, skip event IDs you have seen, and read the session again before fulfilling. Settlement, the move to your wallet, is a separate step.",
         ],
         code: {
           language: "Shell",
@@ -143,7 +138,7 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
         },
         links: [
           { label: "Set up and verify webhooks", slug: "integrate/webhooks" },
-          { label: "Understand payment states", slug: "integrate/payment-status" },
+          { label: "Payment status", slug: "integrate/payment-status" },
         ],
       },
     ],
@@ -158,8 +153,8 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
         id: "availability",
         title: "Live mode and Developer mode",
         paragraphs: [
-          "Each profile has a Developer mode switch in its settings. Off, the profile works in live mode on Base, Arbitrum, Arc and Tempo, with real money.",
-          "On, it works in test mode on Base Sepolia, Arbitrum Sepolia, Arc Testnet and Tempo Moderato. Test objects have livemode: false, and test tokens have no value.",
+          "Each profile has a Developer mode switch in its settings. When it is off, the profile works in live mode on Base, Arbitrum, Arc and Tempo, with real money.",
+          "When it is on, the profile works in test mode on Base Sepolia, Arbitrum Sepolia, Arc Testnet and Tempo Moderato. Test objects have livemode: false, and test tokens have no value.",
           "The dashboard shows one mode at a time. A key, invoice, link or checkout session stays in the mode it was made in.",
         ],
         links: [{ label: "Networks and tokens", slug: "reference/networks" }],
@@ -180,34 +175,34 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
     slug: "collect/invoices",
     group: "Collect payments",
     title: "Invoices",
-    description: "Request payment for a specific job, with a clear document and payment page.",
+    description: "Ask a client to pay for a job, with a PDF and a payment page.",
     sections: [
       {
         id: "create",
         title: "Create one in the app",
         points: [
           "Open Invoices in a freelancer or merchant profile and choose New invoice.",
-          "Complete your billing details, add the client and amount, and choose accepted payment options.",
+          "Fill in your billing details, add the client and amount, and choose the tokens you accept.",
           "Add line items, a due date or a note when needed. Create the invoice and share its payment link.",
-          "The payer needs a wallet or exchange that can send the exact token on the displayed network. No Forwend account is required.",
+          "The client needs a wallet or exchange that can send that token on the network shown. They need no Forwend account.",
         ],
         paragraphs: [
-          `The app’s invoice creation page is ${APP_ROUTES.newInvoice}. Sign in is required to create an invoice, but not to read these docs.`,
+          `The New invoice page is ${APP_ROUTES.newInvoice}. You need to sign in to use it.`,
         ],
       },
       {
         id: "follow",
         title: "Follow the payment",
         paragraphs: [
-          "The invoice distinguishes money detected on the network, confirmed payment and settlement into your profile wallet. Partial, late and excess payments need separate handling.",
-          "A due date describes when the client owes payment. Checkout expiry controls when a transfer can count toward that payment; they are different fields.",
+          "The invoice shows three steps apart: money detected on the network, the payment confirmed, and the money in your profile wallet. Partial, late and extra payments are handled separately.",
+          "The due date is when the client should pay. Checkout expiry is when a transfer stops counting toward the payment. They are different fields.",
         ],
       },
       {
         id: "api",
         title: "Create from your server",
         paragraphs: [
-          "The published forwend Node package can create, read and list invoices. Keep its API key on your server.",
+          "The forwend Node package can create, read and list invoices. Keep the API key on your server.",
         ],
         code: { language: "TypeScript", code: INVOICE_REQUEST },
         links: [{ label: "Invoice API reference", slug: "api/invoices" }],
@@ -226,18 +221,18 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
         points: [
           "Open Payment links in your profile and choose New payment link.",
           "Add a title and choose a fixed amount, or let the payer enter an amount within your limits.",
-          "Choose a store for a merchant link. Confirm its accepted tokens and billing setup.",
+          "For a merchant link, choose a store and check its accepted tokens and billing details.",
           "Share the link’s /l/ address. Each purchase creates its own checkout attempt.",
         ],
         paragraphs: [
-          "A link can have an end date or a payment limit. Turning a link off prevents new purchases; it does not rewrite existing payment records.",
+          "A link can have an end date or a limit on payments. Turning a link off stops new purchases; past payments stay as they are.",
         ],
       },
       {
         id: "payments",
         title: "Keep purchases separate",
         paragraphs: [
-          "A payment link is an offer, not one shared invoice. Follow each payment in the app. An open attempt can reserve a place while it waits for payment.",
+          "A payment link is an offer, not one shared invoice. Each purchase is its own payment; follow each one in the app. An open purchase can reserve a place while it waits for payment.",
           "Prices, store and mode belong to the offer and its purchase terms. A retry must not silently charge a changed price.",
         ],
         links: [
@@ -257,8 +252,8 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
         id: "create",
         title: "Create on the server",
         paragraphs: [
-          "Create a checkout session with a store, server-calculated amount and your order reference. The response includes payment.hostedUrl.",
-          "Checkout sessions do not issue an invoice number or invoice document. Keep the session ID in your order record.",
+          "Create a checkout session with a store, an amount your server calculates and your order reference. The response includes payment.hostedUrl.",
+          "A checkout session has no invoice number or invoice PDF. Save the session ID with your order.",
         ],
         code: { language: "JavaScript", code: CHECKOUT_REQUEST },
       },
@@ -266,8 +261,8 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
         id: "return",
         title: "Return and confirm",
         paragraphs: [
-          "Link to the returned hosted URL. A returnUrl can take the customer back after checkout; the URL must use HTTPS and an approved store origin.",
-          "Treat a return as navigation. Verify signed payment events and read canonical status on your server before shipping.",
+          "Send the customer to the hosted URL. A returnUrl brings them back after checkout. It must use HTTPS and one of the store’s allowed origins.",
+          "A return is not proof of payment. Before you ship, verify the signed payment events and read the status from the API on your server.",
         ],
         links: [
           { label: "First test payment", slug: "start/first-test-payment" },
@@ -288,9 +283,9 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
         id: "origins",
         title: "Allow your application origin",
         paragraphs: [
-          "Add your site’s exact origin in the store settings before embedding. HTTPS is required outside test loopback development.",
+          "Before you embed, add your site’s exact origin in the store settings. It must use HTTPS, except localhost in test mode.",
           "Create the session on your server. Pass only its public payment.payToken to the browser.",
-          "The iframe stays on Forwend’s origin. Browser packages check message origin and source, but messages remain display hints.",
+          "The iframe stays on Forwend’s origin. The browser packages check each message’s origin and source, but a message only updates the display.",
         ],
       },
       {
@@ -306,8 +301,8 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
         id: "trust",
         title: "Keep fulfillment on your server",
         paragraphs: [
-          "An onStatus callback can refresh your interface. It must never mark an order paid by itself.",
-          "Verify a signed invoice.paid event and read the session again through the API. Validate its store, order reference, mode and amount before fulfilling once.",
+          "An onStatus callback can update your page. It must never mark an order paid by itself.",
+          "Verify a signed invoice.paid event and read the session again from the API. Check its store, order reference, mode and amount, then fulfill the order once.",
         ],
       },
     ],
@@ -323,8 +318,8 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
         id: "create",
         title: "Create a secret key",
         paragraphs: [
-          "In a freelancer or merchant profile, open Developers and create a key. This action needs a fresh sign-in. Copy its secret once and store it on your server.",
-          "Send Authorization: Bearer fw_live_… (or fw_test_… in Developer mode) on API requests. Never include this key in browser code, source control or a public environment variable.",
+          "In a freelancer or merchant profile, open Developers and create a key. You may need to sign in again. The secret shows once: copy it and store it on your server.",
+          "Send Authorization: Bearer fw_live_… (or fw_test_… in Developer mode) with each API request. Never put this key in browser code, source control or a public environment variable.",
         ],
         fields: [
           {
@@ -350,14 +345,14 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
         title: "Profile, store and mode",
         paragraphs: [
           "A key belongs to one profile. A merchant key is scoped to one store and cannot read another store’s invoices or events.",
-          "Keys cannot move money, edit billing details or manage the team. Store creation and token settings remain app actions.",
+          "Keys cannot move money, edit billing details or manage the team. Create stores and change token settings in the app.",
         ],
       },
       {
         id: "rotate",
         title: "Replace or revoke a key",
         paragraphs: [
-          "Roll a key to replace it while allowing an overlap of up to seven days. Revoke it to stop access immediately.",
+          "Roll a key to replace it; the old key keeps working for up to seven days. Revoke a key to stop it at once.",
           "An expired, revoked or incorrect key returns invalid_api_key. Missing permissions return forbidden.",
         ],
       },
@@ -390,8 +385,8 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
         title: "Handle errors and pagination",
         paragraphs: [
           "The client throws ForwendError with status, code and retryAfter for API errors. Act on code, not message text.",
-          "The client tries a rate limit again after a short Retry-After, and a lost answer on reads and keyed creates, with the same idempotency key.",
-          "Lists are async iterables. Iterate with for await to request further pages. The client generates a create idempotency key when omitted; supply your own stable order key for retries across process restarts.",
+          "The client retries after a rate limit with a short Retry-After. It also retries reads and keyed creates when the answer is lost, with the same idempotency key.",
+          "Lists are async iterables; for await fetches the next pages. When a create has no idempotency key, the client makes one. To retry safely across restarts, pass your own key for each order.",
         ],
         links: [
           { label: "Error reference", slug: "reference/errors" },
@@ -409,9 +404,7 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
       {
         id: "react",
         title: "React 18 and 19",
-        paragraphs: [
-          "@forwend/react 0.1.1 exports Checkout, PaymentElement and PayButton. Install it alongside your existing React application.",
-        ],
+        paragraphs: ["@forwend/react 0.1.1 exports Checkout, PaymentElement and PayButton."],
         code: { language: "Shell", code: "npm install @forwend/react@0.1.1" },
         links: [{ label: "React component examples", slug: "collect/embedded-checkout" }],
       },
@@ -430,10 +423,10 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
         id: "values",
         title: "Keep public and secret values separate",
         points: [
-          "payToken identifies the hosted payment page and can be passed to a customer.",
+          "payToken names the hosted payment page. It is safe to give to a customer.",
           "The store’s allowed origins decide which sites may embed its checkout.",
           "FORWEND_API_KEY and FORWEND_WEBHOOK_SECRET stay on your server.",
-          "Callbacks update presentation only; confirm payment through the server API.",
+          "Callbacks only update the page. Confirm payment from your server through the API.",
         ],
       },
     ],
@@ -458,23 +451,21 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
           {
             name: "confirming",
             type: "boolean",
-            description: "Observed money is still waiting for required network confirmation.",
+            description: "Money was seen and is waiting for network confirmation.",
           },
           {
             name: "settlementStatus",
             type: "string",
-            description:
-              "none, pending or settled. This describes transfer into the profile wallet.",
+            description: "none, pending or settled: the move into the profile wallet.",
           },
           {
             name: "refundStatus",
             type: "string",
-            description:
-              "Separate held-money and refund processing; never treat it as payment revenue.",
+            description: "Held money and refunds, tracked apart. Never count it as revenue.",
           },
         ],
         paragraphs: [
-          "Confirmed is a human explanation, not a paymentStatus value or an invoice.confirmed webhook. invoice.paid reports paid status; invoice.settled reports settlement.",
+          "Confirmed is a word the app shows. It is not a paymentStatus value, and there is no invoice.confirmed webhook. invoice.paid reports paid status; invoice.settled reports settlement.",
         ],
       },
       {
@@ -482,13 +473,13 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
         title: "Fulfill from verified state",
         points: [
           "Verify the signature and timestamp of each event before accepting it.",
-          "Save event IDs durably and process each once. Events can arrive out of order.",
+          "Save event IDs where they survive a restart, and process each once. Events can arrive out of order.",
           "Read the matching invoice or checkout session from the API using your server key.",
-          "Match your order’s ID, reference, store, mode and expected money before fulfilling once.",
-          "Wait for paid; detected, confirming and partially_paid do not mean the full order has been paid.",
+          "Check your order’s ID, reference, store, mode and expected amount, then fulfill it once.",
+          "Wait for paid; detected, confirming and partially_paid do not mean the order is fully paid.",
         ],
         paragraphs: [
-          "A network reorganization can remove an observed transfer. Late payments and excess money can be held for the payer instead of credited to the business.",
+          "A chain reorganization can remove a transfer that was seen. Late payments and extra money can be held for the payer instead of paid to you.",
         ],
       },
       {
@@ -496,7 +487,7 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
         title: "Payments from other chains",
         paragraphs: [
           "On a live invoice that accepts USDC on Base, a customer can pay with another token on another chain. NEAR Intents converts it and sends exactly the amount due to the invoice's Base address.",
-          "Nothing changes for your server: paid still comes only from the USDC arriving on Base, and the same webhooks follow. Read crossChain to see what the customer sent.",
+          "Nothing changes for your server. Paid still comes only from the USDC that arrives on Base, and the same webhooks follow. Read crossChain to see what the customer sent.",
         ],
         links: [{ label: "Cross-chain payments", slug: "payments/cross-chain" }],
         fields: [
@@ -504,7 +495,7 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
             name: "crossChain",
             type: "object | null",
             description:
-              "On an invoice's and a payment's own read and in webhooks: status, the token and chain the customer sent from, what was sent and refunded, and both chains' transactions. When status is SUCCESS, it paid the payment if optionLocked is false or optionId is the Base USDC option; if not, money on another option was booked first and the USDC is held for the customer. A payments list carries it only while NEAR Intents converts or converted the deposit and no other option's money was booked first.",
+              "In the read of one invoice or payment, and in webhooks, it holds the status, the token and chain the customer sent from, what was sent and refunded, and the transactions on both chains. When status is SUCCESS, it paid the payment if optionLocked is false or optionId is the Base USDC option. Otherwise money on another option was booked first, and the USDC is held for the customer. In a payments list, crossChain is true only while NEAR Intents converts or has converted the deposit, and no other option's money was booked first.",
           },
         ],
       },
@@ -515,7 +506,7 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
     group: "Integrate",
     title: "Webhooks and verification",
     description:
-      "Receive signed payment events, then confirm current payment state before fulfilling an order.",
+      "Receive signed payment events. Check the current payment status before you fulfill an order.",
     previous: "start/first-test-payment",
     next: "api/webhook-events",
     sections: [
@@ -524,15 +515,15 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
         title: "Register an endpoint",
         paragraphs: [
           "Open Developers, add an HTTPS endpoint and choose events. A merchant endpoint can cover one store or all its stores.",
-          "Saving an endpoint, revealing its secret or rotating that secret requires a fresh sign-in. Keep the whsec_ secret on your server.",
+          "To save an endpoint, show its secret or rotate it, you may need to sign in again. Keep the whsec_ secret on your server.",
         ],
       },
       {
         id: "verify",
         title: "Verify the unmodified request body",
         paragraphs: [
-          "Read the raw body before JSON parsing. verifyWebhook checks webhook-id, webhook-timestamp and webhook-signature with your signing secret.",
-          "The signature is v1, followed by base64 HMAC-SHA256 of id.timestamp.body. The key is the base64 secret after whsec_. A timestamp more than five minutes away is rejected.",
+          "Read the raw body before you parse the JSON. verifyWebhook checks webhook-id, webhook-timestamp and webhook-signature with your signing secret.",
+          "The signature is v1, followed by base64 HMAC-SHA256 of id.timestamp.body. The key is the base64 secret after whsec_. A timestamp more than five minutes from now is rejected.",
         ],
         code: { language: "TypeScript", code: WEBHOOK_VERIFY },
       },
@@ -540,11 +531,11 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
         id: "processing",
         title: "Acknowledge safely",
         points: [
-          "The example verifies a signature only. Add durable queuing and fulfillment checks before using it to process orders.",
-          "Store event.id with a uniqueness constraint. A retry is the same event, not another payment.",
-          "Compare sequence for each invoice. Do not apply an older event over newer state.",
-          "The invoice reflects its state when the first delivery body is produced. Retries retain those bytes. Fetch canonical state before fulfilling.",
-          "Acknowledge with a 2xx response within 15 seconds, after persisting the event for processing.",
+          "The example only checks the signature. Before you use it for orders, add a queue that survives restarts and the fulfillment checks.",
+          "Save event.id with a unique constraint. A retry is the same event, not another payment.",
+          "Compare sequence per invoice. Never apply an older event over a newer one.",
+          "An event’s invoice shows its state when the event was first sent. Retries send the same bytes. Read the current state from the API before fulfilling.",
+          "Save the event, then answer with a 2xx status within 15 seconds.",
         ],
       },
       {
@@ -552,8 +543,8 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
         title: "Retries and secret rotation",
         paragraphs: [
           "A failed response, timeout or redirect is retried after 5 seconds, 5 minutes, 30 minutes, 2 hours and 5 hours, then every 10 hours: 12 tries over about three days.",
-          "HTTP 410 or the final failed attempt disables the endpoint. Inspect deliveries and re-enable it in Developers after fixing the cause.",
-          "A rotated secret overlaps for 24 hours. During overlap the old and new signatures are both sent. Update your verifier before removing the old secret.",
+          "HTTP 410, or the last failed try, turns the endpoint off. Fix the cause, check its deliveries and turn it back on in Developers.",
+          "After you rotate a secret, the old one keeps working for 24 hours, and each delivery carries both signatures. Switch your verifier to the new secret before you remove the old one.",
         ],
         links: [{ label: "Event types and listing API", slug: "api/webhook-events" }],
       },

@@ -1,7 +1,7 @@
 import { TIMELINE_STATES, Timeline, type TimelineEntry } from "@forwend/ui-web";
 import { CheckStatus } from "@/features/invoices/components/check-status";
 import { INVOICE_COPY } from "@/features/invoices/constants/invoices-copy";
-import type { Invoice } from "@/features/invoices/types/invoices";
+import type { PublicInvoice } from "@/features/invoices/types/invoices";
 import { Overpaid } from "@/features/pay/components/held-note";
 import {
   Figure,
@@ -20,7 +20,7 @@ import { timeNear } from "@/shared/lib/dates";
 import { amountText } from "@/shared/lib/money";
 
 export interface PayReceivedProps {
-  invoice: Invoice;
+  invoice: PublicInvoice;
   linkToken: string;
   pay: PayStatus;
   token: PayToken;
@@ -63,11 +63,8 @@ export function PayReceived({
         <Figure
           mark={<PayTokenMark chainId={invoice.chainId} symbol={token.symbol} />}
           amount={money(BigInt(d.amount))}
-          rest={
-            <time dateTime={d.blockTime}>
-              {COPY.receivedOn(network, timeNear(d.blockTime, today))}
-            </time>
-          }
+          rest={COPY.on(network)}
+          time={<time dateTime={d.blockTime}>{timeNear(d.blockTime, today)}</time>}
         />
       ),
     })),

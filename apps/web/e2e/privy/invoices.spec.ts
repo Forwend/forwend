@@ -8,7 +8,7 @@ import { session } from "./session";
 async function chooseMerchant(page: Page, open: () => Promise<void>) {
   await open();
   const existing = page
-    .getByRole("menuitemradio", { name: "Merchant · E2E shop" })
+    .getByRole("menuitemradio", { name: "E2E shop (Merchant)" })
     .or(page.getByRole("dialog", { name: "Profiles" }).getByRole("button", { name: /E2E shop/ }));
   if (await existing.count()) return existing.click();
   await page.getByRole("menuitem", { name: "New profile" }).click();
@@ -77,7 +77,7 @@ async function fixUsdcOnBase(page: Page) {
   const fixed = page.getByRole("radio", { name: "One token" });
   if (await fixed.count()) await page.getByText("One token", { exact: true }).click();
   await page.getByRole("combobox", { name: "Network and token" }).click();
-  await page.getByRole("option", { name: "USDC · Base Sepolia" }).click();
+  await page.getByRole("option", { name: "USDC on Base Sepolia" }).click();
 }
 
 // A bug a user hit: Continue on the step before Review also submitted the form, as React reused its button.
@@ -569,20 +569,16 @@ test("a merchant creates an invoice, finds it in the list and opens its detail w
         ...original,
         optionId: `0x${"5".repeat(64)}`,
         chainId: 421614,
-        network: "arbitrum-sepolia",
         token: "0x75faf114eafb1bdbe2f0316df893fd58ce46aa4d",
         symbol: "USDC",
         decimals: 6,
         amount: body.amount,
-        receiveAddress: `0x${"6".repeat(40)}`,
-        amounts: { ...original.amounts, receiver: "2000000", payable: "0", held: "2000000" },
+        amounts: { ...original.amounts, payable: "0" },
         deposits: [
           {
             txHash: heldTx,
             logIndex: 0,
-            from: `0x${"7".repeat(40)}`,
             amount: "2000000",
-            blockNumber: 1,
             blockTime: body.createdAt,
             status: "confirmed",
             late: false,
@@ -605,12 +601,7 @@ test("a merchant creates an invoice, finds it in the list and opens its detail w
               action: "review_funds",
               optionId: held.optionId,
               amount: "2000000",
-              asset: {
-                chainId: held.chainId,
-                token: held.token,
-                symbol: held.symbol,
-                decimals: held.decimals,
-              },
+              asset: { symbol: held.symbol, decimals: held.decimals },
               endpointId: null,
               eventId: null,
               reason: "other_option",
@@ -844,7 +835,8 @@ test("the overview lists what clients owe, with the total left to pay, and fits 
   const links = owed.getByRole("link");
   await expect(links).toHaveCount(5);
   await expect(links.first()).toContainText("Client 1");
-  await expect(links.first()).toContainText("INV-9001 · 12 days late");
+  await expect(links.first()).toContainText("INV-9001");
+  await expect(links.first()).toContainText("12 days late");
   await expect(links.first()).toContainText("450.50 USDC");
   await expect(links.first()).toHaveAttribute("href", `/app/invoices/0x${"1".repeat(64)}`);
   await expect(links.nth(1)).toContainText("1 day late");

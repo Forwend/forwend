@@ -2,7 +2,7 @@ import { ROLES } from "@/features/profiles/constants/profile";
 import { MEMBER_ROLES, TEAM_ERRORS } from "@/features/team/constants/team";
 import { TEAM_COPY as COPY } from "@/features/team/constants/team-copy";
 import type { GrantBody, MemberRole } from "@/features/team/types/team";
-import { apiError } from "@/shared/api/api-error";
+import { apiError, failureText } from "@/shared/api/api-error";
 
 export function memberRole(role: string): MemberRole {
   return MEMBER_ROLES.find((r) => r === role) ?? ROLES.admin;
@@ -22,5 +22,5 @@ export function grantError(failure: unknown): { email?: string; stores?: string;
     return { email: COPY.errors.email };
   if (code === TEAM_ERRORS.invalid && message.includes("stores"))
     return { stores: COPY.errors.stores };
-  return { form: COPY.errors.failed };
+  return { form: failureText(failure, COPY.errors.failed) };
 }

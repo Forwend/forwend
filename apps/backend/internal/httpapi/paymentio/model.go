@@ -22,6 +22,59 @@ type Receipt struct {
 	Held     string `json:"held"`
 }
 
+// Summary is what every payment answer carries: its label, mode, store, network and status.
+type Summary struct {
+	PaymentID     string  `json:"paymentId"`
+	Number        *int64  `json:"number"`
+	Title         *string `json:"title"`
+	Reference     *string `json:"reference"`
+	Livemode      bool    `json:"livemode"`
+	StoreName     *string `json:"storeName"`
+	ChainID       uint64  `json:"chainId"`
+	Symbol        string  `json:"symbol"`
+	OptionLocked  bool    `json:"optionLocked"`
+	OptionCount   int     `json:"optionCount"`
+	PaymentStatus string  `json:"paymentStatus"`
+	State         string  `json:"state"`
+	Confirming    bool    `json:"confirming"`
+	Closed        bool    `json:"closed"`
+}
+
+func SummaryOf(inv invoice.Invoice) Summary {
+	return Summary{PaymentID: inv.ID, Number: inv.Number, Title: httpio.OrNull(inv.Title), Reference: httpio.OrNull(inv.Reference),
+		Livemode: inv.Livemode, StoreName: httpio.OrNull(inv.StoreName), ChainID: inv.ChainID, Symbol: inv.Symbol,
+		OptionLocked: inv.OptionLocked, OptionCount: inv.OptionCount, PaymentStatus: inv.PaymentStatus, State: inv.State,
+		Confirming: inv.Confirming, Closed: inv.Closed}
+}
+
+// Checkout is a payment as a checkout screen shows it: the summary, the hosted page and when it closes.
+type Checkout struct {
+	Summary
+	ClosesAt  string  `json:"closesAt"`
+	HostedURL *string `json:"hostedUrl"`
+	PayToken  *string `json:"payToken"`
+	Amounts   *Held   `json:"amounts,omitempty"`
+}
+
+// Held is the money held for the payer, which makes a paid payment overpaid.
+type Held struct {
+	Held string `json:"held"`
+}
+
+func CheckoutOf(inv invoice.Invoice, webURL string) Checkout {
+	c := Checkout{Summary: SummaryOf(inv), ClosesAt: inv.ClosesAt.UTC().Format(time.RFC3339)}
+	if inv.Amounts != nil {
+		c.Amounts = &Held{Held: inv.Amounts.Held.String()}
+	}
+	if inv.PayToken != "" {
+		url := invoice.PayURL(webURL, inv.PayToken)
+		c.HostedURL = &url
+		c.PayToken = &inv.PayToken
+	}
+	return c
+}
+
+// Payment is a checkout-sessions list item's payment.
 type Payment struct {
 	Receipts      []Receipt             `json:"receipts"`
 	CustomerEmail *string               `json:"customerEmail"`

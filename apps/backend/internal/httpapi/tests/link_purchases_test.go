@@ -25,13 +25,13 @@ func TestLinkPurchaseRetrySurvivesTemplateChangesAndDisable(t *testing.T) {
 	shop := e.merchant(t)
 	const id = "eeeeeeee-0000-4000-8000-000000000042"
 	path := "/v1/profiles/" + shop + "/links/" + id
-	link := e.call(t, "PUT", path, alice, "", `{"title":"Coffee","amountUsd":"2"}`)
+	link := saveLink(t, e, alice, path, `{"title":"Coffee","amountUsd":"2"}`)
 	pay := "/v1/links/" + link.body["slug"].(string) + "/pay"
 	first := e.call(t, "POST", pay, "", "purchase-42", `{}`)
 	if first.status != http.StatusCreated {
 		t.Fatalf("first purchase: %d %v", first.status, first.body)
 	}
-	if changed := e.call(t, "PUT", path, alice, "", `{"title":"Tea","amountUsd":"9","active":false}`); changed.status != http.StatusOK {
+	if changed := e.call(t, "PUT", path, alice, "", `{"title":"Tea","amountUsd":"9","active":false}`); changed.status != http.StatusNoContent {
 		t.Fatalf("edit template: %d %v", changed.status, changed.body)
 	}
 	retry := e.call(t, "POST", pay, "", "purchase-42", `{}`)
@@ -53,7 +53,7 @@ func TestLinkQuotesPreventRepricingUncommittedRetries(t *testing.T) {
 	const alice = "did:privy:alice"
 	shop := e.merchant(t)
 	path := "/v1/profiles/" + shop + "/links/eeeeeeee-0000-4000-8000-000000000048"
-	template := e.call(t, "PUT", path, alice, "", `{"title":"Coffee","amountUsd":"50"}`)
+	template := saveLink(t, e, alice, path, `{"title":"Coffee","amountUsd":"50"}`)
 	slug := template.body["slug"].(string)
 	public := "/v1/links/" + slug
 	quote := e.call(t, "GET", public, "", "", "")
@@ -101,7 +101,7 @@ func TestScopedLinkEditWithoutStoreKeepsItsOriginalStore(t *testing.T) {
 		SELECT $1, id, unnest($3::uuid[]) FROM users WHERE privy_user_id = $2`, shop, bob, []string{first, storeB})
 	for _, role := range []string{"developer", "finance"} {
 		e.exec(t, "UPDATE profile_members SET role = $2 WHERE profile_id = $1", shop, role)
-		if r := e.call(t, "PUT", path, bob, "", `{"title":"Updated","amountUsd":"2"}`); r.status != http.StatusOK || r.body["storeId"] != storeB {
+		if r := saveLink(t, e, bob, path, `{"title":"Updated","amountUsd":"2"}`); r.status != http.StatusOK || r.body["storeId"] != storeB {
 			t.Fatalf("%s edit changed or rejected original store: %d %v", role, r.status, r.body)
 		}
 	}
@@ -114,7 +114,7 @@ func TestLinkCreationReadsCapacityAfterAConcurrentReopenCommits(t *testing.T) {
 	shop := e.merchant(t)
 	store := storeIDs(t, e, shop)[0]
 	const linkID = "eeeeeeee-0000-4000-8000-000000000051"
-	template := e.call(t, "PUT", "/v1/profiles/"+shop+"/links/"+linkID, "did:privy:alice", "", `{"title":"One seat","amountUsd":"5","maxPayments":1}`)
+	template := saveLink(t, e, "did:privy:alice", "/v1/profiles/"+shop+"/links/"+linkID, `{"title":"One seat","amountUsd":"5","maxPayments":1}`)
 	inv, _, err := invoice.NewService(e.pool).Create(ctx, shop, "legacy-partial", invoice.Request{AmountUSD: "5", StoreID: store, Caller: invoice.Caller{LinkID: linkID}})
 	if err != nil {
 		t.Fatal(err)
@@ -183,7 +183,7 @@ func TestConcurrentLinkReservationRefusalSpendsNoCreationBudget(t *testing.T) {
 	ctx := t.Context()
 	shop := e.merchant(t)
 	path := "/v1/profiles/" + shop + "/links/eeeeeeee-0000-4000-8000-000000000047"
-	template := e.call(t, "PUT", path, "did:privy:alice", "", `{"title":"One seat","amountUsd":"2","maxPayments":1}`)
+	template := saveLink(t, e, "did:privy:alice", path, `{"title":"One seat","amountUsd":"2","maxPayments":1}`)
 	slug := template.body["slug"].(string)
 	service := link.NewService(e.pool, invoice.NewService(e.pool))
 	var spent atomic.Int32
@@ -248,7 +248,7 @@ func TestLinkRetriesKeepLegacyHashesAndTheExactPublicInput(t *testing.T) {
 	store := storeIDs(t, e, shop)[0]
 	const id = "eeeeeeee-0000-4000-8000-000000000046"
 	path := "/v1/profiles/" + shop + "/links/" + id
-	template := e.call(t, "PUT", path, alice, "", `{"title":"Coffee","amountUsd":"2"}`)
+	template := saveLink(t, e, alice, path, `{"title":"Coffee","amountUsd":"2"}`)
 	pay := "/v1/links/" + template.body["slug"].(string) + "/pay"
 	legacy, _, err := invoice.NewService(e.pool).Create(ctx, shop, "link:"+id+":legacy", invoice.Request{
 		AmountUSD: "2", StoreID: store, Caller: invoice.Caller{LinkID: id}, Details: invoice.Details{Title: "Coffee"},
@@ -292,7 +292,7 @@ func TestLimitedLinkReservesTheLastPurchaseSlotOnce(t *testing.T) {
 	shop := e.merchant(t)
 	const id = "eeeeeeee-0000-4000-8000-000000000043"
 	path := "/v1/profiles/" + shop + "/links/" + id
-	link := e.call(t, "PUT", path, alice, "", `{"title":"One seat","amountUsd":"2","maxPayments":1}`)
+	link := saveLink(t, e, alice, path, `{"title":"One seat","amountUsd":"2","maxPayments":1}`)
 	pay := "/v1/links/" + link.body["slug"].(string) + "/pay"
 	var wg sync.WaitGroup
 	results := make(chan reply, 3)
@@ -330,7 +330,7 @@ func TestLimitedLinkHoldsAnUnpaidSlotOnlyUntilADepositIsSeen(t *testing.T) {
 	const alice = "did:privy:alice"
 	shop := e.merchant(t)
 	path := "/v1/profiles/" + shop + "/links/eeeeeeee-0000-4000-8000-000000000051"
-	saved := e.call(t, "PUT", path, alice, "", `{"title":"One seat","amountUsd":"2","maxPayments":1}`)
+	saved := saveLink(t, e, alice, path, `{"title":"One seat","amountUsd":"2","maxPayments":1}`)
 	pay := "/v1/links/" + saved.body["slug"].(string) + "/pay"
 	first := e.call(t, "POST", pay, "", "stranger", `{}`)
 	if first.status != http.StatusCreated {
@@ -339,7 +339,7 @@ func TestLimitedLinkHoldsAnUnpaidSlotOnlyUntilADepositIsSeen(t *testing.T) {
 	if r := e.call(t, "POST", pay, "", "buyer", `{}`); r.status != http.StatusConflict || errorCode(r) != "link_full" {
 		t.Fatalf("a fresh unpaid purchase lost its slot: %d %v", r.status, r.body)
 	}
-	unpaid := first.body["paymentId"].(string)
+	unpaid := first.body["invoiceId"].(string)
 	e.exec(t, "ALTER TABLE invoices DISABLE TRIGGER invoices_guard")
 	e.exec(t, "UPDATE invoices SET created_at = now() - interval '16 minutes' WHERE id = $1", unpaid)
 	e.exec(t, "ALTER TABLE invoices ENABLE TRIGGER invoices_guard")
@@ -367,7 +367,7 @@ func TestLinkStoreCannotMoveAndUnreadyMerchantCannotActivate(t *testing.T) {
 	e.call(t, "PUT", base+"/stores/"+storeB, alice, "", `{"name":"Other","defaultExpiresIn":3600}`)
 	path := base + "/links/eeeeeeee-0000-4000-8000-000000000044"
 	created := e.call(t, "PUT", path, alice, "", `{"title":"Coffee","amountUsd":"2"}`)
-	if created.status != http.StatusCreated {
+	if created.status != http.StatusNoContent {
 		t.Fatalf("create link: %d %v", created.status, created.body)
 	}
 	if r := e.call(t, "PUT", path, alice, "", `{"title":"Moved","amountUsd":"2","storeId":"`+storeB+`"}`); r.status != http.StatusUnprocessableEntity {
@@ -377,7 +377,7 @@ func TestLinkStoreCannotMoveAndUnreadyMerchantCannotActivate(t *testing.T) {
 	if r := e.call(t, "PUT", unready, alice, "", `{"title":"Not ready","amountUsd":"2"}`); r.status != http.StatusConflict {
 		t.Fatalf("unready merchant activated link: %d %v", r.status, r.body)
 	}
-	if r := e.call(t, "PUT", unready, alice, "", `{"title":"Draft","amountUsd":"2","active":false}`); r.status != http.StatusCreated {
+	if r := e.call(t, "PUT", unready, alice, "", `{"title":"Draft","amountUsd":"2","active":false}`); r.status != http.StatusNoContent {
 		t.Fatalf("unready merchant cannot save a draft: %d %v", r.status, r.body)
 	}
 }
@@ -387,15 +387,15 @@ func TestLinkPurchaseMetadataAndSourceCannotBeRewritten(t *testing.T) {
 	e := invoiceAPI(t)
 	shop := e.merchant(t)
 	const id = "eeeeeeee-0000-4000-8000-000000000050"
-	saved := e.call(t, "PUT", "/v1/profiles/"+shop+"/links/"+id, "did:privy:alice", "", `{"title":"Coffee","amountUsd":"2"}`)
-	if saved.status != http.StatusCreated {
+	saved := saveLink(t, e, "did:privy:alice", "/v1/profiles/"+shop+"/links/"+id, `{"title":"Coffee","amountUsd":"2"}`)
+	if saved.status != http.StatusOK {
 		t.Fatalf("link: %d %v", saved.status, saved.body)
 	}
 	purchase := e.call(t, "POST", "/v1/links/"+saved.body["slug"].(string)+"/pay", "", "immutable-purchase", `{}`)
 	if purchase.status != http.StatusCreated {
 		t.Fatalf("purchase: %d %v", purchase.status, purchase.body)
 	}
-	payment := purchase.body["paymentId"].(string)
+	payment := purchase.body["invoiceId"].(string)
 	for _, statement := range []string{
 		"UPDATE link_checkout_requests SET amount_cents = 300 WHERE invoice_id = $1",
 		"DELETE FROM link_checkout_requests WHERE invoice_id = $1",
@@ -419,7 +419,7 @@ func TestLinkPurchaseMetadataAndSourceCannotBeRewritten(t *testing.T) {
 		}
 	}
 	retry := e.call(t, "POST", "/v1/links/"+saved.body["slug"].(string)+"/pay", "", "immutable-purchase", `{}`)
-	if retry.status != http.StatusOK || retry.body["paymentId"] != payment {
+	if retry.status != http.StatusOK || retry.body["invoiceId"] != payment {
 		t.Fatalf("lost original purchase: %d %v", retry.status, retry.body)
 	}
 }

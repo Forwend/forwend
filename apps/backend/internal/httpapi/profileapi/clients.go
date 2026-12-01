@@ -39,7 +39,7 @@ func getClient(profiles *profile.Service) http.HandlerFunc {
 			httpio.WriteError(w, r, err)
 			return
 		}
-		httpio.WriteJSON(w, http.StatusOK, toClientJSON(c))
+		httpio.WriteJSON(w, http.StatusOK, toClientDetailJSON(c))
 	}
 }
 
@@ -50,18 +50,13 @@ func putClient(profiles *profile.Service) http.HandlerFunc {
 			httpio.WriteError(w, r, err)
 			return
 		}
-		c, created, err := profiles.SaveClient(r.Context(), r.PathValue("profileId"), r.PathValue("clientId"),
+		if _, _, err := profiles.SaveClient(r.Context(), r.PathValue("profileId"), r.PathValue("clientId"),
 			profile.ClientDetails{Name: body.Name, Email: body.Email, Address: body.Address, Country: body.Country,
-				TaxID: body.TaxID, Reference: body.Reference, Reminders: body.Reminders})
-		if err != nil {
+				TaxID: body.TaxID, Reference: body.Reference, Reminders: body.Reminders}); err != nil {
 			httpio.WriteError(w, r, err)
 			return
 		}
-		status := http.StatusOK
-		if created {
-			status = http.StatusCreated
-		}
-		httpio.WriteJSON(w, status, toClientJSON(c))
+		w.WriteHeader(http.StatusNoContent)
 	}
 }
 

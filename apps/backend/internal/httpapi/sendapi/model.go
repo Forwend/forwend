@@ -26,6 +26,18 @@ type feeJSON struct {
 	PaidBy string `json:"paidBy"`
 }
 
+// pendingJSON is a submitted send the money lists show until its transfer is recorded.
+type pendingJSON struct {
+	ChainID     uint64  `json:"chainId"`
+	Symbol      string  `json:"symbol"`
+	Decimals    int     `json:"decimals"`
+	To          string  `json:"to"`
+	ToProfileID *string `json:"toProfileId"`
+	Amount      string  `json:"amount"`
+	TxHash      *string `json:"txHash"`
+	CreatedAt   string  `json:"createdAt"`
+}
+
 // gasJSON is what the browser signs a wallet-paid send with, so it never costs more than networkFee.
 type gasJSON struct {
 	Limit                string `json:"limit"`
@@ -41,17 +53,14 @@ type sendJSON struct {
 	Decimals     int            `json:"decimals"`
 	From         string         `json:"from"`
 	To           string         `json:"to"`
-	ToProfileID  *string        `json:"toProfileId"`
 	Amount       string         `json:"amount"`
 	Status       string         `json:"status"`
 	Final        bool           `json:"final"`
 	TxHash       *string        `json:"txHash"`
 	Failure      *string        `json:"failure"`
 	NetworkFee   feeJSON        `json:"networkFee"`
-	FeePaid      *string        `json:"feePaid"` // token base units; null until mined
 	Gas          *gasJSON       `json:"gas"`
 	Warnings     []send.Warning `json:"warnings"`
-	CreatedAt    string         `json:"createdAt"`
 	PrivyRequest *privy.Request `json:"privyRequest,omitempty"` // set by approve on a paymaster send
 }
 
@@ -67,16 +76,11 @@ func toSendJSON(s send.Send) sendJSON {
 	if warnings == nil {
 		warnings = []send.Warning{}
 	}
-	out := sendJSON{SendID: s.ID, ChainID: s.ChainID, Token: s.Token, Symbol: s.Symbol, Decimals: s.Decimals, From: s.From, To: s.To, ToProfileID: s.ToProfileID,
+	out := sendJSON{SendID: s.ID, ChainID: s.ChainID, Token: s.Token, Symbol: s.Symbol, Decimals: s.Decimals, From: s.From, To: s.To,
 		Amount: s.Amount.String(), Status: status, Final: s.Status == send.Sent, TxHash: s.TxHash, Failure: s.Failure,
-		NetworkFee: feeJSON{Amount: s.NetworkFee.String(), PaidBy: paidByForwend}, Warnings: warnings,
-		CreatedAt: s.CreatedAt.UTC().Format(time.RFC3339), PrivyRequest: s.Relay}
+		NetworkFee: feeJSON{Amount: s.NetworkFee.String(), PaidBy: paidByForwend}, Warnings: warnings, PrivyRequest: s.Relay}
 	if s.FeeAsset != nil {
 		out.NetworkFee.PaidBy = paidByPaymaster
-	}
-	if s.FeePaid != nil {
-		paid := s.FeePaid.String()
-		out.FeePaid = &paid
 	}
 	if g := s.Gas; g != nil {
 		out.NetworkFee.PaidBy = paidByWallet
@@ -84,4 +88,9 @@ func toSendJSON(s send.Send) sendJSON {
 			MaxPriorityFeePerGas: g.MaxPriorityFeePerGas.String()}
 	}
 	return out
+}
+
+func toPendingJSON(s send.Send) pendingJSON {
+	return pendingJSON{ChainID: s.ChainID, Symbol: s.Symbol, Decimals: s.Decimals, To: s.To, ToProfileID: s.ToProfileID,
+		Amount: s.Amount.String(), TxHash: s.TxHash, CreatedAt: s.CreatedAt.UTC().Format(time.RFC3339)}
 }

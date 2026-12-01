@@ -1,14 +1,7 @@
 "use client";
 
-import {
-  BUTTON_VARIANTS,
-  buttonClasses,
-  COPY_STATUS,
-  Dialog,
-  IconButton,
-  useCopy,
-} from "@forwend/ui-web";
-import { Check, Copy, Mail } from "lucide-react";
+import { BUTTON_VARIANTS, buttonClasses, CopyButton, Dialog } from "@forwend/ui-web";
+import { Mail } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { PAY_COPY as COPY } from "@/features/pay/constants/pay-copy";
 import { SITE } from "@/shared/config/site";
@@ -72,26 +65,15 @@ export function NeedHelp({ trigger }: { trigger?: (open: () => void) => ReactNod
 }
 
 function SupportAddress({ email }: { email: string }) {
-  const [status, copy] = useCopy(email);
-  const label =
-    status === COPY_STATUS.copied
-      ? COPY.emailCopied
-      : status === COPY_STATUS.failed
-        ? COPY.copyEmailFailed
-        : COPY.copyEmail;
   return (
     <p className="flex items-center gap-1 text-xs text-subtle">
       {COPY.supportAddress(email)}
-      <IconButton label={label} title={label} onClick={copy}>
-        {status === COPY_STATUS.copied ? (
-          <Check aria-hidden className="size-[var(--fw-icon-sm)] text-success" />
-        ) : (
-          <Copy aria-hidden className="size-[var(--fw-icon-sm)]" />
-        )}
-      </IconButton>
-      <span role="status" className="sr-only">
-        {status === COPY_STATUS.idle ? "" : label}
-      </span>
+      <CopyButton
+        text={email}
+        label={COPY.copyEmail}
+        copiedLabel={COPY.emailCopied}
+        failedLabel={COPY.copyEmailFailed}
+      />
     </p>
   );
 }

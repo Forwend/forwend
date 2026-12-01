@@ -43,10 +43,10 @@ func getActivity(activities *activity.Service) http.HandlerFunc {
 		}
 		for _, it := range page.Items {
 			out.Items = append(out.Items, activityItemJSON{PaymentStatus: it.PaymentStatus, Confirming: it.Confirming, Kind: it.Kind, At: it.At.UTC().Format(time.RFC3339Nano),
-				InvoiceID: it.InvoiceID, tokenJSON: toTokenJSON(it.Asset), Amount: it.Amount.String(),
-				Status: it.Status, SettlementStatus: it.SettlementStatus, TxHash: it.TxHash, OptionCount: it.OptionCount,
+				InvoiceID: it.InvoiceID, assetJSON: toAssetJSON(it.Asset), Amount: it.Amount.String(),
+				Status: it.Status, TxHash: it.TxHash, OptionCount: it.OptionCount,
 				Closed: it.Closed, Held: it.Held, MerchantAmount: optionalAmount(it.MerchantAmount),
-				HeldAmount: optionalAmount(it.HeldAmount), Purpose: it.Purpose, DocumentKind: it.DocumentKind, Number: it.Number,
+				HeldAmount: optionalAmount(it.HeldAmount), Number: it.Number,
 				Reference: httpio.OrNull(it.Reference), ClientName: httpio.OrNull(it.ClientName), Title: httpio.OrNull(it.Title)})
 		}
 		httpio.WriteJSON(w, http.StatusOK, out)
@@ -211,7 +211,7 @@ func putRecordsCurrency(activities *activity.Service) http.HandlerFunc {
 			httpio.WriteError(w, r, err)
 			return
 		}
-		httpio.WriteJSON(w, http.StatusOK, recordsCurrencyJSON{Currency: httpio.OrNull(currency)})
+		w.WriteHeader(http.StatusNoContent)
 	}
 }
 

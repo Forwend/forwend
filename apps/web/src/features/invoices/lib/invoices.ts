@@ -104,7 +104,7 @@ export function formatAgreed(agreed: AgreedValue): string {
 
 export function currencyOptions(codes: readonly string[]): { value: string; label: string }[] {
   const names = new Intl.DisplayNames(undefined, { type: "currency" });
-  return codes.map((code) => ({ value: code, label: `${code} · ${names.of(code) ?? code}` }));
+  return codes.map((code) => ({ value: code, label: `${names.of(code) ?? code} (${code})` }));
 }
 
 /** A plain decimal, as the API reads amountUsd: 12500000 at 6 is "12.5". */
@@ -136,7 +136,12 @@ export function refusedField(error: unknown): { field: InvoiceField; message: st
   };
 }
 
-export function invoiceProgress(inv: Invoice) {
+export function invoiceProgress(
+  inv: Pick<
+    Invoice,
+    "optionLocked" | "deposits" | "options" | "paymentStatus" | "settlementStatus" | "closed"
+  >,
+) {
   // A late deposit is held for the payer and moves the invoice no further.
   const deposits = (
     inv.optionLocked

@@ -24,7 +24,6 @@ type Transfer struct {
 	Counterparty    string
 	TxHash          string
 	LogIndex        uint64
-	BlockNumber     uint64
 	At              time.Time
 	Status          string
 	Invoice         *TransferInvoice
@@ -45,8 +44,8 @@ type rates struct {
 
 var transferSQL = `
 	SELECT t.id, t.chain_id, t.token_contract, tk.symbol, tk.decimals, t.direction, t.amount::text, t.counterparty,
-	       t.tx_hash, t.log_index, t.block_number, t.block_time, t.status, inv.id, inv.number, inv.client_name,
-        inv.purpose, inv.document_kind, inv.policy_exception, inv.unreconciled, inv.fees,
+	       t.tx_hash, t.log_index, t.block_time, t.status, inv.id, inv.number, inv.client_name,
+        inv.document_kind, inv.policy_exception, inv.unreconciled, inv.fees,
 	       EXISTS (SELECT 1 FROM profile_wallets ow JOIN profiles op ON op.id = ow.profile_id
 	               WHERE op.user_id = p.user_id AND op.id <> p.id AND ow.chain_family = t.chain_family
 	                 AND ow.address = t.counterparty),
@@ -58,7 +57,7 @@ var transferSQL = `
 	JOIN profile_wallets w ON w.chain_family = t.chain_family AND w.address = t.wallet_address
 	JOIN profiles p ON p.id = w.profile_id
 	JOIN tokens tk ON tk.chain_id = t.chain_id AND tk.contract = t.token_contract
-	LEFT JOIN LATERAL (SELECT m.id, m.number, m.client_name, m.purpose, m.document_kind,
+	LEFT JOIN LATERAL (SELECT m.id, m.number, m.client_name, m.document_kind,
                        coalesce(evidence.policy_exception,'') AS policy_exception, ` + ledger.UnreconciledSQL("o.id") + ` AS unreconciled,
                        (SELECT sum(f.amount)::text FROM receiver_outflows f WHERE f.invoice_id = o.id
                             AND f.tx_hash = evidence.tx_hash AND f.kind IN ('network_fee', 'platform_fee')
@@ -92,8 +91,9 @@ func inMode(chainID string) string {
 		" AND mc.livemode = mp.livemode)"
 }
 
-// listed hides incoming dust under 0.10 USD (look-alike address spam), except settlements and own transfers.
-const listed = `(t.direction = 'out' OR t.amount >= (10::numeric ^ (tk.decimals - 1))
+// ListedSQL hides incoming dust under 0.10 USD (look-alike address spam), except settlements and own transfers.
+// t is the wallet transfer, tk its token and w its profile wallet.
+const ListedSQL = `(t.direction = 'out' OR t.amount >= (10::numeric ^ (tk.decimals - 1))
 	OR EXISTS (SELECT 1 FROM receiver_outflows o WHERE o.kind = 'settlement' AND o.chain_id = t.chain_id
 	    AND o.tx_hash = t.tx_hash AND o.block_hash = t.block_hash AND o.transfer_log_index = t.log_index
 	    AND o.destination = t.wallet_address)
@@ -101,20 +101,55 @@ const listed = `(t.direction = 'out' OR t.amount >= (10::numeric ^ (tk.decimals 
 	    JOIN profile_wallets ow ON ow.profile_id = op.id
 	    WHERE p.id = w.profile_id AND ow.chain_family = t.chain_family AND ow.address = t.counterparty))`
 
+// IncomingCap bounds IncomingSince: a wallet sprayed with dust is read up to its newest transfers, never in full.
+const IncomingCap = 100
+
+// IncomingSince counts the incoming transfers since `since` that the transactions list shows, among the newest
+// IncomingCap incoming ones; more is true when older incoming transfers in the range were not looked at.
+func (s *Service) IncomingSince(ctx context.Context, profileID string, since time.Time) (count int, more bool, err error) {
+	// Only the newest rows get the list's dust rule, whose lookups run per row. Fee transfers are outgoing, so
+	// notFee never removes an incoming one.
+	rows, err := s.pool.Query(ctx, `SELECT `+ListedSQL+` FROM (
+		SELECT t.chain_id, t.chain_family, t.token_contract, t.tx_hash, t.block_hash, t.log_index, t.wallet_address,
+		       t.counterparty, t.amount, t.direction, t.block_time, w.profile_id
+		FROM profile_wallets w
+		JOIN wallet_transfers t ON t.chain_family = w.chain_family AND t.wallet_address = w.address
+		JOIN chains mc ON mc.chain_id = t.chain_id AND mc.livemode = (SELECT livemode FROM profiles WHERE id = $1)
+		WHERE w.profile_id = $1 AND t.status <> 'reorged' AND t.direction = 'in' AND t.block_time >= $2
+		ORDER BY t.block_time DESC LIMIT $3) t
+		JOIN tokens tk ON tk.chain_id = t.chain_id AND tk.contract = t.token_contract
+		CROSS JOIN LATERAL (SELECT t.profile_id) w
+		ORDER BY t.block_time DESC`, profileID, since.Unix(), IncomingCap+1)
+	if err != nil {
+		return 0, false, fmt.Errorf("count incoming transfers: %w", err)
+	}
+	listed, err := pgx.CollectRows(rows, pgx.RowTo[bool])
+	if err != nil {
+		return 0, false, fmt.Errorf("count incoming transfers: %w", err)
+	}
+	more = len(listed) > IncomingCap
+	for _, shown := range listed[:min(len(listed), IncomingCap)] {
+		if shown {
+			count++
+		}
+	}
+	return count, more, nil
+}
+
 func scanTransfer(row pgx.CollectableRow) (Transfer, error) {
 	var (
-		t                                      Transfer
-		amount                                 string
-		at                                     int64
-		invoiceID, client                      *string
-		purpose, documentKind, policyException *string
-		unreconciled                           *bool
-		number                                 *int64
-		day                                    *time.Time
-		usd, cur, fee, fees                    *string
+		t                             Transfer
+		amount                        string
+		at                            int64
+		invoiceID, client             *string
+		documentKind, policyException *string
+		unreconciled                  *bool
+		number                        *int64
+		day                           *time.Time
+		usd, cur, fee, fees           *string
 	)
 	err := row.Scan(&t.id, &t.ChainID, &t.Token, &t.Symbol, &t.Decimals, &t.Direction, &amount, &t.Counterparty,
-		&t.TxHash, &t.LogIndex, &t.BlockNumber, &at, &t.Status, &invoiceID, &number, &client, &purpose, &documentKind, &policyException, &unreconciled, &fees, &t.own, &t.Label,
+		&t.TxHash, &t.LogIndex, &at, &t.Status, &invoiceID, &number, &client, &documentKind, &policyException, &unreconciled, &fees, &t.own, &t.Label,
 		&t.RecordsCurrency, &day, &usd, &cur, &fee)
 	if err != nil {
 		return t, err
@@ -130,7 +165,7 @@ func scanTransfer(row pgx.CollectableRow) (Transfer, error) {
 	t.Amount, _ = new(big.Int).SetString(amount, 10)
 	t.At = time.Unix(at, 0).UTC()
 	if invoiceID != nil {
-		t.Payment = &TransferPayment{ID: *invoiceID, Purpose: invoice.Purpose(*purpose), DocumentKind: invoice.DocumentKind(*documentKind),
+		t.Payment = &TransferPayment{ID: *invoiceID, DocumentKind: invoice.DocumentKind(*documentKind),
 			PolicyException: *policyException, Unreconciled: *unreconciled}
 		if fees != nil {
 			t.Payment.Fees, _ = new(big.Int).SetString(*fees, 10)
@@ -178,7 +213,7 @@ func (s *Service) Transfers(ctx context.Context, profileID, cursor string, limit
 		SELECT p.id, p.block_time FROM profile_wallets w CROSS JOIN LATERAL (
 		    SELECT t.id, t.block_time FROM wallet_transfers t
 		    JOIN tokens tk ON tk.chain_id = t.chain_id AND tk.contract = t.token_contract
-		    WHERE t.chain_family = w.chain_family AND t.wallet_address = w.address AND t.status <> 'reorged' AND `+listed+`
+		    WHERE t.chain_family = w.chain_family AND t.wallet_address = w.address AND t.status <> 'reorged' AND `+ListedSQL+`
 		      AND `+inMode("t.chain_id")+` AND `+notFee+`
 		      AND ($2::bigint IS NULL OR (t.block_time, t.id) < ($2, $3)) AND ($5::text IS NULL OR t.direction = $5)
 		      AND ($6::text IS NULL OR t.counterparty ILIKE $6 OR t.tx_hash ILIKE $6 OR tk.symbol ILIKE $6

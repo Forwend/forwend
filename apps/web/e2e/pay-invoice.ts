@@ -9,7 +9,6 @@ export const NOW = new Date("2026-10-10T12:00:00Z");
 export const MAIN_OPTION = {
   optionId: ID,
   chainId: 84532,
-  network: "base-sepolia",
   token: "0x036cbd53842c5426634e7929541ec2318f3dcf7e",
   symbol: "USDC",
   decimals: 6,
@@ -23,7 +22,6 @@ export const MAIN_OPTION = {
 
 export const OPEN = {
   invoiceId: ID,
-  payToken: PAY,
   optionId: ID,
   optionLocked: false,
   optionCount: 1,
@@ -40,18 +38,11 @@ export const OPEN = {
   title: "Logo design",
   note: "Thanks for the work together.",
   dueDate: "2026-11-01",
-  supplyDate: null,
   reference: "PO-4500012345" as string | null,
   agreedValue: { currency: "EUR", amount: "115000", decimals: 2, date: "2026-10-09" } as
     | object
     | null,
-  issuer: {
-    name: "Alice Design GmbH",
-    address: "Hauptstr. 1\n10115 Berlin",
-    country: "DE",
-    taxId: null,
-    email: "billing@alice.example",
-  },
+  issuer: { name: "Alice Design GmbH" },
   chainId: 84532,
   livemode: false,
   token: "0x036cbd53842c5426634e7929541ec2318f3dcf7e",
@@ -59,7 +50,6 @@ export const OPEN = {
   networkFee: "0",
   platformFee: "0",
   feesPaidBy: "owner",
-  purpose: "invoice",
   documentKind: "invoice",
   recipient: "0x1111111111111111111111111111111111111111",
   factory: "0xf93da73f1308a9b34aab78bf6d84f0bacc600dd2",
@@ -69,12 +59,8 @@ export const OPEN = {
   settleDeadline: "2026-10-18T15:00:00Z",
   paymentStatus: "open",
   settlementStatus: "none",
-  refundStatus: "none",
-  settlementTxHash: null,
   createdAt: "2026-10-10T11:00:00Z",
   paidAt: null as string | null,
-  settledAt: null as string | null,
-  canceledAt: null,
   deposits: [] as object[],
 };
 

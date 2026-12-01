@@ -78,7 +78,6 @@ export function NewInvoiceCustomer({
         <div className="grid gap-5 sm:grid-cols-2">
           <TextField
             label={kind === CLIENT_KINDS.business ? COPY.clientLegalName : COPY.clientPersonName}
-            hint={kind === CLIENT_KINDS.business ? COPY.clientLegalNameHint : undefined}
             name="clientName"
             defaultValue={fill.client.name}
             autoComplete="off"

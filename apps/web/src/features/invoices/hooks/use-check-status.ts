@@ -56,7 +56,7 @@ export function useCheckStatus({
       : null,
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(" ");
   return {
     check: () => {
       if (payToken) void recheck(payToken);

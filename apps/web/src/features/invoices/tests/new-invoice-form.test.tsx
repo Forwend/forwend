@@ -8,6 +8,11 @@ import type { Client } from "@/features/clients/types/clients";
 import { NewInvoiceForm } from "@/features/invoices/components/new-invoice-form";
 import { makeStore } from "@/store/store";
 
+// A live profile: the Developer mode badge, which reads the app session, draws nothing.
+vi.mock("@/features/profiles/hooks/use-app-session", () => ({
+  useAppSession: () => ({ profile: { livemode: true, permissions: [] } }),
+}));
+
 // Each test walks the steps and waits on the real 400 ms fee quote: 5 s was too short on CI.
 vi.setConfig({ testTimeout: 15_000 });
 
@@ -53,8 +58,7 @@ function stubFetch(send: (request: Request) => unknown) {
         : (url.searchParams.get("amount") ?? "0");
       return new Response(
         JSON.stringify({
-          feesPaidBy: "owner",
-          options: [{ ...TOKEN, price, networkFee: "0", platformFee: "0" }],
+          options: [{ decimals: TOKEN.decimals, price, networkFee: "0", platformFee: "0" }],
         }),
         { headers: { "Content-Type": "application/json" } },
       );
@@ -127,8 +131,14 @@ describe("new invoice form", () => {
         if (request.method === "GET" && new URL(request.url).pathname.endsWith("/fees"))
           return new Response(
             JSON.stringify({
-              feesPaidBy: "owner",
-              options: [{ ...TOKEN, price: "100000000", networkFee: "50000", platformFee: "0" }],
+              options: [
+                {
+                  decimals: TOKEN.decimals,
+                  price: "100000000",
+                  networkFee: "50000",
+                  platformFee: "0",
+                },
+              ],
             }),
             { headers: { "Content-Type": "application/json" } },
           );
@@ -409,8 +419,14 @@ describe("new invoice form", () => {
           );
         return new Response(
           JSON.stringify({
-            feesPaidBy: "client",
-            options: [{ ...TOKEN, price: "100000000", networkFee: "50000", platformFee: "0" }],
+            options: [
+              {
+                decimals: TOKEN.decimals,
+                price: "100000000",
+                networkFee: "50000",
+                platformFee: "0",
+              },
+            ],
           }),
           { headers: { "Content-Type": "application/json" } },
         );
@@ -433,6 +449,55 @@ describe("new invoice form", () => {
     );
     expect(form().getByText("You receive").nextElementSibling?.textContent).toBe("—");
     expect(screen.getByRole("button", { name: /^Continue/ }).hasAttribute("disabled")).toBe(false);
+  });
+
+  it("keeps the last fee, dimmed, while a new price is priced", async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (request: Request) => {
+        const price = new URL(request.url).searchParams.get("amount") ?? "";
+        if (price === "200000000") await held;
+        return new Response(
+          JSON.stringify({
+            options: [
+              {
+                decimals: TOKEN.decimals,
+                price,
+                networkFee: price === "200000000" ? "70000" : "50000",
+                platformFee: "0",
+              },
+            ],
+          }),
+          { headers: { "Content-Type": "application/json" } },
+        );
+      }),
+    );
+    render(
+      <Provider store={makeStore({ getAccessToken: async () => "token" })}>
+        <NewInvoiceForm profileId={PROFILE} testnet tokens={[TOKEN]} />
+      </Provider>,
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: /^(Legal|Full) name$/ }), {
+      target: { value: "Mara Ilić" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^Continue/ }));
+    fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: "100" } });
+    await form().findByText("− 0.05 USDC", undefined, { timeout: 2000 });
+    const row = (term: string) => form().getByText(term).nextElementSibling?.textContent;
+    const totals = () => form().getByText("Subtotal").closest("dl");
+    fireEvent.change(screen.getByLabelText(/Amount/), { target: { value: "200" } });
+    expect(row("Network fee")).toContain("− 0.05 USDC");
+    expect(row("You receive")).toBe("199.95 USDC");
+    expect(totals()?.getAttribute("aria-busy")).toBe("true");
+    expect(screen.getByRole("button", { name: /^Continue/ }).hasAttribute("disabled")).toBe(true);
+    release();
+    await form().findByText("− 0.07 USDC", undefined, { timeout: 2000 });
+    expect(row("You receive")).toBe("199.93 USDC");
+    expect(totals()?.hasAttribute("aria-busy")).toBe(false);
   });
 
   it("sends a copied invoice's amount, items and details as they were", async () => {
@@ -513,7 +578,7 @@ describe("new invoice form", () => {
     fireEvent.change(screen.getByRole("combobox", { name: /Agreed in/ }), {
       target: { value: "yen" },
     });
-    fireEvent.click(await screen.findByRole("option", { name: /^JPY/ }));
+    fireEvent.click(await screen.findByRole("option", { name: /\(JPY\)$/ }));
     fireEvent.change(screen.getByLabelText("Agreed amount"), { target: { value: "1.5" } });
     await create();
     await waitFor(() => expect(screen.getByText("Enter a whole amount above 0.")).toBeTruthy());
@@ -631,8 +696,8 @@ it("reviews who is billed, what the client pays and what the owner receives", as
       .getAllByText(term)
       .filter((element) => element.tagName === "DT")
       .at(-1)?.nextElementSibling?.textContent;
-  expect(row("Customer")).toContain("Mara Ilić · mara@example.com");
-  expect(row("Items")).toContain("1 item · 100.00 USDC");
+  expect(row("Customer")).toContain("Mara Ilićmara@example.com");
+  expect(row("Items")).toContain("100.00 USDC1 item");
   expect(row("Client pays")).toContain("100.00 USDC on Base Sepolia");
   expect(row("You receive")).toContain("100.00 USDC");
   expect(form().getByText(/email to mara@example.com/)).toBeTruthy();

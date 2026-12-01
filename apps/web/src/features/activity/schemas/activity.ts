@@ -1,19 +1,7 @@
 import { z } from "zod";
 import { ACTIVITY_KINDS } from "@/features/activity/constants/activity";
-import {
-  apiTime,
-  baseUnits,
-  count,
-  evmAddress,
-  hash32,
-  openEnum,
-  pageOf,
-} from "@/shared/schemas/api";
-import type {
-  ApiDepositStatus,
-  ApiPaymentStatus,
-  ApiSettlementStatus,
-} from "@/shared/types/payment-state";
+import { apiTime, baseUnits, count, hash32, openEnum, pageOf } from "@/shared/schemas/api";
+import type { ApiDepositStatus, ApiPaymentStatus } from "@/shared/types/payment-state";
 
 export const activityItemSchema = z.object({
   kind: z.enum(ACTIVITY_KINDS),
@@ -22,12 +10,10 @@ export const activityItemSchema = z.object({
   at: apiTime,
   invoiceId: hash32,
   chainId: count,
-  token: evmAddress,
   symbol: z.string(),
   decimals: count,
   amount: baseUnits,
   status: openEnum<ApiPaymentStatus | ApiDepositStatus>(),
-  settlementStatus: openEnum<ApiSettlementStatus>().optional(),
   txHash: hash32.optional(),
   optionCount: z.number().int().positive(), // above 1, the amount is in USD
   closed: z.boolean(), // closed before its status says so

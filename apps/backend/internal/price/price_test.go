@@ -29,33 +29,12 @@ func TestListGivesEachEnabledTokenItsCoinPrice(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	list := func(at time.Time) []Token {
-		t.Helper()
-		got, err := List(ctx, pool, at)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return got
-	}
-	usdcAt := func(stale bool) Token {
-		return Token{ChainID: 421614, Token: usdc, Symbol: "USDC", CoinID: "usd-coin", USD: "0.999542",
-			SourceUpdatedAt: source, FetchedAt: fetched, Stale: stale}
-	}
-	want := []Token{{ChainID: 42431, Token: ousd, Symbol: "OUSD", CoinID: "open-usd", Stale: true},
-		{ChainID: 421614, Token: eurc, Symbol: "EURC", Stale: true}, usdcAt(false)}
-	if got := list(fetched.Add(maxFetchAge)); !reflect.DeepEqual(got, want) {
-		t.Fatalf("prices %+v", got)
-	}
-	want[2] = usdcAt(true)
-	if got := list(fetched.Add(maxFetchAge + time.Second)); !reflect.DeepEqual(got, want) {
-		t.Fatalf("an old read is not stale: %+v", got)
-	}
-
-	source = fetched.Add(-maxSourceAge - time.Second)
-	if err := k.store(ctx, []Coin{{"usd-coin", "0.999542", source}}, fetched); err != nil {
+	got, err := List(ctx, pool)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if got := list(fetched); !reflect.DeepEqual(got[2], usdcAt(true)) {
-		t.Fatalf("an old source price is not stale: %+v", got[2])
+	want := []Token{{ChainID: 42431, Token: ousd}, {ChainID: 421614, Token: eurc}, {ChainID: 421614, Token: usdc, USD: "0.999542"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("prices %+v", got)
 	}
 }

@@ -1,5 +1,4 @@
 import { CodeBlock } from "@forwend/ui-web";
-import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { docsPath } from "@/shared/config/docs-routes";
@@ -35,7 +34,10 @@ export function ArticleSection({ section }: { section: DocsSection }) {
       ) : null}
       {section.scope ? (
         <p className={styles.scope}>
-          Authentication: Bearer key · Required scope: <code>{section.scope}</code>
+          <span>Authentication: Bearer key</span>
+          <span>
+            Required scope: <code>{section.scope}</code>
+          </span>
         </p>
       ) : null}
       {section.paragraphs?.map((text) => (
@@ -88,7 +90,6 @@ export function ArticleSection({ section }: { section: DocsSection }) {
           {section.links.map((link) => (
             <Link key={link.slug} href={docsPath(link.slug)}>
               {link.label}
-              <ArrowRight aria-hidden className="size-4" />
             </Link>
           ))}
         </div>

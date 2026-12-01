@@ -1,5 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { invoicesApi } from "@/features/invoices/api/invoices-api";
+import type { PublicInvoice } from "@/features/invoices/types/invoices";
+import { linksApi } from "@/features/links/api/links-api";
 import { checkLinkAmount, purchaseSearch, readPurchase } from "@/features/pay/lib/link-pay";
+import { makeStore } from "@/store/store";
 
 const key = "eeeeeeee-0000-4000-8000-000000000042:2500";
 
@@ -53,5 +57,78 @@ describe("checkLinkAmount", () => {
       cents: 1200n,
       error: "",
     });
+  });
+});
+
+describe("payLink", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("opens the pay page from Pay's answer, without reading the invoice again", async () => {
+    const payToken = "ab".repeat(32);
+    const invoice: PublicInvoice = {
+      documentKind: "invoice",
+      invoiceId: `0x${"1".repeat(64)}`,
+      optionId: `0x${"1".repeat(64)}`,
+      optionLocked: false,
+      pickedOptionId: null,
+      optionCount: 1,
+      confirming: false,
+      closed: false,
+      number: null,
+      title: null,
+      note: null,
+      dueDate: null,
+      reference: null,
+      agreedValue: null,
+      brand: null,
+      issuer: null,
+      senderName: null,
+      returnUrl: null,
+      chainId: 84532,
+      livemode: false,
+      token: "0x036cbd53842c5426634e7929541ec2318f3dcf7e",
+      amount: "25000000",
+      networkFee: "0",
+      platformFee: "0",
+      feesPaidBy: "owner",
+      recipient: `0x${"4".repeat(40)}`,
+      factory: `0x${"6".repeat(40)}`,
+      receiveAddress: `0x${"2".repeat(40)}`,
+      expiresAt: "2026-10-17T10:00:00Z",
+      closesAt: "2026-10-17T10:00:00Z",
+      settleDeadline: "2026-10-18T10:00:00Z",
+      paymentStatus: "open",
+      settlementStatus: "none",
+      createdAt: "2026-10-10T10:00:00Z",
+      paidAt: null,
+      deposits: [],
+      options: [],
+      lines: [],
+      nextCheckAt: null,
+      updates: [],
+      replacedBy: null,
+      crossChain: null,
+      crossChainOn: false,
+    };
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => Response.json({ payToken, ...invoice }, { status: 201 }));
+    const store = makeStore({ getAccessToken: async () => null });
+    await store.dispatch(
+      linksApi.endpoints.payLink.initiate({
+        slug: "abcdefabcdef",
+        amountUsd: null,
+        expectedAmountUsd: "25.00",
+        idempotencyKey: key,
+      }),
+    );
+    const cached = invoicesApi.endpoints.getInvoice.select(payToken);
+    await vi.waitFor(() =>
+      expect(cached(store.getState() as Parameters<typeof cached>[0]).data).toEqual(invoice),
+    );
+    const read = store.dispatch(invoicesApi.endpoints.getInvoice.initiate(payToken));
+    expect((await read).data).toEqual(invoice);
+    read.unsubscribe();
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 });

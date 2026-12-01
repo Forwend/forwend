@@ -1,7 +1,7 @@
 "use client";
 
+import { TONES, useToast } from "@forwend/ui-web";
 import { useSaveProfileTokensMutation } from "@/features/profiles/api/profiles-api";
-import { SaveStatus } from "@/features/profiles/components/save-status";
 import { TOKENS_COPY as COPY } from "@/features/profiles/constants/profiles-copy";
 import type { TokenSwitch } from "@/features/profiles/types/tokens";
 import { AssetSelection } from "@/shared/components/chains/asset-selection";
@@ -14,13 +14,15 @@ export interface TokenSwitchesProps {
 }
 
 export function TokenSwitches({ profileId, saved }: TokenSwitchesProps) {
-  const [save, { isLoading, isError, isSuccess }] = useSaveProfileTokensMutation();
+  const [save, { isError }] = useSaveProfileTokensMutation();
+  const toast = useToast();
   const selected = new Set(saved.filter((t) => t.on).map(tokenKey));
   const change = async (keys: readonly string[], on: boolean) => {
     const next = toggled(selected, keys, on);
     if (next.size === 0) return;
     try {
       await save({ profileId, off: offRefs(saved, next) }).unwrap();
+      toast({ tone: TONES.success, title: COPY.saved });
     } catch {
       // Shown below.
     }
@@ -34,7 +36,11 @@ export function TokenSwitches({ profileId, saved }: TokenSwitchesProps) {
         onChange={(keys, on) => void change(keys, on)}
         lockedReason={() => (selected.size === 1 ? COPY.lastOn : null)}
       />
-      <SaveStatus saving={isLoading} saved={isSuccess} failed={isError} />
+      {isError ? (
+        <p role="alert" className="text-sm text-danger">
+          {COPY.saveFailed}
+        </p>
+      ) : null}
     </div>
   );
 }

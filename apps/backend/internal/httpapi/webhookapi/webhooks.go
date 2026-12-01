@@ -35,18 +35,13 @@ func putEndpoint(webhooks *webhook.Service) http.HandlerFunc {
 			httpio.WriteError(w, r, err)
 			return
 		}
-		e, created, err := webhooks.Save(r.Context(), r.PathValue("profileId"), mid.SignedInUser(r), r.PathValue("endpointId"),
+		if _, _, err := webhooks.Save(r.Context(), r.PathValue("profileId"), mid.SignedInUser(r), r.PathValue("endpointId"),
 			webhook.Details{URL: body.URL, Description: body.Description, StoreID: body.StoreID, Events: body.Events,
-				Enabled: body.Enabled == nil || *body.Enabled})
-		if err != nil {
+				Enabled: body.Enabled == nil || *body.Enabled}); err != nil {
 			httpio.WriteError(w, r, err)
 			return
 		}
-		status := http.StatusOK
-		if created {
-			status = http.StatusCreated
-		}
-		httpio.WriteJSON(w, status, toEndpointJSON(e))
+		w.WriteHeader(http.StatusNoContent)
 	}
 }
 
@@ -135,13 +130,10 @@ func resendFailed(webhooks *webhook.Service) http.HandlerFunc {
 
 func sendTest(webhooks *webhook.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		id, err := webhooks.SendTest(r.Context(), r.PathValue("profileId"), r.PathValue("endpointId"))
-		if err != nil {
+		if _, err := webhooks.SendTest(r.Context(), r.PathValue("profileId"), r.PathValue("endpointId")); err != nil {
 			httpio.WriteError(w, r, err)
 			return
 		}
-		httpio.WriteJSON(w, http.StatusCreated, struct {
-			EventID string `json:"eventId"`
-		}{id})
+		w.WriteHeader(http.StatusNoContent)
 	}
 }

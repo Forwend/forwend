@@ -77,7 +77,7 @@ test.describe("job quote page", () => {
     await page.route(`**/api/v1/jobs/${TOKEN}/accept`, async (route) => {
       accepts.push(route.request().postDataJSON());
       await page.route(`**/api/v1/jobs/${TOKEN}`, (r) => r.fulfill({ json: accepted }));
-      return route.fulfill({ json: accepted });
+      return route.fulfill({ status: 204 });
     });
     await page.goto(`/w/${TOKEN}`);
     await expect(page.getByRole("heading", { level: 1, name: "Brand identity" })).toBeVisible();
@@ -141,11 +141,11 @@ test.describe("job quote page", () => {
     await page.route(`**/api/v1/jobs/${TOKEN}/payments/3/accept`, async (route) => {
       posts.push(route.request().postDataJSON());
       body = done;
-      return route.fulfill({ json: done });
+      return route.fulfill({ status: 204 });
     });
     await page.goto(`/w/${TOKEN}`);
     const payments = page.getByRole("region", { name: "Payments" });
-    await expect(payments).toContainText("Change · Proposed after you accepted the quote.");
+    await expect(payments).toContainText("Change Proposed after you accepted the quote.");
     // The waiting change is not in the total until accepted.
     await expect(payments).toContainText("2,000.00 USD");
     const form = page.getByRole("form", { name: "Accept Extra page" });
@@ -156,7 +156,7 @@ test.describe("job quote page", () => {
     await form.getByRole("textbox", { name: "Your name" }).fill("Jane Doe");
     await form.getByRole("textbox", { name: "Your email" }).fill("jane@bob.example");
     await form.getByRole("button", { name: "Accept change" }).click();
-    await expect(page.getByText(/^Change · Accepted by Jane Doe on/)).toBeFocused();
+    await expect(page.getByText(/^Change Accepted by Jane Doe on/)).toBeFocused();
     expect(posts).toEqual([{ name: "Jane Doe", email: "jane@bob.example", proposedAt }]);
     await expect(payments).toContainText("2,150.00 USD");
     await expect(page.getByRole("region", { name: "Record" })).toContainText(

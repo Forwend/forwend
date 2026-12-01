@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, buttonClasses, Logo, Sheet, ThemeSwitch } from "@forwend/ui-web";
-import { ArrowUpRight, Menu } from "lucide-react";
+import { Menu } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { docsPath } from "@/shared/config/docs-routes";
@@ -43,7 +43,7 @@ export function DocsHeader({ currentSlug, index }: DocsHeaderProps) {
             href={APP_ROUTES.signIn}
             className={`${buttonClasses({ variant: "ghost" })} ${styles.appLink}`}
           >
-            Open app <ArrowUpRight aria-hidden className="size-4" />
+            Open app
           </Link>
         </div>
       </div>
@@ -52,9 +52,7 @@ export function DocsHeader({ currentSlug, index }: DocsHeaderProps) {
           <Menu aria-hidden className="size-4" />
           Navigation
         </Button>
-        <Link href={APP_ROUTES.signIn}>
-          Open app <ArrowUpRight aria-hidden className="size-4" />
-        </Link>
+        <Link href={APP_ROUTES.signIn}>Open app</Link>
       </div>
       <Sheet
         open={open}

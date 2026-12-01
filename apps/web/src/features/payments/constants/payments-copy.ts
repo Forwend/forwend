@@ -3,7 +3,6 @@ export const PAYMENTS_COPY = {
   title: "Payments",
   latest: "Latest payments",
   viewAll: "View all",
-  intro: "One row per payment, from request to wallet.",
   views: {
     label: "Payment views",
     all: "All payments",
@@ -56,17 +55,16 @@ export const PAYMENTS_COPY = {
   clearLink: "Show all payments",
   webhooks: "Webhook delivery",
   webhooksNote: "Failed deliveries never change a payment's status.",
-  webhookRow: (name: string, failed: number, paused: number) =>
-    `${name || "Webhook endpoint"} · ${failed} failed${paused ? `, ${paused} paused` : ""}`,
+  webhookName: "Webhook endpoint",
+  webhookFailed: (failed: number, paused: number) =>
+    `${failed} failed${paused ? `, ${paused} paused` : ""}`,
   checkWebhooks: "Open webhooks",
   moreWebhooks: "More endpoints need attention. Open Developers for the full list.",
   export: {
     title: "Export payment records",
     trigger: "Export payments",
     short: "Export",
-    rows: "One row per booked movement, plus separate unbooked observations. Includes the current store, source and status filters.",
-    dates:
-      "Dates use when Forwend recorded the movement, in UTC. Observations do not count toward booked totals. USD uses $1 per accepted stablecoin.",
+    note: "Uses the current filters. USD counts each accepted stablecoin as $1.",
     download: "Download CSV",
     badRange: "Choose a To day on or after From.",
     tooMany: "This period has more than 10,000 records. Choose a shorter period.",
@@ -112,7 +110,6 @@ export const PAYMENT_DETAIL_COPY = {
     feeNote: "Taken before your wallet",
     onItsWay: "On its way to your wallet",
     expectedOnce: (chain: string) => `Expected once ${chain} confirms it`,
-    at: (place: string, when: string) => `${place} · ${when}`,
   },
   journey: {
     title: "How the money moved",
@@ -124,7 +121,7 @@ export const PAYMENT_DETAIL_COPY = {
     converted: (symbol: string) => `Converted to ${symbol}`,
     convertedBy: "Converted by",
     converting: "Converting through",
-    on: (place: string, when: string | null) => (when ? `On ${place} · ${when}` : `On ${place}`),
+    on: (place: string) => `On ${place}`,
     afterPaid: "After the payment is confirmed",
   },
   held: (money: string, why: string | undefined) =>
@@ -166,7 +163,6 @@ export const PAYMENT_DETAIL_COPY = {
 
 export const RECONCILIATION_COPY = {
   title: "Balance report",
-  intro: "Opening plus changes equals closing, per token and store.",
   period: "Period",
   periodNote: "Days are in UTC.",
   clearPeriod: "Clear period",

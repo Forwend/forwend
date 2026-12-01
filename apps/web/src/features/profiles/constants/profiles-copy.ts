@@ -10,7 +10,6 @@ export const PROFILES_COPY = {
 
 export const NEW_PROFILE_COPY = {
   title: "Add a profile",
-  intro: "Its own wallet, balances, activity and team. Switch profiles from the sidebar.",
   kindLegend: "What is it for?",
   kinds: {
     [PROFILE_KINDS.freelancer]: {
@@ -30,12 +29,7 @@ export const NEW_PROFILE_COPY = {
   count: (owned: number, max: number) => `${owned} of ${max} profiles`,
   listTitle: "In your profile list",
   newBadge: "New",
-  newWallet: (kind: string) => `${kind} · new wallet`,
-  gets: [
-    { title: "Its own wallet.", text: "A new address, apart from your other profiles." },
-    { title: "Its own books.", text: "Balances, activity and clients stay in this profile." },
-    { title: "Billing details next.", text: "The setup guide asks for what its invoices print." },
-  ],
+  gets: ["Its own wallet address", "Its own balances and clients", "You add billing details next"],
   errors: {
     name: `Use at most ${PROFILE_NAME_MAX} characters, with no hidden characters. The name can't be Forwend.`,
     cap: "You have the most profiles an account can have.",
@@ -45,20 +39,21 @@ export const NEW_PROFILE_COPY = {
 
 export const BILLING_DETAILS_COPY = {
   title: "Billing details",
-  needed: { title: "Add your billing details first", action: "Add billing details" },
+  needed: {
+    title: "Add your billing details first",
+    action: "Add billing details",
+    ask: "Ask the owner or an Admin to add them.",
+  },
   saved: "Billing details saved",
   contactGroup: "Contact",
   addressGroup: "Address and tax",
   name: "Name or business name",
-  nameHint: "Your own name, or your business's if you invoice as one.",
   businessName: "Business name",
-  businessNameHint: "The legal name invoices and receipts show.",
   address: "Address",
   country: "Country",
   countryPlaceholder: "Choose a country",
   searchCountries: "Search countries",
   taxId: "Tax ID (optional)",
-  taxIdHint: "A VAT or tax number, if you have one.",
   email: "Contact email",
   save: "Save details",
   cancel: "Cancel",
@@ -80,16 +75,13 @@ export const BILLING_DETAILS_COPY = {
 
 export const TOKENS_COPY = {
   title: "Accepted assets",
-  note: "For new invoices and requests. Sent ones keep theirs.",
   lastOn: "One stays on, so this profile can still be paid.",
   loadFailed: "We could not load the accepted assets.",
   saveFailed: "We could not save this setting. Try again.",
-  saving: "Saving…",
-  savedAll: "Changes saved.",
+  saved: "Changes saved",
   crossChain: "Accept other tokens",
   crossChainHint:
-    "Clients pay a live invoice with a token from another chain. NEAR Intents converts it to USDC on Base, " +
-    "which stays on. Clients cover the cost.",
+    "On live invoices, payers can use a token on another chain. You get USDC on Base.",
 } as const;
 
 export const FEES_COPY = {
@@ -99,9 +91,8 @@ export const FEES_COPY = {
   ownerHint: "Taken from what you receive.",
   client: "Your client",
   clientHint: "Added to the price. You receive it all.",
-  kept: "For new invoices and links. Each one can choose otherwise.",
   ownersOnly: "Only the owner or an Admin can change it.",
-  saved: "Saved: new invoices follow it",
+  saved: "Network fee setting saved",
   saveFailed: "We could not save who pays the fees. Try again.",
 } as const;
 
@@ -110,14 +101,12 @@ export const DEVELOPER_MODE_COPY = {
   toggle: "Developer mode",
   on: "Test networks with free test tokens",
   off: "Live networks and real money",
-  kept: "Only this profile. What you already made keeps its mode.",
   ownersOnly: "Only the owner or an Admin can change it.",
   saveFailed: "We could not change the mode. Try again.",
   noLive: "No live network is switched on yet, so this profile stays in Developer mode.",
-  saved: (on: boolean) =>
-    on ? "Developer mode on: test networks" : "Developer mode off: live networks",
-  strip: "Developer mode: test networks only. Tokens here have no value.",
-  stripAction: "Turn off",
+  saved: (on: boolean) => (on ? "Developer mode on" : "Developer mode off"),
+  badge: "Test mode",
+  badgeHint: "Test networks only. Tokens here have no value.",
   otherMode: (developer: boolean) =>
     developer
       ? "A live one shows only with Developer mode off."

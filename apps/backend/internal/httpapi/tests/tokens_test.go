@@ -66,8 +66,10 @@ func TestTokensOff(t *testing.T) {
 		}
 		return out
 	}
+	// The read names each network for API keys; the dashboard's save leaves it out.
+	network := func(r reply) any { return r.body["tokens"].([]any)[0].(map[string]any)["network"] }
 	if r := e.call(t, "GET", path, alice, "", ""); r.status != http.StatusOK ||
-		!reflect.DeepEqual(on(r), map[string]bool{usdc: true, arbUSDC: true}) {
+		!reflect.DeepEqual(on(r), map[string]bool{usdc: true, arbUSDC: true}) || network(r) != "base-sepolia" {
 		t.Fatalf("GET before any is off: %d %v", r.status, r.body)
 	}
 	earlier := e.post(t, alice, e.aliceProfile, "key-0", `{"amountUsd": "5"}`)
@@ -76,7 +78,7 @@ func TestTokensOff(t *testing.T) {
 	}
 	if r := e.call(t, "PUT", path, alice, "", `{"off": [{"chainId": 421614, "token": "0x75FAF114EAFB1BDBE2F0316DF893FD58CE46AA4D"},
 		{"chainId": 421614, "token": "`+arbUSDC+`"}]}`); r.status != http.StatusOK ||
-		!reflect.DeepEqual(on(r), map[string]bool{usdc: true, arbUSDC: false}) {
+		!reflect.DeepEqual(on(r), map[string]bool{usdc: true, arbUSDC: false}) || network(r) != nil {
 		t.Fatalf("PUT Arbitrum off: %d %v", r.status, r.body)
 	}
 	for name, body := range map[string]string{
@@ -96,9 +98,11 @@ func TestTokensOff(t *testing.T) {
 		t.Fatalf("Bob reads Alice's tokens: %d", r.status)
 	}
 
+	// The pay page's read names each option's token.
 	options := func(r reply) []string {
 		var out []string
-		list, _ := r.body["options"].([]any)
+		id, _ := r.body["invoiceId"].(string)
+		list, _ := e.get(t, id).body["options"].([]any)
 		for _, o := range list {
 			out = append(out, o.(map[string]any)["token"].(string))
 		}
@@ -120,14 +124,13 @@ func TestTokensOff(t *testing.T) {
 	shop := e.merchant(t)
 	store := storeIDs(t, e, shop)[0]
 	storePath := "/v1/profiles/" + shop + "/stores/" + store
-	saved := e.call(t, "PUT", storePath, alice, "", `{"name": "Shop", "defaultExpiresIn": 3600,
-		"tokensOff": [{"chainId": 84532, "token": "`+usdc+`"}]}`)
-	if want := []any{map[string]any{"chainId": float64(84532), "token": usdc}}; saved.status != http.StatusOK ||
-		!reflect.DeepEqual(saved.body["tokensOff"], want) {
-		t.Fatalf("PUT a store's tokensOff: %d %v", saved.status, saved.body)
+	if r := e.call(t, "PUT", storePath, alice, "", `{"name": "Shop", "defaultExpiresIn": 3600,
+		"tokensOff": [{"chainId": 84532, "token": "`+usdc+`"}]}`); r.status != http.StatusNoContent {
+		t.Fatalf("PUT a store's tokensOff: %d %v", r.status, r.body)
 	}
 	if r := e.call(t, "GET", "/v1/profiles/"+shop+"/stores", alice, "", ""); !reflect.DeepEqual(
-		r.body["stores"].([]any)[0].(map[string]any)["tokensOff"], saved.body["tokensOff"]) {
+		r.body["stores"].([]any)[0].(map[string]any)["tokensOff"],
+		[]any{map[string]any{"chainId": float64(84532), "token": usdc}}) {
 		t.Fatalf("the list's tokensOff: %v", r.body)
 	}
 	if r := e.post(t, alice, shop, "key-3", `{"amountUsd": "5"}`); r.status != http.StatusCreated ||
@@ -146,7 +149,7 @@ func TestTokensOff(t *testing.T) {
 	if r := e.post(t, alice, shop, "key-4", `{"amountUsd": "5"}`); r.status != http.StatusCreated {
 		t.Fatalf("store still has its token after the refused save: %d %v", r.status, r.body)
 	}
-	if r := e.call(t, "PUT", storePath, alice, "", `{"name": "Shop", "defaultExpiresIn": 3600}`); r.status != http.StatusOK {
+	if r := e.call(t, "PUT", storePath, alice, "", `{"name": "Shop", "defaultExpiresIn": 3600}`); r.status != http.StatusNoContent {
 		t.Fatal(r.body)
 	}
 	if r := e.call(t, "PUT", "/v1/profiles/"+shop+"/tokens", alice, "", `{"off": [{"chainId": 421614,
@@ -169,13 +172,13 @@ func TestTokensOff(t *testing.T) {
 		t.Fatalf("a store's tokensOff lists a disabled token: %v", off)
 	}
 	if r := e.call(t, "PUT", storePath, alice, "", `{"name": "Shop", "defaultExpiresIn": 3600, "tokensOff": []}`); r.status !=
-		http.StatusOK {
+		http.StatusNoContent {
 		t.Fatalf("PUT the store as read: %d %v", r.status, r.body)
 	}
 	if _, err := e.pool.Exec(context.Background(), "UPDATE tokens SET enabled = false"); err != nil {
 		t.Fatal(err)
 	}
-	if r := e.call(t, "PUT", storePath, alice, "", `{"name": "Shop", "defaultExpiresIn": 3600}`); r.status != http.StatusOK {
+	if r := e.call(t, "PUT", storePath, alice, "", `{"name": "Shop", "defaultExpiresIn": 3600}`); r.status != http.StatusNoContent {
 		t.Fatalf("PUT a store with no token enabled: %d %v", r.status, r.body)
 	}
 	if r := e.call(t, "PUT", path, alice, "", `{"off": []}`); r.status != http.StatusOK {

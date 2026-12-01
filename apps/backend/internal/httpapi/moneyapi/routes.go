@@ -13,7 +13,7 @@ import (
 func Routes(mux *http.ServeMux, g mid.Guards, balances *balance.Service, activities *activity.Service,
 	profiles *profile.Service) {
 	mux.Handle("GET /v1/profiles/{profileId}/balances", g.Can(auth.MoneyRead)(getBalances(balances)))
-	mux.Handle("GET /v1/profiles/{profileId}/balance-history", g.Can(auth.MoneyRead)(getBalanceHistory(balances)))
+	mux.Handle("GET /v1/profiles/{profileId}/balance-history", g.Can(auth.MoneyRead)(getBalanceHistory(balances, activities)))
 	mux.Handle("GET /v1/profiles/{profileId}/activity", g.Can(auth.MoneyRead)(getActivity(activities)))
 	mux.Handle("GET /v1/profiles/{profileId}/transactions", g.Can(auth.MoneyRead)(getTransactions(activities)))
 	mux.Handle("GET /v1/profiles/{profileId}/transactions.csv", g.Can(auth.MoneyRead)(getTransactionsCSV(activities)))

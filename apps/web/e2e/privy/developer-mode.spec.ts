@@ -22,7 +22,6 @@ async function mockMode(page: Page) {
             kind: "merchant",
             name: "Sample shop",
             walletAddress: `0x${"7a21".repeat(10)}`,
-            createdAt: "2026-09-02T00:00:00Z",
             ...OWNER,
             livemode: state.livemode,
           },
@@ -56,7 +55,7 @@ test("the owner turns Developer mode off and on, and the strip under the header 
   await page.screenshot({ path: "../../docs/runs/f438-developer-mode-on-1440.png" });
 
   await toggle.click();
-  await expect(page.getByText("Developer mode off: live networks")).toBeVisible();
+  await expect(page.getByText("Developer mode off", { exact: true })).toBeVisible();
   await expect(toggle).not.toBeChecked();
   await expect(strip).toBeHidden();
   await expect(main).toContainText("Live networks and real money");

@@ -16,7 +16,6 @@ const send: Send = {
   decimals: 6,
   from: "0x1111111111111111111111111111111111111111",
   to: "0x2222222222222222222222222222222222222222",
-  toProfileId: null,
   amount: "1000000",
   status: "sending",
   final: false,
@@ -25,7 +24,6 @@ const send: Send = {
   networkFee: { amount: "0", paidBy: "forwend" },
   gas: null,
   warnings: [],
-  createdAt: "2026-11-06T10:00:00Z",
 };
 const paymaster: Send = { ...send, networkFee: { amount: "12000", paidBy: "paymaster" } };
 const option = {

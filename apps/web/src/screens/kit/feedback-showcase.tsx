@@ -137,15 +137,24 @@ function ToastDemo() {
   const toast = useToast();
   const [next, setNext] = useState(0);
   return (
-    <Button
-      variant={BUTTON_VARIANTS.secondary}
-      onClick={() => {
-        const sample = SAMPLE_TOASTS[next % SAMPLE_TOASTS.length];
-        if (sample) toast(sample);
-        setNext(next + 1);
-      }}
-    >
-      Show toast
-    </Button>
+    <>
+      <Button
+        variant={BUTTON_VARIANTS.secondary}
+        onClick={() => {
+          const sample = SAMPLE_TOASTS[next % SAMPLE_TOASTS.length];
+          if (sample) toast(sample);
+          setNext(next + 1);
+        }}
+      >
+        Show toast
+      </Button>
+      {/* Press it again: the same toast replaces itself instead of stacking. */}
+      <Button
+        variant={BUTTON_VARIANTS.ghost}
+        onClick={() => toast({ tone: TONES.success, title: "Changes saved" })}
+      >
+        Save a setting
+      </Button>
+    </>
   );
 }

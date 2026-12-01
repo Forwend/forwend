@@ -201,7 +201,7 @@ function PaymentWords({ payment }: { payment: Payment }) {
       {anyNetwork(payment) || hasChainBadge(payment.chainId) ? (
         <span className="sr-only">, {network}</span>
       ) : (
-        <span className="font-normal text-muted"> · {network}</span>
+        <span className="ml-2 font-normal text-muted">{network}</span>
       )}
     </>
   );

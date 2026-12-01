@@ -1,6 +1,6 @@
 import { RECONCILIATION_STATES } from "@/features/invoices/constants/invoices";
 import { depositAmount } from "@/features/invoices/lib/invoices";
-import type { Invoice } from "@/features/invoices/types/invoices";
+import type { PublicInvoice } from "@/features/invoices/types/invoices";
 import { PAY_STATES, PAY_TOKENS } from "@/features/pay/constants/pay";
 import { PAY_COPY } from "@/features/pay/constants/pay-copy";
 import type { PayState, PayStatus, PayToken } from "@/features/pay/types/pay";
@@ -13,7 +13,7 @@ import {
 import { tokenKey } from "@/shared/lib/chains";
 import { amountText } from "@/shared/lib/money";
 
-export function withOption(inv: Invoice, optionId: string | undefined): Invoice {
+export function withOption(inv: PublicInvoice, optionId: string | undefined): PublicInvoice {
   const o = inv.optionLocked
     ? undefined
     : (firstPaymentOption(inv) ?? inv.options.find((x) => x.optionId === optionId?.toLowerCase()));
@@ -36,15 +36,15 @@ export function withOption(inv: Invoice, optionId: string | undefined): Invoice 
     : inv;
 }
 
-export function payToken(inv: Invoice): PayToken | null {
+export function payToken(inv: PublicInvoice): PayToken | null {
   return PAY_TOKENS[tokenKey(inv)] ?? null;
 }
 
-export function payeeName(inv: Invoice): string | undefined {
+export function payeeName(inv: PublicInvoice): string | undefined {
   return inv.issuer?.name ?? inv.senderName ?? undefined;
 }
 
-export function stateLine(inv: Invoice, pay: PayStatus, token: PayToken): string {
+export function stateLine(inv: PublicInvoice, pay: PayStatus, token: PayToken): string {
   return PAY_COPY.states[pay.state]({
     delayed: pay.delayed,
     received: amountText(pay.received, token),
@@ -55,7 +55,7 @@ export function stateLine(inv: Invoice, pay: PayStatus, token: PayToken): string
 }
 
 /** Public amounts use the token registry bundled with the page, never API-supplied decimal metadata. */
-export function payerNoticeOptions(options: Invoice["options"]): Invoice["options"] {
+export function payerNoticeOptions(options: PublicInvoice["options"]): PublicInvoice["options"] {
   return options.flatMap((option) => {
     const token = PAY_TOKENS[tokenKey(option)];
     return token ? [{ ...option, symbol: token.symbol, decimals: token.decimals }] : [];
@@ -64,7 +64,7 @@ export function payerNoticeOptions(options: Invoice["options"]): Invoice["option
 
 /** Held money on options the payer did not choose; none until one is chosen. */
 export function heldOnOtherOptions(
-  inv: Invoice,
+  inv: PublicInvoice,
 ): { optionId: string; chainId: number; units: bigint; token: PayToken }[] {
   if (!inv.optionLocked) return [];
   return payerNoticeOptions(inv.options)
@@ -82,7 +82,7 @@ export function heldOnOtherOptions(
 }
 
 /** On-time money over the amount, capped at held money once booked; late money takes held money first. */
-export function overpaid(inv: Invoice): bigint {
+export function overpaid(inv: PublicInvoice): bigint {
   const extra = depositAmount(inv, false) - BigInt(inv.amount);
   if (extra <= 0n) return 0n;
   if (!inv.amounts || inv.amounts.unreconciled) return extra;
@@ -94,19 +94,19 @@ export function overpaid(inv: Invoice): bigint {
   return extra;
 }
 
-export function seenInFull(inv: Invoice): boolean {
+export function seenInFull(inv: PublicInvoice): boolean {
   return depositAmount(inv, false) >= BigInt(inv.amount);
 }
 
 // A last-moment transfer lands after the close and is held; the browser clock may run behind.
 const CLOSE_EARLY_MS = 5 * 60_000;
 
-export function checkoutClosesAt(inv: Pick<Invoice, "closesAt">): number {
+export function checkoutClosesAt(inv: Pick<PublicInvoice, "closesAt">): number {
   return Date.parse(inv.closesAt) - CLOSE_EARLY_MS;
 }
 
 /** Paid and settled come only from the API, never from the deposits. */
-export function payState(inv: Invoice, now: number): PayStatus {
+export function payState(inv: PublicInvoice, now: number): PayStatus {
   const amount = BigInt(inv.amount);
   const sum = (late: boolean) => depositAmount(inv, late);
   const canceled = inv.paymentStatus === API_PAYMENT_STATUSES.canceled;
@@ -199,7 +199,7 @@ export function payState(inv: Invoice, now: number): PayStatus {
   };
 }
 
-export function clockRuns(inv: Invoice): boolean {
+export function clockRuns(inv: PublicInvoice): boolean {
   const { state, closed } = payState(inv, 0);
   return (
     state === PAY_STATES.checking ||
@@ -221,7 +221,7 @@ const CROSS_CHAIN_MOVING: readonly string[] = [
   CROSS_CHAIN_STATUSES.processing,
 ];
 
-export function payFinal(inv: Invoice): boolean {
+export function payFinal(inv: PublicInvoice): boolean {
   if (inv.settlementStatus === API_SETTLEMENT_STATUSES.settled) return true;
   return (
     FINAL_STATUSES.includes(inv.paymentStatus) &&
@@ -231,7 +231,7 @@ export function payFinal(inv: Invoice): boolean {
   );
 }
 
-export function receiptDeposits(inv: Invoice) {
+export function receiptDeposits(inv: PublicInvoice) {
   return inv.deposits.filter((d) => d.paid !== null && BigInt(d.paid) > 0n);
 }
 
@@ -257,8 +257,13 @@ export function shortDuration(ms: number): string {
 }
 
 /** As the ledger's leastAmount: the first option whose on-time money reaches min(a tenth, 1.00 USD). */
-export function firstPaymentOption(inv: Invoice): Invoice["options"][number] | undefined {
-  type Crossing = { option: Invoice["options"][number]; deposit: Invoice["deposits"][number] };
+export function firstPaymentOption(
+  inv: PublicInvoice,
+): PublicInvoice["options"][number] | undefined {
+  type Crossing = {
+    option: PublicInvoice["options"][number];
+    deposit: PublicInvoice["deposits"][number];
+  };
   const earlier = (a: Crossing, b: Crossing) =>
     Date.parse(a.deposit.blockTime) - Date.parse(b.deposit.blockTime) ||
     a.option.chainId - b.option.chainId ||

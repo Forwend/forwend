@@ -81,7 +81,8 @@ interface Row {
   at: string;
   href: string;
   title: string;
-  detail: string;
+  name: string;
+  chainId: number;
   look: (typeof LOOK)[keyof typeof LOOK];
   amount: Pick<InvoiceEvent, "amount" | "decimals" | "symbol">;
 }
@@ -99,8 +100,9 @@ const eventRow = (e: InvoiceEvent): Row | null => {
     key: `event-${e.id}`,
     at: e.at,
     href: `${APP_ROUTES.payments}/${e.invoiceId}`,
-    title: `${known.what} · ${name}`,
-    detail: `${chainName(e.chainId)} · ${monthDayTime(e.at)}`,
+    title: known.what,
+    name,
+    chainId: e.chainId,
     look: known.look,
     amount: e,
   };
@@ -120,8 +122,9 @@ const transferRow = (t: Transaction): Row => {
     href: paymentId
       ? `${APP_ROUTES.payments}/${paymentId}`
       : `${APP_ROUTES.transactions}?${SEARCH_PARAM}=${t.txHash}`,
-    title: `${confirming ? COPY.confirming : paymentId ? COPY.inWallet : COPY.received} · ${name}`,
-    detail: `${chainName(t.chainId)} · ${monthDayTime(t.at)}`,
+    title: confirming ? COPY.confirming : paymentId ? COPY.inWallet : COPY.received,
+    name,
+    chainId: t.chainId,
     look: confirming ? LOOK.waiting : paymentId ? LOOK.wallet : LOOK.received,
     amount: t,
   };
@@ -234,7 +237,9 @@ export function NotificationsMenu({
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-baseline gap-3">
-                    <span className="min-w-0 flex-1 truncate text-ink">{row.title}</span>{" "}
+                    <span className="min-w-0 flex-1 truncate text-ink">
+                      {row.title} <span className="ml-1 text-muted">{row.name}</span>
+                    </span>{" "}
                     <Money
                       baseUnits={BigInt(row.amount.amount)}
                       decimals={row.amount.decimals}
@@ -242,7 +247,10 @@ export function NotificationsMenu({
                       className="shrink-0 text-ink"
                     />
                   </span>{" "}
-                  <span className="block truncate text-xs text-muted">{row.detail}</span>
+                  <span className="flex gap-3 truncate text-xs text-muted">
+                    <span>{chainName(row.chainId)}</span>
+                    <time dateTime={row.at}>{monthDayTime(row.at)}</time>
+                  </span>
                 </span>
               </Link>
             </MenuItem>

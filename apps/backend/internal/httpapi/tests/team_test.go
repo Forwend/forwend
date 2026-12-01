@@ -40,7 +40,7 @@ func TestTeamInvitesAndRoles(t *testing.T) {
 	shop := e.merchant(t)
 	first := storeIDs(t, e, shop)[0]
 	if r := e.call(t, "PUT", "/v1/profiles/"+shop+"/stores/"+storeB, alice, "", `{"name": "Pro shop",
-		"defaultExpiresIn": 3600}`); r.status != http.StatusCreated {
+		"defaultExpiresIn": 3600}`); r.status != http.StatusNoContent {
 		t.Fatalf("PUT store: %d %v", r.status, r.body)
 	}
 	e.exec(t, "UPDATE users SET login_email = 'alice@example.com' WHERE privy_user_id = $1", alice)
@@ -76,15 +76,14 @@ func TestTeamInvitesAndRoles(t *testing.T) {
 	}
 
 	made := invite(`{"email": " Bob@Example.com ", "role": "developer", "stores": ["` + storeB + `", "` + storeB + `"]}`)
-	if made.status != http.StatusCreated || made.body["email"] != "bob@example.com" || made.body["role"] != "developer" ||
-		!reflect.DeepEqual(made.body["stores"], []any{storeB}) {
+	if made.status != http.StatusCreated || len(made.body) != 1 || made.body["email"] != "bob@example.com" {
 		t.Fatalf("invite Bob: %d %v", made.status, made.body)
 	}
 	token := e.inviteToken(t, "bob@example.com")
 	var hash []byte
 	var expires time.Time
-	if err := e.pool.QueryRow(ctx, "SELECT token_hash, expires_at FROM profile_invites WHERE id = $1",
-		made.body["inviteId"]).Scan(&hash, &expires); err != nil {
+	if err := e.pool.QueryRow(ctx, "SELECT token_hash, expires_at FROM profile_invites WHERE email = 'bob@example.com'").
+		Scan(&hash, &expires); err != nil {
 		t.Fatal(err)
 	}
 	if sum := sha256.Sum256([]byte(token)); len(token) != 64 || !reflect.DeepEqual(hash, sum[:]) {
@@ -97,8 +96,14 @@ func TestTeamInvitesAndRoles(t *testing.T) {
 	members, _ := team.body["members"].([]any)
 	invites, _ := team.body["invites"].([]any)
 	if team.status != http.StatusOK || len(members) != 1 || members[0].(map[string]any)["role"] != "owner" ||
-		members[0].(map[string]any)["email"] != "alice@example.com" || len(invites) != 1 {
+		members[0].(map[string]any)["email"] != "alice@example.com" || len(members[0].(map[string]any)) != 4 ||
+		len(invites) != 1 {
 		t.Fatalf("the team: %d %v", team.status, team.body)
+	}
+	if invited := invites[0].(map[string]any); invited["email"] != "bob@example.com" || invited["role"] != "developer" ||
+		!reflect.DeepEqual(invited["stores"], []any{storeB}) || invited["expiresAt"] != expires.UTC().Format(time.RFC3339) ||
+		len(invited) != 5 {
+		t.Fatalf("Bob's invite: %v", invited)
 	}
 
 	if r := e.call(t, "GET", "/v1/invites/"+token, carol, "", ""); r.status != http.StatusOK ||
@@ -141,12 +146,15 @@ func TestTeamInvitesAndRoles(t *testing.T) {
 		"reauth_required" {
 		t.Errorf("a role change with an old sign-in: %d %v", r.status, r.body)
 	}
-	if r := e.call(t, "PUT", path("/members/"+bobID), alice, "", change); r.status != http.StatusOK ||
-		r.body["role"] != "finance" || !reflect.DeepEqual(r.body["stores"], []any{first}) {
+	if r := e.call(t, "PUT", path("/members/"+bobID), alice, "", change); r.status != http.StatusOK || len(r.body) != 0 {
 		t.Fatalf("make Bob Finance: %d %v", r.status, r.body)
 	}
 	if got := e.memberStores(t, shop, bob); !reflect.DeepEqual(got, []string{first}) {
 		t.Fatalf("Bob's stores after the change: %v", got)
+	}
+	if members, _ := e.call(t, "GET", path("/members"), alice, "", "").body["members"].([]any); len(members) != 2 ||
+		members[1].(map[string]any)["role"] != "finance" {
+		t.Fatalf("the team after the change: %v", members)
 	}
 	var aliceID string
 	if err := e.pool.QueryRow(ctx, "SELECT id::text FROM users WHERE privy_user_id = $1", alice).Scan(&aliceID); err != nil {
@@ -195,15 +203,16 @@ func TestTeamInvitesAndRoles(t *testing.T) {
 
 	invite(`{"email": "dan@example.com", "role": "admin"}`)
 	old := e.inviteToken(t, "dan@example.com")
-	again := invite(`{"email": "dan@example.com", "role": "admin"}`)
+	invite(`{"email": "dan@example.com", "role": "admin"}`)
 	if r := e.call(t, "GET", "/v1/invites/"+old, carol, "", ""); r.status != http.StatusNotFound {
 		t.Errorf("the replaced invite: %d %v", r.status, r.body)
 	}
-	if r := e.call(t, "DELETE", path("/invites/"+again.body["inviteId"].(string)), alice, "", ""); r.status !=
-		http.StatusNoContent {
+	invites, _ = e.call(t, "GET", path("/members"), alice, "", "").body["invites"].([]any)
+	again := invites[0].(map[string]any)["inviteId"].(string)
+	if r := e.call(t, "DELETE", path("/invites/"+again), alice, "", ""); r.status != http.StatusNoContent {
 		t.Fatalf("revoke: %d %v", r.status, r.body)
 	}
-	if r := e.call(t, "DELETE", path("/invites/"+again.body["inviteId"].(string)), alice, "", ""); errorCode(r) !=
+	if r := e.call(t, "DELETE", path("/invites/"+again), alice, "", ""); errorCode(r) !=
 		"invite_not_found" {
 		t.Errorf("revoke twice: %d %v", r.status, r.body)
 	}
@@ -253,9 +262,10 @@ func TestARemovedOrDemotedAdminLeavesWhatToRoll(t *testing.T) {
 		t.Fatalf("Bob makes a key: %d %v", made.status, made.body)
 	}
 	if r := e.call(t, "PUT", path("/webhooks/eeeeeeee-0000-4000-8000-000000000001"), alice, "",
-		`{"url": "https://shop.example.com/hooks", "events": ["invoice.paid"]}`); r.status != http.StatusCreated {
+		`{"url": "https://shop.example.com/hooks", "events": ["invoice.paid"]}`); r.status != http.StatusNoContent {
 		t.Fatalf("an endpoint: %d %v", r.status, r.body)
 	}
+	bobsKey := e.call(t, "GET", path("/keys"), alice, "", "").body["keys"].([]any)[0].(map[string]any)["keyId"]
 	listed := func(r reply) (keys, hooks []any) {
 		roll, _ := r.body["toRoll"].(map[string]any)
 		keys, _ = roll["keys"].([]any)
@@ -264,7 +274,7 @@ func TestARemovedOrDemotedAdminLeavesWhatToRoll(t *testing.T) {
 	}
 	demoted := e.call(t, "PUT", path("/members/"+bobID), alice, "", `{"role": "developer", "stores": ["`+store+`"]}`)
 	if keys, hooks := listed(demoted); demoted.status != http.StatusOK || len(keys) != 1 || len(hooks) != 1 ||
-		keys[0].(map[string]any)["keyId"] != made.body["keyId"] {
+		keys[0].(map[string]any)["keyId"] != bobsKey {
 		t.Errorf("Bob made a Developer: %d %v", demoted.status, demoted.body)
 	}
 	removed := e.call(t, "DELETE", path("/members/"+bobID), alice, "", "")

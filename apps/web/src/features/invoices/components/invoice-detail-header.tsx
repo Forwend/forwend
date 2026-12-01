@@ -168,7 +168,10 @@ export function InvoiceDetailHeader({
           <FileText aria-hidden />
         </span>
         <div className="min-w-0">
-          <PhoneLabel parts={client?.name ? [number, invoice.title] : [invoice.title]} />
+          <Facts
+            className="lg:hidden"
+            parts={client?.name ? [number, invoice.title] : [invoice.title]}
+          />
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <h1 className={TITLE}>
               {client?.name ? (
@@ -195,20 +198,23 @@ export function InvoiceDetailHeader({
               ) : null}
             </span>
           </div>
-          {invoice.title || (!request && client?.name) ? (
-            <p className="mt-1 text-sm text-muted max-lg:hidden">
-              {[invoice.title, request || !client?.name ? null : COPY.billedTo(client.name)]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
-          ) : null}
+          <Facts
+            className="mt-1 max-lg:hidden"
+            parts={[invoice.title, request || !client?.name ? null : COPY.billedTo(client.name)]}
+          />
         </div>
       </div>
     </header>
   );
 }
 
-function PhoneLabel({ parts }: { parts: (string | null)[] }) {
-  const text = parts.filter(Boolean).join(" · ");
-  return text ? <p className="text-sm text-muted lg:hidden">{text}</p> : null;
+function Facts({ parts, className }: { parts: (string | null)[]; className: string }) {
+  const shown = parts.filter(Boolean);
+  return shown.length ? (
+    <p className={`flex flex-wrap gap-x-4 text-sm text-muted ${className}`}>
+      {shown.map((part) => (
+        <span key={part}>{part}</span>
+      ))}
+    </p>
+  ) : null;
 }

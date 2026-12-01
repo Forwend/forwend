@@ -18,12 +18,10 @@ const invoice: ActivityItem = {
   at: "2026-10-11T10:00:00Z",
   invoiceId,
   chainId: 84532,
-  token: "0x036cbd53842c5426634e7929541ec2318f3dcf7e",
   symbol: "USDC",
   decimals: 6,
   amount: "1005000",
   status: "open",
-  settlementStatus: "none",
   optionCount: 1,
   closed: false,
   held: false,
@@ -34,7 +32,6 @@ const deposit = (txHash: string, amount: string): ActivityItem => ({
   at: "2026-10-11T10:05:00Z",
   amount,
   status: "detected",
-  settlementStatus: undefined,
   txHash,
 });
 
@@ -79,7 +76,15 @@ describe("Activity shows invoice amounts exactly, as the invoice list, detail, p
     await waitFor(() =>
       expect(events(store.getState() as Parameters<typeof events>[0]).isSuccess).toBe(true),
     );
-    items = [{ ...invoice, id: 1, kind: "invoice.paid", number: null, amount: "1500" }];
+    items = [
+      {
+        ...invoice,
+        id: 1,
+        kind: "invoice.paid",
+        number: null,
+        amount: "1500",
+      },
+    ];
     await act(() =>
       store.dispatch(
         invoicesApi.endpoints.getInvoiceEvents.initiate("p", {

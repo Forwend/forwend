@@ -51,17 +51,20 @@ func TestInvoiceDepositPreviewKeepsExactTotalsAndReceipt(t *testing.T) {
 		'0x'||lpad(to_hex(n),64,'0'),n,CASE n WHEN 107 THEN i.closes_at+1 ELSE $2 END,$3,
 		i.receive_address,(n-104)*1000000,CASE n WHEN 106 THEN 'detected' WHEN 107 THEN 'confirmed' ELSE 'reorged' END
 		FROM invoices i CROSS JOIN generate_series(106,108) n WHERE i.id=$1`, id, at, aliceWallet)
-	want := map[string]any{"count": float64(107), "onTimeAmount": "107000000", "lateAmount": "3000000", "pendingAmount": "2000000"}
+	public := map[string]any{"count": float64(107), "onTimeAmount": "107000000", "lateAmount": "3000000", "pendingAmount": "2000000"}
+	// The owner's page reads only the totals; the pay page also counts and shows what is pending, per option.
+	ownerTotals := map[string]any{"onTimeAmount": "107000000", "lateAmount": "3000000"}
 	ownerPath := "/v1/profiles/" + e.aliceProfile + "/invoices/" + id
-	for _, path := range []string{"/v1/invoices/" + e.link(t, id), ownerPath, ownerPath + "?view=summary"} {
+	for path, want := range map[string][2]map[string]any{"/v1/invoices/" + e.link(t, id): {public, public},
+		ownerPath: {ownerTotals, nil}, ownerPath + "?view=summary": {ownerTotals, nil}} {
 		r := e.call(t, "GET", path, owner, "", "")
 		if r.status != http.StatusOK || r.body["paymentStatus"] != "paid" || r.body["amount"] != "105000000" {
 			t.Fatalf("invoice read %s: %d %v", path, r.status, r.body)
 		}
 		option := r.body["options"].([]any)[0].(map[string]any)
-		for _, view := range []map[string]any{r.body, option} {
-			if !reflect.DeepEqual(view["depositSummary"], want) {
-				t.Fatalf("deposit summary: %v, want %v", view["depositSummary"], want)
+		for i, view := range []map[string]any{r.body, option} {
+			if got, _ := view["depositSummary"].(map[string]any); !reflect.DeepEqual(got, want[i]) {
+				t.Fatalf("%s deposit summary: %v, want %v", path, view["depositSummary"], want[i])
 			}
 			if count := len(view["deposits"].([]any)); count == 0 || count > invoice.DepositPreviewLimit {
 				t.Fatalf("deposit preview has %d rows", count)
@@ -290,11 +293,12 @@ func TestReceiptPDF(t *testing.T) {
 	made := e.post(t, "did:privy:alice", e.aliceProfile, "key-1",
 		`{"chainId": 84532, "token": "`+usdc+`", "amount": "2000000", "supplyDate": "2026-10-01", "reference": "PO-7",
 		"agreedValue": {"currency": "JPY", "amount": "300", "date": "2026-10-01"}}`).body
-	id, receive := made["invoiceId"].(string), made["receiveAddress"].(string)
+	id := made["invoiceId"].(string)
+	receive := e.get(t, id).body["receiveAddress"].(string)
 	expires, _ := time.Parse(time.RFC3339, made["expiresAt"].(string))
 	times := func(when string, paid, settled any) {
 		t.Helper()
-		if b := e.get(t, id).body; b["paidAt"] != paid || b["settledAt"] != settled {
+		if b := e.aliceInvoice(t, id).body; b["paidAt"] != paid || b["settledAt"] != settled || e.get(t, id).body["paidAt"] != paid {
 			t.Fatalf("%s: paidAt %v, settledAt %v; want %v, %v", when, b["paidAt"], b["settledAt"], paid, settled)
 		}
 	}
@@ -470,7 +474,7 @@ func TestInvoiceModeFollowsItsChain(t *testing.T) {
 		listed, _ := e.call(t, "GET", strings.TrimSuffix(owner, "/"), "did:privy:alice", "", "").body["items"].([]any)
 		marked := strings.Contains(pdfText(t, e.pdf(t, id, "invoice.pdf", "").body), "Test mode: testnet tokens have no value")
 		if read.body["livemode"] != live || e.call(t, "GET", owner+id, "did:privy:alice", "", "").body["livemode"] != live ||
-			len(listed) != 1 || listed[0].(map[string]any)["livemode"] != live || marked == live {
+			len(listed) != 1 || marked == live {
 			t.Errorf("livemode %v: payer %v, list %v, PDF marked %v", live, read.body["livemode"], listed, marked)
 		}
 	}

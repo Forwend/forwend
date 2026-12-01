@@ -43,15 +43,12 @@ type Item struct {
 	chain.Asset
 	Amount                     *big.Int
 	Status                     string
-	SettlementStatus           string
 	TxHash                     string
 	OptionCount                int
 	Closed                     bool     // false for a deposit
 	Held                       bool     // false for an invoice
 	MerchantAmount, HeldAmount *big.Int // add up to Amount; nil until booked
-	Purpose                    invoice.Purpose
-	DocumentKind               invoice.DocumentKind
-	Number                     *int64 // nil for a checkout session
+	Number                     *int64   // nil for a checkout session
 	Reference                  string
 	ClientName                 string
 	Title                      string
@@ -153,15 +150,15 @@ func (s *Service) List(ctx context.Context, profileID, cursor string, limit int,
 			token("invoices.chain_id", "invoices.token_contract", "invoices.amount") + ")"
 		deposits += " AND (t.tx_hash ILIKE " + like + " OR " + token("t.chain_id", "t.token_contract", "t.amount") + ")"
 	}
+	// Planned for this profile on every call: a cached generic plan reads a big profile's invoices one by one.
 	rows, err := s.pool.Query(ctx, `
 		SELECT a.kind, a.at, a.key, a.invoice_id, a.chain_id, a.token, tk.symbol, tk.decimals, a.amount::text, a.status,
-		    CASE a.kind WHEN 'invoice' THEN invoices.settlement_status ELSE '' END,
 		    CASE a.kind WHEN 'invoice' THEN `+settleTxSQL+` ELSE t.tx_hash END,
 		    CASE a.kind WHEN 'invoice' THEN (SELECT count(*) FROM invoices o WHERE o.id = invoices.id OR o.main_id = invoices.id)
 		        ELSE 1 END,
 		    `+invoice.ClosedSQL+`, CASE a.kind WHEN 'deposit' THEN `+heldSQL+` ELSE false END,
 		    invoices.payment_status, `+invoice.ConfirmingSQL+`, (`+merchantSQL+`)::text, (t.amount - (`+merchantSQL+`))::text,
-		    invoices.purpose, invoices.document_kind, invoices.number, coalesce(invoices.reference, ''),
+		    invoices.number, coalesce(invoices.reference, ''),
 		    coalesce(invoices.client_name, ''), coalesce(invoices.title, '')
 		FROM (
 		    (SELECT 'invoice' AS kind, invoices.created_at AS at, invoices.id AS key, invoices.id AS invoice_id,
@@ -177,7 +174,7 @@ func (s *Service) List(ctx context.Context, profileID, cursor string, limit int,
 		) a JOIN tokens tk ON tk.chain_id = a.chain_id AND tk.contract = a.token
 		JOIN invoices_current invoices ON invoices.id = a.invoice_id
 		LEFT JOIN chain_transfers t ON t.id = a.transfer_id LEFT JOIN invoices i ON i.id = t.invoice_id
-		ORDER BY a.at DESC, a.kind, a.key DESC LIMIT $2`, args...)
+		ORDER BY a.at DESC, a.kind, a.key DESC LIMIT $2`, append([]any{pgx.QueryExecModeCacheDescribe}, args...)...)
 	if err != nil {
 		return Page{}, fmt.Errorf("read activity: %w", err)
 	}
@@ -186,9 +183,8 @@ func (s *Service) List(ctx context.Context, profileID, cursor string, limit int,
 		var amount string
 		var merchant, held *string
 		err := row.Scan(&it.Kind, &it.At, &it.key, &it.InvoiceID, &it.ChainID, &it.Token, &it.Symbol, &it.Decimals,
-			&amount, &it.Status, &it.SettlementStatus, &it.TxHash, &it.OptionCount, &it.Closed, &it.Held, &it.PaymentStatus,
-			&it.Confirming, &merchant, &held, &it.Purpose, &it.DocumentKind, &it.Number, &it.Reference, &it.ClientName,
-			&it.Title)
+			&amount, &it.Status, &it.TxHash, &it.OptionCount, &it.Closed, &it.Held, &it.PaymentStatus,
+			&it.Confirming, &merchant, &held, &it.Number, &it.Reference, &it.ClientName, &it.Title)
 		it.Amount, _ = new(big.Int).SetString(amount, 10)
 		if merchant != nil && held != nil {
 			it.MerchantAmount, _ = new(big.Int).SetString(*merchant, 10)

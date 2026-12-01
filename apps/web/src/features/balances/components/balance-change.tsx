@@ -9,11 +9,7 @@ export function BalanceChange({ series }: { series: HistorySeries }) {
   const change = seriesChange(series);
   const rangeName = BALANCES_COPY.rangeNames[DEFAULT_RANGE];
   if (change === 0n) {
-    return (
-      <p className="text-sm text-muted">
-        {BALANCES_COPY.noChange} · {rangeName}
-      </p>
-    );
+    return <p className="text-sm text-muted">{BALANCES_COPY.noChange(rangeName)}</p>;
   }
   const up = change > 0n;
   const Icon = up ? TrendingUp : TrendingDown;
