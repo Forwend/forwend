@@ -31,8 +31,9 @@ const (
 	// scanShare of a scan's deadline goes to reading logs; the rest is kept for headers and the commit.
 	scanShare = 0.6
 	// HaltAfter scans in a row that see a rollback halt the chain: a minute or more at the 3 s poll. A node on another
-	// fork, or a batch a balancer split over nodes, answers right again within seconds. A real rollback records
-	// nothing meanwhile, and every money read at the dropped hash fails, so waiting delays only the ALERT.
+	// fork, or a batch a balancer split over nodes, answers right again within seconds. Meanwhile scans record nothing
+	// and reads at the dropped hash fail, so nothing settles; the ledger still books rows recorded before when it needs
+	// no chain read, and option choice, Reopen and ops return still run: they look only at halted_at.
 	HaltAfter = 20
 )
 
@@ -193,7 +194,7 @@ func (c *Chain) scanRange(ctx context.Context, from, latest uint64, recovery *re
 		}
 		return reorged
 	}
-	// The cursor's finalized block never passes what this scan read; its time is that block's, for expiry.
+	// The cursor's head never passes what this scan read; its time is that block's, for expiry.
 	head, ok := headers[latest]
 	if finalized > latest {
 		if !ok {
@@ -201,7 +202,7 @@ func (c *Chain) scanRange(ctx context.Context, from, latest uint64, recovery *re
 		}
 		final = head
 	}
-	if !ok { // a lagging node: keep the finalized block's time
+	if !ok { // a lagging node: keep the confirmed head's time
 		head = header{Number: hexutil.Uint64(latest), Timestamp: final.Timestamp}
 	}
 	err = c.halts(ctx, h.recordedHash, c.record(ctx, reorgedOf(open), deposits, reorgedOf(openWallet), transfers, outflows,
@@ -317,9 +318,14 @@ func (c *Chain) halts(ctx context.Context, recordedHash *string, err error) erro
 	if c.rollbacks++; c.rollbacks < HaltAfter {
 		return fmt.Errorf("chain %d, scan %d of %d before a halt: %w", c.chainID, c.rollbacks, HaltAfter, err)
 	}
-	if _, err := c.pool.Exec(ctx, `UPDATE chain_cursors SET halted_at = coalesce(halted_at, now())
-		WHERE chain_id = $1 AND last_finalized_hash IS NOT DISTINCT FROM $2`, c.chainID, recordedHash); err != nil {
-		return fmt.Errorf("halt chain %d: %w", c.chainID, err)
+	tag, haltErr := c.pool.Exec(ctx, `UPDATE chain_cursors SET halted_at = coalesce(halted_at, now())
+		WHERE chain_id = $1 AND last_finalized_hash IS NOT DISTINCT FROM $2`, c.chainID, recordedHash)
+	if haltErr != nil {
+		return fmt.Errorf("halt chain %d: %w", c.chainID, haltErr)
+	}
+	if tag.RowsAffected() == 0 { // the fast scan moved the head since this scan read it: its answer judged an old one
+		c.rollbacks = 0
+		return fmt.Errorf("chain %d: %w", c.chainID, err)
 	}
 	slog.Error("ALERT chain rolled back below its confirmed head; booking and settling stopped",
 		append(append([]any{"chain", c.chainID, "scans", HaltAfter}, seen.attrs...),

@@ -75,7 +75,7 @@ type Send struct {
 	ToProfileID *string
 	Amount      *big.Int
 	Status      Status
-	OnChain     bool // seen in a block that isn't final yet
+	OnChain     bool // seen in a block that isn't confirmed yet
 	TxHash      *string
 	Failure     *string
 	CreatedAt   time.Time

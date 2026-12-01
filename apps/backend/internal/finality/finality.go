@@ -8,7 +8,7 @@ type Block struct {
 	Time   uint64 // Unix seconds
 }
 
-// Progress is what is left until a deposit's block is final. Both fields are 0 once it is final.
+// Progress is what is left until a deposit's block is confirmed. Both fields are 0 once it is.
 type Progress struct {
 	BlocksLeft uint64
 	TimeLeft   time.Duration

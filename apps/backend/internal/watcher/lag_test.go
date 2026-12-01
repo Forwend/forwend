@@ -255,6 +255,61 @@ func TestSplitAnswerAtTheConfirmedHeadHaltsOnlyWhenItRepeats(t *testing.T) {
 	}
 }
 
+func TestHaltForAHeadTheFastScanMovedPastHaltsNothing(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	stale := "0x" + strings.Repeat("ee", 32) // the head a recovery scan read before the fast scan moved the cursor
+	e.chain.rollbacks = HaltAfter - 1
+	err := e.chain.halts(ctx, &stale, rollback{attrs: []any{"height", 1}})
+	var halted bool
+	if qErr := e.pool.QueryRow(ctx, "SELECT halted_at IS NOT NULL FROM chain_cursors").Scan(&halted); qErr != nil {
+		t.Fatal(qErr)
+	}
+	if err == nil || errors.Is(err, chain.ErrHalted) || halted {
+		t.Fatalf("halt against an old head: %v, halted %t; want the scan refused and no halt", err, halted)
+	}
+}
+
+func TestCopyOfADetectedDepositNotYetMarkedReorgedIsSkipped(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	watch, proxy := proxiedChain(t, e)
+	tx := e.anvil.Transfer(e.token, receive, "5000000")
+	var first struct{ BlockNumber hexutil.Uint64 }
+	if err := e.anvil.RPC.Call(&first, "eth_getTransactionReceipt", tx); err != nil {
+		t.Fatal(err)
+	}
+	raw := e.anvil.RawTx(tx)
+	if err := watch.Scan(ctx); err != nil {
+		t.Fatal(err)
+	}
+	e.anvil.Reorg(1)
+	e.anvil.SendRaw(raw) // the same transaction at the same log index, one block higher
+	// A node that has no header at the first block's height can't show that row reorged.
+	proxy.Stale(func(call chaintest.Call) json.RawMessage {
+		var block string
+		if call.Method == "eth_getBlockByNumber" && json.Unmarshal(call.Params[0], &block) == nil &&
+			block == hexutil.EncodeUint64(uint64(first.BlockNumber)) {
+			return json.RawMessage("null")
+		}
+		return nil
+	})
+	watch.batchSize, watch.batchAccepted = 1, 0 // single calls, which the proxy answers one by one
+	if err := watch.Scan(ctx); err != nil {
+		t.Fatalf("scan with the copy: %v", err)
+	}
+	if got, n := e.rows(t); n != 1 || got[tx][0] != "detected" {
+		t.Fatalf("after the copy: %v, want the first row only", got)
+	}
+	proxy.Stale(nil)
+	if err := watch.Scan(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got, n := e.rows(t); n != 2 || got[tx][0] != "reorged" || got[tx][1] != "detected" {
+		t.Fatalf("once the node shows the first block replaced: %v", got)
+	}
+}
+
 func TestReorgBackToTheFirstBlock(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()

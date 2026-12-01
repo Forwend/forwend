@@ -23,7 +23,7 @@ type Point struct {
 	At time.Time
 }
 
-// One value per point: the balance at At and the final transfers in its bucket; all nil when the balance is missing.
+// One value per point: the balance at At and the confirmed transfers in its bucket; all nil when the balance is missing.
 type TokenHistory struct {
 	chain.Asset
 	Balances, Received, Sent []*big.Int

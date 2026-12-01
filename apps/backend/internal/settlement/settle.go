@@ -82,7 +82,7 @@ func (s *Signer) settle(ctx context.Context, id int64, release func()) error {
 		return err
 	}
 	switch {
-	case st.Settled: // settled outside our signer (the refund authority): record it once it is final
+	case st.Settled: // settled outside our signer (the refund authority): record it at the confirmed head
 		return s.confirmIfFinal(ctx, client, in, nil)
 	case !strings.EqualFold(st.Receiver.Hex(), in.receive):
 		return s.refuse(ctx, in, "factory.predict gives another address than the stored receive address")

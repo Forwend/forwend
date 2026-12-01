@@ -560,6 +560,7 @@ The watcher alone picks the head that money decisions trust (R-259).
   - `watcher.HaltAfter` (20) fast scans in a row that see one halt the chain: a minute or more at the 3 s poll.
   - A lagging node, or a batch a balancer splits over nodes, answers right again within that time.
   - A scan that records resets the count. A restart counts again. Recovery counts its own scans.
+  - A halt against a head the fast scan has since moved past halts nothing: that scan is only refused.
   - Check status rescans and `ops deposit` only fail, for the fast scan to decide.
 - On a halt the watcher sets `halted_at` and logs `ALERT chain rolled back below its confirmed head`.
   - The `ALERT` names the height or transaction, the recorded hash and the one the chain shows now.
@@ -571,7 +572,7 @@ The watcher alone picks the head that money decisions trust (R-259).
   - the worker logs `ALERT chain halted` every 5 minutes.
 - Recovery, Check status rescans and `ops deposit` confirm only at or below the recorded head.
   - A deposit above it goes in `detected`, and the next fast scan confirms it.
-  - `ops deposit` records nothing then and says to try later.
+  - `ops deposit` records nothing then and says to try later, as it does while any of the transaction's deposits waits.
 
 To clear a halt, with no restart:
 
@@ -589,7 +590,16 @@ To clear a halt, with no restart:
 4. Correct each booked movement the chain dropped with a `reversal` ledger transaction, and tell its owner.
    - One mined again keeps its booking: the money moved, in another block.
    - Webhooks and emails already sent are not recalled.
-5. Clear the halt:
+5. Find payer-chooses invoices whose option a dropped payment chose:
+   ```sql
+   SELECT m.id, m.chosen_id FROM invoices m WHERE m.chosen_id IN (SELECT invoice_id FROM chain_transfers
+   WHERE chain_id = :chain AND status = 'confirmed' AND block_number > :common);
+   ```
+   - Payments on its other options stay held for their payers, even when they paid in full.
+   - A payment mined again still chooses that option: nothing more to do.
+   - Otherwise the choice can't change: a trigger keeps `chosen_id` once set.
+   - Return the other options' held money with `ops return`, and tell the owner the chosen option is unpaid.
+6. Clear the halt:
    `UPDATE chain_cursors SET halted_at = NULL, last_finalized_hash = NULL, cleared_at = now() WHERE chain_id = :chain;`
    - The next fast scan records the head and its hash again. Until then, money decisions wait.
    - The worker and the signer take the chain up again in their next round.

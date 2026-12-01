@@ -45,7 +45,7 @@ var (
 	ErrMissedDeposit  = errors.New("the receiver holds more than the ledger booked: wait for a worker round; if it stays, record the missed deposit with ops deposit")
 )
 
-// Payment is a final payment to an option; with Quote or Relayed set, From is NEAR Intents, not the payer.
+// Payment is a confirmed payment to an option; with Quote or Relayed set, From is NEAR Intents, not the payer.
 type Payment struct {
 	TxHash, From                           string
 	Amount                                 *big.Int

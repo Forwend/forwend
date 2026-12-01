@@ -120,7 +120,7 @@ func (s *Service) refresh(ctx context.Context, out Send) (Send, error) {
 		}
 	case Failed:
 		// A dropped transaction can still be mined, and a revert in a reorged block can succeed: once the watcher
-		// records its transfer as final, the send was sent after all.
+		// records its transfer as confirmed, the send was sent after all.
 		if out.Failure == nil || *out.Failure != "dropped" && *out.Failure != "reverted" {
 			return out, nil
 		}

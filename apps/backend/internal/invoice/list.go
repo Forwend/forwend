@@ -36,7 +36,7 @@ const StatusFilterSQL = `CASE WHEN invoices.settlement_status = 'settled' AND in
 	WHEN invoices.payment_status IN ('expired', 'expired_partially_paid') OR ` + ClosedSQL + ` THEN 'expired'
 	ELSE 'open' END`
 
-// ConfirmingSQL also holds once the ledger owes the whole amount but the finalized balance check is pending.
+// ConfirmingSQL also holds once the ledger owes the whole amount but the balance check at the confirmed head is pending.
 var ConfirmingSQL = `(EXISTS (SELECT 1 FROM chain_transfers t JOIN invoices candidate ON candidate.id=t.invoice_id
  WHERE (candidate.id=invoices.option_id OR invoices.chosen_id IS NULL AND candidate.main_id=invoices.id)
  AND (t.status='detected' OR t.status='confirmed' AND NOT t.booked) AND t.block_time<=candidate.closes_at)

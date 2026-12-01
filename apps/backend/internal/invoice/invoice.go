@@ -99,7 +99,7 @@ type Invoice struct {
 	OptionLocked   bool
 	PickedOptionID string
 	OptionCount    int
-	Confirming     bool      // a payment is seen, not final
+	Confirming     bool      // a payment is seen, not confirmed
 	Closed         bool      // can't be paid; the status may lag (ClosedSQL)
 	NextCheckAt    time.Time // zero when Check status may run now
 	Options        []Option

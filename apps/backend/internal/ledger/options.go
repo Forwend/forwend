@@ -21,7 +21,7 @@ const optionTotals = `SELECT t.invoice_id, t.block_time, t.chain_id, t.block_num
 	JOIN tokens tk ON tk.chain_id = i.chain_id AND tk.contract = i.token_contract
 	WHERE coalesce(i.main_id, i.id) = $1 AND t.block_time <= i.closes_at`
 
-// ChoosingSeenSQL is true while a payment that can choose an option of invoice $1 is seen, final or not.
+// ChoosingSeenSQL is true while a payment that can choose an option of invoice $1 is seen, confirmed or not.
 const ChoosingSeenSQL = `EXISTS (SELECT 1 FROM (` + optionTotals + ` AND t.status <> 'reorged') s WHERE total >= least)`
 
 type optionChoice struct {
@@ -32,7 +32,7 @@ type optionChoice struct {
 	closedEverywhere bool // no payment before the close can still come
 }
 
-// chooseOption: the first option whose final payments reach leastAmount wins, under the main row's lock.
+// chooseOption: the first option whose confirmed payments reach leastAmount wins, under the main row's lock.
 func chooseOption(ctx context.Context, tx pgx.Tx, invoiceID, group, current, refund, settlementState string, closesAt,
 	finalizedTime int64) (c optionChoice, waiting bool, err error) {
 	var chosen *string
@@ -74,7 +74,7 @@ func chooseOption(ctx context.Context, tx pgx.Tx, invoiceID, group, current, ref
 		closedEverywhere: true,
 	}
 	if chosen == nil && finalizedTime > closesAt {
-		// A payment made before the close may still come on an option chain not final past it.
+		// A payment made before the close may still come on an option chain whose confirmed head is not past it.
 		if err := tx.QueryRow(ctx, `SELECT NOT EXISTS (SELECT 1 FROM invoices o
 			    JOIN chains c ON c.chain_id = o.chain_id AND c.enabled
 			    LEFT JOIN chain_cursors cur ON cur.chain_id = o.chain_id

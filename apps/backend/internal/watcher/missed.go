@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
@@ -40,7 +41,7 @@ func (c *Chain) RecordDeposits(ctx context.Context, txHash common.Hash, invoiceI
 		return 0, err
 	}
 	deposits, _ := depositsOf(logs, h.blocks, invoices, min(uint64(h.confirmed.Number), h.recorded), uint64(h.finalized.Number))
-	if len(deposits) != len(logs) || !deposits[0].final {
+	if len(deposits) != len(logs) || slices.ContainsFunc(deposits, func(d deposit) bool { return !d.final }) {
 		return 0, ErrNotFinal
 	}
 	tx, err := c.pool.Begin(ctx)

@@ -133,7 +133,8 @@ Self-serve returns are [deferred](../../PLAN.md#deferred-beyond-mvp).
   - It reads the transaction's receipt on the case's chains, with no key.
   - It takes only `Transfer` logs of an option's own token (chain + contract) to its receive address, Arc's twins once.
   - The block must be at or below the watcher's confirmed head, with the same hash (R-259).
-    - Otherwise it records nothing and says to try later.
+    - A deposit to an option of 10,000 USD or more also needs it at or below `finalized`.
+    - Unless every deposit of the transaction passes, it records nothing and says to try later.
   - A second run records nothing and says so. The ledger books the deposit in its next round, like any deposit.
   - Then `ops return` returns it.
 - Queuing writes `invoice.return_queued` to the invoice's history with the amount, destination and payment; release writes
@@ -396,9 +397,20 @@ Limits:
 - Paid on Base or Arbitrum means the deposit's batch is on Ethereum (`safe`), not that Ethereum finalized it (D-45).
   - A sequencer or batcher fault with an Ethereum reorg, or a derivation bug, could undo a paid deposit.
   - Options of 10,000 USD or more wait for `finalized`.
+  - The watcher trusts the endpoint's `safe` tag; it only checks that `safe` is below latest.
+  - Failover between providers changes how safe `safe` is: each provider's node derives it on its own (D-15).
+  - Arbitrum confirms at `safe` until F506 adds a head of 12 Ethereum confirmations.
 - A rollback below the confirmed head halts that chain ([halt](architecture.md#confirmed-head-and-halt)).
   - Webhooks and emails already sent are not recalled; an operator corrects the books.
-  - It halts after 20 fast scans in a row see it: about a minute with no booking before the `ALERT`.
+  - It halts after 20 fast scans in a row see it, a minute or more. Until then:
+    - scans record nothing, and the signer settles nothing: its reads at the dropped hash fail;
+    - the ledger still books rows recorded before, where it reads no chain state: partial, late and held money;
+    - other chains' option choice still counts this chain's payments: it looks at `halted_at`;
+    - Reopen and `ops return` are still allowed, for the same reason.
+  - The halt can come later when endpoints report different safe heads.
+    - A slower endpoint's head is below the recorded one, so its scans record and reset the count.
+  - With batch size 1, a header from the old fork and a head from the new one can move the cursor with no halt.
+    - The signer still refuses a settle: its balance check at the recorded head finds less than booked.
 - A rollback that drops a deposit but keeps our settle could pay the creator from other payers' money in that receiver.
   - The signed settle bytes stay valid, and the contract doesn't track depositors.
 - One endpoint that keeps answering another block at a recorded head halts the chain until cleared.

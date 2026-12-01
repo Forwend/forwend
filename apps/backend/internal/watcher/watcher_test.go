@@ -8,6 +8,7 @@ import (
 	"math/big"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -233,6 +234,38 @@ func TestOptionOf10000USDOrMoreConfirmsOnlyAtFinalized(t *testing.T) {
 				t.Fatalf("at the finalized head: %v", got)
 			}
 		})
+	}
+}
+
+func TestOpsDepositRecordsNothingWhileOneOfItsDepositsWaitsForFinalized(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	const large, id = "0x00000000000000000000000000000000000000cc", "0x0202020202020202020202020202020202020202020202020202020202020202"
+	if _, err := e.pool.Exec(ctx, `WITH c AS (UPDATE chains SET confirm_tag = 'safe')
+		INSERT INTO invoices (id, profile_id, chain_id, chain_family, token_contract, amount, expires_at,
+		    settle_deadline, recipient_address, receive_method, factory_address, receive_address, idempotency_key,
+		    request_hash)
+		SELECT $1, profile_id, chain_id, chain_family, token_contract, 10000000000, expires_at, settle_deadline,
+		    recipient_address, receive_method, factory_address, $2, 'key-2', request_hash FROM invoices`,
+		id, large); err != nil {
+		t.Fatal(err)
+	}
+	e.anvil.Mint(e.token, "10000000000")
+	// One transaction pays the 5 USDC invoice, final at safe, then the 10,000 USDC one, which waits for finalized.
+	tx := e.anvil.TwoTransfers(e.token, receive, "5000000", large, "10000000000")
+	e.anvil.Mine(1)
+	// A scan whose logs came back empty moves the confirmed head past the transaction: the scan missed it.
+	var lag atomic.Bool
+	lag.Store(true)
+	if err := NewChain(e.pool, chaintest.ChainID, laggingNode(t, e.anvil.URL, &lag)).Scan(ctx); err != nil {
+		t.Fatal(err)
+	}
+	n, err := e.chain.RecordDeposits(ctx, common.HexToHash(tx), []string{"0x" + strings.Repeat("01", 32), id})
+	if !errors.Is(err, ErrNotFinal) || n != 0 {
+		t.Fatalf("ops deposit at the safe head: %d recorded, %v; want ErrNotFinal", n, err)
+	}
+	if got, rows := e.rows(t); rows != 0 {
+		t.Fatalf("ops deposit at the safe head recorded %v, want nothing", got)
 	}
 }
 

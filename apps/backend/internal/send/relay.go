@@ -71,7 +71,7 @@ func (s *Service) Relay(ctx context.Context, profileID, sendID, signature string
 	} else if err != nil {
 		return Send{}, fmt.Errorf("record relayed send: %w", err)
 	}
-	// The hash, known within seconds, links the paymaster's fee before its block is final and the watcher checks it.
+	// The hash, known within seconds, links the paymaster's fee before its block is confirmed and the watcher checks it.
 	deadline := time.Now().Add(s.relayWait)
 	if d, ok := ctx.Deadline(); ok && d.Before(deadline) {
 		deadline = d
