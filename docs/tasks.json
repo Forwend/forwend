@@ -833,7 +833,7 @@
       "dependsOn": [
         "F504"
       ],
-      "state": "verified",
+      "state": "passing",
       "verification": [
         "backend",
         "backend-e2e",
@@ -932,14 +932,14 @@
         "taskHash": "9dff6dfcf6a54a54",
         "filesHash": "8dd621245ceea82f",
         "proof": {
-          "1": "backend: registry test loads confirm_tag; TestDepositConfirmsAtItsChainsConfirmedHead runs both tags (safe after Mine(1), finalized after Mine(2)); migration 00131 sets safe for 8453, 84532, 42161, 421614",
-          "2": "backend: TestOptionOf10000USDOrMoreConfirmsOnlyAtFinalized (fast scan and ops deposit); TestOpsDepositRecordsNothingWhileOneOfItsDepositsWaitsForFinalized; TestGetInvoiceKeepsTheConfirmingTotal shows 0/0 past the head",
+          "1": "backend: registry test loads confirm_tag; TestDepositConfirmsAtItsChainsConfirmedHead runs both tags; migration 00131 sets safe for 8453, 84532, 42161, 421614",
+          "2": "backend: TestOptionOf10000USDOrMoreConfirmsOnlyAtFinalized; TestOpsDepositRecordsNothingWhileOneOfItsDepositsWaitsForFinalized; TestGetInvoiceKeepsTheConfirmingTotal",
           "3": "backend: TestHealthCheckRestsAnEndpointWhoseSafeHeadIsNotBelowLatest",
-          "4": "backend: TestTransactionMinedAgainAtAnotherLogIndexIsNotBookedTwice (refused as a rollback); TestCopyOfADetectedDepositNotYetMarkedReorgedIsSkipped (same log index)",
-          "5": "backend: TestSplitAnswerAtTheConfirmedHeadHaltsOnlyWhenItRepeats (fewer than 20 mismatched scans do not halt; 20 in a row halt); TestHaltForAHeadTheFastScanMovedPastHaltsNothing",
+          "4": "backend: TestTransactionMinedAgainAtAnotherLogIndexIsNotBookedTwice; TestCopyOfADetectedDepositNotYetMarkedReorgedIsSkipped",
+          "5": "backend: TestSplitAnswerAtTheConfirmedHeadHaltsOnlyWhenItRepeats; TestHaltForAHeadTheFastScanMovedPastHaltsNothing",
           "6": "backend: TestPaymentOnAHaltedChainChoosesNoOption, TestReopenRefusesOnAHaltedChain, TestSupportReturnRefusesOnAHaltedChain",
-          "7": "backend-e2e: the gate chain uses safe; paid after one block; the wallet balance is read while the settle is at the safe head and not yet finalized",
-          "8": "web-unit: pay copy says confirm (invoice-detail test); docs-check passes with D-45, money-safety accepted risks and api.md paid meaning; e2e runs the pay and crosschain specs"
+          "7": "backend-e2e: the gate chain uses safe; paid after one block; In wallet read at the safe head",
+          "8": "web-unit: pay copy says confirm; docs-check passes with D-45, accepted risks and api.md"
         },
         "review": {
           "result": "pass",
@@ -947,11 +947,18 @@
           "summary": "Fixes in 2c8cb140 hold. ops deposit now refuses unless every deposit is final (slices.ContainsFunc), and its test pays a small and a large option in one tx. The halt UPDATE checks RowsAffected. Only the fast scan moves the cursor (one worker per advisory lock), so RowsAffected 0 happens only to recovery, while the fast scan's node vouches for the recorded head; a real rollback stops those moves, so the next recovery halt lands. No permanent escape. Note: a remined rollback doesn't depend on the head, so keeping the count instead of resetting it would halt one round sooner in the accepted split-batch case. The comment changes are comment-only; stray and contract.go still say finalized. The live-log test reaches the constraint path (the first row is detected, so remined skips it). The docs match the code, including the chosen_id trigger. Watcher tests pass.",
           "at": "2026-12-01T05:26:18Z",
           "filesHash": "8dd621245ceea82f"
-        }
+        },
+        "commit": "7d11d06a",
+        "doneAt": "2026-12-01T05:26:32Z"
       },
       "branch": "feat/f505-base-arbitrum-confirm",
       "baseCommit": "5c3f12a5126336120fba923d13e4705b2ca45250",
-      "failedVerifies": 0
+      "failedVerifies": 0,
+      "delivery": {
+        "mode": "pr",
+        "branch": "feat/f505-base-arbitrum-confirm",
+        "base": "main"
+      }
     },
     {
       "id": "F506",
