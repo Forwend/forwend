@@ -639,7 +639,7 @@
         "The Email preview in New invoice and Request money draws the same layout and words as the sent-invoice email: header image, greeting, lead, amount, details, note, button, PDF link, sign-off and footer"
       ],
       "dependsOn": [],
-      "state": "verified",
+      "state": "passing",
       "verification": [
         "web-unit",
         "typecheck",
@@ -707,11 +707,18 @@
           "summary": "Re-checked 758600cb. Due date uses documentDate ('15 Dec 2026', matches document.DateText); testnet drafts start the body with 'Test mode: testnet tokens have no value.' (warning tokens, as layout.html.tmpl:50 places it); footer ends with 'Forwend' (layout.html.tmpl:85). Updated test fails 2/3 on c291ffec (date value, test mode) and passes now. invoices vitest 67/67, web typecheck, biome, docs-check pass. Nit: the test mode string also lives as TESTNET in invoice-document.tsx:45 (without the period); one shared constant would keep the two in step.",
           "at": "2026-12-01T00:33:52Z",
           "filesHash": "fbff5da9252981c8"
-        }
+        },
+        "commit": "691c2b1a",
+        "doneAt": "2026-12-01T00:34:21Z"
       },
       "branch": "fix/f503-invoice-form-email",
       "baseCommit": "f2b2fd64cb42cc2a5de241b802e9f5092b04b135",
-      "failedVerifies": 0
+      "failedVerifies": 0,
+      "delivery": {
+        "mode": "pr",
+        "branch": "fix/f503-invoice-form-email",
+        "base": "main"
+      }
     }
   ],
   "lastWrapup": {
