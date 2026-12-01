@@ -565,13 +565,15 @@ To clear a halt, with no restart:
    SELECT id, wallet_address, direction, tx_hash, block_number, block_hash FROM wallet_transfers
    WHERE chain_id = :chain AND status = 'confirmed' AND block_number > :common ORDER BY block_number;
    ```
-3. Look up each transaction on the chain: is it still mined, and in which block?
+3. Look up each transaction on the chain: is it still mined, and in which block and log index?
 4. Correct each booked movement the chain dropped with a `reversal` ledger transaction, and tell its owner.
    - Webhooks and emails already sent are not recalled.
 5. Clear the halt: `UPDATE chain_cursors SET halted_at = NULL, last_finalized_hash = NULL WHERE chain_id = :chain;`
    - The next fast scan records the head and its hash again. Until then, money decisions wait.
    - The worker and the signer take the chain up again in their next round.
-   - A transaction mined again in another block is skipped with an `ALERT`; its first row stays.
+   - A transaction mined again at the same log index is skipped with an `ALERT`; its first row stays.
+   - One mined again at another log index gets a second row: reverse the first row's booking before you clear.
+   - One you reversed that is mined again at the same log index stays unbooked; book it by hand.
 
 ## Signer
 

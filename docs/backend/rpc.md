@@ -137,6 +137,7 @@ VALUES
 - Finalized balance snapshots pin the RPC-supplied block hash and require canonical state through [EIP-1898](https://eips.ethereum.org/EIPS/eip-1898).
 - Do not recompute block hashes with Ethereum headers: Tempo's header format differs.
 - Providers lacking canonical block-hash state reads fail closed; verify this capability before enabling them.
+  - Check `eth_call` and `eth_getTransactionCount` by block hash: the signer reads its nonce at the recorded head.
 - Batches retry as a whole; [Geth's batch documentation](https://geth.ethereum.org/docs/interacting-with-geth/rpc/batch) does not promise atomic state snapshots.
 - Watcher checkpoints, reorg detection, ledger transactions and finalized receiver movements remain governed by [money safety](money-safety.md).
 

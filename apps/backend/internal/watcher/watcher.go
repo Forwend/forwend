@@ -162,6 +162,7 @@ func (c *Chain) scanRange(ctx context.Context, from, latest uint64, recovery *re
 	finalized := uint64(final.Number)
 	if recovery != nil { // only the fast scan moves the confirmed head; recovery confirms below it
 		finalized = min(finalized, recorded)
+		recovery.confirmed = finalized
 	}
 
 	deposits, seen := depositsOf(logs, headers, invoices, finalized)
@@ -348,7 +349,7 @@ func (c *Chain) record(ctx context.Context, reorged []int64, deposits []deposit,
 		if recovery.next > recovery.target {
 			_, err = tx.Exec(ctx, `UPDATE chain_recoveries SET completed_block = greatest(completed_block, $2),
 				next_block = NULL, target_block = NULL, next_at = now() + interval '1 minute' WHERE chain_id = $1`,
-				c.chainID, min(recovery.target, uint64(finalized.Number)))
+				c.chainID, min(recovery.target, recovery.confirmed))
 		} else {
 			_, err = tx.Exec(ctx, "UPDATE chain_recoveries SET next_block = $2 WHERE chain_id = $1", c.chainID, recovery.next)
 		}

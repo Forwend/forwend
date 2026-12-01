@@ -186,6 +186,23 @@ func TestHistoricalScansConfirmOnlyUpToTheConfirmedHead(t *testing.T) {
 	}
 }
 
+func TestRecoveryCompletesNoFurtherThanTheConfirmedHead(t *testing.T) {
+	e := setup(t)
+	e.scan(t)
+	e.anvil.Mine(5)
+	if err := e.chain.Recover(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	var completed, head uint64
+	if err := e.pool.QueryRow(t.Context(), `SELECT completed_block, last_finalized_block
+		FROM chain_recoveries JOIN chain_cursors USING (chain_id)`).Scan(&completed, &head); err != nil {
+		t.Fatal(err)
+	}
+	if completed > head {
+		t.Fatalf("recovery completed block %d, above the confirmed head %d it confirmed up to", completed, head)
+	}
+}
+
 func TestNewWalletTriggersRecoveryAndDisabledPendingTokenConfirms(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
