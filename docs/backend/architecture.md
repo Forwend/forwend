@@ -172,15 +172,15 @@ Redis is the next step when more than a few replicas run: the balance cache in `
 and the limit buckets in `internal/httpapi/mid` would move to it. Nothing else in the api keeps state between requests.
 
 - Balance reads (`balance.ChainReader`): a chain's confirmed head is read once per 3 s (`headTTL`) for every
-  request, then `balanceOf` once per chain, token, wallet and that block.
-  - The head is the node's tag, or the worker's recorded head (`ledger.Head`) when that is higher.
-  - So on Arbitrum the wallet shows a settle once In wallet does, not when `safe` reaches it. Requests asking for the same key meanwhile
+  request, then `balanceOf` once per chain, token, wallet and that block. Requests asking for the same key meanwhile
   wait for the one read. A balance is always the one at the block it is read at, at most
   3 s behind the chain's. Values are kept 1 min (`balanceTTL`): a balance at a block hash never changes, so this
   only frees memory. A failed read is not kept: the requests waiting for it get the error and the next request reads
   again. The read keeps the deadline of the request that started it but not its cancel, so one closed tab does not
   fail the others. `/balance-history` reads through the same cache, so a dashboard poll of both routes costs one
   `balanceOf` per token. The worker reads balances through the selected provider at the watcher's recorded head, read once per chain round.
+  - The api's head is the node's tag, or the worker's recorded head (`ledger.Head`) when that is higher.
+  - So on Arbitrum the wallet shows a settle once In wallet does, not when `safe` reaches it.
 - The RPC pool keeps up to 100 idle connections per host (`internal/outbound`).
   - net/http's default keeps 2: each call beyond that opens a new connection and TLS session.
   - Under load the api then runs out of local ports ([load test](#load-test)).
