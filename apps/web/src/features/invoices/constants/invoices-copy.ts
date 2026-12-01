@@ -312,8 +312,6 @@ export const NEW_INVOICE_COPY = {
     payWith: "Pay with",
     showAddress: "Show address",
     sample: "Preview: the address shows once it is created.",
-    viewAndPay: "View and pay",
-    emailNote: "Sent from Forwend. Replies go to you.",
     zoomOut: "Zoom out",
     zoomIn: "Zoom in",
     fit: "Fit page",
@@ -330,7 +328,6 @@ export const NEW_INVOICE_COPY = {
     due: "Due date",
     closes: "Payment window",
     network: "Network",
-    payerPicks: "The payer picks",
     noItem: "Item",
     noDue: "No due date",
     on: (network: string) => `on ${network}`,
@@ -340,10 +337,27 @@ export const NEW_INVOICE_COPY = {
     payExact: (amount: string, network: string, chainId: number) =>
       `Send exactly ${amount} on ${network} (chain ID ${chainId}).`,
     payContract: (symbol: string, contract: string) => `${symbol} contract ${contract}`,
-    emailSubject: (kind: string, from: string) => `${kind} from ${from}`,
-    emailLead: (from: string, amount: string) =>
-      `${from} sent you an invoice for ${amount}. You pay it in stablecoins on the payment page.`,
-    someone: "Someone",
+    // The sent-invoice email's words, as apps/backend/internal/notify (sent, layout.html.tmpl) writes them.
+    email: {
+      header: "/email/header.jpg",
+      headerAlt: "Forwend",
+      subject: (from: string) => (from ? `Invoice from ${from}` : "Invoice"),
+      hi: (name: string) => `Hi ${name || "there"},`,
+      sent: (from: string) => (from ? `${from} sent you an invoice.` : "You have a new invoice."),
+      payHow:
+        "You can pay it online from a crypto wallet or an exchange. You don’t need a Forwend account.",
+      due: "Due date",
+      network: "Network",
+      youChoose: "You choose on the payment page",
+      unchecked: "The invoice’s creator typed this name. Forwend doesn’t check it.",
+      button: "View and pay",
+      pdf: "Download the invoice (PDF)",
+      best: "Best,",
+      team: "The Forwend team",
+      questions: "Any questions? Contact",
+      reason: (from: string, reply: boolean) =>
+        `${from || "Someone"} sent you this invoice through Forwend.${reply ? " Reply to this email to reach them." : ""}`,
+    },
   },
 } as const;
 
@@ -364,8 +378,6 @@ export const NEW_REQUEST_COPY = {
   preview: {
     ...NEW_INVOICE_COPY.preview,
     kind: "Request",
-    emailLead: (from: string, amount: string) =>
-      `${from} asked you for ${amount}. You pay it in stablecoins on the payment page.`,
   },
   failed: "We could not create the request. Try again.",
   invalid: "We could not create the request with these values. Check them and try again.",

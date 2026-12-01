@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "nextId": 503,
+  "nextId": 504,
   "tasks": [
     {
       "id": "F332",
@@ -630,6 +630,31 @@
         "branch": "feat/f502-create-and-edit-pages-are-easy-on-a-desk",
         "base": "main"
       }
+    },
+    {
+      "id": "F503",
+      "type": "fix",
+      "behavior": "The invoice form's Email preview shows the email the client gets",
+      "acceptance": [
+        "The Email preview in New invoice and Request money draws the same layout and words as the sent-invoice email: header image, greeting, lead, amount, details, note, button, PDF link, sign-off and footer"
+      ],
+      "dependsOn": [],
+      "state": "active",
+      "verification": [
+        "web-unit",
+        "typecheck",
+        "lint"
+      ],
+      "refs": [
+        "R-258"
+      ],
+      "keep": [],
+      "review": false,
+      "notes": [],
+      "blockedReason": null,
+      "evidence": null,
+      "branch": "fix/f503-invoice-form-email",
+      "baseCommit": "f2b2fd64cb42cc2a5de241b802e9f5092b04b135"
     }
   ],
   "lastWrapup": {

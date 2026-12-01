@@ -949,7 +949,9 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     breaks, on white paper in both themes. The number reads Draft until the invoice exists.
   - When the payer picks the token, Pay this invoice says "Pay <amount> in one of the available options." and how
     to pick; it never lists the networks. A fixed token says the exact amount, network and contract.
-  - Payer page shows the pay page's first screen; Email shows the invoice email's layout.
+  - Payer page shows the pay page's first screen; Email draws the sent-invoice email with its words, from
+    apps/backend/internal/notify: header image, greeting, the amount, the details, the button and the footer.
+    - Until the invoice exists it says "sent you an invoice" where the email names the number.
   - The preview is one panel: the three views as a small switch, then Zoom out, the level, Zoom in and Fit page.
     - Fit page shows a whole A4 page; the levels are 50, 75, 100 and 125%. The page sits on a sunken canvas that scrolls.
     - Under the invoice a quiet line says the page count.

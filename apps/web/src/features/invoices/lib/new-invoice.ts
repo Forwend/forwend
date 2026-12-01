@@ -243,13 +243,16 @@ export function newInvoicePreview(draft: NewInvoiceDraft): NewInvoicePreviewProp
     },
     payer: { name: sender, amount: due, network: token ? COPY.on(network) : COPY.any },
     email: {
-      subject: sender ? COPY.emailSubject(COPY.kind, sender) : `${COPY.kind} ${COPY.draft}`,
-      lead: COPY.emailLead(sender || COPY.someone, due),
+      subject: COPY.email.subject(sender),
+      name: request ? "" : typed.client,
+      from: sender,
       details: [
-        [COPY.kind, COPY.draft],
-        ...(draft.dueDate ? [[COPY.due, formatDueDate(draft.dueDate)] as const] : []),
-        [COPY.network, token ? network : COPY.payerPicks],
+        ...(draft.dueDate ? [[COPY.email.due, formatDueDate(draft.dueDate)] as const] : []),
+        [COPY.email.network, token ? network : COPY.email.youChoose],
       ],
+      // The api marks a sender name typed on a request, which no billing details back.
+      note: request && sender ? COPY.email.unchecked : "",
+      reply: !request && Boolean(issuer?.email),
     },
   };
 }
