@@ -111,7 +111,7 @@ func (s *Signer) unmined(ctx context.Context, client *ethclient.Client, in inten
 	}
 	settled, err := receiverSettled(ctx, client, receive, nil)
 	if err != nil || settled || int64(mined) > *in.nonce {
-		return nil, err // settled, or the nonce used, after the confirmed head: decided once that is final
+		return nil, err // settled, or the nonce used, after the confirmed head: decided once the head passes it
 	}
 	// Bytes and terms come from the database: never resend or re-sign a settle we didn't sign or to another address.
 	if from, err := types.Sender(types.LatestSignerForChainID(tx.ChainId()), tx); err != nil ||

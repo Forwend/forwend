@@ -50,8 +50,8 @@ func TestOneHungChainDoesNotBlockTheOthers(t *testing.T) {
 	token := anvil.DeployToken()
 	h := hung(t)
 	c := NewChainReader(map[uint64]chain.Spec{
-		chaintest.ChainID: {ChainID: chaintest.ChainID, AllowLoopback: true, Endpoints: []chain.Endpoint{{ID: "rpc-0", Provider: "provider-0", Role: chain.Primary, Tier: chain.Public, Priority: 0, URL: anvil.URL, BudgetGroup: "budget-0"}, {ID: "rpc-1", Provider: "provider-1", Role: chain.Confirmation, Tier: chain.Public, Priority: 1, URL: strings.Replace(anvil.URL, "127.0.0.1", "localhost", 1), BudgetGroup: "budget-1"}}},
-		dead:              {ChainID: dead, AllowLoopback: true, Endpoints: []chain.Endpoint{{ID: "rpc-0", Provider: "provider-0", Role: chain.Primary, Tier: chain.Public, Priority: 0, URL: h, BudgetGroup: "budget-0"}, {ID: "rpc-1", Provider: "provider-1", Role: chain.Confirmation, Tier: chain.Public, Priority: 1, URL: strings.Replace(h, "127.0.0.1", "localhost", 1), BudgetGroup: "budget-1"}}},
+		chaintest.ChainID: {ChainID: chaintest.ChainID, AllowLoopback: true, ConfirmTag: "finalized", Endpoints: []chain.Endpoint{{ID: "rpc-0", Provider: "provider-0", Role: chain.Primary, Tier: chain.Public, Priority: 0, URL: anvil.URL, BudgetGroup: "budget-0"}, {ID: "rpc-1", Provider: "provider-1", Role: chain.Confirmation, Tier: chain.Public, Priority: 1, URL: strings.Replace(anvil.URL, "127.0.0.1", "localhost", 1), BudgetGroup: "budget-1"}}},
+		dead:              {ChainID: dead, AllowLoopback: true, ConfirmTag: "finalized", Endpoints: []chain.Endpoint{{ID: "rpc-0", Provider: "provider-0", Role: chain.Primary, Tier: chain.Public, Priority: 0, URL: h, BudgetGroup: "budget-0"}, {ID: "rpc-1", Provider: "provider-1", Role: chain.Confirmation, Tier: chain.Public, Priority: 1, URL: strings.Replace(h, "127.0.0.1", "localhost", 1), BudgetGroup: "budget-1"}}},
 	}, 1000, nil)
 	ctx := context.Background()
 	if _, _, err := c.Read(ctx, chaintest.ChainID, token, holder); err != nil {
@@ -88,7 +88,7 @@ func TestOneHungChainDoesNotBlockTheOthers(t *testing.T) {
 func TestReadDuringAHungReadSharesItsFailure(t *testing.T) {
 	h, accepted := hungCounting(t)
 	c := NewChainReader(map[uint64]chain.Spec{
-		dead: {ChainID: dead, AllowLoopback: true, Endpoints: []chain.Endpoint{{ID: "rpc-0", Provider: "provider-0", Role: chain.Primary, Tier: chain.Public, Priority: 0, URL: h, BudgetGroup: "budget-0"}}},
+		dead: {ChainID: dead, AllowLoopback: true, ConfirmTag: "finalized", Endpoints: []chain.Endpoint{{ID: "rpc-0", Provider: "provider-0", Role: chain.Primary, Tier: chain.Public, Priority: 0, URL: h, BudgetGroup: "budget-0"}}},
 	}, 1000, nil)
 	ctx := context.Background()
 	first, cancel := context.WithTimeout(ctx, 500*time.Millisecond)

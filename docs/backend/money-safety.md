@@ -40,7 +40,8 @@ Rules that protect the contracts. Read before touching invoices, the watcher, th
 - One chain scan reads every watched receive address together (D-116). It has no per-address scan, proof or coverage gate.
   - Money in: the allowlisted token's `Transfer` logs to the address.
   - Money out: the receiver's own `Settled`, `FeesPaid`, `Refunded` and `Recovered` events.
-- A deposit or a receiver event counts only at or below the finalized block, with the block hash the RPC returned.
+- A deposit or a receiver event counts only at or below the chain's confirmed head (D-45), with the block hash the RPC
+  returned. A deposit to an option of 10,000 USD or more also waits for `finalized`.
 - Each receiver event is recorded once in `receiver_outflows`, with its block, transaction and log.
   - The token `Transfer` before it in the same transaction names the transfer that moved the money.
   - An event recorded without that transfer stays unbooked and is read again while its block is in the rescan window.
@@ -81,7 +82,7 @@ Rules that protect the contracts. Read before touching invoices, the watcher, th
   - An event the balances can't cover stays unbooked with its reason, and later movements wait behind it.
   - The ledger tries it again every round, so a late-found earlier deposit lets it book.
 - Native or other-asset recoveries are recorded but never booked as accepted-token money.
-- Payment reads calculate remaining blocks and estimated chain time against the saved finalized cursor.
+- Payment reads calculate remaining blocks and estimated chain time against the saved confirmed head.
 - The signer stores successful settlement receipts for progress display, including mined replacement hashes.
   - Missing or reverted receipts clear them; they never decide finality, booking or balances.
 
@@ -94,7 +95,7 @@ Self-serve returns are [deferred](../../PLAN.md#deferred-beyond-mvp).
   - It names a person only when each operator logs in to the server as themselves.
 - `ops case <pay link | receive address | payment transaction | invoice id>` prints each invoice option:
   - its held money and why it is held, from the ledger and its history;
-  - each final payment: transaction, sender, amount and time;
+  - each confirmed payment: transaction, sender, amount and time;
   - for a payment NEAR Intents delivered: its quote, the payer's origin chain and transaction, and their refund address;
   - the receiver from `factory.status`: deployed, balance, refundable now, and the deadline after which all of it is.
 - `ops return -tx <payment> [-to <address>] [-amount <tokens>] <case>` checks a return, locks the money and prints
@@ -125,13 +126,15 @@ Self-serve returns are [deferred](../../PLAN.md#deferred-beyond-mvp).
   - Past the deadline of an invoice never settled, the contract lets the whole balance out.
   - Then a second return would take the creator's money.
 - It also refuses while a payment or a receiver event of the option is not booked: it could hide that gap.
+- It refuses while the option's chain is halted ([halt](architecture.md#confirmed-head-and-halt)): its bookings may be wrong.
 - It refuses while the receiver holds at least `ledger.DustExcess` more than booked: a deposit the scan missed.
   - The ledger would book the refund against another payer's money.
 - `ops deposit -tx <transaction> <case>` records a deposit the scan missed, as the watcher would (R-247).
   - It reads the transaction's receipt on the case's chains, with no key.
   - It takes only `Transfer` logs of an option's own token (chain + contract) to its receive address, Arc's twins once.
   - The block must be at or below the watcher's confirmed head, with the same hash (R-259).
-    - Otherwise it records nothing and says to try later.
+    - A deposit to an option of 10,000 USD or more also needs it at or below `finalized`.
+    - Unless every deposit of the transaction passes, it records nothing and says to try later.
   - A second run records nothing and says so. The ledger books the deposit in its next round, like any deposit.
   - Then `ops return` returns it.
 - Queuing writes `invoice.return_queued` to the invoice's history with the amount, destination and payment; release writes
@@ -214,7 +217,7 @@ Self-serve returns are [deferred](../../PLAN.md#deferred-beyond-mvp).
   - The ledger only re-checks an option that can still expire. On a paid or settled one, `ops return` refuses instead.
   - The same check runs when an invoice turns paid, and in the signer before it signs a settle.
     - It skips while a transfer the scan saw waits to be booked: that one explains the money.
-    - It also skips a balance read at a block the scan hasn't finalized: a deposit there may still be recorded.
+    - It also skips a balance read at a block the scan hasn't confirmed: a deposit there may still be recorded.
     - It writes the same `ALERT` and excess alert, so the payment reads `review`.
     - It holds neither paid nor the settle: settle pays out only the amount, and the rest stays in the receiver.
 - Less on chain than booked at expiry logs `ALERT receive address holds less than booked; not expiring`, with the same backoff.
@@ -225,10 +228,14 @@ Self-serve returns are [deferred](../../PLAN.md#deferred-beyond-mvp).
 - Before signing a new settle, the signer reads the receive address's balance at the watcher's confirmed head, by hash.
   - It never reads past the scan: the ledger books exactly what the scan saw up to there.
   - Less than the ledger's booked receiver balance means money left unbooked; it signs nothing and logs an `ALERT`.
-- A deposit is received when seen and paid only at or below the chain's `finalized` block (D-45); show blocks and
-  time left until then (`internal/finality`). Read headers, logs and receipts only, and compare block hashes the RPC
-  returns: go-ethereum can't decode Base, Arbitrum and Tempo system transactions, and its `Header.Hash()` is wrong on
-  Tempo.
+- A deposit is received when seen and paid only at or below the chain's confirmed head (D-45).
+  - `chains.confirm_tag` names it: `safe` on Base and Arbitrum, where the block's batch is on Ethereum.
+  - It is `finalized` on Tempo and Arc, where `finalized` is the latest block.
+  - An option of 10,000 USD or more is paid only at or below `finalized` too: large money keeps Ethereum finality.
+  - Show blocks and time left until the head passes the deposit (`internal/finality`).
+  - Past the head, a deposit waiting for `finalized` shows Confirming with no count.
+- Read headers, logs and receipts only, and compare block hashes the RPC returns.
+  - go-ethereum can't decode Base, Arbitrum and Tempo system transactions, and its `Header.Hash()` is wrong on Tempo.
 
 ## Checkout
 
@@ -301,7 +308,7 @@ D-123: NEAR Intents 1Click converts a payer's token on another chain into USDC o
   - A method a stolen session sets up at Privy alone isn't recorded, so its sends still need the code and still email
     the owner when the money leaves without an approved send.
   - Forwend drops Privy's 15-minute pass after each send.
-- The watcher checks every final transfer out of a profile wallet. It emails the owner at once (`wallet.outflow`)
+- The watcher checks every confirmed transfer out of a profile wallet. It emails the owner at once (`wallet.outflow`)
   unless an approved send explains it.
   - That send has the same wallet, token, recipient and amount, and reported this hash or still waits for one.
   - Or its approval ended within the hour before the transfer was recorded, after the approve: it was signed late.
@@ -387,6 +394,32 @@ Limits:
 ## Accepted risks
 
 - One provider can establish payment and settlement evidence. A dishonest provider can defeat checks that depend on its chain data.
+- Paid on Base or Arbitrum means the deposit's batch is on Ethereum (`safe`), not that Ethereum finalized it (D-45).
+  - A sequencer or batcher fault with an Ethereum reorg, or a derivation bug, could undo a paid deposit.
+  - Options of 10,000 USD or more wait for `finalized`.
+  - The watcher trusts the endpoint's `safe` tag; it only checks that `safe` is below latest.
+  - Failover between providers changes how safe `safe` is: each provider's node derives it on its own (D-15).
+  - Arbitrum confirms at `safe` until F506 adds a head of 12 Ethereum confirmations.
+- A rollback below the confirmed head halts that chain ([halt](architecture.md#confirmed-head-and-halt)).
+  - Webhooks and emails already sent are not recalled; an operator corrects the books.
+  - It halts after 20 fast scans in a row see it, a minute or more. Until then:
+    - scans record nothing, and the signer settles nothing: its reads at the dropped hash fail;
+    - the ledger still books rows recorded before, where it reads no chain state: partial, late and held money;
+    - other chains' option choice still counts this chain's payments: it looks at `halted_at`;
+    - Reopen and `ops return` are still allowed, for the same reason.
+  - The halt can come later when endpoints report different safe heads.
+    - A slower endpoint's head is below the recorded one, so its scans record and reset the count.
+  - With batch size 1, a header from the old fork and a head from the new one can move the cursor with no halt.
+    - The signer still refuses a settle: its balance check at the recorded head finds less than booked.
+- A rollback that drops a deposit but keeps our settle could pay the creator from other payers' money in that receiver.
+  - The signed settle bytes stay valid, and the contract doesn't track depositors.
+- One endpoint that keeps answering another block at a recorded head halts the chain until cleared.
+  - That costs availability, not money.
+- A missed log has less time to be found before a later payment confirms.
+  - D-27's earliest-payer order and the payer-chooses pick go to the later payer more often.
+  - Totals stay right; the earlier payer's money is held for return.
+- Heads differ more between chains, so R-119's option choice risk grows a little.
+- While a chain is halted, its wallet transfers aren't scanned: `wallet.outflow` emails wait.
 - Extra endpoints provide failover; operational payments do not require agreement between independent providers.
 - The selected provider supplies gas-price suggestions; no independent provider checks its suggested tip.
   - A per-chain ceiling per gas unit bounds what a wrong or lying suggestion can cost (R-189).
@@ -405,8 +438,8 @@ Limits:
   - That key can pause, change the executor, refund after a deadline and recover, and it gets every platform fee.
   - A leak of it would let its holder take the money waiting in mainnet receivers.
   - So live mode takes no real volume until the Safe factory is deployed.
-- A payer-chooses invoice picks its option once that option's final payments add up to a tenth of the amount, at most
-  1.00 USD (R-119); no other chain is waited for.
+- A payer-chooses invoice picks its option once that option's confirmed payments add up to a tenth of the amount, at
+  most 1.00 USD (R-119); no other chain is waited for. A halted chain's payments choose nothing.
   - A smaller deposit chooses nothing, so a stranger with the pay link can't decide the option with dust.
   - It is held for the payer while nothing is chosen.
   - Once its option is chosen, the held part of each on-time deposit goes to the creator, as a `chosen` booking.

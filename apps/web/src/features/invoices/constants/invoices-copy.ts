@@ -453,7 +453,7 @@ export const INVOICE_COPY = {
   settling: {
     [SETTLEMENT_WAITS.signing]: () => "Sending to your wallet",
     [SETTLEMENT_WAITS.finalizing]: (network: string, seconds: number) =>
-      `Sending to your wallet. Waiting for ${network} to finalize, ${timeLeft(seconds)} left`,
+      `Sending to your wallet. Waiting for ${network} to confirm, ${timeLeft(seconds)} left`,
     [SETTLEMENT_WAITS.retrying]: (_network: string, _seconds: number, at: string) =>
       `Sending to your wallet. Trying again at ${at}`,
     [SETTLEMENT_WAITS.dailyLimit]: (_network: string, _seconds: number, at: string) =>

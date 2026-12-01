@@ -29,13 +29,13 @@ var (
 	feesPaidTopic  = crypto.Keccak256Hash([]byte("FeesPaid(bytes32,address,uint256,uint256)"))
 )
 
-// Outflow is one receiver event at or below the finalized block, with its transaction's token Transfer logs.
+// Outflow is one receiver event at or below the confirmed head, with its transaction's token Transfer logs.
 type Outflow struct {
 	InvoiceID string
 	Log       types.Log
 	Transfers []types.Log
 	Time      uint64 // the event's block time
-	Verified  uint64 // the finalized block that confirmed it
+	Verified  uint64 // the confirmed head that confirmed it
 }
 
 // outflowLogs reads the settle, fees, refund and recover events the watched receivers emitted in [lo, hi].
@@ -64,7 +64,7 @@ func (c *Chain) outflowLogs(ctx context.Context, lo, hi uint64, invoices map[com
 	return out, nil
 }
 
-// outflows keeps new events of canonical finalized blocks with their transfers; one recorded without it is read again.
+// outflows keeps new events of canonical confirmed blocks with their transfers; one recorded without it is read again.
 func (c *Chain) outflows(ctx context.Context, logs []types.Log, headers map[uint64]header,
 	invoices map[common.Address]receiver, finalized uint64) ([]Outflow, error) {
 	var hashes []string
@@ -125,7 +125,7 @@ func (c *Chain) outflows(ctx context.Context, logs []types.Log, headers map[uint
 	return out, nil
 }
 
-// ReceiptOutflows are the receiver's events in a mined, finalized receipt; at is its block's time.
+// ReceiptOutflows are the receiver's events in a mined, confirmed receipt; at is its block's time.
 func ReceiptOutflows(invoiceID string, receiver common.Address, r *types.Receipt, at, verified uint64) []Outflow {
 	transfers := make([]types.Log, len(r.Logs))
 	for i, l := range r.Logs {
@@ -146,6 +146,15 @@ var errBadEvent = errors.New("not a movement of the receiver's invoice")
 
 // RecordOutflows records receiver events once; one a receiver did not emit for its own invoice is refused.
 func RecordOutflows(ctx context.Context, tx pgx.Tx, chainID uint64, outflows []Outflow) error {
+	logs := make([]mined, len(outflows))
+	for i, o := range outflows {
+		logs[i] = mined{hexutil.Encode(o.Log.TxHash[:]), hexutil.Encode(o.Log.BlockHash[:])}
+	}
+	skip, err := remined(ctx, tx, chainID, logs)
+	if err != nil {
+		return err
+	}
+	outflows = slices.DeleteFunc(outflows, func(o Outflow) bool { return skip[hexutil.Encode(o.Log.TxHash[:])] })
 	slices.SortFunc(outflows, func(a, b Outflow) int {
 		if order := cmp.Compare(a.Log.BlockNumber, b.Log.BlockNumber); order != 0 {
 			return order

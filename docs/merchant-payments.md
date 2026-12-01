@@ -45,7 +45,7 @@ flowchart LR
 
 - A reusable link stays available until disabled, ended or its available capacity is exhausted.
 - A checkout is open, complete or expired; its payment can independently be confirming, partial, paid or unpaid.
-- Paid requires finalized transfers and the finalized balance check (D-15).
+- Paid requires confirmed transfers and the balance check at the confirmed head (D-15, D-45).
 - Settlement remains separate: a paid payment can still have settlement pending and excess held for its payer.
 - Due date and checkout close remain different invoice concepts.
 - Browser redirects, parent messages and customer claims never prove payment.
@@ -55,7 +55,7 @@ flowchart LR
 - Observed returns and booked returns remain distinct; missing preceding records produce an explicit unreconciled condition.
 - Refunds reduce net held first, then unsettled merchant payable; neither balance can become negative.
 - Record actual authority settlement independently of signer intent; payable-first/held-second allocation makes exceptional held-money settlement visible.
-- Preserve all movements in finalized block/log order; finalized balances decide paid and expiry.
+- Preserve all movements in confirmed block/log order; balances at the confirmed head decide paid and expiry.
 - Prevent reopening after confirmed returns; late deposits create new held liabilities.
 - Wallet attribution requires actual settlement evidence, not only receiver counterparty and token equality.
 - Export one row per booked movement; never repeat aggregate totals as independently summable financial rows.
@@ -77,7 +77,7 @@ Payment status and wallet transfer are separate facts (D-114). The API derives b
 | Payment status | Meaning |
 |---|---|
 | Waiting for payment | No payment is currently being confirmed. |
-| Confirming | An on-time transfer is detected, or the full amount is credited and awaits the finalized balance check. |
+| Confirming | An on-time transfer is detected, or the full amount is credited and awaits the balance check at the confirmed head. |
 | Partially paid | Credited payments cover part of the requested amount. |
 | Paid | The customer paid the requested amount with the required evidence. |
 | Overpaid | Paid, and money is held for the payer on any option: extra, late or sent to another option. |

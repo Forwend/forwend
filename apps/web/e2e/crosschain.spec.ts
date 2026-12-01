@@ -456,7 +456,7 @@ test.describe("pay with another token (R-236 to R-238)", () => {
     await expect(steps.nth(2)).toHaveAttribute("aria-current", "step");
     await expect(steps.nth(2)).toContainText("Base is confirming the transfer");
     await expect(steps.nth(2)).toContainText(
-      "3,200 of 4,400 blocks, about 10 min left, final around ",
+      "3,200 of 4,400 blocks, about 10 min left, confirmed around ",
     );
     await expect(page.getByRole("status").filter({ hasText: "3,200 of 4,400 blocks" })).toHaveCount(
       1,
@@ -511,7 +511,7 @@ test.describe("pay with another token (R-236 to R-238)", () => {
     ).toBeVisible();
     // No time is promised while the ledger books it.
     await expect(page.getByText(/left$/)).toHaveCount(0);
-    await expect(page.getByText(/final around/i)).toHaveCount(0);
+    await expect(page.getByText(/confirmed around/i)).toHaveCount(0);
   });
 
   test("once an address shows, Change takes two presses and goes back to the price, where the Stablecoin tab is offered (R-243, R-68)", async ({

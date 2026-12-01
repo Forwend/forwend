@@ -157,7 +157,7 @@ func TestArcDepositScanReadsNativeSends(t *testing.T) {
 		arcLog(arcPayer, lookalike, 3, 0, big.NewInt(9000000)),
 	}
 	c, node := arcChain(t, func([]common.Address) []types.Log { return mined }, mined)
-	logs, err := c.logs(t.Context(), 1, 10, map[common.Address]receiver{arcReceiver: {"0x01", hexutil.Encode(arcUSDC[:])}})
+	logs, err := c.logs(t.Context(), 1, 10, map[common.Address]receiver{arcReceiver: {invoiceID: "0x01", token: hexutil.Encode(arcUSDC[:])}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +167,7 @@ func TestArcDepositScanReadsNativeSends(t *testing.T) {
 	if got := credited(logs); !slices.Equal(got, []string{"0x3600:0:4000000", "0x3600:1:1000000"}) {
 		t.Fatalf("credited %v; want the native send and the ERC-20 transfer once each, never the look-alike", got)
 	}
-	logs, err = c.logs(t.Context(), 1, 10, map[common.Address]receiver{arcReceiver: {"0x01", hexutil.Encode(lookalike[:])}})
+	logs, err = c.logs(t.Context(), 1, 10, map[common.Address]receiver{arcReceiver: {invoiceID: "0x01", token: hexutil.Encode(lookalike[:])}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +182,7 @@ func TestArcDepositScanReadsNativeSends(t *testing.T) {
 func TestArcTransferMissingItsTokenLogCountsOnce(t *testing.T) {
 	system, token := arcLog(arcPayer, ArcEmitter, 1, 4, micro(5000000)), arcLog(arcPayer, arcUSDC, 1, 5, big.NewInt(5000000))
 	c, node := arcChain(t, asked([]types.Log{system}), []types.Log{system, token})
-	invoices := map[common.Address]receiver{arcReceiver: {"0x01", hexutil.Encode(arcUSDC[:])}}
+	invoices := map[common.Address]receiver{arcReceiver: {invoiceID: "0x01", token: hexutil.Encode(arcUSDC[:])}}
 	logs, err := c.logs(t.Context(), 1, 10, invoices)
 	if err != nil {
 		t.Fatal(err)
@@ -254,7 +254,7 @@ func TestReceiverEventsAreReadInPartsWhenEveryEndpointRefusesTheList(t *testing.
 	t.Cleanup(r.Close)
 	receivers := map[common.Address]receiver{}
 	for i := range 5 {
-		receivers[common.BigToAddress(big.NewInt(int64(0xb0+i)))] = receiver{fmt.Sprintf("0x%02x", i), hexutil.Encode(arcUSDC[:])}
+		receivers[common.BigToAddress(big.NewInt(int64(0xb0+i)))] = receiver{invoiceID: fmt.Sprintf("0x%02x", i), token: hexutil.Encode(arcUSDC[:])}
 	}
 	logs, err := NewChain(nil, 5042002, r.Client).outflowLogs(t.Context(), 1, 10, receivers)
 	if err != nil || len(logs) != 5 {

@@ -10,8 +10,8 @@ import (
 	"github.com/forwend/forwend/apps/backend/internal/activity"
 )
 
+// Not parallel: TotalAlloc counts the whole process, so a sibling test running alongside would count too.
 func TestExportsStayBoundedWithDust(t *testing.T) {
-	t.Parallel()
 	const alice, stranger = "did:privy:alice", "0x5555555555555555555555555555555555555555"
 	e := invoiceAPI(t)
 	e.exec(t, `INSERT INTO wallet_transfers (chain_id, chain_family, token_contract, wallet_address, direction,

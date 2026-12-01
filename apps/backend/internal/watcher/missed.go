@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
@@ -11,13 +12,13 @@ import (
 
 var (
 	ErrNoDeposit = errors.New("that transaction pays none of these receive addresses in its own token")
-	ErrNotFinal  = errors.New("that transaction's block is not final yet: try again later")
+	ErrNotFinal  = errors.New("that transaction's block is not confirmed yet: try again later")
 )
 
 // RecordDeposits records a missed deposit from its receipt under the scan's checks; one already confirmed stays.
 func (c *Chain) RecordDeposits(ctx context.Context, txHash common.Hash, invoiceIDs []string) (int64, error) {
-	invoices, err := receiversOf(c.pool.Query(ctx, `SELECT receive_address, id, token_contract FROM invoices
-		WHERE chain_id = $1 AND id = ANY($2)`, c.chainID, invoiceIDs))
+	invoices, err := receiversOf(c.pool.Query(ctx, `SELECT i.receive_address, i.id, i.token_contract, `+finalOnlySQL+`
+		FROM invoices i WHERE i.chain_id = $1 AND i.id = ANY($2)`, c.chainID, invoiceIDs))
 	if err != nil {
 		return 0, fmt.Errorf("read chain %d invoices: %w", c.chainID, err)
 	}
@@ -35,12 +36,12 @@ func (c *Chain) RecordDeposits(ctx context.Context, txHash common.Hash, invoiceI
 	if len(logs) == 0 {
 		return 0, ErrNoDeposit
 	}
-	final, recorded, headers, err := c.confirmedHead(ctx, []uint64{logs[0].BlockNumber})
+	h, err := c.confirmedHead(ctx, []uint64{logs[0].BlockNumber}, finalOnly(logs, invoices))
 	if err != nil {
 		return 0, err
 	}
-	deposits, _ := depositsOf(logs, headers, invoices, min(uint64(final.Number), recorded))
-	if len(deposits) != len(logs) || !deposits[0].final {
+	deposits, _ := depositsOf(logs, h.blocks, invoices, min(uint64(h.confirmed.Number), h.recorded), uint64(h.finalized.Number))
+	if len(deposits) != len(logs) || slices.ContainsFunc(deposits, func(d deposit) bool { return !d.final }) {
 		return 0, ErrNotFinal
 	}
 	tx, err := c.pool.Begin(ctx)

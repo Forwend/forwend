@@ -89,7 +89,7 @@ func setup(t *testing.T, token string) (pool *pgxpool.Pool, profile, walletless 
 // anvilReader is the api's balance reader, on one Anvil endpoint.
 func anvilReader(t *testing.T, a *chaintest.Anvil) ledger.BalanceOf {
 	t.Helper()
-	r := NewChainReader(map[uint64]chain.Spec{chaintest.ChainID: {ChainID: chaintest.ChainID, AllowLoopback: true,
+	r := NewChainReader(map[uint64]chain.Spec{chaintest.ChainID: {ChainID: chaintest.ChainID, AllowLoopback: true, ConfirmTag: "finalized",
 		Endpoints: []chain.Endpoint{{ID: "rpc-0", Provider: "provider-0", Role: chain.Primary, Tier: chain.Public, URL: a.URL,
 			BudgetGroup: "budget-0"}}}}, 1000, nil)
 	t.Cleanup(r.Close)

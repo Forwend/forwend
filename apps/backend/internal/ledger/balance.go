@@ -170,7 +170,7 @@ func alertAgainLater(ctx context.Context, tx pgx.Tx, invoiceID string, excess bo
 	return nil
 }
 
-// compare: a nil onChain means the RPC is behind the watcher's finalized block, so nothing is decided yet.
+// compare: a nil onChain means the RPC is behind the watcher's confirmed head, so nothing is decided yet.
 func (s *Service) compare(ctx context.Context, tx pgx.Tx, invoiceID string, chainID, finalized uint64, token, receive string) (booked, onChain *big.Int, block uint64, err error) {
 	if booked, err = accountBalance(ctx, tx, invoiceID, "receiver"); err != nil {
 		return nil, nil, 0, err

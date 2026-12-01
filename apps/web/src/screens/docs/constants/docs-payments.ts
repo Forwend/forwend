@@ -34,8 +34,8 @@ export const PAYMENT_PAGES: readonly DocsArticle[] = [
         title: "From the transfer to your wallet",
         points: [
           "Detected: the transfer is seen on its network.",
-          "Confirming: Forwend waits until its block is final. The page shows the blocks and time left.",
-          "Paid: final transfers add up to the amount. Less than that is Partially paid.",
+          "Confirming: Forwend waits until its network confirms the block. The page shows the blocks and time left.",
+          "Paid: confirmed transfers add up to the amount. Less than that is Partially paid.",
           "In your wallet: the payment's address sends the amount, less fees, to your profile wallet.",
         ],
         links: [{ label: "Payment status", slug: "integrate/payment-status" }],

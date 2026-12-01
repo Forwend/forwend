@@ -310,7 +310,7 @@ test("a paid invoice that is still settling says why its money waits", async ({ 
       .getByRole("main")
       .getByRole("status")
       .filter({ hasText: /^Sending/ }),
-  ).toHaveText("Sending to your wallet. Waiting for Base Sepolia to finalize, about 12 min left");
+  ).toHaveText("Sending to your wallet. Waiting for Base Sepolia to confirm, about 12 min left");
   expect(await blockingViolations(page)).toEqual([]);
   await context.close();
 });

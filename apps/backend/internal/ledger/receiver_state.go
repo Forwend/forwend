@@ -7,7 +7,7 @@ import (
 	"github.com/forwend/forwend/apps/backend/internal/address"
 )
 
-// ReceiverState is what the chain's scan verified for a receive address, at the chain's finalized cursor.
+// ReceiverState is what the chain's scan verified for a receive address, at the chain's confirmed head.
 type ReceiverState struct {
 	InvoiceID                                                                            string
 	PaymentStatus, SettlementStatus, RefundStatus                                        string

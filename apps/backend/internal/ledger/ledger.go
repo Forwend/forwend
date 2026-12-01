@@ -62,7 +62,7 @@ func split(amount, owedSoFar, deposit *big.Int, late, final bool) (toCreator, to
 	return toCreator, new(big.Int).Sub(deposit, toCreator)
 }
 
-// funded: the finalized balance holds every booked deposit; mayExpire: expired and the chain holds exactly that.
+// funded: the balance at the confirmed head holds every booked deposit; mayExpire: expired and the chain holds exactly that.
 func status(current string, amount, owed *big.Int, anyTransfer, mayExpire, funded bool) string {
 	switch {
 	case Final(current):
@@ -72,7 +72,7 @@ func status(current string, amount, owed *big.Int, anyTransfer, mayExpire, funde
 	case owed.Cmp(amount) >= 0 && current == PartiallyPaid:
 		return PartiallyPaid // the database allows no way back to detected
 	case owed.Cmp(amount) >= 0:
-		// Paid in full and on time, waiting for the finalized balance check; it never expires.
+		// Paid in full and on time, waiting for the balance check at the confirmed head; it never expires.
 		return Detected
 	case mayExpire && owed.Sign() > 0:
 		return ExpiredPartiallyPaid

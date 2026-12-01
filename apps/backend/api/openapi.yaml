@@ -2136,7 +2136,7 @@ paths:
       operationId: getBalances
       summary: The profile's money per enabled chain and token
       description: |
-        The wallet balance is read at the second RPC's finalized block (D-15, D-45). Pending and held come from our
+        The wallet balance is read at the chain's confirmed head (D-15, D-45). Pending and held come from our
         records and are not part of the wallet balance.
       parameters:
         - $ref: "#/components/parameters/ProfileId"
@@ -2374,8 +2374,8 @@ paths:
       description: |
         One point per UTC day for the last `days` days, today included, oldest first (R-38). A point's balance is the
         wallet balance at the end of its day (00:00 UTC of the next day); the last point is now and equals the wallet
-        balance from /balances, read at the second RPC's finalized block. Each earlier balance undoes the recorded
-        wallet transfers after it that the current balance includes: not reorged, and at or below that finalized
+        balance from /balances, read at the chain's confirmed head (D-45). Each earlier balance undoes the recorded
+        wallet transfers after it that the current balance includes: not reorged, and at or below that confirmed
         block (final). received and sent are the sums of those transfers in and out during the point's day; today's
         has no end, so it holds every such transfer since 00:00 UTC. Money that moves without a Transfer log of the
         token (an Arc native-coin send, fees paid in the token) is not undone, so earlier balances can be off by it;
@@ -2746,7 +2746,7 @@ paths:
       summary: Check an invoice on chain again (Check status)
       description: |
         Public like GET /v1/invoices/{payToken}: the payer presses Check status (R-55, D-77). Reads the receive
-        address's token balance at the chain's finalized block and compares it with the recorded transfers. When more
+        address's token balance at the chain's confirmed head (D-45) and compares it with the recorded transfers. When more
         is on chain, the worker rescans the address from the invoice's creation block in bounded steps and books what
         it finds. Never signs. One check per invoice every 5 minutes across api replicas; a per-process limit bounds the
         RPC reads; per-IP limits belong to the edge (Q-8).
@@ -2767,7 +2767,7 @@ paths:
                 properties:
                   onChain:
                     allOf: [{ $ref: "#/components/schemas/Uint256" }]
-                    description: The receive address's balance at the chain's finalized block, in base units.
+                    description: The receive address's balance at the chain's confirmed head, in base units.
                   recorded:
                     allOf: [{ $ref: "#/components/schemas/Uint256" }]
                     description: The sum of the recorded transfers to it that are not reorged.
@@ -3800,7 +3800,7 @@ components:
       in: query
       description: |
         Only payments in this state (D-114). waiting: nothing is confirming. confirming: an on-time transfer is not
-        final yet, or the whole amount is credited and waits for the finalized balance check. partially_paid: credited
+        confirmed yet, or the whole amount is credited and waits for the balance check at the confirmed head. partially_paid: credited
         money covers part of the amount. paid. overpaid: paid, and money is held for the payer on any option (extra,
         late or another option's). expired: closed without payment, including a checkout session closed by its expire
         action (its paymentStatus stays canceled). canceled: the issuer canceled an invoice or request.
@@ -3994,7 +3994,7 @@ components:
         dueDate: { type: [string, "null"], format: date }
         confirming:
           type: boolean
-          description: An on-time transfer is not final, or the whole amount is credited and the finalized balance check is pending.
+          description: An on-time transfer is not confirmed, or the whole amount is credited and the balance check at the confirmed head is pending.
         closed: { type: boolean }
         createdAt: { type: string, format: date-time }
         closesAt: { type: string, format: date-time }
@@ -4031,7 +4031,7 @@ components:
           description: The merchant's payment state (D-114); see the state filter. paymentStatus keeps its raw value.
         confirming:
           type: boolean
-          description: An on-time transfer is not final, or the whole amount is credited and the finalized balance check is pending.
+          description: An on-time transfer is not confirmed, or the whole amount is credited and the balance check at the confirmed head is pending.
         closed: { type: boolean }
     CheckoutPayment:
       allOf:
@@ -4325,10 +4325,10 @@ components:
           description: "Observed successful settlement hash, including a mined replacement. Display only."
           type: ["string", "null"]
         blocksLeft:
-          description: "Receipt block minus finalized block; null before a successful receipt or finalized head is available."
+          description: "Receipt block minus the confirmed head; null before a successful receipt or confirmed head is available."
           type: ["integer", "null"]
         secondsLeft:
-          description: "Estimated chain time remaining; recomputed from receipt time and finalized block time."
+          description: "Estimated chain time remaining; recomputed from receipt time and the confirmed head's block time."
           type: ["integer", "null"]
     PaymentProblemAsset:
       type: "object"
@@ -4554,7 +4554,7 @@ components:
         unreconciledReceivers: { type: "integer", description: "The other receivers: verifiedReceivers plus these is receiverCount." }
         pendingDeposits: { type: "integer" }
         unbookedDeposits: { type: "integer" }
-        unprovedDeposits: { type: "integer", description: "Receivers whose finalized balance holds more than every recorded deposit: a deposit the scan missed." }
+        unprovedDeposits: { type: "integer", description: "Receivers whose balance at the confirmed head holds more than every recorded deposit: a deposit the scan missed." }
         unbookedOutflows: { type: "integer" }
         otherAssetMovements: { type: "integer" }
         policyExceptions: { type: "integer" }
@@ -5312,7 +5312,7 @@ components:
           type: boolean
           description: "Send offers it: Forwend pays the gas, or the token is the gas coin the wallet pays with (D-119, R-216)."
         wallet:
-          description: The profile wallet's balance at the second RPC's finalized block; null when the profile has no
+          description: The profile wallet's balance at the chain's confirmed head; null when the profile has no
             wallet yet or the chain could not be read.
           oneOf:
             - $ref: "#/components/schemas/Uint256"
@@ -5335,7 +5335,7 @@ components:
           pattern: "^[0-9]+$"
           description: |
             Deposits the ledger has not booked yet, plus money booked to the creator on a payment paid in full that
-            waits for the finalized balance check. An unbooked deposit can still turn out late or extra, and then held.
+            waits for the balance check at the confirmed head. An unbooked deposit can still turn out late or extra, and then held.
         partial:
           type: string
           pattern: "^[0-9]+$"
@@ -5364,7 +5364,7 @@ components:
         merchantAmount, heldAmount, number, reference, clientName, title, paymentStatus, confirming]
       properties:
         paymentStatus: { type: string, description: "Customer payment state, independent of the individual transfer confirmation." }
-        confirming: { type: boolean, description: "An on-time transfer is still being confirmed or credited, or the finalized balance check is pending." }
+        confirming: { type: boolean, description: "An on-time transfer is still being confirmed or credited, or the balance check at the confirmed head is pending." }
         kind:
           type: string
           enum: [invoice, deposit]
@@ -5459,7 +5459,7 @@ components:
         status:
           type: string
           enum: [detected, confirmed]
-          description: confirmed once the block is at or below the chain's finalized block (D-45).
+          description: confirmed once the block is at or below the chain's confirmed head (D-45); an option of 10,000 USD or more also waits for finalized.
         classification:
           type: string
           enum: [invoice, payment, payment_exception, own_transfer, sent, unclassified, income, refund, other]
@@ -5949,7 +5949,7 @@ components:
                 Only in the owner's responses (create and the profile's GET); the public GET leaves it out. Why a paid
                 invoice's money has not reached the profile wallet yet (R-54); null when it is not paid or already
                 settled. signing: the signer settles it on its next round. finalizing: the settle was sent and counts
-                once its block is final; secondsLeft estimates the chain time left. retrying: a temporary condition;
+                once its block is at the chain's confirmed head; secondsLeft estimates the chain time left. retrying: a temporary condition;
                 tried again at until. dailyLimit: the user's sponsored settlements for 24 hours are used up; tried
                 again at until. refused: the signer refused the terms and an operator looks at it.
               oneOf:
@@ -6466,7 +6466,7 @@ components:
           description: >-
             A payment made before the close (closesAt) is seen and not final yet. A partially_paid invoice keeps that
             status while the rest confirms, so show it as confirming. Also true once the whole amount is credited and
-            the finalized balance check is pending.
+            the balance check at the confirmed head is pending.
         closed:
           type: boolean
           description: >-
@@ -6506,7 +6506,7 @@ components:
         status:
           type: string
           enum: [detected, confirmed]
-          description: confirmed once the block is at or below the chain's finalized block (D-45).
+          description: confirmed once the block is at or below the chain's confirmed head (D-45); an option of 10,000 USD or more also waits for finalized.
         late:
           type: boolean
           description: Block time after the close (closesAt); held for the payer unless the owner reopens the invoice (R-130).
@@ -6531,7 +6531,7 @@ components:
         secondsLeft:
           type: integer
           minimum: 0
-          description: Estimated seconds until final, from the chain's finalized block time; 0 when confirmed.
+          description: Estimated seconds until confirmed, from the chain's confirmed head time; 0 when confirmed.
     PublicDeposit:
       description: A transfer as the pay page's read shows it.
       allOf:

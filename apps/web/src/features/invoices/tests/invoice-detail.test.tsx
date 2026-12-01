@@ -411,7 +411,7 @@ describe("owner's invoice page", () => {
     await show();
     const paid = within(document.body);
     const why = paid.getByText(
-      "Sending to your wallet. Waiting for Base Sepolia to finalize, about 12 min left",
+      "Sending to your wallet. Waiting for Base Sepolia to confirm, about 12 min left",
     );
     expect(why.getAttribute("role")).toBe("status");
     expect(more().queryByRole("button", { name: "Check status" })).toBeNull();

@@ -28,8 +28,8 @@ func (c *Chain) Rescans(ctx context.Context) error {
 		return fmt.Errorf("drop chain %d rescans outside the watch window: %w", c.chainID, err)
 	}
 	// A minute before creation: the database's clock and the chain's block times can differ a little.
-	rows, err := c.pool.Query(ctx, `SELECT r.invoice_id, i.receive_address, i.token_contract, r.rescan_from_block,
-		    floor(extract(epoch FROM i.created_at))::bigint - 60
+	rows, err := c.pool.Query(ctx, `SELECT r.invoice_id, i.receive_address, i.token_contract, `+finalOnlySQL+`,
+		    r.rescan_from_block, floor(extract(epoch FROM i.created_at))::bigint - 60
 		FROM invoice_rechecks r JOIN invoices i ON i.id = r.invoice_id
 		WHERE i.chain_id = $1 AND r.rescan_requested_at IS NOT NULL
           AND (r.rescan_retry_at IS NULL OR r.rescan_retry_at <= now()) ORDER BY r.rescan_requested_at LIMIT $2`,
@@ -38,13 +38,14 @@ func (c *Chain) Rescans(ctx context.Context) error {
 		return fmt.Errorf("read chain %d rescans: %w", c.chainID, err)
 	}
 	type ask struct {
-		id, receive, token string
-		from               *int64
-		created            int64
+		id, receive string
+		inv         receiver
+		from        *int64
+		created     int64
 	}
 	asks, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (ask, error) {
 		var a ask
-		return a, row.Scan(&a.id, &a.receive, &a.token, &a.from, &a.created)
+		return a, row.Scan(&a.id, &a.receive, &a.inv.token, &a.inv.finalOnly, &a.from, &a.created)
 	})
 	if err != nil {
 		return fmt.Errorf("read chain %d rescans: %w", c.chainID, err)
@@ -52,7 +53,8 @@ func (c *Chain) Rescans(ctx context.Context) error {
 	// One invoice that keeps failing must not hold up the others queued behind it.
 	var failed []error
 	for _, a := range asks {
-		if err := c.rescanOne(ctx, a.id, a.receive, a.token, a.from, a.created); err != nil {
+		a.inv.invoiceID = a.id
+		if err := c.rescanOne(ctx, a.receive, a.inv, a.from, a.created); err != nil {
 			failed = append(failed, err)
 			retryCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 			_, retryErr := c.pool.Exec(retryCtx, "UPDATE invoice_rechecks SET rescan_retry_at=now()+interval '1 minute' WHERE invoice_id=$1", a.id)
@@ -63,7 +65,8 @@ func (c *Chain) Rescans(ctx context.Context) error {
 	return errors.Join(failed...)
 }
 
-func (c *Chain) rescanOne(ctx context.Context, id, receive, token string, saved *int64, created int64) error {
+func (c *Chain) rescanOne(ctx context.Context, receive string, inv receiver, saved *int64, created int64) error {
+	id := inv.invoiceID
 	var from uint64
 	if saved != nil {
 		from = uint64(*saved)
@@ -76,7 +79,7 @@ func (c *Chain) rescanOne(ctx context.Context, id, receive, token string, saved 
 			return fmt.Errorf("save invoice %s rescan start: %w", id, err)
 		}
 	}
-	next, done, err := c.rescan(ctx, common.HexToAddress(receive), receiver{id, token}, from)
+	next, done, err := c.rescan(ctx, common.HexToAddress(receive), inv, from)
 	if chain.Missing(err) {
 		// An invoice older than the history the RPCs keep: its rescan moves past the pruned blocks.
 		kept, ok, prunedErr := c.pruned(ctx, from)
@@ -116,11 +119,11 @@ func (c *Chain) rescan(ctx context.Context, addr common.Address, inv receiver, f
 	for _, l := range found {
 		numbers = append(numbers, l.BlockNumber)
 	}
-	final, recorded, headers, err := c.confirmedHead(ctx, numbers)
+	h, err := c.confirmedHead(ctx, numbers, finalOnly(found, invoices))
 	if err != nil {
 		return 0, false, err
 	}
-	deposits, _ := depositsOf(found, headers, invoices, min(uint64(final.Number), recorded))
+	deposits, _ := depositsOf(found, h.blocks, invoices, min(uint64(h.confirmed.Number), h.recorded), uint64(h.finalized.Number))
 	tx, err := c.pool.Begin(ctx)
 	if err != nil {
 		return 0, false, fmt.Errorf("record invoice %s rescan: %w", inv.invoiceID, err)
@@ -144,7 +147,7 @@ func (c *Chain) blockAt(ctx context.Context, t uint64) (uint64, error) {
 	lo, hi := uint64(0), latest
 	for lo < hi {
 		mid := lo + (hi-lo)/2
-		_, headers, err := c.headers(ctx, []uint64{mid})
+		_, headers, err := c.headers(ctx, nil, []uint64{mid})
 		if err != nil {
 			return 0, err
 		}

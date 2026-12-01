@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "nextId": 507,
+  "nextId": 508,
   "tasks": [
     {
       "id": "F332",
@@ -825,13 +825,15 @@
         "An invoice option of 10,000 USD or more confirms only at finalized",
         "The RPC health check rests an endpoint whose safe head is not below latest",
         "A transaction mined again at another log index after a rollback is not booked twice",
+        "A node that lags or answers part of a batch never halts a healthy chain",
+        "On a halted chain no payment counts toward another chain's decision, and Reopen and ops return refuse",
         "On the e2e gate a Base-like chain pays after one safe block and its settle shows In wallet at the safe head",
         "D-45, money-safety accepted risks, api.md and the pay page say what paid means now"
       ],
       "dependsOn": [
         "F504"
       ],
-      "state": "not_started",
+      "state": "passing",
       "verification": [
         "backend",
         "backend-e2e",
@@ -845,10 +847,118 @@
       "keep": [],
       "review": true,
       "notes": [
-        "2026-12-01 Before safe: (a) halt check assumes the head and the header at the recorded height come from one node; with batchSize 1 or a balancer that splits batches, a lagging node can false-halt at safe; (b) ledger chooseOption counts confirmed payments on a halted chain's option, and ledger.Reopen and ops return book without a halt check; (c) re-mined tx at another log index books twice (duplicate keys are tx_hash+log_index)."
+        "2026-12-01 Before safe: (a) halt check assumes the head and the header at the recorded height come from one node; with batchSize 1 or a balancer that splits batches, a lagging node can false-halt at safe; (b) ledger chooseOption counts confirmed payments on a halted chain's option, and ledger.Reopen and ops return book without a halt check; (c) re-mined tx at another log index books twice (duplicate keys are tx_hash+log_index).",
+        "2026-12-01 review pass by reviewer: No blocking defect. The 10,000 USD rule holds in the fast scan, recovery, Check status rescans and ops deposit. A settle can't be booked ahead of a detected large deposit (pendingMovements order). Expiry and the unbooked alert wait on detected rows. remined compares lowercase RPC hashes, uses indexes, and only sees logs that match the batch headers, so an outsider can't halt a chain. Reads at the recorded hash use requireCanonical=true, so during the 20-scan window nothing moves on chain through a node on the new fork. Halted-chain option choice, Reopen and ops return are covered by tests. Watcher, chain and ledger tests pass. Notes, none blocking: (1) with batchSize 1, one mixed answer can move the head onto a new fork without a halt, and a node whose safe is below the recorded head resets the count, so the halt can come minutes late; (2) money-safety 'no booking' and the HaltAfter comment overstate the window; (3) the runbook doesn't cover chosen_id set by a dropped payment; (4) ops deposit checks only deposits[0].final; (5) halts() logs the ALERT even when its UPDATE matched no row; (6) some unchanged comments still say finalized for the confirmed head; (7) the live_log skip path lost its only test.",
+        "2026-12-01 review pass by reviewer: Fixes in 2c8cb140 hold. ops deposit now refuses unless every deposit is final (slices.ContainsFunc), and its test pays a small and a large option in one tx. The halt UPDATE checks RowsAffected. Only the fast scan moves the cursor (one worker per advisory lock), so RowsAffected 0 happens only to recovery, while the fast scan's node vouches for the recorded head; a real rollback stops those moves, so the next recovery halt lands. No permanent escape. Note: a remined rollback doesn't depend on the head, so keeping the count instead of resetting it would halt one round sooner in the accepted split-batch case. The comment changes are comment-only; stray and contract.go still say finalized. The live-log test reaches the constraint path (the first row is detected, so remined skips it). The docs match the code, including the chosen_id trigger. Watcher tests pass."
       ],
       "blockedReason": null,
-      "evidence": null
+      "evidence": {
+        "version": 3,
+        "status": "passed",
+        "at": "2026-12-01T05:22:08Z",
+        "checks": [
+          {
+            "id": "harness",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 9.8,
+            "log": ""
+          },
+          {
+            "id": "docs-check",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.1,
+            "log": ""
+          },
+          {
+            "id": "lint",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.5,
+            "log": ""
+          },
+          {
+            "id": "typecheck",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.2,
+            "log": ""
+          },
+          {
+            "id": "unit",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 83.3,
+            "log": ""
+          },
+          {
+            "id": "build",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 3.8,
+            "log": ""
+          },
+          {
+            "id": "e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 42.6,
+            "log": ""
+          },
+          {
+            "id": "backend",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 46.0,
+            "log": ""
+          },
+          {
+            "id": "backend-e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 21.3,
+            "log": ""
+          },
+          {
+            "id": "web-unit",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": "",
+            "cached": true
+          }
+        ],
+        "taskHash": "9dff6dfcf6a54a54",
+        "filesHash": "8dd621245ceea82f",
+        "proof": {
+          "1": "backend: registry test loads confirm_tag; TestDepositConfirmsAtItsChainsConfirmedHead runs both tags; migration 00131 sets safe for 8453, 84532, 42161, 421614",
+          "2": "backend: TestOptionOf10000USDOrMoreConfirmsOnlyAtFinalized; TestOpsDepositRecordsNothingWhileOneOfItsDepositsWaitsForFinalized; TestGetInvoiceKeepsTheConfirmingTotal",
+          "3": "backend: TestHealthCheckRestsAnEndpointWhoseSafeHeadIsNotBelowLatest",
+          "4": "backend: TestTransactionMinedAgainAtAnotherLogIndexIsNotBookedTwice; TestCopyOfADetectedDepositNotYetMarkedReorgedIsSkipped",
+          "5": "backend: TestSplitAnswerAtTheConfirmedHeadHaltsOnlyWhenItRepeats; TestHaltForAHeadTheFastScanMovedPastHaltsNothing",
+          "6": "backend: TestPaymentOnAHaltedChainChoosesNoOption, TestReopenRefusesOnAHaltedChain, TestSupportReturnRefusesOnAHaltedChain",
+          "7": "backend-e2e: the gate chain uses safe; paid after one block; In wallet read at the safe head",
+          "8": "web-unit: pay copy says confirm; docs-check passes with D-45, accepted risks and api.md"
+        },
+        "review": {
+          "result": "pass",
+          "by": "reviewer",
+          "summary": "Fixes in 2c8cb140 hold. ops deposit now refuses unless every deposit is final (slices.ContainsFunc), and its test pays a small and a large option in one tx. The halt UPDATE checks RowsAffected. Only the fast scan moves the cursor (one worker per advisory lock), so RowsAffected 0 happens only to recovery, while the fast scan's node vouches for the recorded head; a real rollback stops those moves, so the next recovery halt lands. No permanent escape. Note: a remined rollback doesn't depend on the head, so keeping the count instead of resetting it would halt one round sooner in the accepted split-batch case. The comment changes are comment-only; stray and contract.go still say finalized. The live-log test reaches the constraint path (the first row is detected, so remined skips it). The docs match the code, including the chosen_id trigger. Watcher tests pass.",
+          "at": "2026-12-01T05:26:18Z",
+          "filesHash": "8dd621245ceea82f"
+        },
+        "commit": "7d11d06a",
+        "doneAt": "2026-12-01T05:26:32Z"
+      },
+      "branch": "feat/f505-base-arbitrum-confirm",
+      "baseCommit": "5c3f12a5126336120fba923d13e4705b2ca45250",
+      "failedVerifies": 0,
+      "delivery": {
+        "mode": "pr",
+        "branch": "feat/f505-base-arbitrum-confirm",
+        "base": "main"
+      }
     },
     {
       "id": "F506",
@@ -875,6 +985,27 @@
       ],
       "keep": [],
       "review": true,
+      "notes": [],
+      "blockedReason": null,
+      "evidence": null
+    },
+    {
+      "id": "F507",
+      "type": "fix",
+      "behavior": "The crosschain Change press opens the token picker every time, even under a loaded test run",
+      "acceptance": [
+        "Under the full parallel Playwright suite, the Change-takes-two-presses test passes 50 runs in a row, with the root cause of the missed press fixed"
+      ],
+      "dependsOn": [],
+      "state": "not_started",
+      "verification": [
+        "e2e"
+      ],
+      "refs": [
+        "R-243"
+      ],
+      "keep": [],
+      "review": false,
       "notes": [],
       "blockedReason": null,
       "evidence": null

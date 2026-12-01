@@ -72,7 +72,7 @@ export const PAY_COPY = {
         ? `${done.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} blocks`
         : null,
       seconds > 0 ? `${timeLeft(seconds)} left` : null,
-      final ? `final around ${final}` : null,
+      final ? `confirmed around ${final}` : null,
     ]
       .filter((part) => part !== null)
       .map((part) => part.replaceAll(" ", "\u00a0"))

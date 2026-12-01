@@ -1,4 +1,4 @@
-// Package watcher records Transfer deposits to receive addresses and profile-wallet transfers, then their finality.
+// Package watcher records Transfer deposits to receive addresses and profile-wallet transfers, then confirms them.
 package watcher
 
 import (
@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 	"time"
 
@@ -22,13 +23,18 @@ import (
 const (
 	// MaxRange is the most blocks one eth_getLogs covers; a range every endpoint refuses halves, down to receipts.
 	MaxRange = 2000
-	// RescanDepth finalized blocks are read again every scan, so one empty eth_getLogs answer is never the last look.
+	// RescanDepth confirmed blocks are read again every scan, so one empty eth_getLogs answer is never the last look.
 	RescanDepth = MaxRange
 	MaxBatch    = 100
 	// growAfter accepted queries or batches double a narrowed log range or batch again, up to MaxRange or MaxBatch.
 	growAfter = 10
 	// scanShare of a scan's deadline goes to reading logs; the rest is kept for headers and the commit.
 	scanShare = 0.6
+	// HaltAfter scans in a row that see a rollback halt the chain: a minute or more at the 3 s poll. A node on another
+	// fork, or a batch a balancer split over nodes, answers right again within seconds. Meanwhile scans record nothing
+	// and reads at the dropped hash fail, so nothing settles; the ledger still books rows recorded before when it needs
+	// no chain read, and option choice, Reopen and ops return still run: they look only at halted_at.
+	HaltAfter = 20
 )
 
 // Run one Chain per chain: two at once would race on the cursor.
@@ -41,6 +47,7 @@ type Chain struct {
 	accepted      int
 	batchSize     int
 	batchAccepted int
+	rollbacks     int // scans in a row that saw a rollback; a restart counts again
 }
 
 func NewChain(pool *pgxpool.Pool, chainID uint64, client *rpc.Client) *Chain {
@@ -59,7 +66,7 @@ type pending struct {
 	logIndex    uint64
 }
 
-// Scan reads from RescanDepth below the last finalized block to latest, in one transaction; it is idempotent.
+// Scan reads from RescanDepth below the confirmed head to latest, in one transaction; it is idempotent.
 func (c *Chain) Scan(ctx context.Context) error {
 	latest, err := c.eth.BlockNumber(ctx)
 	if err != nil {
@@ -138,7 +145,7 @@ func (c *Chain) scanRange(ctx context.Context, from, latest uint64, recovery *re
 		heights = heights[used:]
 	}
 
-	// The finalized block and every block we judge come from one batch, so usually from one node.
+	// The confirmed head and every block we judge come from one batch, so usually from one node.
 	numbers := []uint64{latest}
 	for _, l := range logs {
 		numbers = append(numbers, l.BlockNumber)
@@ -155,17 +162,18 @@ func (c *Chain) scanRange(ctx context.Context, from, latest uint64, recovery *re
 	for _, p := range openWallet {
 		numbers = append(numbers, p.blockNumber)
 	}
-	final, recorded, headers, err := c.confirmedHead(ctx, numbers)
+	h, err := c.confirmedHead(ctx, numbers, finalOnly(logs, invoices))
 	if err != nil {
-		return err
+		return c.halts(ctx, h.recordedHash, err)
 	}
+	final, headers := h.confirmed, h.blocks
 	finalized := uint64(final.Number)
 	if recovery != nil { // only the fast scan moves the confirmed head; recovery confirms below it
-		finalized = min(finalized, recorded)
+		finalized = min(finalized, h.recorded)
 		recovery.confirmed = finalized
 	}
 
-	deposits, seen := depositsOf(logs, headers, invoices, finalized)
+	deposits, seen := depositsOf(logs, headers, invoices, finalized, uint64(h.finalized.Number))
 	outflows, err := c.outflows(ctx, outflowLogs, headers, receivers, finalized)
 	if err != nil {
 		return errors.Join(readErr, err)
@@ -186,7 +194,7 @@ func (c *Chain) scanRange(ctx context.Context, from, latest uint64, recovery *re
 		}
 		return reorged
 	}
-	// The cursor's finalized block never passes what this scan read; its time is that block's, for expiry.
+	// The cursor's head never passes what this scan read; its time is that block's, for expiry.
 	head, ok := headers[latest]
 	if finalized > latest {
 		if !ok {
@@ -194,11 +202,15 @@ func (c *Chain) scanRange(ctx context.Context, from, latest uint64, recovery *re
 		}
 		final = head
 	}
-	if !ok { // a lagging node: keep the finalized block's time
+	if !ok { // a lagging node: keep the confirmed head's time
 		head = header{Number: hexutil.Uint64(latest), Timestamp: final.Timestamp}
 	}
-	return errors.Join(c.record(ctx, reorgedOf(open), deposits, reorgedOf(openWallet), transfers, outflows, deployed, final, head,
-		recovery), readErr)
+	err = c.halts(ctx, h.recordedHash, c.record(ctx, reorgedOf(open), deposits, reorgedOf(openWallet), transfers, outflows,
+		deployed, final, head, recovery))
+	if err == nil {
+		c.rollbacks = 0
+	}
+	return errors.Join(err, readErr)
 }
 
 // scanLogs reads whole log ranges from from (wallets from walletFrom); past must it stops at scanShare of the deadline.
@@ -236,55 +248,151 @@ func (c *Chain) scanLogs(ctx context.Context, from, latest, walletFrom, must uin
 	return logs, walletLogs, outflowLogs, lo, nil
 }
 
-// confirmedHead reads the chain's finalized block and the headers of numbers in one batch, with the confirmed head the
-// watcher recorded (0 for none). A recorded head the chain replaced halts the chain: it returns chain.ErrHalted.
-func (c *Chain) confirmedHead(ctx context.Context, numbers []uint64) (final header, recorded uint64, headers map[uint64]header,
-	err error) {
-	var hash *string
-	var halted bool
-	err = c.pool.QueryRow(ctx, `SELECT last_finalized_block, last_finalized_hash, halted_at IS NOT NULL FROM chain_cursors
-		WHERE chain_id = $1`, c.chainID).Scan(&recorded, &hash, &halted)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return header{}, 0, nil, fmt.Errorf("read chain %d confirmed head: %w", c.chainID, err)
-	}
-	if halted {
-		return header{}, 0, nil, fmt.Errorf("chain %d: %w", c.chainID, chain.ErrHalted)
-	}
-	if hash != nil {
-		numbers = append([]uint64{recorded}, numbers...) // first, so it shares the finalized block's batch chunk
-	}
-	if final, headers, err = c.headers(ctx, numbers); err != nil {
-		return header{}, 0, nil, err
-	}
-	// A node whose own head is below the recorded one may be on an older fork there: only a node past it shows a rollback.
-	if hash == nil || uint64(final.Number) < recorded {
-		return final, recorded, headers, nil
-	}
-	h, ok := headers[recorded]
-	if !ok {
-		return header{}, 0, nil, fmt.Errorf("read chain %d confirmed head %d: not found", c.chainID, recorded)
-	}
-	if now := hexutil.Encode(h.Hash[:]); now != *hash {
-		if _, err := c.pool.Exec(ctx, `UPDATE chain_cursors SET halted_at = coalesce(halted_at, now())
-			WHERE chain_id = $1 AND last_finalized_hash = $2`, c.chainID, *hash); err != nil {
-			return header{}, 0, nil, fmt.Errorf("halt chain %d: %w", c.chainID, err)
-		}
-		slog.Error("ALERT chain rolled back below its confirmed head; booking and settling stopped", "chain", c.chainID,
-			"height", recorded, "recorded", *hash, "now", now,
-			"next", "follow the halt runbook in docs/backend/architecture.md#confirmed-head-and-halt")
-		return header{}, 0, nil, fmt.Errorf("chain %d: %w", c.chainID, chain.ErrHalted)
-	}
-	return final, recorded, headers, nil
+// heads is what one judging batch read: the chain's confirmed head, finalized when asked for, the judged blocks, and
+// the head the watcher recorded before (0 and no hash for none).
+type heads struct {
+	confirmed, finalized header
+	blocks               map[uint64]header
+	recorded             uint64
+	recordedHash         *string
 }
 
-// start: a new chain begins at its finalized block. ponytail: add a start block if invoices exist before enabling.
+// rollback: the chain shows another block where the watcher recorded one at or below its confirmed head. The scan that
+// sees it records nothing.
+type rollback struct{ attrs []any }
+
+func (r rollback) Error() string {
+	return fmt.Sprintf("the chain dropped a block at or below its confirmed head: %v", r.attrs)
+}
+
+// confirmedHead reads the block the chain's confirm tag names, finalized too when final, and the blocks numbers, in one
+// batch. Another block at the recorded head's height is a rollback once the node's own head has reached that height.
+func (c *Chain) confirmedHead(ctx context.Context, numbers []uint64, final bool) (heads, error) {
+	var h heads
+	var tag string
+	var halted bool
+	err := c.pool.QueryRow(ctx, `SELECT ch.confirm_tag, coalesce(cur.last_finalized_block, 0), cur.last_finalized_hash,
+		cur.halted_at IS NOT NULL FROM chains ch LEFT JOIN chain_cursors cur ON cur.chain_id = ch.chain_id
+		WHERE ch.chain_id = $1`, c.chainID).Scan(&tag, &h.recorded, &h.recordedHash, &halted)
+	if err != nil {
+		return h, fmt.Errorf("read chain %d confirmed head: %w", c.chainID, err)
+	}
+	if halted {
+		return h, fmt.Errorf("chain %d: %w", c.chainID, chain.ErrHalted)
+	}
+	tags := []string{tag}
+	if final && tag != "finalized" {
+		tags = append(tags, "finalized")
+	}
+	if h.recordedHash != nil {
+		numbers = append([]uint64{h.recorded}, numbers...) // first, so it shares the head's batch chunk
+	}
+	named, blocks, err := c.headers(ctx, tags, numbers)
+	if err != nil {
+		return h, err
+	}
+	h.confirmed, h.blocks = named[0], blocks
+	if final {
+		h.finalized = named[len(named)-1]
+	}
+	// A node whose own head is below the recorded one may be on an older fork there: only a node past it shows a rollback.
+	if h.recordedHash == nil || uint64(h.confirmed.Number) < h.recorded {
+		return h, nil
+	}
+	at, ok := blocks[h.recorded]
+	if !ok {
+		return h, fmt.Errorf("read chain %d confirmed head %d: not found", c.chainID, h.recorded)
+	}
+	if now := hexutil.Encode(at.Hash[:]); now != *h.recordedHash {
+		return h, rollback{attrs: []any{"height", h.recorded, "recorded", *h.recordedHash, "now", now}}
+	}
+	return h, nil
+}
+
+// halts counts a scan that saw a rollback; HaltAfter in a row halt the chain until an operator clears it.
+func (c *Chain) halts(ctx context.Context, recordedHash *string, err error) error {
+	var seen rollback
+	if !errors.As(err, &seen) {
+		return err
+	}
+	if c.rollbacks++; c.rollbacks < HaltAfter {
+		return fmt.Errorf("chain %d, scan %d of %d before a halt: %w", c.chainID, c.rollbacks, HaltAfter, err)
+	}
+	tag, haltErr := c.pool.Exec(ctx, `UPDATE chain_cursors SET halted_at = coalesce(halted_at, now())
+		WHERE chain_id = $1 AND last_finalized_hash IS NOT DISTINCT FROM $2`, c.chainID, recordedHash)
+	if haltErr != nil {
+		return fmt.Errorf("halt chain %d: %w", c.chainID, haltErr)
+	}
+	if tag.RowsAffected() == 0 { // the fast scan moved the head since this scan read it: its answer judged an old one
+		c.rollbacks = 0
+		return fmt.Errorf("chain %d: %w", c.chainID, err)
+	}
+	slog.Error("ALERT chain rolled back below its confirmed head; booking and settling stopped",
+		append(append([]any{"chain", c.chainID, "scans", HaltAfter}, seen.attrs...),
+			"next", "follow the halt runbook in docs/backend/architecture.md#confirmed-head-and-halt")...)
+	return fmt.Errorf("chain %d: %w", c.chainID, chain.ErrHalted)
+}
+
+// mined is a log a scan records: its transaction's and its block's hashes.
+type mined struct{ tx, block string }
+
+// remined finds logs whose transaction a confirmed row holds in another block, so that block was dropped; a log index
+// counts across the whole block, so a copy can't be told by it. A row confirmed before an operator last cleared a halt
+// was checked then: its transaction's logs are skipped with an ALERT and its row stays. Any other is a rollback.
+func remined(ctx context.Context, tx pgx.Tx, chainID uint64, logs []mined) (map[string]bool, error) {
+	blocks := map[string][]string{}
+	for _, l := range logs {
+		blocks[l.tx] = append(blocks[l.tx], l.block)
+	}
+	if len(blocks) == 0 {
+		return nil, nil
+	}
+	rows, err := tx.Query(ctx, `SELECT r.tx_hash, r.block_hash, r.created_at <= coalesce(c.cleared_at, '-infinity')
+		FROM (SELECT tx_hash, block_hash, created_at FROM chain_transfers
+		      WHERE chain_id = $1 AND status = 'confirmed' AND tx_hash = ANY($2)
+		    UNION ALL SELECT tx_hash, block_hash, created_at FROM wallet_transfers
+		      WHERE chain_id = $1 AND status = 'confirmed' AND tx_hash = ANY($2)
+		    UNION ALL SELECT tx_hash, block_hash, created_at FROM receiver_outflows
+		      WHERE chain_id = $1 AND tx_hash = ANY($2)) r
+		LEFT JOIN chain_cursors c ON c.chain_id = $1`, chainID, slices.Collect(maps.Keys(blocks)))
+	if err != nil {
+		return nil, fmt.Errorf("read chain %d confirmed transactions: %w", chainID, err)
+	}
+	type confirmed struct {
+		Tx, Block string
+		Reviewed  bool
+	}
+	found, err := pgx.CollectRows(rows, pgx.RowToStructByPos[confirmed])
+	if err != nil {
+		return nil, fmt.Errorf("read chain %d confirmed transactions: %w", chainID, err)
+	}
+	skip := map[string]bool{}
+	for _, r := range found {
+		for _, block := range blocks[r.Tx] {
+			switch {
+			case block == r.Block:
+			case !r.Reviewed:
+				return nil, rollback{attrs: []any{"tx", r.Tx, "recorded", r.Block, "now", block}}
+			default:
+				skip[r.Tx] = true
+			}
+		}
+	}
+	for hash := range skip {
+		slog.Error("ALERT transaction mined again in another block after a cleared halt; skipped", "chain", chainID,
+			"tx", hash)
+	}
+	return skip, nil
+}
+
+// start: a new chain begins at its confirmed head. ponytail: add a start block if invoices exist before enabling.
 func (c *Chain) start(ctx context.Context) (uint64, error) {
 	var from int64
 	err := c.pool.QueryRow(ctx, `SELECT greatest(last_finalized_block + 1 - $2, 0) FROM chain_cursors WHERE chain_id = $1`,
 		c.chainID, min(RescanDepth, c.span)).Scan(&from)
 	if errors.Is(err, pgx.ErrNoRows) {
-		finalized, _, err := c.headers(ctx, nil)
-		return uint64(finalized.Number) + 1, err
+		h, err := c.confirmedHead(ctx, nil, false)
+		return uint64(h.confirmed.Number) + 1, err
 	}
 	if err != nil {
 		return 0, fmt.Errorf("read chain %d cursor: %w", c.chainID, err)

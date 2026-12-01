@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/forwend/forwend/apps/backend/internal/chain"
 	"github.com/forwend/forwend/apps/backend/internal/ledger"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -65,6 +66,26 @@ func TestReopenNeedsADayBeforeTheSettleDeadline(t *testing.T) {
 	reopened, err := s.Reopen(ctx, profile, inv.ID)
 	if err != nil || !reopened.ClosesAt.Equal(until) || reopened.PaymentStatus != ledger.PartiallyPaid {
 		t.Fatalf("a second before: %v, closes %v, %s", err, reopened.ClosesAt, reopened.PaymentStatus)
+	}
+}
+
+func TestReopenRefusesOnAHaltedChain(t *testing.T) {
+	pool, profile := open(t)
+	ctx := context.Background()
+	s := NewService(pool)
+	inv := closedPartly(t, pool, s, profile, 1, 0)
+	s.now = func() time.Time { return inv.SettleDeadline.Add(-48 * time.Hour) }
+	if _, err := pool.Exec(ctx, "UPDATE chain_cursors SET halted_at = now() WHERE chain_id = 84532"); err != nil {
+		t.Fatal(err)
+	}
+	_, err := s.Reopen(ctx, profile, inv.ID)
+	if !errors.Is(err, chain.ErrHalted) || !errors.Is(err, ledger.ErrReconciliationPending) {
+		t.Fatalf("reopen on a halted chain: %v, want chain.ErrHalted as ErrReconciliationPending", err)
+	}
+	var reopened bool
+	if err := pool.QueryRow(ctx, "SELECT reopened_until IS NOT NULL FROM invoices WHERE id = $1", inv.ID).
+		Scan(&reopened); err != nil || reopened {
+		t.Fatalf("reopened %t (%v), want the invoice left closed", reopened, err)
 	}
 }
 

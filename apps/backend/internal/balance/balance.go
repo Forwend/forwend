@@ -62,7 +62,7 @@ func (s *Service) of(ctx context.Context, profileID string, records bool) (Balan
 		return Balances{}, fmt.Errorf("read profile wallet: %w", err)
 	}
 	// Credits are negative, so minus the sum is what is owed. An option paid in full waits for the
-	// finalized balance check, so it is confirming; settlement pays its fees out of what is owed.
+	// balance check at the confirmed head, so it is confirming; settlement pays its fees out of what is owed.
 	query, args := `
 		WITH options AS (
 		    SELECT i.chain_id, i.token_contract,

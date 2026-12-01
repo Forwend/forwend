@@ -79,6 +79,7 @@ type pool struct {
 	perCall    time.Duration
 	timeout    time.Duration // per attempt
 	maxHeadAge time.Duration
+	confirmTag string
 	http       *http.Client
 	budget     *Budget
 
@@ -435,7 +436,12 @@ func (p *pool) check(ctx context.Context, e *endpoint, header http.Header) error
 		return lasting{fmt.Errorf("%s: wrong chain", e.name)}
 	}
 	if p.maxHeadAge > 0 {
-		for _, tag := range []string{"latest", "finalized"} {
+		tags := []string{"latest", "finalized"}
+		if p.confirmTag == "safe" {
+			tags = append([]string{"safe"}, tags...) // before latest: a block made between the reads can't fail it
+		}
+		var safe uint64
+		for _, tag := range tags {
 			body := fmt.Appendf(nil, `{"jsonrpc":"2.0","id":1,"method":"eth_getBlockByNumber","params":[%q,false]}`, tag)
 			res, err := p.probe(ctx, e, header, body)
 			if err != nil {
@@ -455,6 +461,13 @@ func (p *pool) check(ctx context.Context, e *endpoint, header http.Header) error
 			}
 			if tag == "latest" && time.Since(time.Unix(int64(*head.Result.Timestamp), 0)) > p.maxHeadAge {
 				return fmt.Errorf("%s: stale latest head", e.name)
+			}
+			switch {
+			case tag == "safe":
+				safe = uint64(*head.Result.Number)
+			// A node that names its latest block safe would confirm blocks that can still be undone.
+			case tag == "latest" && p.confirmTag == "safe" && safe >= uint64(*head.Result.Number):
+				return fmt.Errorf("%s: safe head not below latest", e.name)
 			}
 		}
 	}

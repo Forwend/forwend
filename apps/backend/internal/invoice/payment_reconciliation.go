@@ -13,7 +13,7 @@ import (
 
 type PaymentBalances struct{ Receiver, Payable, Held *big.Int }
 
-// ScanStalledAfter: a finalized cursor this far behind the clock has stopped; Base and Arbitrum finalize ~20 min behind.
+// ScanStalledAfter: a confirmed head this far behind the clock has stopped; Arbitrum's safe head, the slowest, trails 10-14 min.
 const ScanStalledAfter = 45 * time.Minute
 
 type ReconciliationAsset struct {

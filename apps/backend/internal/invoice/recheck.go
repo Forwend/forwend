@@ -22,7 +22,7 @@ const RescanAgainAfter = 10 * time.Minute
 var ErrChainUnavailable = errors.New("chain unavailable")
 
 type Recheck struct {
-	OnChain, Recorded *big.Int // finalized balance; sum of recorded transfers
+	OnChain, Recorded *big.Int // balance at the confirmed head; sum of recorded transfers
 	Rescanning        bool
 	NextAt            time.Time
 	Unreadable        []uint64 // chains whose RPC did not answer

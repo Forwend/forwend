@@ -21,7 +21,7 @@ Requirements and decisions: [PROJECT.md](PROJECT.md).
 | Refund-authority Safe | Multisig. Refunds, recoveries and late settles wait 24–48 h; pause and executor change are immediate | Owner hardware keys | [contracts operations](contracts/operations.md) |
 | Privy | Login and one wallet per profile; the profile wallet is the invoice recipient | User wallets (Privy) | PROJECT D-21 |
 | NEAR Intents 1Click | Converts a payer's token on another chain into USDC on Base | No | [money safety](backend/money-safety.md#cross-chain-payments) |
-| RPC providers | Read chains through prioritized private/public endpoints; one working provider supplies finalized evidence and balances | No | PROJECT D-15 |
+| RPC providers | Read chains through prioritized private/public endpoints; one working provider supplies evidence and balances at the confirmed head (D-45) | No | PROJECT D-15 |
 
 The Safe is not deployed yet. On testnets and the development mainnets, a test key is the refund authority
 ([contracts operations](contracts/operations.md#development-mainnet-deploys)).
@@ -40,7 +40,7 @@ The Safe is not deployed yet. On testnets and the development mainnets, a test k
 - The receive address is computed locally from the factory and implementation addresses compiled into the backend.
   - It is never read from the database or an RPC, and the checkout page computes it again.
 - "Paid" comes only from `balanceOf` of the allowlisted token on an address the backend computed itself, confirmed by
-  the finalized token balance. Logs from any other contract are ignored.
+  the token balance at the chain's confirmed head (D-45). Logs from any other contract are ignored.
 
 Diagram: [who can move money](diagrams/security-keys.json).
 

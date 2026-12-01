@@ -151,9 +151,28 @@ func TestMoneyLoop(t *testing.T) {
 		}
 	}
 	checkPaymentReads(ledger.Detected, "confirming", amount, amount)
-	anvil.Mine(2) // the deposit's block becomes final (Anvil: finalized = latest - 2)
-	// Real chains keep making blocks; Anvil only mines on demand, so the settle can become final (D-45).
-	waitFor(t, "settled", func() bool { anvil.Mine(1); return observe() == "settled" })
+	// The chain confirms at safe, like Base (Anvil: safe = latest - 1, finalized = latest - 2).
+	anvil.Mine(1)
+	waitFor(t, "paid", func() bool { return observe() == ledger.Paid })
+	// One block on the settle's is at the safe head, still above finalized.
+	var settleBlock uint64
+	waitFor(t, "the settle mined", func() bool {
+		return conn.QueryRow(ctx, "SELECT receipt_block FROM settlement_intents WHERE receipt_block IS NOT NULL").
+			Scan(&settleBlock) == nil
+	})
+	if blockNumber(t, anvil) == settleBlock {
+		anvil.Mine(1)
+	}
+	waitFor(t, "settled", func() bool { return observe() == "settled" })
+	// The wallet's balance is read at the safe head: the settle is not final yet.
+	money := authed(t, api+"/v1/profiles/"+profile+"/balances", privy)
+	tokens, _ := money["tokens"].([]any)
+	if len(tokens) != 1 {
+		t.Fatalf("balances %v, want the one token", money)
+	}
+	if tk := tokens[0].(map[string]any); tk["wallet"] != netAmount || tk["pending"] != "0" || tk["held"] != "0" {
+		t.Fatalf("balance %v, want wallet %s and nothing pending or held", tk, netAmount)
+	}
 	if !inOrder(seen, ledger.Detected, ledger.Paid, "settled") || !inOrder(deposit, "detected/true", "confirmed/false") {
 		t.Fatalf("invoice %v, deposit %v; want invoice detected -> paid -> settled and the deposit detected with "+
 			"blocks left -> confirmed", seen, deposit)
@@ -204,6 +223,7 @@ func TestMoneyLoop(t *testing.T) {
 		}
 	}
 
+	anvil.Mine(1) // the settle's block becomes final
 	balance := finalBalances(ethclient.NewClient(anvil.RPC))
 	for holder, want := range map[string]int64{receive: 0, wallet: 5000000 - networkFee} {
 		got, _, err := balance(ctx, chaintest.ChainID, token, holder)
@@ -221,16 +241,6 @@ func TestMoneyLoop(t *testing.T) {
 		t.Fatalf("ledger receiver %d owed %d held %d (%v), want all 0 like the chain", receiver, owed, held, err)
 	}
 
-	// The wallet's balance is read at the finalized block.
-	anvil.Mine(2)
-	money := authed(t, api+"/v1/profiles/"+profile+"/balances", privy)
-	tokens, _ := money["tokens"].([]any)
-	if len(tokens) != 1 {
-		t.Fatalf("balances %v, want the one token", money)
-	}
-	if tk := tokens[0].(map[string]any); tk["wallet"] != netAmount || tk["pending"] != "0" || tk["held"] != "0" {
-		t.Fatalf("balance %v, want wallet %s and nothing pending or held", tk, netAmount)
-	}
 	items, _ := authed(t, api+"/v1/profiles/"+profile+"/activity", privy)["items"].([]any)
 	if len(items) != 2 || items[0].(map[string]any)["kind"] != "deposit" || items[1].(map[string]any)["kind"] != "invoice" {
 		t.Fatalf("activity %v, want the deposit then the invoice", items)
@@ -517,6 +527,15 @@ func finalBalances(client *ethclient.Client) ledger.BalanceOf {
 	}
 }
 
+func blockNumber(t *testing.T, anvil *chaintest.Anvil) uint64 {
+	t.Helper()
+	n, err := ethclient.NewClient(anvil.RPC).BlockNumber(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
 func waitFor(t *testing.T, what string, ok func() bool) {
 	t.Helper()
 	for deadline := time.Now().Add(60 * time.Second); !ok(); time.Sleep(100 * time.Millisecond) {
@@ -547,8 +566,8 @@ func configureRPCs(t *testing.T, dbURL string, urls ...string) {
 		t.Fatal(err)
 	}
 	defer conn.Close(ctx)
-	if _, err := conn.Exec(ctx, `INSERT INTO chains(chain_id,chain_family,name,enabled,rpc_max_head_age_seconds)
- VALUES($1,'evm','anvil',true,3600) ON CONFLICT(chain_id) DO NOTHING`, chaintest.ChainID); err != nil {
+	if _, err := conn.Exec(ctx, `INSERT INTO chains(chain_id,chain_family,name,enabled,rpc_max_head_age_seconds,confirm_tag)
+ VALUES($1,'evm','anvil',true,3600,'safe') ON CONFLICT(chain_id) DO NOTHING`, chaintest.ChainID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := conn.Exec(ctx, `DELETE FROM rpc_endpoints WHERE chain_id=$1`, chaintest.ChainID); err != nil {

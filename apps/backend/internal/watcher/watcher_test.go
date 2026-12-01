@@ -8,6 +8,7 @@ import (
 	"math/big"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -157,6 +158,114 @@ func TestDepositIsDetectedThenConfirmed(t *testing.T) {
 	e.scan(t)
 	if got, n := e.rows(t); n != 1 || got[tx][0] != "confirmed" {
 		t.Fatalf("once finalized: %v", got)
+	}
+}
+
+// Anvil: safe = latest - 1, finalized = latest - 2.
+func TestDepositConfirmsAtItsChainsConfirmedHead(t *testing.T) {
+	for tag, blocks := range map[string]int{"safe": 1, "finalized": 2} {
+		t.Run(tag, func(t *testing.T) {
+			e := setup(t)
+			ctx := context.Background()
+			if _, err := e.pool.Exec(ctx, "UPDATE chains SET confirm_tag = $1", tag); err != nil {
+				t.Fatal(err)
+			}
+			tx := e.anvil.Transfer(e.token, receive, "5000000")
+			if blocks > 1 {
+				e.anvil.Mine(blocks - 1)
+			}
+			e.scan(t)
+			if got, _ := e.rows(t); got[tx][0] != "detected" {
+				t.Fatalf("%d blocks on: %v", blocks-1, got)
+			}
+			e.anvil.Mine(1)
+			e.scan(t)
+			if got, _ := e.rows(t); got[tx][0] != "confirmed" {
+				t.Fatalf("%d blocks on: %v", blocks, got)
+			}
+			var head struct{ Number hexutil.Uint64 }
+			if err := e.anvil.RPC.Call(&head, "eth_getBlockByNumber", tag, false); err != nil {
+				t.Fatal(err)
+			}
+			var recorded uint64
+			if err := e.pool.QueryRow(ctx, "SELECT last_finalized_block FROM chain_cursors").Scan(&recorded); err != nil ||
+				recorded != uint64(head.Number) {
+				t.Fatalf("recorded head %d (%v), want the %s block %d", recorded, err, tag, head.Number)
+			}
+		})
+	}
+}
+
+// USDC has 6 decimals; the chain confirms at safe.
+func TestOptionOf10000USDOrMoreConfirmsOnlyAtFinalized(t *testing.T) {
+	for _, c := range []struct {
+		amount string
+		safe   bool
+	}{{"10000000000", false}, {"9999990000", true}} {
+		t.Run(c.amount, func(t *testing.T) {
+			e := setup(t)
+			ctx := context.Background()
+			const large, id = "0x00000000000000000000000000000000000000cc", "0x0202020202020202020202020202020202020202020202020202020202020202"
+			if _, err := e.pool.Exec(ctx, `WITH c AS (UPDATE chains SET confirm_tag = 'safe')
+				INSERT INTO invoices (id, profile_id, chain_id, chain_family, token_contract, amount, expires_at,
+				    settle_deadline, recipient_address, receive_method, factory_address, receive_address, idempotency_key,
+				    request_hash)
+				SELECT $1, profile_id, chain_id, chain_family, token_contract, $2, expires_at, settle_deadline,
+				    recipient_address, receive_method, factory_address, $3, 'key-2', request_hash FROM invoices`,
+				id, c.amount, large); err != nil {
+				t.Fatal(err)
+			}
+			e.anvil.Mint(e.token, c.amount)
+			tx := e.anvil.Transfer(e.token, large, c.amount)
+			e.anvil.Mine(1)
+			e.scan(t)
+			want := map[bool]string{true: "confirmed", false: "detected"}[c.safe]
+			if got, _ := e.rows(t); got[tx][0] != want {
+				t.Fatalf("at the safe head: %v, want %s", got, want)
+			}
+			if !c.safe {
+				if _, err := e.chain.RecordDeposits(ctx, common.HexToHash(tx), []string{id}); !errors.Is(err, ErrNotFinal) {
+					t.Fatalf("ops deposit at the safe head: %v, want ErrNotFinal", err)
+				}
+			}
+			e.anvil.Mine(1)
+			e.scan(t)
+			if got, _ := e.rows(t); got[tx][0] != "confirmed" {
+				t.Fatalf("at the finalized head: %v", got)
+			}
+		})
+	}
+}
+
+func TestOpsDepositRecordsNothingWhileOneOfItsDepositsWaitsForFinalized(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	const large, id = "0x00000000000000000000000000000000000000cc", "0x0202020202020202020202020202020202020202020202020202020202020202"
+	if _, err := e.pool.Exec(ctx, `WITH c AS (UPDATE chains SET confirm_tag = 'safe')
+		INSERT INTO invoices (id, profile_id, chain_id, chain_family, token_contract, amount, expires_at,
+		    settle_deadline, recipient_address, receive_method, factory_address, receive_address, idempotency_key,
+		    request_hash)
+		SELECT $1, profile_id, chain_id, chain_family, token_contract, 10000000000, expires_at, settle_deadline,
+		    recipient_address, receive_method, factory_address, $2, 'key-2', request_hash FROM invoices`,
+		id, large); err != nil {
+		t.Fatal(err)
+	}
+	e.anvil.Mint(e.token, "10000000000")
+	// One transaction pays the 5 USDC invoice, final at safe, then the 10,000 USDC one, which waits for finalized.
+	tx := e.anvil.TwoTransfers(e.token, receive, "5000000", large, "10000000000")
+	e.anvil.Mine(1)
+	// A scan whose logs came back empty moves the confirmed head past the transaction: the scan missed it.
+	var lag atomic.Bool
+	lag.Store(true)
+	if err := NewChain(e.pool, chaintest.ChainID, laggingNode(t, e.anvil.URL, &lag)).Scan(ctx); err != nil {
+		t.Fatal(err)
+	}
+	n, err := e.chain.RecordDeposits(ctx, common.HexToHash(tx), []string{"0x" + strings.Repeat("01", 32), id})
+	if !errors.Is(err, ErrNotFinal) || n != 0 {
+		t.Fatalf("ops deposit at the safe head: %d recorded, %v; want ErrNotFinal", n, err)
+	}
+	if got, rows := e.rows(t); rows != 0 {
+		t.Fatalf("ops deposit at the safe head recorded %v, want nothing", got)
 	}
 }
 
@@ -437,6 +546,13 @@ func TestDepositMinedAgainUnderAFinalBlockIsSkipped(t *testing.T) {
 	e.scan(t)
 	if _, err := e.pool.Exec(context.Background(), `UPDATE chain_transfers SET block_hash = '0x' || repeat('ee', 32)
 		WHERE tx_hash = $1`, tx); err != nil {
+		t.Fatal(err)
+	}
+	// Its first block was dropped: a rollback until an operator checks it and clears the halt.
+	if err := e.chain.Scan(context.Background()); err == nil || errors.Is(err, chain.ErrHalted) {
+		t.Fatalf("scan with a confirmed deposit in another block: %v, want it refused", err)
+	}
+	if _, err := e.pool.Exec(context.Background(), "UPDATE chain_cursors SET cleared_at = now()"); err != nil {
 		t.Fatal(err)
 	}
 	e.scan(t)
