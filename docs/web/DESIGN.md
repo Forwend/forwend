@@ -710,13 +710,20 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - Results and errors in the sheet show in its status line, not as toasts.
 - AI agents (R-261) is in the Build group, after Developers, for a freelancer's or merchant's invoice readers.
   - Under the title, one line says what it does, with a link to the Charge AI agents guide.
-  - Add a price to a route: the profile ID with Copy, then two code blocks: the `.env` lines, then `paid()` on a route.
-    - The key line reads `fw_live_…` or `fw_test_…` by the profile's mode. Make an API key links Developers.
-  - How agents pay: one row per network, "USDC on Base Sepolia", and the wallet it pays, shortened.
-    - Test mode shows once, on the panel head. No network is an empty state that opens Accepted assets.
-    - While the server can't take agent payments, a load error says they are unavailable right now, with Try again.
+  - Agents pay with leads: a strip of pills, one per network, each the token's logo with its chain's, the symbol and
+    the network.
+    - Test mode shows beside the label. Paid to follows, on the right from 640 px: the profile's name.
+    - The name's tooltip shows the profile's full wallet.
+    - No network is a line that links Accepted assets. While agent payments are unavailable, a load error offers Try
+      again.
+  - Before any agent paid, Set up a route comes next; once one has, Agent payments does, and setup follows it.
+  - Set up a route is three numbered steps.
+    - First, an API key: Make an API key opens Developers. Without the keys permission, it says to ask an owner or admin.
+    - Then the `.env` lines with the profile's ID and key mode, then `paid()` in Express, Next.js and Hono tabs.
+  - Until the payments load, one placeholder holds the place of both panels, so neither jumps.
   - Agent payments: a compact table, newest first, with Show more.
-    - Columns: Paid for (the route's description, else its address), Amount, Network, Agent wallet, Date.
+    - Columns: Paid for (the route's description over its address), Amount with the token's logo, Network with the
+      chain's logo, Agent wallet (short, full in a tooltip, also on phones), Date.
     - The last cell is the explorer link, or a Settling badge. On phones the facts sit under Paid for.
 - Team (R-139) is a Settings section for a merchant profile's owner and members.
   - It is laid out like the other sections: a title, then panels. No open invites is one quiet line.

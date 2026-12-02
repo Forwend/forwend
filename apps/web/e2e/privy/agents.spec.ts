@@ -71,7 +71,13 @@ test("AI agents shows the setup with the profile's ID, how agents pay and what t
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { level: 1, name: "AI agents" })).toBeVisible();
   await expect(main.getByText(`FORWEND_PROFILE_ID=${SHOP}`)).toBeVisible();
-  await expect(main.getByText("USDC on Base Sepolia")).toBeVisible();
+  const chip = main.getByRole("listitem").filter({ hasText: "Base Sepolia" });
+  await expect(chip).toContainText("USDC");
+  // Agents have paid, so the payments lead and setup follows.
+  const headings = await main.getByRole("heading", { level: 2 }).allTextContents();
+  expect(headings).toEqual(["Agents pay with", "Agent payments", "Set up a route"]);
+  await main.getByRole("button", { name: "Sample shop" }).hover();
+  await expect(page.getByRole("tooltip")).toHaveText(`Wallet ${WALLET}`);
   const row = main.getByRole("row", { name: /Today's weather/ });
   await expect(row).toContainText("0.01 USDC");
   await expect(row.getByRole("link", { name: /View transaction/ })).toBeVisible();
@@ -93,6 +99,14 @@ test("AI agents fits a phone, also before any agent paid", async ({ browser }) =
     await expect(
       page.getByText(payments.length ? "Today's weather" : "No agent payments yet"),
     ).toBeVisible();
+    // Before any agent paid, setup leads.
+    if (!payments.length) {
+      const headings = await page
+        .getByRole("main")
+        .getByRole("heading", { level: 2 })
+        .allTextContents();
+      expect(headings).toEqual(["Agents pay with", "Set up a route", "Agent payments"]);
+    }
     await page.waitForLoadState("networkidle");
     expect(await panelsOffMargin(page)).toBe(0);
     expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
