@@ -76,7 +76,7 @@ const weather = paid("$0.01", () => Response.json({ sunny: true }));
 app.get("/weather", (c) => weather(c.req.raw));
 ```
 
-- A price is 0.01 to 100 USD. `FORWEND_BASE_URL` replaces `https://forwend.com/api`; `{ forwend }` passes a client.
+- A price is 0.001 to 100 USD. `FORWEND_BASE_URL` replaces `https://forwend.com/api`; `{ forwend }` passes a client.
 - Your handler runs only for a verified payment, and one signed payment pays once.
 - The payment settles only when your handler answers below 400. Otherwise it is released and nothing is charged.
 - When a payment doesn't settle, the agent gets 402 and your handler's answer is dropped. While Forwend can't be

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "nextId": 519,
+  "nextId": 520,
   "tasks": [
     {
       "id": "F332",
@@ -2259,6 +2259,124 @@
       "delivery": {
         "mode": "pr",
         "branch": "fix/f518-staging-passes-x402",
+        "base": "main"
+      }
+    },
+    {
+      "id": "F519",
+      "type": "fix",
+      "behavior": "Agent payments take prices from 0.001 USD, the CDP facilitator's own minimum, in the API and in forwend 0.3.1",
+      "acceptance": [
+        "The API's x402 requirements and pay take a price from 0.001 to 100 USD; 0.0009 and 100.01 are 422 invalid_value",
+        "forwend 0.3.1's paid() takes $0.001 to $100, refusing others when the route is made; the docs, README, OpenAPI and D-129 say 0.001 with its reason"
+      ],
+      "dependsOn": [],
+      "state": "passing",
+      "verification": [
+        "backend",
+        "docs-check",
+        "web-unit"
+      ],
+      "refs": [],
+      "keep": [],
+      "review": false,
+      "notes": [
+        "2026-12-02 review fail by reviewer: BLOCKING\n1. apps/backend/internal/httpapi/moneyapi/activity.go:283-286 (statementLine) rounds each income line to cents, and R-112's totals add the rounded lines.\n   - An agent payment of 0.001 to 0.004 USD becomes a 0.00 USD line. A merchant paid 1,000 times at 0.001 (1.00 USD) gets a statement of 1,000 lines at 0.00 and a total of 0.00.\n   - The records-currency value (RecordsValue, rounded to the currency's decimals) is 0.00 EUR too, in the statement and in the Transactions sheet (transaction-sheet.tsx:97-99).\n   - Before this change an agent payment was at least 0.01 (1 cent at 1 USD per stablecoin), so a line was never 0.00. Lowering the minimum makes the income-proof statement understate agent income up to all of it.\n   - AGENTS.md: a fix covers every reader of the same data, or names it.\n   - Fix, or have the owner pick and record:\n     (a) one line per day for agent payments, with the exact sum rounded once;\n     (b) sub-cent lines at the token's precision, with the total rounded from the exact sum;\n     (c) keep the rule but say in R-112 and on the statement that sub-cent agent lines round to 0.00.\n   - Add a statement test with 0.001 agent lines.\nNIT\n2. docs/PROJECT.md D-129 dropped the cost reason. At a 0.001 price, the CDP fee Forwend pays after the free 1,000 settles a month (0.001 each) equals the whole price. Worth a sentence, so the owner's choice is on record.\nCHECKED\n- units(): 0.001 -> 1000 base units (tested). The 6-decimal regex and MinPrice compare are exact rationals. The package's Number(usd) < 0.001 accepts '0.001' and '$0.001' and refuses '$0.0009' (tested).\n- x402 uses its own MinPrice; invoice.MinUSDCents is not involved.\n- F515's exemption lists agent payments at any size.\n- The CSV's USD column is exact (FloatString(decimals)).\n- The AI agents page shows '0.001 USDC' through amountText; My assets reads '<0.01 USD'.\n- No '0.01 to 100' or '$0.01 to $100' text is left (git grep); R-227 and D-126 are other minimums.\n- Docs naming 0.3.1 before the hand publish is the same order as 0.3.0: publish right after the merge.\n- Ran: go test ./internal/x402/ and the x402 and statement httpapi tests (pass), bun run --cwd packages/node test (33 pass).",
+        "2026-12-02 review pass by reviewer: Second review: pass, no blocking findings. The statement fix is correct:\n- t.Amount is a new big.Int per row (scanTransfer); fn takes Transfer by value; each add makes a new Int. The first payment's amount is never changed.\n- Lines are written back by their saved index, so map order doesn't matter.\n- The export is newest first, so the group sits at its newest payment. After slices.Reverse it reads oldest first at that payment's time, which is the time it prints.\n- t.At is time.Unix(at, 0).UTC(), so the day key is the UTC day the ECB rate uses (fx joins on the UTC date); a group shares one rate.\n- statementLine runs once per group, so USD and the records currency are each rounded once. A group of one keeps its hash and 'AI agent payment'.\n- TestStatement: ten 0.001 payments become one 0.01 line at 19:00, total 9.27, none of the ten hashes printed.\n- RecordsValue shows an amount of 0 (a transfer's amount is always above 0) as '<' plus the smallest unit: <€0.01, <¥1 (tested).\n- The dashboard's received and flow figures sum base units before cutting to cents (balance-history.ts), so sub-cent days add up there.\n- D-129's cost note, R-112, api.md and DESIGN.md match.\nNITS\n1. A day with one agent payment (or several) under half a cent still prints a 0.00 USD line. The error is now under 0.005 per day, network and token, but '<0.01' would match the app.\n2. The statement still refuses a period with more than 10,000 transactions (R-118, 422 too_many_transactions). At 0.001 a route paid 500 times a day passes that in 20 days. Say so in R-118, or count only income lines toward the cap.\nRan: go test for the httpapi statement, x402 and document packages (pass), web transactions tests (13 pass), tsc --noEmit (clean)."
+      ],
+      "blockedReason": null,
+      "evidence": {
+        "version": 3,
+        "status": "passed",
+        "at": "2026-12-02T02:59:10Z",
+        "checks": [
+          {
+            "id": "harness",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": "",
+            "cached": true
+          },
+          {
+            "id": "docs-check",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": ""
+          },
+          {
+            "id": "lint",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.3,
+            "log": ""
+          },
+          {
+            "id": "typecheck",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 5.1,
+            "log": ""
+          },
+          {
+            "id": "unit",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 88.0,
+            "log": ""
+          },
+          {
+            "id": "build",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 12.3,
+            "log": ""
+          },
+          {
+            "id": "e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 41.2,
+            "log": ""
+          },
+          {
+            "id": "backend",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 47.3,
+            "log": ""
+          },
+          {
+            "id": "web-unit",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 12.3,
+            "log": ""
+          }
+        ],
+        "taskHash": "ac5d9627a5ed8aa9",
+        "filesHash": "10c7e524d59248ea",
+        "proof": {
+          "1": "backend: the API takes 0.001 (1000 base units) and refuses 0.0009; TestStatement makes ten 0.001 agent payments one 0.01 line, total 9.27",
+          "2": "docs-check: forwend 0.3.1 paid() takes $0.001; docs, OpenAPI, D-129, R-112 and R-260 match; a records value of 0 reads <€0.01"
+        },
+        "review": {
+          "result": "pass",
+          "by": "reviewer",
+          "summary": "Second review: pass, no blocking findings. The statement fix is correct:\n- t.Amount is a new big.Int per row (scanTransfer); fn takes Transfer by value; each add makes a new Int. The first payment's amount is never changed.\n- Lines are written back by their saved index, so map order doesn't matter.\n- The export is newest first, so the group sits at its newest payment. After slices.Reverse it reads oldest first at that payment's time, which is the time it prints.\n- t.At is time.Unix(at, 0).UTC(), so the day key is the UTC day the ECB rate uses (fx joins on the UTC date); a group shares one rate.\n- statementLine runs once per group, so USD and the records currency are each rounded once. A group of one keeps its hash and 'AI agent payment'.\n- TestStatement: ten 0.001 payments become one 0.01 line at 19:00, total 9.27, none of the ten hashes printed.\n- RecordsValue shows an amount of 0 (a transfer's amount is always above 0) as '<' plus the smallest unit: <€0.01, <¥1 (tested).\n- The dashboard's received and flow figures sum base units before cutting to cents (balance-history.ts), so sub-cent days add up there.\n- D-129's cost note, R-112, api.md and DESIGN.md match.\nNITS\n1. A day with one agent payment (or several) under half a cent still prints a 0.00 USD line. The error is now under 0.005 per day, network and token, but '<0.01' would match the app.\n2. The statement still refuses a period with more than 10,000 transactions (R-118, 422 too_many_transactions). At 0.001 a route paid 500 times a day passes that in 20 days. Say so in R-118, or count only income lines toward the cap.\nRan: go test for the httpapi statement, x402 and document packages (pass), web transactions tests (13 pass), tsc --noEmit (clean).",
+          "at": "2026-12-02T03:01:43Z",
+          "filesHash": "10c7e524d59248ea"
+        },
+        "commit": "bf817d8b",
+        "doneAt": "2026-12-02T03:02:04Z"
+      },
+      "branch": "fix/f519-agent-payments-take",
+      "baseCommit": "8fe7473f07f7ca8617ab61c9d8483c30f0a89953",
+      "failedVerifies": 0,
+      "delivery": {
+        "mode": "pr",
+        "branch": "fix/f519-agent-payments-take",
         "base": "main"
       }
     }

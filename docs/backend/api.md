@@ -651,7 +651,7 @@ R-260, D-129; the full schema is in openapi.yaml. A merchant's server charges AI
   - Each item is an x402 `exact` requirement: USDC on one network, paid to the profile wallet.
   - Networks: the caller's mode, the profile's and the key's store's tokens, and the facilitator's `/supported` list.
   - A token takes x402 only with its EIP-712 domain in `tokens.eip3009_name` and `eip3009_version`.
-  - `price` is 0.01 to 100 USD, at most 6 decimals; anything else is 422 `invalid_value`.
+  - `price` is 0.001 to 100 USD, at most 6 decimals; anything else is 422 `invalid_value`.
 - The server answers an unpaid request 402, with `accepts` in the `PAYMENT-REQUIRED` header.
 - `POST /v1/profiles/{profileId}/x402/payments` takes `{paymentSignature, price, resource}` and an Idempotency-Key.
   - `paymentSignature` is the agent's `PAYMENT-SIGNATURE` header: base64 of an x402 v2 payload.
@@ -1244,6 +1244,8 @@ Both read the transfers the worker records for profile wallets (R-38); the full 
   - Income is confirmed money in classified `invoice`, `payment` or `agent_payment`, or labelled `income`, oldest first.
   - Each line has its UTC time, what it was, token amount, network and transaction.
     - What it was: the invoice and client, Payment, AI agent payment or Income.
+  - AI agent payments are one line per UTC day, network and token, rounded once.
+    - A line of several names their count instead of a transaction; the CSV lists each one.
   - It has the USD value to the cent and the records currency's value; totals add the rounded lines.
   - A line without a rate leaves out the other total, and a note says why.
   - The billing details are the account holder; without them it is 404 `billing_details_not_found`.

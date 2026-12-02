@@ -6,14 +6,17 @@ import { TRANSACTIONS_COPY as COPY } from "@/features/transactions/constants/tra
 import type { TransactionRecordsValue } from "@/features/transactions/types/transactions";
 import { formatDueDate } from "@/shared/lib/dates";
 
+// A transfer is never worth nothing: a value the API rounded to 0 reads as less than the currency's smallest unit.
 function formatRecordsValue(value: TransactionRecordsValue): string {
   const digits = AGREED_CURRENCIES[value.currency as keyof typeof AGREED_CURRENCIES];
-  return new Intl.NumberFormat(undefined, {
+  const format = new Intl.NumberFormat(undefined, {
     style: "currency",
     currency: value.currency,
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
-  }).format(Number(value.amount));
+  }).format;
+  const amount = Number(value.amount);
+  return amount === 0 ? `<${format(10 ** -digits)}` : format(amount);
 }
 
 export interface RecordsValueProps {

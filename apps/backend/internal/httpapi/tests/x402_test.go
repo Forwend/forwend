@@ -81,7 +81,10 @@ func TestAnAgentPaysOnceAndTheMerchantSeesIt(t *testing.T) {
 		Extra: x402.Domain{Name: "USDC", Version: "2"}}) {
 		t.Fatalf("requirements %+v", req)
 	}
-	for _, price := range []string{"0.001", "101", "abc", ""} {
+	if r := requirementsFor(t, e, e.aliceProfile, key, "0.001"); r.Amount != "1000" {
+		t.Fatalf("0.001 USD: amount %s, want 1000", r.Amount)
+	}
+	for _, price := range []string{"0.0009", "101", "abc", ""} {
 		if r := e.withKey(t, "GET", base+"/requirements?price="+price, key, ""); r.status != http.StatusUnprocessableEntity ||
 			errorCode(r) != "invalid_value" {
 			t.Fatalf("price %q: %d %v", price, r.status, r.body)

@@ -19,10 +19,10 @@ const (
 	MaxTimeoutSeconds = 60
 )
 
-// A price is in USD, 0.01 to 100 (D-129): below a cent the facilitator's fee passes the price, and a served
-// response doesn't wait for the confirmed head.
+// A price is in USD, 0.001 to 100 (D-129): 0.001 is the CDP facilitator's own minimum, and a served response
+// doesn't wait for the confirmed head.
 var (
-	MinPrice = big.NewRat(1, 100)
+	MinPrice = big.NewRat(1, 1000)
 	MaxPrice = big.NewRat(100, 1)
 )
 
@@ -111,7 +111,7 @@ var priceText = regexp.MustCompile(`^[0-9]{1,3}(\.[0-9]{1,6})?$`)
 func parsePrice(price string) (*big.Rat, error) {
 	usd, ok := new(big.Rat).SetString(price)
 	if !priceText.MatchString(price) || !ok || usd.Cmp(MinPrice) < 0 || usd.Cmp(MaxPrice) > 0 {
-		return nil, fmt.Errorf("%w: price must be a USD amount from 0.01 to 100, such as 0.01", ErrInvalid)
+		return nil, fmt.Errorf("%w: price must be a USD amount from 0.001 to 100, such as 0.01", ErrInvalid)
 	}
 	return usd, nil
 }

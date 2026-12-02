@@ -795,7 +795,7 @@ export interface X402Resource {
 /** The body of x402.pay: the agent's PAYMENT-SIGNATURE header, the route's price and what it serves. */
 export interface PayX402 {
   paymentSignature: string;
-  /** A USD amount from 0.01 to 100, such as "0.01". */
+  /** A USD amount from 0.001 to 100, such as "0.01". */
   price: string;
   resource: X402Resource;
 }

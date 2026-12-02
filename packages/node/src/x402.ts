@@ -33,7 +33,7 @@ export const DEFAULT_BASE_URL = "https://forwend.com/api";
 const CACHE_MS = 5 * 60_000;
 // The API's price range and its longest resource URL.
 const PRICE = /^\$?(\d{1,3}(?:\.\d{1,6})?)$/;
-const MIN_PRICE = 0.01;
+const MIN_PRICE = 0.001;
 const MAX_PRICE = 100;
 const MAX_URL = 2048;
 // A settling payment may still move: it is asked about again this many times, this far apart, before the agent
@@ -67,7 +67,7 @@ export function paid(
   const usd = PRICE.exec(price)?.[1];
   if (!usd || Number(usd) < MIN_PRICE || Number(usd) > MAX_PRICE) {
     throw new TypeError(
-      `price must be a USD amount from $0.01 to $100, got ${JSON.stringify(price)}`,
+      `price must be a USD amount from $0.001 to $100, got ${JSON.stringify(price)}`,
     );
   }
   const options = (typeof handlerOrOptions === "function" ? maybeOptions : handlerOrOptions) ?? {};

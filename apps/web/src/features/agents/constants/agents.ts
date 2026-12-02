@@ -1,7 +1,7 @@
 /** Agent payments per page of the list. */
 export const AGENT_PAYMENTS_PAGE_SIZE = 50;
 
-/** The price the networks are read for: a network takes every price from 0.01 to 100 USD alike. */
+/** The price the networks are read for: a network takes every price from 0.001 to 100 USD alike. */
 export const NETWORKS_PRICE = "0.01";
 
 export const AGENT_PAYMENT_STATUSES = ["verified", "settling", "settled", "failed"] as const;

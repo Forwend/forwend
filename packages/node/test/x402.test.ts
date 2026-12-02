@@ -223,10 +223,11 @@ describe("paid with a fetch handler", () => {
     ]);
   });
 
-  it("refuses a price outside $0.01 to $100 when the route is made", () => {
-    for (const price of ["0.0000001", "$0.001", "$100.01", "$", "1e2", "1000", "€1"]) {
+  it("refuses a price outside $0.001 to $100 when the route is made", () => {
+    for (const price of ["0.0000001", "$0.0009", "$100.01", "$", "1e2", "1000", "€1"]) {
       expect(() => paid(price, () => new Response())).toThrow(TypeError);
     }
+    expect(() => paid("$0.001", () => new Response())).not.toThrow();
     expect(() => paid("$100", () => new Response())).not.toThrow();
     expect(() => paid("$1", { description: "x".repeat(501) })).toThrow(TypeError);
     expect(() => paid("$1", () => new Response(), { mimeType: "x".repeat(101) })).toThrow(

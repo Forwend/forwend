@@ -225,7 +225,7 @@ export const REFERENCE_PAGES: readonly DocsArticle[] = [
         fields: [
           {
             name: "forwend",
-            type: "0.3.0 · Node ≥20",
+            type: "0.3.1 · Node ≥20",
             description:
               "Checkout sessions, payments, invoices, stores, webhook events, AI agent payments and signature verification. No runtime dependencies.",
           },
@@ -265,6 +265,7 @@ export const REFERENCE_PAGES: readonly DocsArticle[] = [
         points: [
           "New x402 routes charge AI agents per request: GET /v1/profiles/{profileId}/x402/requirements, POST and GET /v1/profiles/{profileId}/x402/payments, and POST …/x402/payments/{agentPaymentId}/settle and …/release.",
           "forwend 0.3.0 adds forwend/x402 with paid() and Forwend.x402, and types the smaller API answers.",
+          "Agent payments take prices from 0.001 USD, in the API and in forwend 0.3.1.",
         ],
         links: [{ label: "Charge AI agents", slug: "collect/ai-agents" }],
       },
