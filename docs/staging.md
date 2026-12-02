@@ -130,6 +130,7 @@ curl --silent --show-error -i https://staging.example.com/api/v1/invoices/not-a-
 ```
 
 - The second command must return HTTP 404 with the API's `invoice_not_found` error.
+- `curl https://staging.example.com/api/v1/status` shows each service; every one should be `operational` or `off`.
 - Sign in with Privy, create an invoice, pay with testnet tokens and wait for settlement.
 - Confirm both the owner and pay pages show paid, and the profile wallet receives the test tokens.
 - Restart through Dokploy and confirm the invoice remains in the database.

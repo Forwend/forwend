@@ -393,6 +393,33 @@ R-178, D-115; the full schema is in openapi.yaml.
 - The api only reads `coin_prices`; the worker keeps it ([architecture](architecture.md#processes)).
 - The prices are for display only: invoice amounts, the ledger, records and exports never read them.
 
+## Service status
+
+- `GET /v1/status` is the health of each Forwend service, for anyone and with no key (R-262).
+  - The answer is `{status, updatedAt, components}`; each component has `id`, `name` and `status`.
+  - A status is `operational`, `degraded`, `outage` or `off`: off is a service this deployment doesn't run.
+  - The overall `status` is the worst component that is not off.
+  - It names states only, never an error, a host or a key.
+- Components, in this order, each judged by what it records:
+
+| `id` | Judged by |
+|---|---|
+| `api` | The database answers. Without it every component is an outage. |
+| `payment_detection` | Each enabled network's last watcher scan, in `networks`; a halted network is an outage. Live networks decide its status; test networks decide only where no live one is on. |
+| `settlement` | The signer's heartbeat: its loop runs, not that every settle succeeds. |
+| `agent_payments` | Off without `X402_FACILITATOR_URL`; otherwise the facilitator's supported list, kept 10 minutes. |
+| `cross_chain` | Off with `CROSSCHAIN_OFF`; otherwise the age of the 1Click token list: 30 minutes, then 2 hours. |
+| `webhooks` | Off without `WEBHOOK_SECRET_KEY`; otherwise the sender's heartbeat. |
+| `email` | Off without the worker's email beat: a worker without a Resend key clears it. Degraded while an email is 15 minutes late. |
+| `prices` | Operational with CoinGecko prices under an hour old, degraded otherwise: prices only label amounts. |
+
+- A heartbeat is a service's last finished round, written at most every 15 s.
+  - Up to 2 minutes old is operational, up to 10 is degraded, then an outage; none is an outage.
+  - A network's last scan follows the same rule.
+- Each api process reads the services at most every 15 s and answers `Cache-Control: public, max-age=15`.
+  - The read runs apart from the request that starts it, with its own 15 s limit.
+  - So a caller who leaves mid-read can't leave a false outage for everyone.
+
 ## Stores
 
 R-134; the full schema is in openapi.yaml. Members reach it with `stores.read` and `stores.write` (D-93).
@@ -1436,7 +1463,7 @@ A send moves a token out of a profile wallet (R-211, R-212, D-119). The schema i
   - It never passes a `FreshSignIn` route (403), and `/v1/me` and the other routes for a person answer 401.
   - An unknown, revoked or expired key is 401 `invalid_api_key`; each key has its own rate limit, as a user has.
 - Public routes (checkout reads) are marked `security: []` in the spec. No other route is public by default.
-  - `/healthz` is also public and uses its own status response.
+  - `/healthz` is also public and uses its own status response. `GET /v1/status` is public too.
 - Profile-scoped routes let in the profile's owner and its members (R-138), and give anyone else 403.
   - An unknown or malformed profile ID is 403 too, so callers can't probe which profiles exist.
   - Each route asks for one permission from the map in `internal/auth/access.go`, never a role name (D-93).
@@ -1526,7 +1553,7 @@ The buckets are in `internal/httpapi/mid/ratelimit.go`. Per-route limits are con
   - Next's `/api` rewrite adds no `X-Forwarded-For` of its own and passes a client's header through unchanged.
   - So the api sees one address for every payer and cannot trust the header.
   - Limit them per IP at the load balancer or edge (Q-8), and keep the api reachable only through it.
-  - `/healthz` has no limit.
+  - `/healthz` has no limit. `GET /v1/status` has none either: each api reads it at most every 15 s.
 - The buckets live in each api process (D-72): with N replicas behind a load balancer a caller gets up to N times the rate.
   - [Scaling](architecture.md#scaling) covers moving them to a shared store.
 - A key over 128 characters, or a new one once 100,000 buckets are held, shares one overflow bucket.

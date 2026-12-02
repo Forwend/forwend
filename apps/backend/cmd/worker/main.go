@@ -19,6 +19,7 @@ import (
 	"github.com/forwend/forwend/apps/backend/internal/database"
 	"github.com/forwend/forwend/apps/backend/internal/ecb"
 	"github.com/forwend/forwend/apps/backend/internal/email"
+	"github.com/forwend/forwend/apps/backend/internal/heartbeat"
 	"github.com/forwend/forwend/apps/backend/internal/intents"
 	"github.com/forwend/forwend/apps/backend/internal/invoice"
 	"github.com/forwend/forwend/apps/backend/internal/notify"
@@ -97,7 +98,13 @@ func run() error {
 	defer housekeeping.Wait()
 	defer stopHousekeeping()
 	housekeeping.Go(func() {
-		repeat(ctx, cfg.Chains.PollInterval, func() { keepHouse(ctx, invoices, rates, prices, tokens, sender, site, pool) })
+		mail := heartbeat.New(pool, heartbeat.Email)
+		if sender == nil {
+			heartbeat.Off(ctx, pool, heartbeat.Email)
+		}
+		repeat(ctx, cfg.Chains.PollInterval, func() {
+			keepHouse(ctx, invoices, rates, prices, tokens, sender, site, pool, mail)
+		})
 	})
 	housekeeping.Go(func() {
 		repeat(ctx, intents.ProbeGap, func() {
@@ -138,7 +145,7 @@ func repeat(ctx context.Context, d time.Duration, fn func()) {
 }
 
 func keepHouse(ctx context.Context, invoices *invoice.Service, rates *ecb.Keeper, prices *price.Keeper,
-	tokens *intents.Keeper, sender email.Sender, site notify.Site, pool *pgxpool.Pool) {
+	tokens *intents.Keeper, sender email.Sender, site notify.Site, pool *pgxpool.Pool, mail *heartbeat.Heart) {
 	if err := invoices.QueueReminders(ctx); err != nil {
 		slog.Error("queue reminders", "err", err)
 	}
@@ -154,9 +161,12 @@ func keepHouse(ctx context.Context, invoices *invoice.Service, rates *ecb.Keeper
 	if err := tokens.Tick(ctx, time.Now()); err != nil {
 		slog.Warn("keep 1Click tokens", "err", err)
 	}
+	// Without a Resend key emails stay queued and email never beats, so the status reads it as off.
 	if sender != nil {
 		if err := notify.Deliver(ctx, pool, sender, site); err != nil {
 			slog.Error("deliver email", "err", err)
+		} else {
+			mail.Beat(ctx)
 		}
 	}
 }
