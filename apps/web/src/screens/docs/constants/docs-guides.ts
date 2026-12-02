@@ -47,7 +47,7 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
         paragraphs: [
           "Each profile has its own wallet. All stores in a merchant profile pay into that wallet. Stores organize sales and permissions; they have no wallets of their own.",
           "A marketplace can use Forwend as a business. Stores do not split payments, pay out to sellers or hold money in escrow.",
-          "Agentic payments, bank withdrawals and card payments are planned, not available yet.",
+          "Bank withdrawals and card payments are planned, not available yet.",
         ],
       },
     ],

@@ -26,18 +26,21 @@ export function Roadmap() {
               <li className={styles.added}>Pay from other chains</li>
             </ul>
           </li>
+          <li className={styles.done}>
+            <span className={styles.dot} aria-hidden="true">
+              <Check className="size-3.5" />
+            </span>
+            <span className={styles.status}>Done</span>
+            <h3>Agentic payments</h3>
+            <ul className={styles.shipped} aria-label="Available now">
+              <li>x402 payments per request</li>
+              <li>One line with paid()</li>
+              <li>AI agents dashboard</li>
+            </ul>
+          </li>
           <li className={styles.next}>
             <span className={styles.dot} aria-hidden="true" />
             <span className={styles.status}>Coming next</span>
-            <h3>Agentic payments</h3>
-            <p>
-              x402 payments for AI agents. An agent pays per request for an API or content, in
-              stablecoins.
-            </p>
-          </li>
-          <li className={styles.planned}>
-            <span className={styles.dot} aria-hidden="true" />
-            <span className={styles.status}>Planned</span>
             <h3>Bank withdrawals</h3>
             <p>Move stablecoins to a bank account.</p>
           </li>

@@ -64,8 +64,9 @@ Read only the sections your change touches. Any new control also needs
 - Landing sections share one vertical spacing.
 - Motion runs only without reduced motion: the hero rises in, the dashboard tilts up and draws its chart,
   sections rise as they scroll in, floating cards settle, and anchor links scroll smoothly.
-- Payments is Done, Agentic payments is Coming next, and Bank withdrawals and Card and wallet payments are Planned.
-  - Done lists "Pay from other chains" with an olive edge, as the newest.
+- Payments and Agentic payments are Done, Bank withdrawals is Coming next, and Card and wallet payments is Planned.
+  - A done step lists what shipped. An item added to a step after it was done, "Pay from other chains", has an
+    olive edge.
 - The footer places its final action above original rolling grassland artwork, with distinct light and dark compositions.
 - The footer shows no social buttons until the accounts exist; Questions and Sign in sit in their place.
 - Sign-in keeps all authentication behavior. Its form is centered in the space under the site bar, on every screen.
