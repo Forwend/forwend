@@ -2271,7 +2271,7 @@
         "forwend 0.3.1's paid() takes $0.001 to $100, refusing others when the route is made; the docs, README, OpenAPI and D-129 say 0.001 with its reason"
       ],
       "dependsOn": [],
-      "state": "verified",
+      "state": "passing",
       "verification": [
         "backend",
         "docs-check",
@@ -2358,8 +2358,8 @@
         "taskHash": "ac5d9627a5ed8aa9",
         "filesHash": "10c7e524d59248ea",
         "proof": {
-          "1": "backend: TestPriceIsATenthOfACentToAHundredDollarsInTheTokensUnits turns 0.001 into 1000 base units and refuses 0.0009 and 100.01; TestAnAgentPaysOnceAndTheMerchantSeesIt gets requirements for 0.001 with amount 1000 and 422 for 0.0009; TestStatement makes ten 0.001 agent payments of one day one '10 AI agent payments' line of 0.01 with '10 transactions, each in the CSV export', total 9.27, none of their hashes printed; each failed before the change",
-          "2": "docs-check: packages/node test accepts $0.001 and refuses $0.0009 (failed before); package.json is 0.3.1 with a dated CHANGELOG entry; web-unit records.test.tsx reads a records value of 0.00 EUR as <€0.01 (failed before); README, OpenAPI, api.md, D-129 (with the CDP cost note), R-112, R-260, DESIGN.md and the docs page say 0.001 and the statement's per-day agent line"
+          "1": "backend: the API takes 0.001 (1000 base units) and refuses 0.0009; TestStatement makes ten 0.001 agent payments one 0.01 line, total 9.27",
+          "2": "docs-check: forwend 0.3.1 paid() takes $0.001; docs, OpenAPI, D-129, R-112 and R-260 match; a records value of 0 reads <€0.01"
         },
         "review": {
           "result": "pass",
@@ -2367,11 +2367,18 @@
           "summary": "Second review: pass, no blocking findings. The statement fix is correct:\n- t.Amount is a new big.Int per row (scanTransfer); fn takes Transfer by value; each add makes a new Int. The first payment's amount is never changed.\n- Lines are written back by their saved index, so map order doesn't matter.\n- The export is newest first, so the group sits at its newest payment. After slices.Reverse it reads oldest first at that payment's time, which is the time it prints.\n- t.At is time.Unix(at, 0).UTC(), so the day key is the UTC day the ECB rate uses (fx joins on the UTC date); a group shares one rate.\n- statementLine runs once per group, so USD and the records currency are each rounded once. A group of one keeps its hash and 'AI agent payment'.\n- TestStatement: ten 0.001 payments become one 0.01 line at 19:00, total 9.27, none of the ten hashes printed.\n- RecordsValue shows an amount of 0 (a transfer's amount is always above 0) as '<' plus the smallest unit: <€0.01, <¥1 (tested).\n- The dashboard's received and flow figures sum base units before cutting to cents (balance-history.ts), so sub-cent days add up there.\n- D-129's cost note, R-112, api.md and DESIGN.md match.\nNITS\n1. A day with one agent payment (or several) under half a cent still prints a 0.00 USD line. The error is now under 0.005 per day, network and token, but '<0.01' would match the app.\n2. The statement still refuses a period with more than 10,000 transactions (R-118, 422 too_many_transactions). At 0.001 a route paid 500 times a day passes that in 20 days. Say so in R-118, or count only income lines toward the cap.\nRan: go test for the httpapi statement, x402 and document packages (pass), web transactions tests (13 pass), tsc --noEmit (clean).",
           "at": "2026-12-02T03:01:43Z",
           "filesHash": "10c7e524d59248ea"
-        }
+        },
+        "commit": "bf817d8b",
+        "doneAt": "2026-12-02T03:02:04Z"
       },
       "branch": "fix/f519-agent-payments-take",
       "baseCommit": "8fe7473f07f7ca8617ab61c9d8483c30f0a89953",
-      "failedVerifies": 0
+      "failedVerifies": 0,
+      "delivery": {
+        "mode": "pr",
+        "branch": "fix/f519-agent-payments-take",
+        "base": "main"
+      }
     }
   ],
   "lastWrapup": {
