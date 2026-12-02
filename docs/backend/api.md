@@ -1208,6 +1208,7 @@ Both read the transfers the worker records for profile wallets (R-38); the full 
   - `counterparty` is the sender for money in and the receiver for money out. `status` is as for deposits.
   - An incoming transfer under 0.10 USD is left out, unless it is a settlement or comes from another of the user's
     profiles (R-38). The CSV export keeps every transfer.
+  - An AI agent's settled x402 payment is listed however small (R-260): its transaction is a settled agent payment.
 - Records (R-108): each transaction adds `classification`, and `invoice` for an invoice payment.
   - Its USD value, in the CSV and statement, is the amount at 1 USD per USD stablecoin (D-75, D-82).
   - `invoice` and document-free `payment` require exact booked settlement evidence, including chain, token, transaction and transfer log.

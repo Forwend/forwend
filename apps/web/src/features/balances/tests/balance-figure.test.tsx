@@ -46,6 +46,18 @@ describe("BalanceFigure", () => {
     expect(screen.getByRole("link", { name: "<0.01 USD on hold" })).toBeTruthy();
   });
 
+  it("reads money worth less than a cent as <0.01, never 0.00", () => {
+    // 0.01 USDC at 0.999594 USD is 0.0099959 USD.
+    show(
+      { tokens: [{ ...usdc, wallet: "10000" }] },
+      { prices: [price(84532, usdc.token, "0.999594")] },
+    );
+    expect(total()).toBe("<0.01");
+    cleanup();
+    show({ tokens: [{ ...usdc, wallet: "0" }] });
+    expect(total()).toBe("0.00");
+  });
+
   it("values tokens at their market prices, and never at 1 USD or a made-up 0 without one", () => {
     const usdt = {
       ...usdc,

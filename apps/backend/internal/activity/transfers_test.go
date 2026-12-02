@@ -150,6 +150,17 @@ func TestSmallIncomingTransfersAreNotListed(t *testing.T) {
 	add(2, "in", payer, 100000)
 	add(3, "out", payer, 1)
 	add(4, "in", sibling, 1)
+	// An AI agent's 0.01 USD x402 payment, which Forwend verified and settled, is a payment, not spam.
+	add(5, "in", payer, 10000)
+	exec(t, pool, `INSERT INTO x402_payments (profile_id, livemode, chain_id, token_contract, payer, pay_to, amount,
+		    nonce, resource, description, payload, requirements, status, tx_hash, idempotency_key, request_hash, settled_at)
+		VALUES ($1, false, 84532, $2, $3, $4, 10000, $5, 'https://api.example/weather', '', '{}', '{}', 'settled', $6,
+		    'k', '\x00', now())`, profile, usdc, payer, mine, fmt.Sprintf("0x%064x", 1), fmt.Sprintf("0x%064x", 5))
+	// The same transaction's other 0.01 USD transfer, from another sender, is not the agent's payment.
+	exec(t, pool, `INSERT INTO wallet_transfers (chain_id, chain_family, token_contract, wallet_address, direction,
+		    counterparty, tx_hash, log_index, block_hash, block_number, block_time, amount, status)
+		VALUES (84532, 'evm', $1, $2, 'in', '0x00000000000000000000000000000000000000ff', $3, 1, $3, 5, 5, 10000,
+		    'confirmed')`, usdc, mine, fmt.Sprintf("0x%064x", 5))
 	page, err := NewService(pool).Transfers(ctx, profile, "", DefaultLimit, "", search.Query{})
 	if err != nil {
 		t.Fatal(err)
@@ -158,7 +169,7 @@ func TestSmallIncomingTransfersAreNotListed(t *testing.T) {
 	for _, tr := range page.Items {
 		got = append(got, fmt.Sprintf("%s %s", tr.Direction, tr.Amount))
 	}
-	if want := []string{"in 1", "out 1", "in 100000"}; !slices.Equal(got, want) {
+	if want := []string{"in 10000", "in 1", "out 1", "in 100000"}; !slices.Equal(got, want) {
 		t.Fatalf("listed %q, want %q", got, want)
 	}
 }

@@ -33,4 +33,19 @@ describe("OnItsWayCard", () => {
     expect(screen.getAllByText("0.00")).toHaveLength(2);
     expect(screen.getAllByRole("link")).toHaveLength(1);
   });
+
+  it("reads money worth less than a cent as <0.01, never 0.00", () => {
+    // 0.01 USDC at 0.999594 USD is 0.0099959 USD.
+    render(
+      <OnItsWayCard
+        balances={{ tokens: [{ ...usdc, pending: "10000", settling: "10000", held: "1" }] }}
+        prices={[{ chainId: usdc.chainId, token: usdc.token, usd: "0.999594" }]}
+        failed={false}
+        onRetry={() => {}}
+      />,
+    );
+    expect(screen.getByText("<0.01", { selector: "p span" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /^Moving to wallet\s*<0.01\s*USD$/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /<0.01 USD on hold/ })).toBeTruthy();
+  });
 });
