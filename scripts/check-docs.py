@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check navigation, canonical decision IDs, cited IDs and check names without enforcing prose or heading style."""
+"""Check navigation, canonical decision IDs, cited IDs, check names and staging variables without enforcing prose or heading style."""
 import json
 from pathlib import Path
 import re
@@ -43,6 +43,15 @@ for number, line in enumerate(project, 1):
         for name in named.split(','):
             if name.strip() and name.strip() not in checks:
                 errors.append(f'docs/PROJECT.md:{number}: check {name.strip()!r} is not in docs/config.json')
+# Dokploy passes only what the Compose file names, so a staging variable missing there never reaches its service.
+environment = (root / 'docs/staging.md').read_text().split('\n## Environment\n', 1)[1].split('\n## ', 1)[0]
+documented = {name for row in environment.splitlines() if row.startswith('| `')
+              for name in re.findall(r'`([A-Z][A-Z0-9_]+)`', row.split('|')[1])}
+composed = set(re.findall(r'\$\{([A-Z][A-Z0-9_]+)', (root / 'infra/docker-compose.yml').read_text()))
+for name in sorted(documented - composed):
+    errors.append(f'docs/staging.md: {name} is in the Environment table, but infra/docker-compose.yml never reads it')
+for name in sorted(composed - documented):
+    errors.append(f'infra/docker-compose.yml: {name} is missing from the Environment table in docs/staging.md')
 for error in errors:
     print(error)
 print(f'docs-check: {len(errors)} errors')
