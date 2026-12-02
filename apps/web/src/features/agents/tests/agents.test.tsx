@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { TooltipProvider } from "@forwend/ui-web";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { afterEach, expect, it, vi } from "vitest";
@@ -31,6 +32,15 @@ const payment = (n: number, fields: object = {}) => ({
 });
 
 afterEach(cleanup);
+// jsdom has no ResizeObserver; the tooltip measures its trigger with one.
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  },
+);
 
 function mount(ui: React.ReactNode, answer: (url: URL) => Response) {
   const seen: URL[] = [];
@@ -57,12 +67,18 @@ function mount(ui: React.ReactNode, answer: (url: URL) => Response) {
       return answer(url);
     }),
   );
-  render(<Provider store={makeStore({ getAccessToken: async () => "token" })}>{ui}</Provider>);
+  render(
+    <Provider store={makeStore({ getAccessToken: async () => "token" })}>
+      <TooltipProvider>{ui}</TooltipProvider>
+    </Provider>,
+  );
   return seen;
 }
 
-it("lists the networks agents pay on, with the wallet they pay", async () => {
-  mount(<AgentNetworks profileId={PROFILE} live={false} />, () =>
+const RECEIVER = { name: "Studio North", wallet: WALLET };
+
+it("lists the networks agents pay on, and names the profile they pay with its wallet on hover", async () => {
+  mount(<AgentNetworks profileId={PROFILE} live={false} receiver={RECEIVER} />, () =>
     Response.json({
       x402Version: 2,
       accepts: [
@@ -78,13 +94,16 @@ it("lists the networks agents pay on, with the wallet they pay", async () => {
       ],
     }),
   );
-  expect(await screen.findByText("USDC on Base Sepolia")).toBeTruthy();
+  const chip = (await screen.findByText("Base Sepolia")).closest("li") as HTMLElement;
+  expect(within(chip).getByText("USDC")).toBeTruthy();
   expect(screen.getByText("Test mode")).toBeTruthy();
-  expect(screen.getByTitle(WALLET)).toBeTruthy();
+  const name = screen.getByRole("button", { name: "Studio North" });
+  fireEvent.focus(name);
+  expect((await screen.findAllByText(`Wallet ${WALLET}`)).length).toBeGreaterThan(0);
 });
 
 it("says when the server takes no agent payments, or no network does", async () => {
-  mount(<AgentNetworks profileId={PROFILE} live />, () =>
+  mount(<AgentNetworks profileId={PROFILE} live receiver={RECEIVER} />, () =>
     Response.json(
       { error: { code: "x402_unavailable", message: "agent payments are unavailable" } },
       { status: 503 },
@@ -93,11 +112,14 @@ it("says when the server takes no agent payments, or no network does", async () 
   expect(await screen.findByText("Agent payments are unavailable right now.")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   cleanup();
-  mount(<AgentNetworks profileId={PROFILE} live={false} />, () =>
+  mount(<AgentNetworks profileId={PROFILE} live={false} receiver={RECEIVER} />, () =>
     Response.json({ x402Version: 2, accepts: [] }),
   );
-  expect(await screen.findByText("No network takes agent payments in this mode")).toBeTruthy();
-  expect(screen.getByText("Turn on USDC on Base Sepolia in Accepted assets.")).toBeTruthy();
+  expect(
+    await screen.findByText(
+      /No network takes agent payments in this mode\. Turn on USDC on Base Sepolia/,
+    ),
+  ).toBeTruthy();
   expect(screen.getByRole("link", { name: "Open Accepted assets" })).toBeTruthy();
 });
 

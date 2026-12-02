@@ -11,12 +11,14 @@ import {
   shortAddress,
   TABLE_HEAD_CLASSES,
   TONES,
+  Tooltip,
   TABLE_CELL_WIDE_CLASSES as WIDE,
 } from "@forwend/ui-web";
 import { Bot } from "lucide-react";
 import { useListAgentPaymentsInfiniteQuery } from "@/features/agents/api/agents-api";
 import { AGENTS_COPY as COPY } from "@/features/agents/constants/agents-copy";
 import type { AgentPayment } from "@/features/agents/types/agents";
+import { AssetIcon } from "@/shared/components/chains/asset-icon";
 import { ExplorerLink } from "@/shared/components/chains/explorer-link";
 import { LoadError } from "@/shared/components/load-error";
 import { chainName } from "@/shared/lib/chains";
@@ -27,9 +29,11 @@ export interface AgentPaymentsProps {
   profileId: string;
 }
 
-/** What the agent paid for: the route's description, else its address without the scheme. */
+const address = (url: string) => url.replace(/^https?:\/\//, "");
+
+/** What the agent paid for: the route's description, else its address. */
 function paidFor(p: AgentPayment): string {
-  return p.resource.description || p.resource.url.replace(/^https?:\/\//, "");
+  return p.resource.description || address(p.resource.url);
 }
 
 /** The agents' settling and settled payments, newest first. */
@@ -62,13 +66,13 @@ export function AgentPayments({ profileId }: AgentPaymentsProps) {
             <thead className="hidden @3xl:table-header-group">
               <tr className={TABLE_HEAD_CLASSES}>
                 <th scope="col">{COPY.columns.paidFor}</th>
-                <th scope="col" className="w-32 text-right">
+                <th scope="col" className="w-36 text-right">
                   {COPY.columns.amount}
                 </th>
-                <th scope="col" className="w-36">
+                <th scope="col" className="w-40">
                   {COPY.columns.network}
                 </th>
-                <th scope="col" className="w-32">
+                <th scope="col" className="w-36">
                   {COPY.columns.agent}
                 </th>
                 <th scope="col" className="w-28">
@@ -85,9 +89,12 @@ export function AgentPayments({ profileId }: AgentPaymentsProps) {
                 return (
                   <tr key={p.paymentId} className={ROW}>
                     <td>
-                      <span className="block truncate font-medium text-ink" title={p.resource.url}>
-                        {paidFor(p)}
-                      </span>
+                      <span className="block truncate font-medium text-ink">{paidFor(p)}</span>
+                      {p.resource.description ? (
+                        <span className="hidden truncate text-xs text-muted @3xl:block">
+                          {address(p.resource.url)}
+                        </span>
+                      ) : null}
                       {/* Each fact wraps whole, never inside an address or an amount. */}
                       <span
                         className={cx(
@@ -97,20 +104,24 @@ export function AgentPayments({ profileId }: AgentPaymentsProps) {
                       >
                         <span className="tabular-nums text-ink">{amount}</span>
                         <span>{chainName(p.chainId)}</span>
-                        <code className="font-mono" title={p.payer}>
-                          {shortAddress(p.payer)}
-                        </code>
+                        <WalletTip address={p.payer} />
                         <span>{shortDate(p.createdAt)}</span>
                       </span>
                     </td>
-                    <td className={cx(WIDE, "text-right whitespace-nowrap tabular-nums text-ink")}>
-                      {amount}
+                    <td className={WIDE}>
+                      <span className="flex items-center justify-end gap-2 whitespace-nowrap tabular-nums text-ink">
+                        <AssetIcon chainId={p.chainId} symbol={p.symbol} />
+                        {amount}
+                      </span>
                     </td>
-                    <td className={cx(WIDE, "truncate text-muted")}>{chainName(p.chainId)}</td>
-                    <td className={cx(WIDE, "truncate")}>
-                      <code className="font-mono text-xs text-muted" title={p.payer}>
-                        {shortAddress(p.payer)}
-                      </code>
+                    <td className={WIDE}>
+                      <span className="flex min-w-0 items-center gap-2 text-muted">
+                        <AssetIcon chainId={p.chainId} />
+                        <span className="truncate">{chainName(p.chainId)}</span>
+                      </span>
+                    </td>
+                    <td className={WIDE}>
+                      <WalletTip address={p.payer} />
                     </td>
                     <td
                       className={cx(WIDE, "whitespace-nowrap text-muted tabular-nums")}
@@ -161,5 +172,19 @@ function PaymentsSkeleton() {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** The agent's wallet, short; its full address opens on hover, focus or a tap. */
+function WalletTip({ address }: { address: string }) {
+  return (
+    <Tooltip content={address}>
+      <button
+        type="button"
+        className="rounded-sm font-mono text-xs text-muted underline decoration-line decoration-dotted underline-offset-4 outline-none hover:text-ink focus-visible:outline-2 focus-visible:outline-focus"
+      >
+        {shortAddress(address)}
+      </button>
+    </Tooltip>
   );
 }

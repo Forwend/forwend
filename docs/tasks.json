@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "nextId": 514,
+  "nextId": 515,
   "tasks": [
     {
       "id": "F332",
@@ -1716,6 +1716,106 @@
       "delivery": {
         "mode": "pr",
         "branch": "feat/f513-ai-agents-section",
+        "base": "main"
+      }
+    },
+    {
+      "id": "F514",
+      "type": "feat",
+      "behavior": "The AI agents page reads as a designed screen: token and chain logos, the merchant's name with the wallet on hover, payments first once agents have paid, and setup in three steps",
+      "acceptance": [
+        "A strip names what agents pay with (USDC with its token and chain logos, per network) and who receives it: the profile's name, whose full wallet a tooltip shows on hover and focus",
+        "With no agent payments, the three setup steps lead (key, .env, paid() with Express, Next.js and Hono tabs); once payments exist, the payments table leads and setup follows",
+        "The payments table shows the token logo by the amount, the chain logo by the network, and the agent's full wallet in a tooltip; 390 px fits and axe finds 0 blocking findings"
+      ],
+      "dependsOn": [],
+      "state": "passing",
+      "verification": [
+        "web-unit",
+        "typecheck",
+        "lint",
+        "e2e"
+      ],
+      "refs": [],
+      "keep": [],
+      "review": true,
+      "notes": [
+        "2026-12-02 review pass by reviewer: Pass: no blocking findings.\nSHOULD FIX\n1. apps/web/src/features/agents/components/agent-networks.tsx:76-83: the pill (token mark, symbol, network, rounded-pill border) re-makes the shared MoneyChip (apps/web/src/shared/components/chains/money-chip.tsx), which Send and Receive use for exactly 'the token's mark, its symbol and its network'. The repo rule is to extend a shared piece that almost fits. Give MoneyChip the chain badge (AssetIcon) and a size, and use it here.\nNITS\n2. agents-screen.tsx:23 and :58: payments hold the first place while loading. For a profile with no payments, the usual first visit, the big setup panel then jumps above the payments panel once the first page answers. Holding the area as one skeleton until the first page is known would avoid the shift both ways.\n3. agent-payments.tsx (the phone facts line): the agent wallet there is still a <code title=...>, which a tap can't open, while the wide column has the tappable Tooltip. Use the same Tooltip trigger, so a phone can see the full wallet too (acceptance 3).\n4. agent-setup.tsx:31-43: without the keys permission (the Developer and Finance roles), step 1 still says 'Make an API key...' with no link. Say to ask an owner or admin for one.\n5. docs/web/DESIGN.md: 'Set up a route is three numbered steps: ...' is 36 words (D-84 says 25). 'Paid to sits on the right' is true from sm up; on phones it sits below.\nFINE: both tooltip triggers are real buttons, named by their visible text (the profile name, the short wallet), described by the tooltip on focus. The ui-web Tooltip opens on hover and focus, toggles on tap and closes on Escape. AssetIcon and BrandIcon are aria-hidden, so the text is read once. The steps are an ol with aria-hidden numbers. Tabs, CodeBlock, LoadError and Tooltip are reused. One infinite query serves the screen and the table. The keyed array keeps the setup's tab state when the panels swap. The unpaid test is false while loading, so the order is right once loaded. The receiver name falls back to profileLabel, and the wallet to profile.walletAddress. The 0.3.0 note is still true (packages/node is at 0.2.1). The 1440 and 390 screenshots fit. Ran: bun run --cwd apps/web test src/features/agents src/screens/app-shell (9 pass), tsc --noEmit (clean). Live suite not run, as asked.",
+        "2026-12-02 review pass by reviewer: Second review: pass, no findings. All 5 are fixed: MoneyChip takes an opt-in chainBadge (AssetIcon, aria-hidden), Send and Receive keep the plain mark, and AgentNetworks renders MoneyChip with its own pill gone; while the payments have no data and no error, one aria-hidden placeholder stands for both panels (AgentPayments mounts after, on the same cached query, so still one request); the phone line uses the same WalletTip button as the wide column, and the hidden copy can't take focus; step 1 asks an owner or admin when the person lacks the keys permission; DESIGN.md matches, in short bullets. Ran: web tests for agents, app-shell, send and receive (33 pass), tsc --noEmit (clean). Live suite not run."
+      ],
+      "blockedReason": null,
+      "evidence": {
+        "version": 3,
+        "status": "passed",
+        "at": "2026-12-02T01:17:49Z",
+        "checks": [
+          {
+            "id": "harness",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": "",
+            "cached": true
+          },
+          {
+            "id": "docs-check",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": ""
+          },
+          {
+            "id": "lint",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.2,
+            "log": ""
+          },
+          {
+            "id": "typecheck",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 1.4,
+            "log": ""
+          },
+          {
+            "id": "e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 35.7,
+            "log": ""
+          },
+          {
+            "id": "web-unit",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 11.5,
+            "log": ""
+          }
+        ],
+        "taskHash": "d09f549ab3f840d3",
+        "filesHash": "fe874147a8f47e51",
+        "proof": {
+          "1": "web-unit: agents.test.tsx finds the USDC pill (the shared MoneyChip with a chain badge) with Base Sepolia, Test mode, and the Studio North button whose focus shows the tooltip Wallet <full address>; the live agents.spec.ts hovers Sample shop and reads the tooltip",
+          "2": "e2e: the live agents.spec.ts (Privy session, mocked API, against the running dev app) reads the h2 order Agents pay with, Agent payments, Set up a route with a payment, and Agents pay with, Set up a route, Agent payments without one; one placeholder holds both places while loading",
+          "3": "web-unit: the payments list test passes with the logos and the wallet tooltip, now also on phones; the live spec at 1440 and 390 px finds axe at 0 blocking findings, no sideways scroll, panels inside the margins"
+        },
+        "review": {
+          "result": "pass",
+          "by": "reviewer",
+          "summary": "Second review: pass, no findings. All 5 are fixed: MoneyChip takes an opt-in chainBadge (AssetIcon, aria-hidden), Send and Receive keep the plain mark, and AgentNetworks renders MoneyChip with its own pill gone; while the payments have no data and no error, one aria-hidden placeholder stands for both panels (AgentPayments mounts after, on the same cached query, so still one request); the phone line uses the same WalletTip button as the wide column, and the hidden copy can't take focus; step 1 asks an owner or admin when the person lacks the keys permission; DESIGN.md matches, in short bullets. Ran: web tests for agents, app-shell, send and receive (33 pass), tsc --noEmit (clean). Live suite not run.",
+          "at": "2026-12-02T01:19:02Z",
+          "filesHash": "fe874147a8f47e51"
+        },
+        "commit": "681e0682",
+        "doneAt": "2026-12-02T01:19:19Z"
+      },
+      "branch": "feat/f514-ai-agents-page",
+      "baseCommit": "d87981efe7af3f6bb6646dbb79a7f2c106fe517e",
+      "failedVerifies": 0,
+      "delivery": {
+        "mode": "pr",
+        "branch": "feat/f514-ai-agents-page",
         "base": "main"
       }
     }
