@@ -1828,7 +1828,7 @@
         "My assets on the overview and on Balances shows <0.01 USD for a non-zero amount worth less than a cent"
       ],
       "dependsOn": [],
-      "state": "verified",
+      "state": "passing",
       "verification": [
         "backend",
         "backend-affected",
@@ -1908,8 +1908,8 @@
         "taskHash": "4b35190095795492",
         "filesHash": "ae4119148d48cec5",
         "proof": {
-          "1": "backend: TestSmallIncomingTransfersAreNotListed lists an AI agent's settled 0.01 USD x402 payment; a 0.099999 USD transfer from a stranger and a second 0.01 transfer from another sender in the agent's own transaction stay hidden (the check pins tx, chain, token, sender, wallet and amount); IncomingSince (the bell) reads the same ListedSQL; migration 00134 indexes settled payments by tx_hash; D-90 records that a paid route lists any sender for its price",
-          "2": "web-unit: one rule, usdFigure in balances.ts, reads an amount above zero worth under a cent as <0.01: My assets and Balances rows (balances.test.ts), the headline balance on both overviews and Balances (balance-figure.test.tsx), and On its way's total, parts and on-hold link (on-its-way-card.test.tsx), each tested with 0.01 USDC at 0.999594 USD"
+          "1": "backend: TestSmallIncomingTransfersAreNotListed lists a settled 0.01 USD agent payment and keeps other sub-0.10 transfers, including another sender's in the same transaction, hidden",
+          "2": "web-unit: balances.test.ts, balance-figure.test.tsx and on-its-way-card.test.tsx read 0.01 USDC at 0.999594 USD as <0.01"
         },
         "review": {
           "result": "pass",
@@ -1917,11 +1917,18 @@
           "summary": "Second review: pass, no findings. 1 fixed: usdFigure (balances.ts) is the one rule, above zero at 0 cents reads <0.01. holds() feeds it. BalanceFigure's headline (business Balance card, personal hero, Balances header) and its pending summary use it. OnItsWayCard's total, parts and on-hold link use it. A sub-cent part is a link, and the on-hold link shows for any held units. New tests cover 0.01 USDC at 0.999594 in balance-figure and on-its-way-card. The other figures read balance history at 1:1 (D-75), so they are not floored this way. 2 fixed: the x402 exemption also binds token_contract and payer = counterparty, and the test keeps the same transaction's 0.01 transfer from 0x...ff hidden. 3 fixed: D-90 states the trade-off. Ran: go test ./internal/activity/ (pass), web tests for balances and dashboard (20 pass), tsc --noEmit (clean).",
           "at": "2026-12-02T01:39:37Z",
           "filesHash": "ae4119148d48cec5"
-        }
+        },
+        "commit": "b529ccf6",
+        "doneAt": "2026-12-02T01:40:01Z"
       },
       "branch": "fix/f515-agent-payment-under",
       "baseCommit": "436f86576a6758e18fa9227cf52ba32c358bb6c3",
-      "failedVerifies": 0
+      "failedVerifies": 0,
+      "delivery": {
+        "mode": "pr",
+        "branch": "fix/f515-agent-payment-under",
+        "base": "main"
+      }
     }
   ],
   "lastWrapup": {
