@@ -67,6 +67,7 @@
 ## Environment
 
 - These are all variables read by the staging Compose file.
+- `docs-check` fails when this table and the Compose file name different variables.
 - Copy provider values from the ignored package `.env` files or their provider dashboards.
 - Store any local staging copy in `apps/backend/.env.dokploy`; keep secrets out of tracked files.
 - Use a hexadecimal database password so it needs no escaping inside the generated database URL.

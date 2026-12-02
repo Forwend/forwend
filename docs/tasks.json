@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "nextId": 518,
+  "nextId": 519,
   "tasks": [
     {
       "id": "F332",
@@ -2153,6 +2153,107 @@
         "branch": "chore/f517-release-forwend-0",
         "base": "main"
       }
+    },
+    {
+      "id": "F518",
+      "type": "fix",
+      "behavior": "Staging passes X402_FACILITATOR_URL and the CDP key to the api, so agent payments work there, and docs-check catches a staging variable that compose doesn't read",
+      "acceptance": [
+        "infra/docker-compose.yml gives the api X402_FACILITATOR_URL, CDP_API_KEY_ID and CDP_API_KEY_SECRET from the Dokploy environment, empty by default",
+        "docs-check fails when docs/staging.md's Environment table and infra/docker-compose.yml name different variables"
+      ],
+      "dependsOn": [],
+      "state": "verified",
+      "verification": [
+        "docs-check",
+        "backend"
+      ],
+      "refs": [],
+      "keep": [],
+      "review": false,
+      "notes": [
+        "2026-12-02 review pass by reviewer: Pass: no blocking findings.\n- The api alone now gets X402_FACILITATOR_URL, CDP_API_KEY_ID and CDP_API_KEY_SECRET as ${VAR:-}; only cmd/api builds the facilitator.\n- Empty values behave as unset did. config.x402 reads os.Getenv, so two empty CDP values pass 'both or neither' and an empty URL leaves x402 off. A URL with no key makes an unauthenticated Facilitator, as before.\n- The check, replayed against main's compose: it reports exactly X402_FACILITATOR_URL, CDP_API_KEY_ID and CDP_API_KEY_SECRET; on the branch, 0. The '`CDP_API_KEY_ID` and `CDP_API_KEY_SECRET`' row yields both names (the first cell only, so description cells can't add names). ${X:?msg} and ${X:-} give X.\nNITS\n1. scripts/check-docs.py: \\$\\{ also matches the escaped $${...} that compose hands to the container (line 26's $${POSTGRES_USER}). Harmless today, since those names are in the table, but a container-only $${FOO} would wrongly demand a staging row. Use (?<!\\$)\\$\\{.\n2. A renamed '## Environment' heading makes split()[1] raise IndexError: a traceback, not a docs-check error line.\n3. docs/staging.md's CDP row could say the secret goes on one line. An Ed25519 key is one line; an EC PEM needs \\n escapes, which parseCDPKey accepts. That spares a multi-line value in Dokploy's env.\nRan: python3 scripts/check-docs.py (0 errors), and the replay above."
+      ],
+      "blockedReason": null,
+      "evidence": {
+        "version": 3,
+        "status": "passed",
+        "at": "2026-12-02T02:31:37Z",
+        "checks": [
+          {
+            "id": "harness",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 9.0,
+            "log": ""
+          },
+          {
+            "id": "docs-check",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.1,
+            "log": ""
+          },
+          {
+            "id": "lint",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.6,
+            "log": ""
+          },
+          {
+            "id": "typecheck",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.2,
+            "log": ""
+          },
+          {
+            "id": "unit",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 77.3,
+            "log": ""
+          },
+          {
+            "id": "build",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 2.3,
+            "log": ""
+          },
+          {
+            "id": "e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 41.7,
+            "log": ""
+          },
+          {
+            "id": "backend",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 46.2,
+            "log": ""
+          }
+        ],
+        "taskHash": "6f3d1ffd84ccaf89",
+        "filesHash": "d26d978d5352216e",
+        "proof": {
+          "1": "backend: docker compose config with the staging variables set gives the api X402_FACILITATOR_URL, CDP_API_KEY_ID and CDP_API_KEY_SECRET, and no other service; each defaults to empty, which keeps agent payments off as before",
+          "2": "docs-check: before the compose change, docs-check failed with 3 errors naming CDP_API_KEY_ID, CDP_API_KEY_SECRET and X402_FACILITATOR_URL as in the staging table but never read by infra/docker-compose.yml; after it, 0 errors"
+        },
+        "review": {
+          "result": "pass",
+          "by": "reviewer",
+          "summary": "Pass: no blocking findings.\n- The api alone now gets X402_FACILITATOR_URL, CDP_API_KEY_ID and CDP_API_KEY_SECRET as ${VAR:-}; only cmd/api builds the facilitator.\n- Empty values behave as unset did. config.x402 reads os.Getenv, so two empty CDP values pass 'both or neither' and an empty URL leaves x402 off. A URL with no key makes an unauthenticated Facilitator, as before.\n- The check, replayed against main's compose: it reports exactly X402_FACILITATOR_URL, CDP_API_KEY_ID and CDP_API_KEY_SECRET; on the branch, 0. The '`CDP_API_KEY_ID` and `CDP_API_KEY_SECRET`' row yields both names (the first cell only, so description cells can't add names). ${X:?msg} and ${X:-} give X.\nNITS\n1. scripts/check-docs.py: \\$\\{ also matches the escaped $${...} that compose hands to the container (line 26's $${POSTGRES_USER}). Harmless today, since those names are in the table, but a container-only $${FOO} would wrongly demand a staging row. Use (?<!\\$)\\$\\{.\n2. A renamed '## Environment' heading makes split()[1] raise IndexError: a traceback, not a docs-check error line.\n3. docs/staging.md's CDP row could say the secret goes on one line. An Ed25519 key is one line; an EC PEM needs \\n escapes, which parseCDPKey accepts. That spares a multi-line value in Dokploy's env.\nRan: python3 scripts/check-docs.py (0 errors), and the replay above.",
+          "at": "2026-12-02T02:34:01Z",
+          "filesHash": "d26d978d5352216e"
+        }
+      },
+      "branch": "fix/f518-staging-passes-x402",
+      "baseCommit": "134a86234debb42f75fbc0d7eb2d407ab8df570b",
+      "failedVerifies": 0
     }
   ],
   "lastWrapup": {
