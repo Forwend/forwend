@@ -1215,6 +1215,7 @@ Both read the transfers the worker records for profile wallets (R-38); the full 
   - `payment` references the source payment ID; billing documents retain `invoice` details.
   - Policy exceptions or unresolved attribution produce `payment_exception`, requiring review or a manual label.
   - A refund sent to the merchant wallet does not become invoice income.
+  - An AI agent's settled x402 payment to the profile is `agent_payment` (R-260): same transaction, token, sender and amount.
   - Money between the user's own profiles is `own_transfer`, either way.
   - Other money out is `sent`.
   - Other money in is `unclassified` until labelled `income`, `own_transfer`, `refund` or `other`.
@@ -1240,8 +1241,9 @@ Both read the transfers the worker records for profile wallets (R-38); the full 
 - `GET /v1/profiles/{profileId}/statement.pdf?from=&to=` is the profile's income statement for those UTC days (R-112).
   - Both days are required and included; a missing or bad day, or from after to, is 422.
   - More than 10000 transactions in the days is 422 `too_many_transactions`; only income lines are kept (R-118).
-  - Income is confirmed money in classified `invoice` or labelled `income`, oldest first.
-  - Each line has its UTC time, invoice and client or Income, token amount, network and transaction.
+  - Income is confirmed money in classified `invoice`, `payment` or `agent_payment`, or labelled `income`, oldest first.
+  - Each line has its UTC time, what it was, token amount, network and transaction.
+    - What it was: the invoice and client, Payment, AI agent payment or Income.
   - It has the USD value to the cent and the records currency's value; totals add the rounded lines.
   - A line without a rate leaves out the other total, and a note says why.
   - The billing details are the account holder; without them it is 404 `billing_details_not_found`.

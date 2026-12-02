@@ -18,6 +18,7 @@ const (
 	ClassInvoice          = "invoice"
 	ClassPayment          = "payment"
 	ClassPaymentException = "payment_exception"
+	ClassAgentPayment     = "agent_payment"
 	ClassOwnTransfer      = "own_transfer"
 	ClassSent             = "sent"
 	ClassUnclassified     = "unclassified"
@@ -49,7 +50,7 @@ type TransferPayment struct {
 
 // Labelable: unclassifiable money in, or a payment with a policy exception or not reconciled.
 func (t Transfer) Labelable() bool {
-	return t.Direction == "in" && !t.own && (t.Payment == nil && t.Invoice == nil ||
+	return t.Direction == "in" && !t.own && !t.agent && (t.Payment == nil && t.Invoice == nil ||
 		t.Payment != nil && (t.Payment.PolicyException != "" || t.Payment.Unreconciled))
 }
 
@@ -80,6 +81,8 @@ func (t Transfer) Classification() string {
 		return ClassInvoice
 	case t.Payment != nil:
 		return ClassPayment
+	case t.agent:
+		return ClassAgentPayment
 	case t.own:
 		return ClassOwnTransfer
 	case t.Direction == "out":

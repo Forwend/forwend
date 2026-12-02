@@ -338,6 +338,11 @@ func TestStatement(t *testing.T) {
 	// Two half-cent lines: totals add the rounded lines, 1.01 twice, never 2.01.
 	halfA := add(8, day(11, 9), "in", stranger, "1005000", "confirmed")
 	halfB := add(9, day(11, 10), "in", stranger, "1005000", "confirmed")
+	agent := add(10, day(12, 9), "in", stranger, "10000", "confirmed")
+	e.exec(t, `INSERT INTO x402_payments (profile_id, livemode, chain_id, token_contract, payer, pay_to, amount, nonce,
+		    resource, description, payload, requirements, status, tx_hash, idempotency_key, request_hash, settled_at)
+		VALUES ($1, false, 84532, $2, $3, $4, 10000, $5, 'https://api.example/weather', '', '{}', '{}', 'settled', $6, 'k',
+		    '\x00', now())`, e.aliceProfile, usdc, stranger, aliceWallet, fmt.Sprintf("0x%064x", 1), agent)
 	label := func(hash string) {
 		t.Helper()
 		if r := e.call(t, "PUT", fmt.Sprintf("/v1/profiles/%s/transactions/84532/%s/0/label", e.aliceProfile, hash),
@@ -365,8 +370,9 @@ func TestStatement(t *testing.T) {
 		"Tax ID DE123456789", "EUR",
 		"2025-10-09 10:00", "INV-0001 · Bob Ltd", "5.00", "4.00", "5.00 USDC on Base Sepolia", paid,
 		"2025-10-09 12:00", "Income", "1.23", "0.99", "1.234567 USDC on Base Sepolia", income,
+		"2025-10-12 09:00", "AI agent payment", "0.01", "0.01 USDC on Base Sepolia", agent,
 		"2025-10-20 09:00", "no rate", late,
-		"Total", "9.25", "—",
+		"Total", "9.26", "—",
 		"no EUR value, so the EUR total is left out", "1 payment in is unclassified and not listed",
 		"Test mode: testnet tokens have no value")
 	for _, never := range []string{fmt.Sprintf("0x%064x", 3), fmt.Sprintf("0x%064x", 4), fmt.Sprintf("0x%064x", 5),

@@ -33,6 +33,7 @@ type Transfer struct {
 	RecordsCurrency string   // "" for none
 	fx              *rates
 	own             bool
+	agent           bool
 	id              int64
 }
 
@@ -49,6 +50,7 @@ var transferSQL = `
 	       EXISTS (SELECT 1 FROM profile_wallets ow JOIN profiles op ON op.id = ow.profile_id
 	               WHERE op.user_id = p.user_id AND op.id <> p.id AND ow.chain_family = t.chain_family
 	                 AND ow.address = t.counterparty),
+	       ` + agentPaymentSQL + `,
 	       coalesce(l.label, ''), coalesce(p.records_currency, ''), fx.day, fx.usd::text, fx.cur::text,
 	       (SELECT x.fee_paid::text FROM sends x WHERE t.direction = 'out' AND x.chain_id = t.chain_id
 	            AND x.tx_hash = t.tx_hash AND x.from_address = t.wallet_address AND x.token_contract = t.token_contract
@@ -101,9 +103,13 @@ const ListedSQL = `(t.direction = 'out' OR t.amount >= (10::numeric ^ (tk.decima
 	OR EXISTS (SELECT 1 FROM profiles p JOIN profiles op ON op.user_id = p.user_id AND op.id <> p.id
 	    JOIN profile_wallets ow ON ow.profile_id = op.id
 	    WHERE p.id = w.profile_id AND ow.chain_family = t.chain_family AND ow.address = t.counterparty)
-	OR EXISTS (SELECT 1 FROM x402_payments x WHERE x.status = 'settled' AND x.tx_hash = t.tx_hash
-	    AND x.chain_id = t.chain_id AND x.token_contract = t.token_contract AND x.payer = t.counterparty
-	    AND x.pay_to = t.wallet_address AND x.amount = t.amount))`
+	OR ` + agentPaymentSQL + `)`
+
+// agentPaymentSQL: transfer t into profile wallet w is an AI agent's settled x402 payment to that profile.
+const agentPaymentSQL = `EXISTS (SELECT 1 FROM x402_payments x WHERE t.direction = 'in' AND x.status = 'settled'
+	AND x.tx_hash = t.tx_hash AND x.chain_id = t.chain_id AND x.token_contract = t.token_contract
+	AND x.payer = t.counterparty AND x.pay_to = t.wallet_address AND x.amount = t.amount
+	AND x.profile_id = w.profile_id)`
 
 // IncomingCap bounds IncomingSince: a wallet sprayed with dust is read up to its newest transfers, never in full.
 const IncomingCap = 100
@@ -153,7 +159,7 @@ func scanTransfer(row pgx.CollectableRow) (Transfer, error) {
 		usd, cur, fee, fees           *string
 	)
 	err := row.Scan(&t.id, &t.ChainID, &t.Token, &t.Symbol, &t.Decimals, &t.Direction, &amount, &t.Counterparty,
-		&t.TxHash, &t.LogIndex, &at, &t.Status, &invoiceID, &number, &client, &documentKind, &policyException, &unreconciled, &fees, &t.own, &t.Label,
+		&t.TxHash, &t.LogIndex, &at, &t.Status, &invoiceID, &number, &client, &documentKind, &policyException, &unreconciled, &fees, &t.own, &t.agent, &t.Label,
 		&t.RecordsCurrency, &day, &usd, &cur, &fee)
 	if err != nil {
 		return t, err

@@ -60,6 +60,12 @@ func TestTransferClassification(t *testing.T) {
 	fromBob := add(6, "in", theirs)
 	theirInvoice := add(7, "in", fmt.Sprintf("0x33%038x", 2))
 	option := add(8, "in", fmt.Sprintf("0x33%038x", 3))
+	agent := add(9, "in", stranger)
+	notAgent := add(10, "in", stranger) // the same payment row, but another transaction
+	exec(t, pool, `INSERT INTO x402_payments (profile_id, livemode, chain_id, token_contract, payer, pay_to, amount,
+		    nonce, resource, description, payload, requirements, status, tx_hash, idempotency_key, request_hash, settled_at)
+		VALUES ($1, false, 84532, $2, $3, $4, 5000000, $5, 'https://api.example/weather', '', '{}', '{}', 'settled', $6,
+		    'k', '\x00', now())`, profile, usdc, stranger, mine, fmt.Sprintf("0x%064x", 1), agent)
 	ledgertest.Settlement(t, pool, invoice, paid, false)
 	ledgertest.Settlement(t, pool, fmt.Sprintf("0x%064x", 3), option, true)
 
@@ -84,8 +90,9 @@ func TestTransferClassification(t *testing.T) {
 		return out
 	}
 	want := map[string]string{paid: ClassInvoice, ownIn: ClassOwnTransfer, ownOut: ClassOwnTransfer, sent: ClassSent,
-		unknown: ClassUnclassified, fromBob: ClassUnclassified, theirInvoice: ClassUnclassified, option: ClassPaymentException}
-	if got := classes(0, 1000); !reflect.DeepEqual(got, want) {
+		unknown: ClassUnclassified, fromBob: ClassUnclassified, theirInvoice: ClassUnclassified, option: ClassPaymentException,
+		agent: ClassAgentPayment, notAgent: ClassUnclassified}
+	if got := classes(0, 2000); !reflect.DeepEqual(got, want) {
 		t.Fatalf("classes %v, want %v", got, want)
 	}
 	if got := classes(200, 400); !reflect.DeepEqual(got, map[string]string{ownIn: ClassOwnTransfer, ownOut: ClassOwnTransfer}) {
@@ -98,10 +105,10 @@ func TestTransferClassification(t *testing.T) {
 	if err := s.SetLabel(ctx, profile, 84532, "0x"+strings.ToUpper(unknown[2:]), 0, LabelIncome); err != nil {
 		t.Fatal(err)
 	}
-	if got := classes(0, 1000)[unknown]; got != LabelIncome {
+	if got := classes(0, 2000)[unknown]; got != LabelIncome {
 		t.Fatalf("labelled %s, want income", got)
 	}
-	for _, hash := range []string{paid, ownIn, ownOut, sent} {
+	for _, hash := range []string{paid, ownIn, ownOut, sent, agent} {
 		if err := s.SetLabel(ctx, profile, 84532, hash, 0, LabelOther); !errors.Is(err, ErrNotLabelable) {
 			t.Fatalf("label %s (%s): %v, want ErrNotLabelable", hash, want[hash], err)
 		}
@@ -121,7 +128,7 @@ func TestTransferClassification(t *testing.T) {
 	if err := s.SetLabel(ctx, profile, 84532, unknown, 0, ""); err != nil {
 		t.Fatal(err)
 	}
-	if got := classes(0, 1000)[unknown]; got != ClassUnclassified {
+	if got := classes(0, 2000)[unknown]; got != ClassUnclassified {
 		t.Fatalf("cleared %s, want unclassified", got)
 	}
 }

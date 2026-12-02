@@ -35,6 +35,8 @@ export function TransactionType({ profileId, t }: TransactionTypeProps) {
     const paid = t.invoice?.invoiceId ?? t.payment?.paymentId;
     return paid ? (
       <RecordLink href={`${APP_ROUTES.payments}/${paid}`}>{typeName(t)}</RecordLink>
+    ) : t.classification === TRANSACTION_CLASSES.agentPayment ? (
+      <RecordLink href={APP_ROUTES.agents}>{typeName(t)}</RecordLink>
     ) : (
       <span className="text-muted">{typeName(t)}</span>
     );

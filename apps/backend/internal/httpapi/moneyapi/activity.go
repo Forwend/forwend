@@ -244,7 +244,7 @@ func getStatement(activities *activity.Service, profiles *profile.Service) http.
 				return nil
 			}
 			switch t.Classification() {
-			case activity.ClassInvoice, activity.ClassPayment, activity.LabelIncome:
+			case activity.ClassInvoice, activity.ClassPayment, activity.ClassAgentPayment, activity.LabelIncome:
 				s.Lines = append(s.Lines, statementLine(t))
 			case activity.ClassUnclassified, activity.ClassPaymentException:
 				s.Unclassified++
@@ -271,6 +271,8 @@ func statementLine(t activity.Transfer) document.StatementLine {
 	what := "Income"
 	if t.Payment != nil {
 		what = "Payment"
+	} else if t.Classification() == activity.ClassAgentPayment {
+		what = "AI agent payment"
 	}
 	if i := t.Invoice; i != nil {
 		what = document.Number(i.Number)
