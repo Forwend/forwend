@@ -2788,7 +2788,7 @@
         "The payment link form chooses the amount kind with a segmented control, takes the amount with its unit in the field, and lists Reusable with its payment limit, Last day and Accepting payments as rows of one panel with no box inside a card; it fits 390 px and axe finds no serious or critical violations"
       ],
       "dependsOn": [],
-      "state": "verified",
+      "state": "passing",
       "verification": [
         "web-unit",
         "docs-check"
@@ -2868,8 +2868,8 @@
         "taskHash": "b987013f8bea1c08",
         "filesHash": "cbf80c522fe6125f",
         "proof": {
-          "1": "web-unit: mfa-step.test.tsx: the ask shows in the form with no Cancel of its own, and the host's way out cancels Privy's action; with both methods the action is followed by 'Use authenticator app instead' as a button that switches to the code boxes and offers 'Use passkey instead'; screenshots of the send sheet's confirm step at 1440 light and 390 dark show the lime action then a full-width secondary button with its mark; the setup's 'Create a passkey on this device instead' is the same secondary button",
-          "2": "web-unit: the payment link form renders (temporary kit preview, deleted) with a segmented control for the amount kind, an AmountField with USD inside (or minimum and maximum side by side, both described by the shared USD hint), and one Limits panel of rows: Reusable with its payment limit past a hairline, Last day with its date, The link is on with its line; at 1440 light and dark and 390 (every step) no sideways scroll and axe finds no serious or critical violation; ui-web's amount-field test shows a passed hint joins the unit and the message (failed before); DESIGN.md's form, two-step and payment link rules describe it"
+          "1": "web-unit: the ask has one action, the other method as a secondary button and no Cancel of its own; the host's way out cancels Privy's action",
+          "2": "web-unit: the link form uses a segmented control, AmountFields and one Limits panel of rows; no sideways scroll, axe clean, the shared USD hint is announced"
         },
         "review": {
           "result": "pass",
@@ -2877,11 +2877,18 @@
           "summary": "Second review: pass, no findings. Nit 1 fixed: AmountField takes aria-describedby out of its props and appends it after its unit and message ids, so the spread can't override them (new ui-web test). The link form's min and max name link-usd-hint, which the hint <p> carries. Nit 3 fixed: 'It takes payments while it is on.' Nit 2 (closing the wallet or two-step dialog while Privy checks) predates this change and goes to the owner. Ran: ui-web tests (28 pass), web links tests (7 pass), tsc --noEmit for both (clean).",
           "at": "2026-12-02T12:24:18Z",
           "filesHash": "cbf80c522fe6125f"
-        }
+        },
+        "commit": "ef606bba",
+        "doneAt": "2026-12-02T12:24:34Z"
       },
       "branch": "fix/f526-confirm-you-offers",
       "baseCommit": "ce58d671d075a701f78231271172d983c7e3428c",
-      "failedVerifies": 0
+      "failedVerifies": 0,
+      "delivery": {
+        "mode": "pr",
+        "branch": "fix/f526-confirm-you-offers",
+        "base": "main"
+      }
     }
   ],
   "lastWrapup": {
