@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "nextId": 526,
+  "nextId": 527,
   "tasks": [
     {
       "id": "F332",
@@ -2776,6 +2776,117 @@
       "delivery": {
         "mode": "pr",
         "branch": "feat/f525-v1-status-reports",
+        "base": "main"
+      }
+    },
+    {
+      "id": "F526",
+      "type": "fix",
+      "behavior": "Confirm it's you offers one clear action and one alternative, and the payment link form reads as one calm form",
+      "acceptance": [
+        "The two-step ask shows the method's action, then another method as a secondary button when both are on; the host's back and close end it, so it has no Cancel of its own; the setup views use the same buttons",
+        "The payment link form chooses the amount kind with a segmented control, takes the amount with its unit in the field, and lists Reusable with its payment limit, Last day and Accepting payments as rows of one panel with no box inside a card; it fits 390 px and axe finds no serious or critical violations"
+      ],
+      "dependsOn": [],
+      "state": "passing",
+      "verification": [
+        "web-unit",
+        "docs-check"
+      ],
+      "refs": [],
+      "keep": [],
+      "review": false,
+      "notes": [
+        "2026-12-02 review pass by reviewer: Pass: no blocking findings.\nNITS\n1. link-form.tsx (open amount): the shared 'Each stablecoin counts as 1 USD.' line is no longer linked to Minimum or Maximum; before, aria-describedby named it. AmountField puts {...props} after its own aria-describedby, so passing one would drop the unit and error ids. Give AmountField a way to add an id, or pass the hint to the first field.\n2. wallet-screen and two-step settings: the Dialog's onClose calls mfaStep.cancel, which does nothing while Privy checks (busy). The dialog closes and the action may finish unseen, an export or a method removal. This predates the change (Cancel was disabled then), but with Cancel gone the close is the only way out. Reopen while busy, as FallbackDialog does.\n3. links-copy activeOn 'It takes payments.' is the switch's meaning. A link past its last day or payment limit takes none. Fine as the switch's line; 'It takes payments while it is on' would be exact.\nCHECKED\n- MFA hosts: every host keeps a way out. The send sheet's locked is working && no fresh step && (no MFA step || busy), so back and close show during the ask and lock only while Privy checks, as the old disabled Cancel did. FallbackDialog reopens while busy. The wallet and two-step dialogs keep their close.\n- use-mfa-step's unmount cleanup cancels a pending ask. Two-step setup keeps its own Cancel.\n- Link form submit: kind comes from state; the fields are still named amountUsd, minUsd and maxUsd (AmountField spreads props onto its input). focusError finds [aria-invalid=\"true\"], which AmountField sets. The privy e2e names match the AmountField label.\n- SegmentedControl is a fieldset with a legend and native same-name radios, so the arrow keys work. Its random radio name is never read.\n- DatePicker hideLabel keeps the label sr-only, and the trigger is named by aria-labelledby (label + value).\n- SwitchCard children: only link-form and the kit pass any; crosschain-switch and switch.tsx don't, so no other screen changes.\nRan: web tests for auth, links and send (55 pass), ui-web tests (27 pass), tsc --noEmit for apps/web and packages/ui-web (clean).",
+        "2026-12-02 review pass by reviewer: Second review: pass, no findings. Nit 1 fixed: AmountField takes aria-describedby out of its props and appends it after its unit and message ids, so the spread can't override them (new ui-web test). The link form's min and max name link-usd-hint, which the hint <p> carries. Nit 3 fixed: 'It takes payments while it is on.' Nit 2 (closing the wallet or two-step dialog while Privy checks) predates this change and goes to the owner. Ran: ui-web tests (28 pass), web links tests (7 pass), tsc --noEmit for both (clean)."
+      ],
+      "blockedReason": null,
+      "evidence": {
+        "version": 3,
+        "status": "passed",
+        "at": "2026-12-02T12:23:09Z",
+        "checks": [
+          {
+            "id": "harness",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": "",
+            "cached": true
+          },
+          {
+            "id": "docs-check",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": ""
+          },
+          {
+            "id": "lint",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.2,
+            "log": ""
+          },
+          {
+            "id": "typecheck",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 1.8,
+            "log": ""
+          },
+          {
+            "id": "tokens-unit",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": "",
+            "cached": true
+          },
+          {
+            "id": "ui-unit",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 1.0,
+            "log": ""
+          },
+          {
+            "id": "web-unit",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 12.2,
+            "log": ""
+          },
+          {
+            "id": "web-e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 32.5,
+            "log": ""
+          }
+        ],
+        "taskHash": "b987013f8bea1c08",
+        "filesHash": "cbf80c522fe6125f",
+        "proof": {
+          "1": "web-unit: the ask has one action, the other method as a secondary button and no Cancel of its own; the host's way out cancels Privy's action",
+          "2": "web-unit: the link form uses a segmented control, AmountFields and one Limits panel of rows; no sideways scroll, axe clean, the shared USD hint is announced"
+        },
+        "review": {
+          "result": "pass",
+          "by": "reviewer",
+          "summary": "Second review: pass, no findings. Nit 1 fixed: AmountField takes aria-describedby out of its props and appends it after its unit and message ids, so the spread can't override them (new ui-web test). The link form's min and max name link-usd-hint, which the hint <p> carries. Nit 3 fixed: 'It takes payments while it is on.' Nit 2 (closing the wallet or two-step dialog while Privy checks) predates this change and goes to the owner. Ran: ui-web tests (28 pass), web links tests (7 pass), tsc --noEmit for both (clean).",
+          "at": "2026-12-02T12:24:18Z",
+          "filesHash": "cbf80c522fe6125f"
+        },
+        "commit": "ef606bba",
+        "doneAt": "2026-12-02T12:24:34Z"
+      },
+      "branch": "fix/f526-confirm-you-offers",
+      "baseCommit": "ce58d671d075a701f78231271172d983c7e3428c",
+      "failedVerifies": 0,
+      "delivery": {
+        "mode": "pr",
+        "branch": "fix/f526-confirm-you-offers",
         "base": "main"
       }
     }

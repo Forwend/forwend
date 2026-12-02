@@ -16,14 +16,14 @@ import { CODE_LENGTH } from "@/features/auth/constants/sign-in";
 import { useFullCode } from "@/features/auth/hooks/use-full-code";
 import type { TwoStepMethod } from "@/features/auth/types/two-step";
 
+// No Cancel of its own: every host's back or close ends the ask, and unmounting it cancels Privy's action.
 export interface MfaStepProps {
   methods: MfaMethod[];
   onBusy: (busy: boolean) => void;
   onVerified: () => void;
-  onCancel: () => void;
 }
 
-export function MfaStep({ methods, onBusy, onVerified, onCancel }: MfaStepProps) {
+export function MfaStep({ methods, onBusy, onVerified }: MfaStepProps) {
   const { init, submit } = useMfa();
   const passkey = methods.includes("passkey");
   const totp = methods.includes("totp");
@@ -145,27 +145,22 @@ export function MfaStep({ methods, onBusy, onVerified, onCancel }: MfaStepProps)
           </Button>
         ) : null}
         {passkey && totp ? (
+          // Privy goes on with an answer it checks, so the other method waits.
           <Button
             type="button"
-            size="sm"
-            variant={BUTTON_VARIANTS.link}
-            className="self-center text-sm"
+            className="w-full"
+            variant={BUTTON_VARIANTS.secondary}
             disabled={checking}
             onClick={() => switchTo(view === "passkey" ? "totp" : "passkey")}
           >
+            {view === "passkey" ? (
+              <Smartphone aria-hidden className="size-[var(--fw-icon-sm)]" />
+            ) : (
+              <Fingerprint aria-hidden className="size-[var(--fw-icon-sm)]" />
+            )}
             {view === "passkey" ? COPY.useAppInstead : COPY.usePasskeyInstead}
           </Button>
         ) : null}
-        {/* Privy goes on with an answer it checks, so Cancel waits. */}
-        <Button
-          type="button"
-          className="w-full"
-          variant={BUTTON_VARIANTS.ghost}
-          disabled={checking}
-          onClick={onCancel}
-        >
-          {COPY.cancel}
-        </Button>
       </div>
     </fieldset>
   );

@@ -68,7 +68,6 @@ function FallbackDialog({ asked, methods }: { asked: number; methods: MfaMethod[
               settled.current = true;
               close();
             }}
-            onCancel={close}
           />
         ) : null}
       </div>

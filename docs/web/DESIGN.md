@@ -157,8 +157,10 @@ Every control comes from `@forwend/ui-web`; a link that looks like a button uses
   a quiet line under it. On, the switch's thumb is the lightest thing on it in both themes (white on the olive
   `accent`, the ink on the lime in dark mode); off, it is the quiet gray.
 - A setting in a form is a `SwitchCard`: an icon tile, the title and one short line, the switch at the row's end.
-  - While on, its field slides open inside the card under the title, on a surface-2 inset; off, it slides shut.
+  - While on, its field slides open under the title, past a hairline; off, it slides shut. Never a box inside the card.
   - That field is an inline `TextField`: label and one line on the left, a narrow input at the row's end.
+  - Several settings of one form share one panel, a row each (`SwitchCard flush`).
+    - A row without a switch keeps the mark, the title and the line, with its control at the end, as a date.
 - A read-only value to copy (`CopyValue`) sits in a field as tall as an input, with Copy and Open icons at its end.
 - An amount someone checks at a glance (`AmountField`) has large figures and its unit inside the field.
 
@@ -247,16 +249,20 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - Off: Set up, primary while no method is on; with wallet MFA on, the row says it is needed for sends.
 - Two-step setup and two-step itself are a step of the form that needs them, never a dialog over it.
   - Each view is centered: the method's mark in an accent tile, as on the first run's passkey step, a headline and one
-    line. Under them, the action full width, then a quiet Cancel.
+    line. Under them, the action full width.
+    - Setup ends with a quiet Cancel. A passkey that didn't work adds Create a passkey on this device instead between
+      them, as a full-width secondary button.
   - Setup turns on what is missing, the passkey first: "Step 1 of 2", "Step 2 of 2" above the mark.
     - The passkey: "Use your passkey" and a tap on the one on this device; without one, Create a passkey.
     - The app: the QR code, the key in groups of four with Copy and a note to keep it, the code boxes, then Turn on.
     - On a phone, "Open in authenticator app" under the QR code hands the app the key.
     - "One moment" while Privy starts a step: the same buttons as the view that follows, the main one busy.
   - The ask: "Confirm with your passkey" with Continue with passkey, or "Enter your authentication code" with the
-    boxes and Verify. With both on, a link switches between them. Cancel ends what asked, and nothing is signed.
+    boxes and Verify.
+    - With both on, the other method is a full-width secondary button with its mark under the action.
+    - The ask has no Cancel: the sheet's Back or Close, or the dialog's Close, ends what asked, and nothing is signed.
     - A wrong code clears and marks the boxes red, with the reason under them, as on the sign-in page.
-    - While Privy checks an answer, Cancel and the sheet's Back are off: Privy goes on whatever they do.
+    - While Privy checks an answer, the other method and the sheet's Back are off: Privy goes on whatever they do.
   - Privy's own MFA windows are off (`noPromptOnMfaRequired`): they would open under Forwend's dialogs.
   - Privy can't list sessions or end one alone ([freezing users](https://docs.privy.io/user-management/users/managing-users/freezing-users.md)), so no session list is shown.
 - Confirm it's you (R-137) shows in place of the buttons of the form whose change needs a fresh sign-in.
@@ -676,7 +682,9 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     QR code with no caption; then Details with the store, last day, payment limit and last update.
   - Open in Payments shows the same purchases on the Payments page with search and filters.
   - New and Edit use the step form layout; `/app/links/<id>/edit` edits the offer, and `/app/links/<id>` stays its page.
-  - Amount has two choice cards: A fixed amount, or The payer enters it with an optional min and max.
+  - Amount is a segmented control: A fixed amount, or The payer enters it.
+    - The price is an `AmountField` with USD inside; the payer's range is an optional minimum and maximum side by side.
+  - Limits is one panel: Reusable with its payment limit, Last day with its date, and The link is on.
   - A new link opens on its page after saving, where the address shows with a Copy button.
   - Editing keeps the store selector disabled; failed store loading blocks the form with a retry action.
 - Settings opens from the account menu, and on phones from More (see App shell); its sections share one frame.

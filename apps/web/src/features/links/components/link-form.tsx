@@ -1,16 +1,17 @@
 "use client";
 
 import {
+  AmountField,
   Badge,
-  ChoiceCard,
   DatePicker,
+  SegmentedControl,
   SelectField,
   SwitchCard,
   TextField,
   TONES,
   useToast,
 } from "@forwend/ui-web";
-import { PencilLine, Power, Repeat, Tag } from "lucide-react";
+import { CalendarDays, Power, Repeat } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -63,6 +64,10 @@ const FIELD_STEPS: Record<LinkField, string> = {
 
 // A link's price is USD, which the stablecoins hold with 6 decimals (USDC, OUSD); the quote is in their units.
 const PRICE_DECIMALS = 6;
+
+// A row of the limits panel without a switch draws its mark as SwitchCard does.
+const ROW_ICON_CLASSES =
+  "grid size-9 shrink-0 place-items-center rounded-md bg-surface-2 text-muted [&_svg]:size-[var(--fw-icon-md)]";
 
 // A new link's id is made once, so a retried save after an error makes one link.
 export function LinkForm({
@@ -255,62 +260,49 @@ export function LinkForm({
       </div>
       <div data-step={STEPS.amount} className={flow.shows(STEPS.amount)}>
         <FieldGroup title={COPY.amountGroup}>
-          <fieldset className="grid gap-3 sm:grid-cols-2">
-            <legend className="sr-only">{COPY.amountKind}</legend>
-            <ChoiceCard
-              type="radio"
-              name="amountKind"
-              value={AMOUNT_KINDS.fixed}
-              checked={kind === AMOUNT_KINDS.fixed}
-              onChange={() => setKind(AMOUNT_KINDS.fixed)}
-              icon={Tag}
-              title={COPY.fixedKind}
-            />
-            <ChoiceCard
-              type="radio"
-              name="amountKind"
-              value={AMOUNT_KINDS.open}
-              checked={kind === AMOUNT_KINDS.open}
-              onChange={() => setKind(AMOUNT_KINDS.open)}
-              icon={PencilLine}
-              title={COPY.openKind}
-            />
-          </fieldset>
+          <SegmentedControl
+            label={COPY.amountKind}
+            options={[
+              { value: AMOUNT_KINDS.fixed, label: COPY.fixedKind },
+              { value: AMOUNT_KINDS.open, label: COPY.openKind },
+            ]}
+            value={kind}
+            onValueChange={setKind}
+            className="w-full"
+          />
           {kind === AMOUNT_KINDS.fixed ? (
-            <div className="grid gap-5 sm:grid-cols-2">
-              <TextField
-                label={COPY.amount}
-                name="amountUsd"
-                inputMode="decimal"
-                autoComplete="off"
-                defaultValue={link?.amountUsd ?? ""}
-                hint={COPY.usdHint}
-                error={errors.amountUsd}
-              />
-            </div>
+            <AmountField
+              label={COPY.amount}
+              unit={MONEY_COPY.usd}
+              name="amountUsd"
+              placeholder="0.00"
+              defaultValue={link?.amountUsd ?? ""}
+              hint={COPY.usdHint}
+              error={errors.amountUsd}
+            />
           ) : (
-            <div className="grid gap-5 sm:grid-cols-2">
-              <TextField
-                label={COPY.min}
-                id="link-min"
-                name="minUsd"
-                aria-describedby={errors.minUsd ? "link-min-error link-usd-hint" : "link-usd-hint"}
-                inputMode="decimal"
-                autoComplete="off"
-                defaultValue={link?.minUsd ?? ""}
-                error={errors.minUsd}
-              />
-              <TextField
-                label={COPY.max}
-                id="link-max"
-                name="maxUsd"
-                aria-describedby={errors.maxUsd ? "link-max-error link-usd-hint" : "link-usd-hint"}
-                inputMode="decimal"
-                autoComplete="off"
-                defaultValue={link?.maxUsd ?? ""}
-                error={errors.maxUsd}
-              />
-              <p id="link-usd-hint" className="text-sm text-muted sm:col-span-2">
+            <div className="flex flex-col gap-1.5">
+              <div className="grid gap-5 sm:grid-cols-2">
+                <AmountField
+                  label={COPY.min}
+                  unit={MONEY_COPY.usd}
+                  aria-describedby="link-usd-hint"
+                  name="minUsd"
+                  placeholder="0.00"
+                  defaultValue={link?.minUsd ?? ""}
+                  error={errors.minUsd}
+                />
+                <AmountField
+                  label={COPY.max}
+                  unit={MONEY_COPY.usd}
+                  aria-describedby="link-usd-hint"
+                  name="maxUsd"
+                  placeholder="0.00"
+                  defaultValue={link?.maxUsd ?? ""}
+                  error={errors.maxUsd}
+                />
+              </div>
+              <p id="link-usd-hint" className="text-sm text-muted">
                 {COPY.usdHint}
               </p>
             </div>
@@ -340,39 +332,54 @@ export function LinkForm({
       </div>
       <div data-step={STEPS.limits} className={flow.shows(STEPS.limits)}>
         <FieldGroup title={COPY.limitsGroup}>
-          <SwitchCard
-            icon={<Repeat />}
-            title={COPY.reusable}
-            description={reusable ? COPY.reusableOn : COPY.reusableOff}
-            checked={reusable}
-            onCheckedChange={setReusable}
-          >
-            <TextField
-              label={COPY.maxPayments}
-              name="maxPayments"
-              inputMode="numeric"
-              autoComplete="off"
-              placeholder={COPY.unlimited}
-              defaultValue={typed.maxPayments}
-              hint={COPY.maxPaymentsHint}
-              error={errors.maxPayments}
-              inline
+          {/* One panel, one row per limit: a switch or the date at each row's end. */}
+          <div className="divide-y divide-line rounded-lg border border-line bg-surface">
+            <SwitchCard
+              flush
+              icon={<Repeat />}
+              title={COPY.reusable}
+              description={reusable ? COPY.reusableOn : COPY.reusableOff}
+              checked={reusable}
+              onCheckedChange={setReusable}
+            >
+              <TextField
+                label={COPY.maxPayments}
+                name="maxPayments"
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder={COPY.unlimited}
+                defaultValue={typed.maxPayments}
+                hint={COPY.maxPaymentsHint}
+                error={errors.maxPayments}
+                inline
+              />
+            </SwitchCard>
+            <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+              <span aria-hidden className={ROW_ICON_CLASSES}>
+                <CalendarDays />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium text-ink">{COPY.endsOnRow}</p>
+                <p className="text-sm text-muted">{COPY.endsOnHint}</p>
+              </div>
+              <DatePicker
+                label={COPY.endsOn}
+                hideLabel
+                value={endsAt?.slice(0, 10) ?? null}
+                onChange={(day) => setEndsAt(day ? endsAtOf(day) : null)}
+                clearLabel={COPY.clearDate}
+                className="w-full sm:w-56"
+              />
+            </div>
+            <SwitchCard
+              flush
+              icon={<Power />}
+              title={COPY.active}
+              description={active ? COPY.activeOn : COPY.activeOff}
+              checked={active}
+              onCheckedChange={setActive}
             />
-          </SwitchCard>
-          <DatePicker
-            label={COPY.endsOn}
-            value={endsAt?.slice(0, 10) ?? null}
-            onChange={(day) => setEndsAt(day ? endsAtOf(day) : null)}
-            hint={COPY.endsOnHint}
-            clearLabel={COPY.clearDate}
-            className="sm:max-w-80"
-          />
-          <SwitchCard
-            icon={<Power />}
-            title={COPY.active}
-            checked={active}
-            onCheckedChange={setActive}
-          />
+          </div>
         </FieldGroup>
       </div>
     </StepForm>

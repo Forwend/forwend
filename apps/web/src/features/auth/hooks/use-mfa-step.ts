@@ -68,7 +68,6 @@ export function useMfaStep({ onVerified }: { onVerified?: () => void } = {}) {
           end();
           onVerified?.();
         },
-        onCancel: cancel,
       })
     : null;
   return { run, step, busy, cancel: () => (methods && !busy ? cancel() : undefined) };

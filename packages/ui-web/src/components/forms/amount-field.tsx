@@ -21,11 +21,13 @@ export function AmountField({
   bare = false,
   id,
   className,
+  // A hint the page shows once for several fields joins the unit and the message, never replaces them.
+  "aria-describedby": shared,
   ...props
 }: AmountFieldProps) {
   const autoId = useId();
   const fieldId = id ?? autoId;
-  const describedBy = [`${fieldId}-unit`, fieldMessageId(fieldId, error, hint)]
+  const describedBy = [`${fieldId}-unit`, fieldMessageId(fieldId, error, hint), shared]
     .filter(Boolean)
     .join(" ");
   if (bare) {
