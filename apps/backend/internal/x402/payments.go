@@ -277,10 +277,13 @@ type Page struct {
 	NextCursor string // "" on the last page
 }
 
-// List is the payments whose money moved or may be moving, newest first, of the caller's stores; live nil means both
-// modes.
-func (s *Service) List(ctx context.Context, profileID string, stores []string, live *bool, cursor string,
-	limit int) (Page, error) {
+const listSQL = `SELECT ` + paymentColumns + `, p.seq` + paymentsFrom + `
+		WHERE p.profile_id = $1 AND p.status IN ('settling', 'settled') AND ($2::uuid[] IS NULL OR p.store_id = ANY ($2))
+		  AND p.livemode = $3 AND p.seq < coalesce($4::bigint, 9223372036854775807)
+		ORDER BY p.seq DESC LIMIT $5`
+
+// List is the payments of the caller's mode and stores whose money moved or may be moving, newest first.
+func (s *Service) List(ctx context.Context, c Caller, cursor string, limit int) (Page, error) {
 	if limit < 1 || limit > MaxPage {
 		return Page{}, fmt.Errorf("%w: limit must be 1 to %d", ErrInvalid, MaxPage)
 	}
@@ -292,10 +295,7 @@ func (s *Service) List(ctx context.Context, profileID string, stores []string, l
 		}
 		before = &n
 	}
-	rows, err := s.pool.Query(ctx, `SELECT `+paymentColumns+`, p.seq`+paymentsFrom+`
-		WHERE p.profile_id = $1 AND p.status IN ('settling', 'settled') AND ($2::uuid[] IS NULL OR p.store_id = ANY ($2))
-		  AND ($3::boolean IS NULL OR p.livemode = $3) AND ($4::bigint IS NULL OR p.seq < $4)
-		ORDER BY p.seq DESC LIMIT $5`, profileID, stores, live, before, limit+1)
+	rows, err := s.pool.Query(ctx, listSQL, c.ProfileID, c.Stores, c.Live, before, limit+1)
 	if err != nil {
 		return Page{}, fmt.Errorf("list agent payments: %w", err)
 	}
