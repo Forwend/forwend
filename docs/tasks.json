@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "nextId": 521,
+  "nextId": 522,
   "tasks": [
     {
       "id": "F332",
@@ -2456,6 +2456,116 @@
       "delivery": {
         "mode": "pr",
         "branch": "fix/f520-agent-payments-list",
+        "base": "main"
+      }
+    },
+    {
+      "id": "F521",
+      "type": "feat",
+      "behavior": "The AI agents page shows today's, 7 days' and 30 days' agent payments and the top routes, read from daily sums whatever the volume",
+      "acceptance": [
+        "GET .../x402/summary returns the caller's mode and stores' settled agent payments for today, 7 and 30 UTC days, and the top 5 routes of 30 days, per token, from daily sums a trigger adds to as each payment settles",
+        "The AI agents page shows Today, 7 days and 30 days, each an amount at market prices and a payment count, and the top routes, once the profile has an agent payment; it refreshes like Balances"
+      ],
+      "dependsOn": [],
+      "state": "passing",
+      "verification": [
+        "backend",
+        "web-unit",
+        "docs-check"
+      ],
+      "refs": [],
+      "keep": [],
+      "review": false,
+      "notes": [
+        "2026-12-02 review fail by reviewer: BLOCKING\n1. migration 00136 (trigger x402_daily_add and backfill) and summary.go: the daily sums are keyed by resource, the agent's full URL with its query string. forwend/x402's resourceURL keeps the query unless the URL passes 2048 characters.\n   - Probe (overlay test on Postgres): settled payments to /search?q=cats, /search?q=dogs and twice /weather make 3 x402_daily rows. The summary lists /weather, /search?q=cats and /search?q=dogs as 3 top routes.\n   - So an API that takes its input in the query, the usual GET API, gets one daily row per distinct query, up to one per payment. The summary then reads every payment of 30 days, which breaks the task's 'whatever the volume'. Top routes become top query strings: /search splits into one-payment rows that rank below a smaller route.\n   - Fix: key the sums by the route without query and fragment, in the trigger and the backfill, e.g. regexp_replace(resource, '[?#].*$', ''). Add a test with two queries of one route.\nNITS\n2. agent-summary.tsx: the three periods stay grid-cols-3 on a phone with a truncated text-lg value. At 390 px a column holds about 87 px, so '1,234.56 USD' shows as '1,234...', with no title for the full figure. Stack them below sm, or let the value wrap.\nCHECKED (fine)\n- Every settle path fires the trigger exactly once. The success branch and finish() both UPDATE ... SET status ... WHERE status = 'settling'. No code updates a settled row, Pay inserts only 'verified', and Release deletes only 'verified'. AFTER UPDATE OF status with old.status <> 'settled' adds nothing twice.\n- AT TIME ZONE 'UTC' on timestamptz gives the UTC wall time, so ::date is the UTC day in both the trigger and now() in the query.\n- ON CONFLICT ON CONSTRAINT with NULLS NOT DISTINCT merges NULL-store rows (probe: weather twice is one row, payments=2).\n- day > today - days covers today plus days-1 earlier.\n- Migration order: in goose's transaction, CREATE TRIGGER holds its lock until commit. A settle already running finishes first and the backfill (a later statement) counts it; a later settle waits and the trigger counts it. Each is counted once.\n- Hot rows: one route's row per day is upserted in the settle's own short statement, and settles are facilitator-bound (seconds). Acceptable.\n- Stores and mode filter as in the list. An empty description falls back to routeAddress.\n- A token without a price makes totalUsdCents null, so the panel shows '—'. Testnet USDC is priced by symbol, so test mode has values.\n- The dl uses div groups of dt and dd, the routes are an ol labelled by its h2, and the skeleton dd is aria-hidden.\nRan: the x402 probe, web agents tests (5 pass), tsc --noEmit (clean); verify had passed.",
+        "2026-12-02 review pass by reviewer: Second review: pass, no findings. 1 fixed: the trigger and the backfill key x402_daily by regexp_replace(resource, '[?#].*$', ''), and the backfill groups by the same expression, so a route's sums no longer grow with distinct queries. TestAgentPaymentsSumByDayAndRoute settles weather?city=Kyiv and weather?city=Lviv#now today and weather 3 days ago, and gets one weather route with 3 payments and 3000. 2 fixed: the periods stack below sm (grid divide-y sm:grid-cols-3) and the value wraps (break-words), not truncated. The docs (api.md, architecture.md, OpenAPI route url, DESIGN.md) say a route drops its query and fragment. Everything checked in the first review still holds. Ran: summary, store, pay and list-plan Go tests (pass), web agents tests (5 pass), tsc --noEmit (clean)."
+      ],
+      "blockedReason": null,
+      "evidence": {
+        "version": 3,
+        "status": "passed",
+        "at": "2026-12-02T10:39:54Z",
+        "checks": [
+          {
+            "id": "docs-check",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": ""
+          },
+          {
+            "id": "lint",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.3,
+            "log": ""
+          },
+          {
+            "id": "typecheck",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 3.6,
+            "log": ""
+          },
+          {
+            "id": "backend",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 59.4,
+            "log": ""
+          },
+          {
+            "id": "backend-affected",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 69.9,
+            "log": ""
+          },
+          {
+            "id": "backend-e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 17.3,
+            "log": ""
+          },
+          {
+            "id": "web-unit",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 13.1,
+            "log": ""
+          },
+          {
+            "id": "web-e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 55.0,
+            "log": ""
+          }
+        ],
+        "taskHash": "a17294322465d3ec",
+        "filesHash": "fe7425fb0d10063b",
+        "proof": {
+          "1": "backend: the summary sums settled payments per period and route from x402_daily, keyed by route without query, mode and store scoped, counted once on any settle path",
+          "2": "web-unit: the page shows Today, 7 days and 30 days in USD with counts, and the top routes, stacked on phones"
+        },
+        "review": {
+          "result": "pass",
+          "by": "reviewer",
+          "summary": "Second review: pass, no findings. 1 fixed: the trigger and the backfill key x402_daily by regexp_replace(resource, '[?#].*$', ''), and the backfill groups by the same expression, so a route's sums no longer grow with distinct queries. TestAgentPaymentsSumByDayAndRoute settles weather?city=Kyiv and weather?city=Lviv#now today and weather 3 days ago, and gets one weather route with 3 payments and 3000. 2 fixed: the periods stack below sm (grid divide-y sm:grid-cols-3) and the value wraps (break-words), not truncated. The docs (api.md, architecture.md, OpenAPI route url, DESIGN.md) say a route drops its query and fragment. Everything checked in the first review still holds. Ran: summary, store, pay and list-plan Go tests (pass), web agents tests (5 pass), tsc --noEmit (clean).",
+          "at": "2026-12-02T10:42:30Z",
+          "filesHash": "fe7425fb0d10063b"
+        },
+        "commit": "43cba760",
+        "doneAt": "2026-12-02T10:42:41Z"
+      },
+      "branch": "feat/f521-ai-agents-page",
+      "baseCommit": "3f9aa3dd2cece8bfe3f8de6ded5284a81ddf100f",
+      "failedVerifies": 0,
+      "delivery": {
+        "mode": "pr",
+        "branch": "feat/f521-ai-agents-page",
         "base": "main"
       }
     }

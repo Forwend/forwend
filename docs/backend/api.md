@@ -682,6 +682,11 @@ R-260, D-129; the full schema is in openapi.yaml. A merchant's server charges AI
   - Nothing moved, so the signature can pay again.
   - A settling, settled or failed payment is 409 `agent_payment_settled`.
 - `GET /v1/profiles/{profileId}/x402/payments` lists settling and settled payments newest first, with `limit` and `cursor`.
+- `GET /v1/profiles/{profileId}/x402/summary` sums settled payments for today, 7 and 30 UTC days, today included (R-261).
+  - Each period and route has its payment count and `amounts`: one per token, in base units.
+  - `routes` are the 5 routes paid most in 30 days, with the newest payment's description.
+    - A route is the resource without its query and fragment, which are the agent's input.
+  - It reads daily sums that a database trigger adds to as each payment settles, so its cost doesn't grow with volume.
 - Every route takes a key or a person with `invoices.read` or `invoices.write`.
   - A store key's payments carry its store. Another store's key or member gets 404 `agent_payment_not_found`.
   - A key or person sees only payments of its mode: another mode's is 404 `agent_payment_not_found`.

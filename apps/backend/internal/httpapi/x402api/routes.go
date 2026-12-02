@@ -14,6 +14,7 @@ func Routes(mux *http.ServeMux, g mid.Guards, payments *x402.Service) {
 	mux.Handle("GET /v1/profiles/{profileId}/x402/requirements", g.Can(auth.InvoicesRead)(requirements(payments)))
 	mux.Handle("POST /v1/profiles/{profileId}/x402/payments", g.Can(auth.InvoicesWrite)(pay(payments)))
 	mux.Handle("GET /v1/profiles/{profileId}/x402/payments", g.Can(auth.InvoicesRead)(list(payments)))
+	mux.Handle("GET /v1/profiles/{profileId}/x402/summary", g.Can(auth.InvoicesRead)(summary(payments)))
 	mux.Handle("POST /v1/profiles/{profileId}/x402/payments/{agentPaymentId}/settle",
 		g.Can(auth.InvoicesWrite)(settle(payments)))
 	mux.Handle("POST /v1/profiles/{profileId}/x402/payments/{agentPaymentId}/release",

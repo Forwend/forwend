@@ -717,7 +717,12 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - The name's tooltip shows the profile's full wallet.
     - No network is a line that links Accepted assets. While agent payments are unavailable, a load error offers Try
       again.
-  - Before any agent paid, Set up a route comes next; once one has, Agent payments does, and setup follows it.
+  - Before any agent paid, Set up a route comes next; once one has, the summary and Agent payments do, and setup
+    follows them.
+  - The summary is a panel of three figures, as on a payment link: Today, 7 days and 30 days.
+    - Each is USD at market prices, `<0.01` below a cent, over its payment count. Days are UTC.
+    - Below 640 px the three stack, so no amount is cut off.
+  - Top routes follows when there are any: the 5 routes paid most in 30 days, each with its USD and payment count.
   - Set up a route is three numbered steps.
     - First, an API key: Make an API key opens Developers. Without the keys permission, it says to ask an owner or admin.
     - Then the `.env` lines with the profile's ID and key mode, then `paid()` in Express, Next.js and Hono tabs.

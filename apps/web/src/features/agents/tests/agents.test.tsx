@@ -5,6 +5,7 @@ import { Provider } from "react-redux";
 import { afterEach, expect, it, vi } from "vitest";
 import { AgentNetworks } from "@/features/agents/components/agent-networks";
 import { AgentPayments } from "@/features/agents/components/agent-payments";
+import { AgentSummary } from "@/features/agents/components/agent-summary";
 import { makeStore } from "@/store/store";
 
 const PROFILE = "6f9619ff-8b86-4011-b42d-00c04fc964ff";
@@ -158,4 +159,49 @@ it("shows an empty list before any agent pays", async () => {
     Response.json({ items: [], nextCursor: null }),
   );
   expect(await screen.findByText("No agent payments yet")).toBeTruthy();
+});
+
+it("sums today, 7 and 30 days at market prices, and names the routes paid most", async () => {
+  const amounts = (payments: number, amount: string) => [
+    { chainId: 84532, token: USDC, decimals: 6, payments, amount },
+  ];
+  mount(<AgentSummary profileId={PROFILE} />, (url) =>
+    url.pathname.endsWith("/v1/prices")
+      ? Response.json({ prices: [{ chainId: 84532, token: USDC, usd: "1" }] })
+      : Response.json({
+          periods: [
+            { days: 1, payments: 2, amounts: amounts(2, "2000") },
+            { days: 7, payments: 1200, amounts: amounts(1200, "12500000") },
+            { days: 30, payments: 0, amounts: [] },
+          ],
+          routes: [
+            {
+              url: "https://shop.example/weather",
+              description: "Today's weather",
+              payments: 1199,
+              amounts: amounts(1199, "12499000"),
+            },
+            {
+              url: "https://shop.example/quote",
+              description: "",
+              payments: 1,
+              amounts: amounts(1, "1000"),
+            },
+          ],
+        }),
+  );
+  const figure = (term: string) => {
+    const dt = within(document.body).getByText(term, { selector: "dt" });
+    return dt.parentElement?.textContent;
+  };
+  expect(await screen.findByText("2 payments")).toBeTruthy();
+  // 0.002 USD is less than a cent, not nothing.
+  expect(figure("Today")).toMatch(/^Today<0\.01 USD2 payments$/);
+  expect(figure("7 days")).toMatch(/^7 days12\.50 USD1,200 payments$/);
+  expect(figure("30 days")).toMatch(/^30 days0\.00 USD0 payments$/);
+  const routes = within(screen.getByRole("list", { name: "Top routes" })).getAllByRole("listitem");
+  expect(routes.map((r) => r.textContent)).toEqual([
+    "Today's weathershop.example/weather12.49 USD1,199 payments",
+    "shop.example/quote<0.01 USD1 payment",
+  ]);
 });

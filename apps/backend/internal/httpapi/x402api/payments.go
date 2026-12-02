@@ -104,3 +104,24 @@ func list(payments *x402.Service) http.HandlerFunc {
 		httpio.WriteJSON(w, http.StatusOK, out)
 	}
 }
+
+func summary(payments *x402.Service) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		sum, err := payments.Summary(r.Context(), caller(r))
+		if err != nil {
+			httpio.WriteError(w, r, err)
+			return
+		}
+		out := summaryJSON{Periods: []periodJSON{}, Routes: []routeJSON{}}
+		for _, p := range sum.Periods {
+			n, amounts := totalsJSON(p.Totals)
+			out.Periods = append(out.Periods, periodJSON{Days: p.Days, Payments: n, Amounts: amounts})
+		}
+		for _, route := range sum.Routes {
+			n, amounts := totalsJSON(route.Totals)
+			out.Routes = append(out.Routes, routeJSON{URL: route.URL, Description: route.Description, Payments: n,
+				Amounts: amounts})
+		}
+		httpio.WriteJSON(w, http.StatusOK, out)
+	}
+}

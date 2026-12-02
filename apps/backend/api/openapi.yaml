@@ -1187,6 +1187,25 @@ paths:
         "422": { $ref: "#/components/responses/InvalidValue" }
         "429": { $ref: "#/components/responses/RateLimited" }
         "500": { $ref: "#/components/responses/Internal" }
+  /v1/profiles/{profileId}/x402/summary:
+    get:
+      operationId: getX402Summary
+      summary: Settled agent payments of today, 7 and 30 UTC days, and the top routes
+      description: |
+        R-261. Read from daily sums that grow as each payment settles, so the answer costs the same at any volume.
+        A store's member or key sees only its stores' payments, and every caller only its mode's.
+      parameters:
+        - $ref: "#/components/parameters/ProfileId"
+      responses:
+        "200":
+          description: The sums
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentPaymentsSummary" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
   /v1/profiles/{profileId}/x402/payments/{agentPaymentId}/settle:
     post:
       operationId: settleX402Payment
@@ -5476,6 +5495,43 @@ components:
           properties:
             name: { type: string }
             version: { type: string }
+    AgentPaymentTotals:
+      type: array
+      description: One entry per token that was paid, by chain and contract.
+      items:
+        type: object
+        required: [chainId, token, decimals, payments, amount]
+        properties:
+          chainId: { type: integer }
+          token: { type: string }
+          decimals: { type: integer }
+          payments: { type: integer }
+          amount: { type: string, description: Base units. }
+    AgentPaymentsSummary:
+      type: object
+      required: [periods, routes]
+      properties:
+        periods:
+          type: array
+          description: Today, the last 7 and the last 30 UTC days, today included, in that order.
+          items:
+            type: object
+            required: [days, payments, amounts]
+            properties:
+              days: { type: integer, enum: [1, 7, 30] }
+              payments: { type: integer }
+              amounts: { $ref: "#/components/schemas/AgentPaymentTotals" }
+        routes:
+          type: array
+          description: At most 5 routes of the last 30 days, most payments first.
+          items:
+            type: object
+            required: [url, description, payments, amounts]
+            properties:
+              url: { type: string, description: The resource without its query and fragment. }
+              description: { type: string, description: The newest payment's; may be empty. }
+              payments: { type: integer }
+              amounts: { $ref: "#/components/schemas/AgentPaymentTotals" }
     AgentPayment:
       type: object
       required: [paymentId, status, network, chainId, token, symbol, decimals, amount, payer, payTo, resource, txHash,
