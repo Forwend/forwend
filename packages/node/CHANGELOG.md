@@ -1,18 +1,21 @@
 # Changelog
 
-## Unreleased (next: 0.3.0, breaking)
+## 0.3.0 (2026-12-02)
+
+Breaking, types only: the answer types are smaller, as listed below.
 
 - Added `forwend/x402`: `paid(price)` charges AI agents per request with x402, as Express middleware or around a
   fetch-style handler. `Forwend.x402` has the routes underneath: `requirements`, `pay`, `settle`, `release` and
   `payments`.
 
-- The API answers carry only the fields a reader uses (D-104), and the types match them. Webhooks are unchanged.
+- The API answers carry only the fields a reader uses, and the types match them. Webhooks are unchanged.
   - invoices.list returns Invoice rows; invoices.get, create, cancel, reopen and send return InvoiceDetails, without
     purpose, documentKind, pickedOptionId, brand, netAmount, recipient, factory, receiveAddress, settleDeadline,
     refundStatus, settlementTxHash, wallet, crossChainOn or updates; options drop receiveAddress, network and closesAt.
   - Webhook events carry WebhookInvoice: InvoiceDetails plus the payment terms, netAmount and full records.
   - checkoutSessions.create returns sessionId and a short payment; checkoutSessions.get returns
-    { payment: { paymentStatus, reference } }; checkoutSessions.expire returns nothing.
+    { payment: { paymentStatus, reference } }; checkoutSessions.list yields CheckoutSessionItem
+    { sessionId, status, payment }; checkoutSessions.expire returns nothing.
   - payments.list rows drop the fee fields, purpose, refundStatus, hostedUrl and payToken, and crossChain is a boolean.
   - payments.get drops customerName and customerEmail (read customer), purpose, token, the fee fields, refundStatus,
     dueDate, deliveries, deliveryCount, deliveriesTruncated and snapshotAt; its options drop netAmount,

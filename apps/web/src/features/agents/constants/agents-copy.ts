@@ -28,7 +28,6 @@ export const GET = paid("$0.01", () => Response.json({ sunny: true }));`,
 const weather = paid("$0.01", () => Response.json({ sunny: true }));
 app.get("/weather", (c) => weather(c.req.raw));`,
   },
-  release: "forwend/x402 comes in forwend 0.3.0, the next release.",
   networksTitle: "Agents pay with",
   testMode: "Test mode",
   payTo: "Paid to",

@@ -53,7 +53,6 @@ export function AgentSetup({ profileId, live, keys }: AgentSetupProps) {
               content: <CodeBlock code={f.code} language="TypeScript" />,
             }))}
           />
-          <p className="text-sm text-muted">{COPY.release}</p>
         </Step>
       </ol>
     </section>
