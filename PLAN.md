@@ -25,10 +25,10 @@ What is left before Forwend takes other people's money, and what comes after.
   - Before its first run, the owner creates the `npm` environment with required reviewers and main-only deploys.
   - `NPM_TOKEN` lives only in that environment's secrets. Until then no run can publish.
 
-- Agent payments with x402 (R-260, D-129): the backend is built on Coinbase's facilitator.
-  - Next: the `forwend/x402` middleware in the Node package, and an AI agents page in the app.
+- Agent payments with x402 (R-260, R-261, D-129) are live: the backend on Coinbase's facilitator, `forwend/x402`, and AI agents.
+  - Next: filters and a CSV of agent payments (F522), and exports past 10,000 transactions (F523).
   - Later: Arc through Circle's facilitator, batched settles for prices under a cent, agent wallets with spend limits.
-  - Before production: a CDP API key, and a check that CDP's terms allow one account for every merchant.
+  - Open: a check that CDP's terms allow one account for every merchant, and how CDP bills after its free tier.
 
 ### Stuck money
 

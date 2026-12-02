@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "nextId": 522,
+  "nextId": 525,
   "tasks": [
     {
       "id": "F332",
@@ -2566,6 +2566,133 @@
       "delivery": {
         "mode": "pr",
         "branch": "feat/f521-ai-agents-page",
+        "base": "main"
+      }
+    },
+    {
+      "id": "F522",
+      "type": "feat",
+      "behavior": "A merchant filters agent payments by route and date, and exports them as CSV",
+      "acceptance": [
+        "The AI agents payments list filters by route and by a date range, and the filtered list exports as CSV with each payment's route, amount, network, agent wallet, time and transaction"
+      ],
+      "dependsOn": [],
+      "state": "not_started",
+      "verification": [
+        "backend",
+        "web-unit",
+        "docs-check"
+      ],
+      "refs": [],
+      "keep": [],
+      "review": false,
+      "notes": [],
+      "blockedReason": null,
+      "evidence": null
+    },
+    {
+      "id": "F523",
+      "type": "fix",
+      "behavior": "A statement or CSV of a period with more than 10,000 transactions no longer fails when most are agent payments",
+      "acceptance": [
+        "The statement counts only its income lines against its limit, with agent payments summed per day, and the CSV export pages or streams past 10,000 transactions instead of refusing the period"
+      ],
+      "dependsOn": [],
+      "state": "not_started",
+      "verification": [
+        "backend",
+        "docs-check"
+      ],
+      "refs": [],
+      "keep": [],
+      "review": false,
+      "notes": [],
+      "blockedReason": null,
+      "evidence": null
+    },
+    {
+      "id": "F524",
+      "type": "docs",
+      "behavior": "Agentic payments read as done on the landing roadmap and FAQ, the README, forwend.com/PROJECT.md and PLAN",
+      "acceptance": [
+        "The landing roadmap shows Agentic payments as a done step with what shipped, and Bank withdrawals as coming next; the FAQ, README, forwend.com/PROJECT.md and PLAN say the same"
+      ],
+      "dependsOn": [],
+      "state": "passing",
+      "verification": [
+        "docs-check",
+        "web-unit"
+      ],
+      "refs": [],
+      "keep": [],
+      "review": false,
+      "notes": [
+        "2026-12-02 review fail by reviewer: BLOCKING\n1. Readers of the roadmap still say agentic payments are not done:\n   - apps/web/src/screens/docs/constants/docs-guides.ts:50, a public docs page (Profiles, stores and settlement), says 'Agentic payments, bank withdrawals and card payments are planned, not available yet.' It contradicts the landing and README this task changes.\n   - docs/web/DESIGN.md:67 still says 'Agentic payments is Coming next, and Bank withdrawals and Card and wallet payments are Planned'.\n   - docs/web/PRODUCT.md:23 still says the same.\n   - AGENTS.md: a change covers every reader of the same data, and the owning doc is updated with the behavior; DESIGN.md and PRODUCT.md own the landing roadmap.\n   - Fix: the docs line becomes 'Bank withdrawals and card payments are planned, not available yet' (or names agent payments as available). DESIGN.md and PRODUCT.md give the new order: Payments and Agentic payments Done, Bank withdrawals Coming next, Card and wallet payments Planned.\nNITS\n2. DESIGN.md:68 says Done lists 'Pay from other chains' with an olive edge, as the newest. The newest shipped step is now Agentic payments, whose pills have no styles.added. Either mark the newest of them, or reword the rule.\n3. D-34 says 'Bank withdrawal is built last', and PLAN keeps it after Q-2 and Q-5. 'Coming next' on the landing and in PROJECT.md is a public ordering claim. It matches the old FAQ ('planned after agentic payments'), but confirm the owner wants bank before cards said publicly.\nCHECKED\n- The claims are true today: npm view forwend shows 0.3.1, which has paid() at $0.001; the AI agents page is merged (F513, F514); PLAN keeps the open CDP terms question.\n- No test asserts the old wording: no e2e or unit test names 'Coming next' or 'Agentic payments' outside roadmap.tsx.\n- llms.txt only links PROJECT.md. AGENTS.md and docs/PROJECT.md say 'Bank withdrawal comes later', which doesn't contradict 'next'.",
+        "2026-12-02 review pass by reviewer: Second review: pass, no findings. 1 fixed: docs-guides.ts:50 now says only bank withdrawals and card payments are planned. DESIGN.md and PRODUCT.md give the new order (Payments and Agentic payments Done, Bank withdrawals Coming next, Card and wallet payments Planned). No other reader says agentic payments are planned or next (git grep). Nit 2 fixed: the olive edge is now 'an item added to a step after it was done', which matches roadmap.tsx. Nit 3 (bank before cards in public) is with the owner."
+      ],
+      "blockedReason": null,
+      "evidence": {
+        "version": 3,
+        "status": "passed",
+        "at": "2026-12-02T11:49:16Z",
+        "checks": [
+          {
+            "id": "docs-check",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": ""
+          },
+          {
+            "id": "lint",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.3,
+            "log": ""
+          },
+          {
+            "id": "typecheck",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 1.6,
+            "log": ""
+          },
+          {
+            "id": "web-unit",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 11.7,
+            "log": ""
+          },
+          {
+            "id": "web-e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 33.9,
+            "log": ""
+          }
+        ],
+        "taskHash": "e6fe21a7472da535",
+        "filesHash": "7611b1f2a8706a82",
+        "proof": {
+          "1": "docs-check: every place that named the roadmap shows agentic payments done and bank withdrawals next"
+        },
+        "review": {
+          "result": "pass",
+          "by": "reviewer",
+          "summary": "Second review: pass, no findings. 1 fixed: docs-guides.ts:50 now says only bank withdrawals and card payments are planned. DESIGN.md and PRODUCT.md give the new order (Payments and Agentic payments Done, Bank withdrawals Coming next, Card and wallet payments Planned). No other reader says agentic payments are planned or next (git grep). Nit 2 fixed: the olive edge is now 'an item added to a step after it was done', which matches roadmap.tsx. Nit 3 (bank before cards in public) is with the owner.",
+          "at": "2026-12-02T11:50:18Z",
+          "filesHash": "7611b1f2a8706a82"
+        },
+        "commit": "0c174f9c",
+        "doneAt": "2026-12-02T11:50:27Z"
+      },
+      "branch": "docs/f524-agentic-payments-read",
+      "baseCommit": "67ee00631af1ff7c74f3e4fced02f3c43ee9399d",
+      "failedVerifies": 0,
+      "delivery": {
+        "mode": "pr",
+        "branch": "docs/f524-agentic-payments-read",
         "base": "main"
       }
     }

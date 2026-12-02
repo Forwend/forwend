@@ -207,8 +207,8 @@ bun run lint && bun run typecheck
 ## Roadmap
 
 - **Done: payments.** Invoices and PDFs, payment links, hosted and embedded checkout, signed webhooks, and paying from other chains.
-- **Next: agentic payments.** x402 payments for AI agents: an agent pays for an API or content per request, in stablecoins.
-- **Planned: bank withdrawals.** Move stablecoins to a bank account.
+- **Done: agentic payments.** With x402, an AI agent pays for an API or content per request, in stablecoins. `paid()` in `forwend/x402` charges a route in one line, and the AI agents page shows what agents paid.
+- **Next: bank withdrawals.** Move stablecoins to a bank account.
 - **Planned: card and wallet payments.** Customers pay with a card, Apple Pay or Google Pay, with no crypto knowledge. You still receive stablecoins.
 
 ## Security

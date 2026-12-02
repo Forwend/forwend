@@ -2,7 +2,7 @@
 
 Get paid in stablecoins, by clients anywhere.
 
-Forwend is stablecoin payments for businesses and freelancers, and next for AI agents.
+Forwend is stablecoin payments for businesses, freelancers and AI agents.
 Your clients pay with almost any token on almost any chain, and you get paid in stablecoins.
 
 - Website: https://forwend.com
@@ -53,9 +53,9 @@ They won't need to know what a stablecoin is, and you will still receive stablec
 ## Roadmap
 
 - **Done: payments.** Invoices, payment links, hosted and embedded checkout, signed webhooks, and cross-chain payments through NEAR Intents.
-- **Next: payments for AI agents.** With x402, an agent pays for an API or content per request, in stablecoins.
+- **Done: payments for AI agents.** With x402, an agent pays for an API or content per request, in stablecoins. `paid()` in the `forwend` npm package charges a route in one line.
+- **Next: bank withdrawals.** Move stablecoins to your bank account.
 - **Planned: card and wallet payments.** Clients pay with a card, Apple Pay or Google Pay, and you receive stablecoins.
-- **Planned: bank withdrawals.** Move stablecoins to your bank account.
 
 ## Status
 

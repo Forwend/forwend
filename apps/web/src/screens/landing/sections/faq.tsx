@@ -36,7 +36,7 @@ export function Faq() {
           },
           {
             question: "Can I withdraw to my bank?",
-            answer: "Not yet. Bank withdrawals are planned after agentic payments.",
+            answer: "Not yet. Bank withdrawals come next.",
           },
           {
             question: "Can my customers pay by card?",
