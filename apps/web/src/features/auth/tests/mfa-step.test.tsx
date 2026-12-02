@@ -33,13 +33,17 @@ function Form() {
       <button type="button" onClick={() => void mfa.run(() => new Promise(() => {}))}>
         Sign
       </button>
+      {/* The host's own way out, as a sheet's Back or a dialog's Close. */}
+      <button type="button" onClick={mfa.cancel}>
+        Back
+      </button>
       {mfa.step}
     </div>
   );
 }
 
 describe("Privy's two-step ask in Forwend's own step", () => {
-  it("shows in the form that started the action, and Cancel ends that action", () => {
+  it("shows in the form that started the action, which ends it with its own way out", () => {
     render(
       <MfaProvider>
         <Form />
@@ -50,8 +54,25 @@ describe("Privy's two-step ask in Forwend's own step", () => {
     expect(screen.getByTestId("form").contains(screen.getByLabelText("Authenticator code"))).toBe(
       true,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    // No Cancel of its own beside the host's: one way out.
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(privy.cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers the other method as a button under the action when both are on", () => {
+    render(
+      <MfaProvider>
+        <Form />
+      </MfaProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Sign" }));
+    act(() => privy.ask({ mfaMethods: ["passkey", "totp"] }));
+    const actions = screen.getAllByRole("button").map((b) => b.textContent);
+    expect(actions.slice(-2)).toEqual(["Continue with passkey", "Use authenticator app instead"]);
+    fireEvent.click(screen.getByRole("button", { name: "Use authenticator app instead" }));
+    expect(screen.getByLabelText("Authenticator code", { selector: "input" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Use passkey instead" })).toBeTruthy();
   });
 
   it("ends the ask when its form goes away, and shows the next one elsewhere", () => {

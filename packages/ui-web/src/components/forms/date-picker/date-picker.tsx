@@ -18,6 +18,8 @@ export interface DatePickerProps extends Pick<CalendarProps, "min" | "max" | "is
   hint?: string;
   error?: string;
   clearLabel?: string;
+  /** Kept for screen readers when a row's title already names the date. */
+  hideLabel?: boolean;
   className?: string;
 }
 
@@ -34,6 +36,7 @@ export function DatePicker({
   min,
   max,
   isDisabled,
+  hideLabel,
   className,
 }: DatePickerProps) {
   const id = useId();
@@ -41,7 +44,10 @@ export function DatePicker({
 
   return (
     <div className={cx("flex flex-col gap-1.5", className)}>
-      <span id={`${id}-label`} className="text-sm font-medium text-ink">
+      <span
+        id={`${id}-label`}
+        className={cx("text-sm font-medium text-ink", hideLabel && "sr-only")}
+      >
         {label}
       </span>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: catches Escape from the trigger and the calendar inside */}

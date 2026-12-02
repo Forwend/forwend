@@ -190,26 +190,28 @@ export function TwoStepSetup({ only, onDone, onCancel }: TwoStepSetupProps) {
           body={make ? COPY.createPasskeyBody : COPY.tapPasskeyBody}
         />
         {failure}
-        {error && !make ? (
-          <Button
-            type="button"
-            size="sm"
-            variant={BUTTON_VARIANTS.link}
-            className="-mt-2 text-sm"
-            onClick={() => {
-              setMakeNew(true);
-              setError("");
-            }}
-          >
-            {COPY.createPasskeyInstead}
-          </Button>
-        ) : null}
         {actions(
           COPY.cancel,
-          <Button type="button" className="w-full" onClick={() => void turnOnPasskey()}>
-            <Fingerprint aria-hidden className="size-[var(--fw-icon-sm)]" />
-            {make ? COPY.createPasskey : COPY.usePasskey}
-          </Button>,
+          <>
+            <Button type="button" className="w-full" onClick={() => void turnOnPasskey()}>
+              <Fingerprint aria-hidden className="size-[var(--fw-icon-sm)]" />
+              {make ? COPY.createPasskey : COPY.usePasskey}
+            </Button>
+            {/* The other way, as on the ask: a full-width secondary button under the action. */}
+            {error && !make ? (
+              <Button
+                type="button"
+                className="w-full"
+                variant={BUTTON_VARIANTS.secondary}
+                onClick={() => {
+                  setMakeNew(true);
+                  setError("");
+                }}
+              >
+                {COPY.createPasskeyInstead}
+              </Button>
+            ) : null}
+          </>,
         )}
       </>
     );

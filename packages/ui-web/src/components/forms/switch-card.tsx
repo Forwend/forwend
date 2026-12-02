@@ -12,10 +12,12 @@ export interface SwitchCardProps {
   onCheckedChange: (checked: boolean) => void;
   disabled?: boolean;
   children?: ReactNode;
+  /** A row of a panel that holds several settings: the panel draws the frame, not the card. */
+  flush?: boolean;
   className?: string;
 }
 
-/** A setting as a card; while on, it shows the field passed as children. */
+/** A setting as a card, or a panel's row; while on, it shows the field passed as children. */
 export function SwitchCard({
   title,
   description,
@@ -24,11 +26,12 @@ export function SwitchCard({
   onCheckedChange,
   disabled,
   children,
+  flush = false,
   className,
 }: SwitchCardProps) {
   const id = useId();
   return (
-    <div className={cx("rounded-lg border border-line bg-surface", className)}>
+    <div className={cx(!flush && "rounded-lg border border-line bg-surface", className)}>
       <div className="flex items-center gap-3 px-4 py-3">
         {icon ? (
           <span
@@ -78,8 +81,9 @@ export function SwitchCard({
           )}
         >
           <div className="min-h-0 overflow-hidden">
-            <div className={cx("px-4 pb-4", icon ? "sm:pl-16" : "")}>
-              <div className="rounded-md bg-surface-2 px-3 py-3">{children}</div>
+            {/* Under the title, past a hairline: part of the setting, never a box inside the card. */}
+            <div className={cx("px-4 pb-3", icon ? "sm:pl-16" : "")}>
+              <div className="border-t border-line pt-3">{children}</div>
             </div>
           </div>
         </div>

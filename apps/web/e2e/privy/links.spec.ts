@@ -121,14 +121,14 @@ test("the owner lists payment links with their activity, makes an open one and t
   await main.getByRole("textbox", { name: "Title" }).fill("Donations");
   await main.getByRole("button", { name: "Continue" }).click();
   await main.getByText("The payer enters it", { exact: true }).click();
-  await main.getByRole("textbox", { name: "Minimum (USD, optional)" }).fill("10");
-  await main.getByRole("textbox", { name: "Maximum (USD, optional)" }).fill("5");
+  await main.getByRole("textbox", { name: "Minimum (optional)" }).fill("10");
+  await main.getByRole("textbox", { name: "Maximum (optional)" }).fill("5");
   // Continue checks the step on screen and never saves.
   await main.getByRole("button", { name: "Continue" }).click();
   await expect(main.getByText("The minimum must be at most the maximum.")).toBeVisible();
   expect(saved).toEqual([]);
   expect(await blockingViolations(page)).toEqual([]);
-  await main.getByRole("textbox", { name: "Maximum (USD, optional)" }).fill("500");
+  await main.getByRole("textbox", { name: "Maximum (optional)" }).fill("500");
   await main.getByRole("button", { name: "Continue" }).click();
   await main.getByRole("button", { name: "Save link" }).click();
   // A new link opens on its page, with its address ready to copy.
