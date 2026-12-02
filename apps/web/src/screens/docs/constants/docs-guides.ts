@@ -381,7 +381,7 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
         id: "setup",
         title: "Add a price to a route",
         paragraphs: [
-          "forwend/x402 comes in the next release of forwend, 0.3.0; npm has 0.2.1, which doesn't include it yet. Then set FORWEND_API_KEY and FORWEND_PROFILE_ID on your server, and put paid() on each route you charge for.",
+          "Install forwend 0.3.0 or later, which has forwend/x402. Then set FORWEND_API_KEY and FORWEND_PROFILE_ID on your server, and put paid() on each route you charge for.",
         ],
         code: { language: "TypeScript", code: X402_PAID },
       },
@@ -418,10 +418,10 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
         id: "install",
         title: "Install the Node package",
         paragraphs: [
-          "forwend 0.2.1 requires Node 20 or later and has no runtime dependencies. It covers checkout sessions, payments, invoices, stores and webhook events, plus verifyWebhook.",
+          "forwend 0.3.0 requires Node 20 or later and has no runtime dependencies. It covers checkout sessions, payments, invoices, stores, webhook events and AI agent payments, plus verifyWebhook.",
           "The base URL must be https, or http on localhost while you develop.",
         ],
-        code: { language: "Shell", code: "npm install forwend@0.2.1" },
+        code: { language: "Shell", code: "npm install forwend@0.3.0" },
       },
       {
         id: "client",

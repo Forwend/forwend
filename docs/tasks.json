@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "nextId": 517,
+  "nextId": 518,
   "tasks": [
     {
       "id": "F332",
@@ -2040,6 +2040,117 @@
       "delivery": {
         "mode": "pr",
         "branch": "fix/f516-ai-agent-payment",
+        "base": "main"
+      }
+    },
+    {
+      "id": "F517",
+      "type": "chore",
+      "behavior": "Release forwend 0.3.0 with forwend/x402: the package, its changelog, the docs and the AI agents page name 0.3.0 as published",
+      "acceptance": [
+        "packages/node is 0.3.0 and its CHANGELOG has a dated 0.3.0 section marked breaking, types only",
+        "No page, README or doc says forwend/x402 comes in a later release; install lines and version tables say 0.3.0"
+      ],
+      "dependsOn": [],
+      "state": "passing",
+      "verification": [
+        "web-unit",
+        "docs-check"
+      ],
+      "refs": [],
+      "keep": [],
+      "review": false,
+      "notes": [
+        "2026-12-02 review pass by reviewer: Pass: no blocking findings.\nNITS\n1. packages/node/package.json description (the npm page's summary) still lists only checkout sessions ... webhook verification. docs-reference now adds AI agent payments; add them there too.\n2. packages/node/CHANGELOG.md 0.3.0:\n   - It names create, get and expire for checkout sessions, but checkoutSessions.list's type also changed (CheckoutSession -> CheckoutSessionItem).\n   - 'D-104' is an internal decision id in a file npm users read; the 0.2.1 section has none.\n3. apps/web/src/screens/docs/constants/docs-reference.ts:281 (the 2026-12-01 entry) still says 'The next forwend release types the new answers'. As history that is fine, but '(0.3.0)' would stop it reading as future.\n4. Order: the docs and the example-merchant README say 0.3.0 is on npm as soon as main deploys. Publish right after the merge, so npm install forwend@0.3.0 never 404s.\nCHECKED\n- Runtime code since 0.2.1 (7452b397..main) only adds forwend/x402, Forwend.x402 and the settle-only repeatable retry; every other change is types, so 'Breaking, types only' is accurate.\n- The dated heading matches '## 0.2.1 (2026-11-11)'.\n- No 'next release', 'not on npm' or current 0.2.1 is left outside dated history; packages/js and react CHANGELOG 'Unreleased' are their own; no e2e or test asserts the version.\n- Tarball (npm pack --dry-run --ignore-scripts --json): forwend 0.3.0, 16 files (CHANGELOG, LICENSE, README, package.json and dist's six .js/.d.ts pairs), 22.7 kB, no test, src, .turbo or env files.\n- dist equals a fresh tsc build of src (diff -r against a scratch build), and prepack rebuilds it anyway.\n- No key-, whsec_-, npm_- or private-key-like strings.\n- import('forwend/x402') resolves through the exports map to paid and DEFAULT_BASE_URL; ./x402's types file exists.",
+        "2026-12-02 review pass by reviewer: Second review: pass, no findings. Nits 1-3 are fixed: package.json's description adds AI agent payments with x402 (valid JSON); the 0.3.0 CHANGELOG drops both D-104 mentions and adds checkoutSessions.list yielding CheckoutSessionItem { sessionId, status, payment }, which matches types.ts; the 2026-12-01 docs entry says the next release (0.3.0). Nit 4 is the publish order, which the coordinator will follow. Nothing else changed from the reviewed diff."
+      ],
+      "blockedReason": null,
+      "evidence": {
+        "version": 3,
+        "status": "passed",
+        "at": "2026-12-02T02:12:45Z",
+        "checks": [
+          {
+            "id": "harness",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": "",
+            "cached": true
+          },
+          {
+            "id": "docs-check",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": ""
+          },
+          {
+            "id": "lint",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.5,
+            "log": ""
+          },
+          {
+            "id": "typecheck",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 2.6,
+            "log": ""
+          },
+          {
+            "id": "unit",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 91.6,
+            "log": ""
+          },
+          {
+            "id": "build",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 5.1,
+            "log": ""
+          },
+          {
+            "id": "e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 50.6,
+            "log": ""
+          },
+          {
+            "id": "web-unit",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": "",
+            "cached": true
+          }
+        ],
+        "taskHash": "3a96e30f4d5025b3",
+        "filesHash": "b21dc09208aea9ae",
+        "proof": {
+          "1": "docs-check: packages/node is 0.3.0 with a dated, breaking-types-only CHANGELOG section; npm pack --dry-run lists 16 files, version 0.3.0",
+          "2": "web-unit: the docs and AI agents page name 0.3.0 as published; no next-release text is left"
+        },
+        "review": {
+          "result": "pass",
+          "by": "reviewer",
+          "summary": "Second review: pass, no findings. Nits 1-3 are fixed: package.json's description adds AI agent payments with x402 (valid JSON); the 0.3.0 CHANGELOG drops both D-104 mentions and adds checkoutSessions.list yielding CheckoutSessionItem { sessionId, status, payment }, which matches types.ts; the 2026-12-01 docs entry says the next release (0.3.0). Nit 4 is the publish order, which the coordinator will follow. Nothing else changed from the reviewed diff.",
+          "at": "2026-12-02T02:14:29Z",
+          "filesHash": "b21dc09208aea9ae"
+        },
+        "commit": "597bbd79",
+        "doneAt": "2026-12-02T02:14:43Z"
+      },
+      "branch": "chore/f517-release-forwend-0",
+      "baseCommit": "d48a78c6acb64057626df85c21672df6b77d0c6b",
+      "failedVerifies": 0,
+      "delivery": {
+        "mode": "pr",
+        "branch": "chore/f517-release-forwend-0",
         "base": "main"
       }
     }

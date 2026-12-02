@@ -19,7 +19,7 @@ What is left before Forwend takes other people's money, and what comes after.
 - Team control of a merchant wallet (Q-11). Try Privy key quorums first.
   - Until it is decided, only the owner moves money (D-61), also for the first outside merchants.
 - Publish the npm packages from CI with provenance (D-103), once the owner approves.
-  - `forwend` 0.2.1, `@forwend/js` 0.1.1 and `@forwend/react` 0.1.1 are on npm, published by hand without provenance.
+  - `forwend` 0.3.0, `@forwend/js` 0.1.1 and `@forwend/react` 0.1.1 are on npm, published by hand without provenance.
   - The browser packages stay `0.x` until their message protocol is stable.
   - `.github/workflows/publish.yml` publishes one package when started by hand from main.
   - Before its first run, the owner creates the `npm` environment with required reviewers and main-only deploys.
