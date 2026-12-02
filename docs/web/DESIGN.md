@@ -708,6 +708,16 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - While open, the sheet asks for the deliveries again every 15 seconds, so a test event turns Delivered.
   - A delivery row: the event and its invoice number, when, a status badge, Resend, and its attempts in a disclosure.
   - Results and errors in the sheet show in its status line, not as toasts.
+- AI agents (R-261) is in the Build group, after Developers, for a freelancer's or merchant's invoice readers.
+  - Under the title, one line says what it does, with a link to the Charge AI agents guide.
+  - Add a price to a route: the profile ID with Copy, then two code blocks: the `.env` lines, then `paid()` on a route.
+    - The key line reads `fw_live_…` or `fw_test_…` by the profile's mode. Make an API key links Developers.
+  - How agents pay: one row per network, "USDC on Base Sepolia", and the wallet it pays, shortened.
+    - Test mode shows once, on the panel head. No network is an empty state that opens Accepted assets.
+    - While the server can't take agent payments, a load error says they are unavailable right now, with Try again.
+  - Agent payments: a compact table, newest first, with Show more.
+    - Columns: Paid for (the route's description, else its address), Amount, Network, Agent wallet, Date.
+    - The last cell is the explorer link, or a Settling badge. On phones the facts sit under Paid for.
 - Team (R-139) is a Settings section for a merchant profile's owner and members.
   - It is laid out like the other sections: a title, then panels. No open invites is one quiet line.
   - An Admin sees Members, then Open invites, each a panel with a compact table.

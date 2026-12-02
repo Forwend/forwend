@@ -78,3 +78,18 @@ describe("navigation by role", () => {
     expect(settingsPages(admin)).not.toContain(APP_ROUTES.wallet);
   });
 });
+
+describe("AI agents", () => {
+  it("is a page of the freelancer and merchant profiles, for whoever reads invoices", () => {
+    const pages = (profile: Profile) =>
+      navFor(profile).flatMap((group) => group.items.map((item) => item.href));
+    expect(pages(developer)).toContain(APP_ROUTES.agents);
+    expect(pages({ ...developer, kind: "freelancer", role: "owner" })).toContain(APP_ROUTES.agents);
+    expect(pages({ ...developer, kind: "personal", role: "owner" })).not.toContain(
+      APP_ROUTES.agents,
+    );
+    expect(pages({ ...developer, role: "finance", permissions: ["stores.read"] })).not.toContain(
+      APP_ROUTES.agents,
+    );
+  });
+});

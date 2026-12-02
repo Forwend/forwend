@@ -70,6 +70,7 @@ const TOP_PAGES: readonly Crumb[] = [
   { label: AUTH_COPY.settings, href: APP_ROUTES.settings },
   // A personal profile reaches it only by its address, and its sidebar has no such page to name it.
   { label: NAV.developers.label, href: NAV.developers.href },
+  { label: NAV.agents.label, href: NAV.agents.href },
   ...SETTINGS_PAGES,
 ];
 

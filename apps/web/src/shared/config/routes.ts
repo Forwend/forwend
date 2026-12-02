@@ -28,5 +28,6 @@ export const APP_ROUTES = {
   team: "/app/team",
   wallet: "/app/wallet",
   developers: "/app/developers",
+  agents: "/app/agents",
   docs: "/docs",
 } as const;

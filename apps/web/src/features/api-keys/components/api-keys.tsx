@@ -5,10 +5,12 @@ import {
   cx,
   Dialog,
   EmptyState,
+  TABLE_CELL_NARROW_CLASSES as NARROW,
+  TABLE_ROW_COMPACT_CLASSES as ROW,
   Skeleton,
   TABLE_HEAD_CLASSES,
-  TABLE_ROW_CLASSES,
   TONES,
+  TABLE_CELL_WIDE_CLASSES as WIDE,
 } from "@forwend/ui-web";
 import { KeyRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -26,10 +28,6 @@ export interface ApiKeysProps {
   profileId: string;
   merchant: boolean;
 }
-
-const WIDE = "hidden @3xl:table-cell";
-const NARROW = "block text-xs text-muted @3xl:hidden";
-const ROW = cx(TABLE_ROW_CLASSES, "max-sm:[&>td:first-child]:pl-4 max-sm:[&>td:last-child]:pr-3");
 
 export function ApiKeys({ profileId, merchant }: ApiKeysProps) {
   const keys = useListKeysQuery(profileId);

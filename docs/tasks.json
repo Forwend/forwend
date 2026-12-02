@@ -1615,7 +1615,7 @@
       "dependsOn": [
         "F511"
       ],
-      "state": "not_started",
+      "state": "passing",
       "verification": [
         "web-unit",
         "typecheck",
@@ -1625,9 +1625,99 @@
       "refs": [],
       "keep": [],
       "review": true,
-      "notes": [],
+      "notes": [
+        "2026-12-02 review pass by reviewer: Pass: no blocking findings.\nSHOULD FIX\n1. apps/web/src/features/agents/components/agent-networks.tsx:34 and :53-56, with agents-copy.ts:27: every 503 x402_unavailable is shown as 'Agent payments are off on this server.', with no retry. The backend sends that code both with no X402_FACILITATOR_URL and when the facilitator's /supported can't be reached (service.go options -> Supported -> ErrUnavailable). A short CDP outage tells the owner the feature is off until they reload. Say 'unavailable right now' with a retry, as LoadError does, or give the two cases different codes. DESIGN.md's line says the same.\n2. agent-payments.tsx:28-30: WIDE, NARROW and ROW are the third copy of the same constants in api-keys.tsx:30-32 and webhooks.tsx:29-31. The web rules say to build a piece once where its next use will find it. Move them next to TABLE_ROW_CLASSES in packages/ui-web/src/lib/row-classes.ts and import them in all three.\nNITS\n3. agent-setup.tsx:43: the .env lines are labeled 'Shell', also read as 'Shell code'. CodeBlock's language is free text, so '.env' would be accurate.\n4. agent-payments.tsx:93-97: on phones the agent wallet (payer) is not shown; only amount, network and date sit under Paid for. Acceptance 3 lists the payer.\n5. screens/app-shell/lib/app-nav.ts:68-74 and :119-121: a personal profile can open /app/agents by its address, and the screen has a personal branch. Its breadcrumb falls back to Overview, and from lg up that breadcrumb is the only visible title. Developers is in TOP_PAGES for this reason; add AI agents there.\n6. agents-copy.ts:29: in test mode, 'Turn on USDC on Base or Arbitrum' sends people to Arbitrum Sepolia, which the facilitator doesn't settle (D-129). Name Base Sepolia in test mode.\n7. agents-copy.ts:8: 'an API key with invoice access': paid() needs invoices.write as well as invoices.read (pay, settle, release). A read-only key makes every paid request throw.\nFINE: schemas against x402api JSON (checksummed asset/payTo accepted, lowercase token/payer, RFC3339 times, nullable fields, all four statuses), {items, nextCursor} paging, a person's mode and stores scoping on the backend, the nav permission and pageAllowed guard, Make an API key shown only with keys, Accepted assets and the tokens read open to every role with invoices.read (all have tokens.read), the h1/h2 structure, the table's sr-only Transaction header, link names, the settling badge or explorer link, empty, loading and error states, mode-switch refetch through the existing prefetch, the screenshots at 1440 and 390. Ran: bun run --cwd apps/web test src/features/agents src/screens/app-shell (9 pass), tsc --noEmit (clean). Live suite not run, as asked.",
+        "2026-12-02 review pass by reviewer: Second review: pass, no findings. All 7 are fixed: x402_unavailable is a LoadError 'unavailable right now' with Try again (tested); TABLE_ROW_COMPACT_CLASSES, TABLE_CELL_WIDE_CLASSES and TABLE_CELL_NARROW_CLASSES live in ui-web row-classes.ts, and api-keys, webhooks and agent-payments import them with no local copies left; the block label is .env; the phone line shows amount, network, agent wallet and date, each kept whole (checked in the 390 px screenshot); AI agents is in TOP_PAGES; the test-mode empty state names Base Sepolia (tested); the setup says read and write invoices; DESIGN.md matches. Ran: web tests for agents, app-shell, api-keys and webhooks (22 pass), tsc --noEmit for apps/web and packages/ui-web (clean). Live suite not run."
+      ],
       "blockedReason": null,
-      "evidence": null
+      "evidence": {
+        "version": 3,
+        "status": "passed",
+        "at": "2026-12-02T00:14:04Z",
+        "checks": [
+          {
+            "id": "harness",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": "",
+            "cached": true
+          },
+          {
+            "id": "docs-check",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": ""
+          },
+          {
+            "id": "lint",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.3,
+            "log": ""
+          },
+          {
+            "id": "typecheck",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 1.7,
+            "log": ""
+          },
+          {
+            "id": "e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 34.7,
+            "log": ""
+          },
+          {
+            "id": "tokens-unit",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.4,
+            "log": ""
+          },
+          {
+            "id": "ui-unit",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 1.1,
+            "log": ""
+          },
+          {
+            "id": "web-unit",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 11.3,
+            "log": ""
+          }
+        ],
+        "taskHash": "7065a1ac1df29648",
+        "filesHash": "8ee2e3078cb36a11",
+        "proof": {
+          "1": "web-unit: app-nav.test.ts lists /app/agents for merchant and freelancer profiles with invoices.read, not for personal ones or members without it; the live agents.spec.ts opens it from the sidebar's AI agents link",
+          "2": "web-unit: agents.test.tsx shows USDC on Base Sepolia with the wallet it pays and Test mode, an unavailable load error with Try again for x402_unavailable, and the empty state naming Base Sepolia in test mode; the live agents.spec.ts finds FORWEND_PROFILE_ID with the profile's own ID",
+          "3": "web-unit: agents.test.tsx lists payments with amount, network, Settling or the explorer link, and Show more loads the next page; the live agents.spec.ts (Privy session, mocked API) passed 3/3 at 1440 and 390 px with axe at 0 blocking findings, no sideways scroll, list and empty"
+        },
+        "review": {
+          "result": "pass",
+          "by": "reviewer",
+          "summary": "Second review: pass, no findings. All 7 are fixed: x402_unavailable is a LoadError 'unavailable right now' with Try again (tested); TABLE_ROW_COMPACT_CLASSES, TABLE_CELL_WIDE_CLASSES and TABLE_CELL_NARROW_CLASSES live in ui-web row-classes.ts, and api-keys, webhooks and agent-payments import them with no local copies left; the block label is .env; the phone line shows amount, network, agent wallet and date, each kept whole (checked in the 390 px screenshot); AI agents is in TOP_PAGES; the test-mode empty state names Base Sepolia (tested); the setup says read and write invoices; DESIGN.md matches. Ran: web tests for agents, app-shell, api-keys and webhooks (22 pass), tsc --noEmit for apps/web and packages/ui-web (clean). Live suite not run.",
+          "at": "2026-12-02T00:15:27Z",
+          "filesHash": "8ee2e3078cb36a11"
+        },
+        "commit": "66cccc36",
+        "doneAt": "2026-12-02T00:15:44Z"
+      },
+      "branch": "feat/f513-ai-agents-section",
+      "baseCommit": "f0c7edd0173c07eb657fc30ce4eb4e6507bc39f5",
+      "failedVerifies": 0,
+      "delivery": {
+        "mode": "pr",
+        "branch": "feat/f513-ai-agents-section",
+        "base": "main"
+      }
     }
   ],
   "lastWrapup": {
