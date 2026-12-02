@@ -1,6 +1,6 @@
 {
   "name": "forwend",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "The Forwend API for Node: checkout sessions, payments, invoices, stores, AI agent payments with x402, webhook events and webhook verification.",
   "license": "MIT",
   "homepage": "https://forwend.com/docs",

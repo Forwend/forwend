@@ -16,7 +16,8 @@ type StatementLine struct {
 	Amount   string // in its token, such as 1,250.00 USDC
 	USDCents *big.Int
 	Other    *big.Int // records currency, minor units; nil without a rate
-	TxHash   string
+	TxHash   string   // "" for a line of several payments
+	Payments int      // over 1: AI agent payments of one day, network and token, listed in the CSV
 }
 
 // Statement is a profile's income for the UTC days From to To, both included, oldest first.
@@ -126,11 +127,17 @@ func StatementPDF(s Statement) ([]byte, error) {
 		d.CellFormat(width-cols[0]-2*pad, lineHeight, l.Amount+" on "+NetworkName(l.ChainID), "", 0, "L", false, 0, "")
 		d.SetFont(mono, "", 7)
 		d.SetXY(margin+cols[0]+pad, y+2*lineHeight)
-		link := TxURL(l.ChainID, l.TxHash)
-		if link != "" {
-			d.text(accent)
+		if l.Payments > 1 {
+			d.SetFont(font, "", 8.5)
+			d.CellFormat(width-cols[0]-2*pad, lineHeight, strconv.Itoa(l.Payments)+" transactions, each in the CSV export",
+				"", 0, "L", false, 0, "")
+		} else {
+			link := TxURL(l.ChainID, l.TxHash)
+			if link != "" {
+				d.text(accent)
+			}
+			d.CellFormat(width-cols[0]-2*pad, lineHeight, l.TxHash, "", 0, "L", false, 0, link)
 		}
-		d.CellFormat(width-cols[0]-2*pad, lineHeight, l.TxHash, "", 0, "L", false, 0, link)
 		d.SetY(y + rowHeight)
 	}
 	if d.GetY()+2+lineHeight+2 > pageHeight-margin {
@@ -163,8 +170,9 @@ func StatementPDF(s Statement) ([]byte, error) {
 		notes = append(notes, strconv.Itoa(s.Unclassified)+" payments in are unclassified and not listed: label "+
 			"them on Transactions to include them.")
 	}
-	notes = append(notes, "Income is confirmed money in that paid an invoice or that the account holder labelled "+
-		"income. A PDF can be edited: each transaction can be checked on its network's explorer.")
+	notes = append(notes, "Income is confirmed money in that paid an invoice, a checkout or an AI agent's request, or "+
+		"that the account holder labelled income. AI agent payments are one line per day, network and token. A PDF can "+
+		"be edited: each transaction can be checked on its network's explorer.")
 	d.SetFont(font, "", 9.5)
 	d.pageFor(3*lineHeight + float64(len(d.fit(notes[0], width, 6)))*lineHeight)
 	d.heading("Notes")

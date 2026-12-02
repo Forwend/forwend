@@ -235,6 +235,13 @@ func getStatement(activities *activity.Service, profiles *profile.Service) http.
 		live := mid.ProfileAccess(r).Livemode
 		s := document.Statement{Holder: holder.Issuer, From: from, To: to.AddDate(0, 0, -1),
 			Issued: time.Now().UTC().Truncate(time.Second), Test: live != nil && !*live}
+		// AI agent payments are one line per UTC day, network and token, rounded once: a 0.001 USD payment
+		// would be a 0.00 line, and a busy route would fill the PDF.
+		type agentDay struct {
+			line, count int
+			sum         activity.Transfer
+		}
+		agents := map[string]*agentDay{}
 		err = activities.ExportTransfers(r.Context(), id, from, to, func(currency string) error {
 			s.Currency = currency
 			s.Decimals = invoice.AgreedCurrencies[currency]
@@ -244,7 +251,17 @@ func getStatement(activities *activity.Service, profiles *profile.Service) http.
 				return nil
 			}
 			switch t.Classification() {
-			case activity.ClassInvoice, activity.ClassPayment, activity.ClassAgentPayment, activity.LabelIncome:
+			case activity.ClassAgentPayment:
+				key := t.At.Format(time.DateOnly) + " " + strconv.FormatUint(t.ChainID, 10) + " " + t.Token
+				if day, ok := agents[key]; ok {
+					day.sum.Amount = new(big.Int).Add(day.sum.Amount, t.Amount)
+					day.count++
+				} else {
+					// The newest payment of the day places the line; the day shares one ECB rate.
+					agents[key] = &agentDay{line: len(s.Lines), count: 1, sum: t}
+					s.Lines = append(s.Lines, document.StatementLine{})
+				}
+			case activity.ClassInvoice, activity.ClassPayment, activity.LabelIncome:
 				s.Lines = append(s.Lines, statementLine(t))
 			case activity.ClassUnclassified, activity.ClassPaymentException:
 				s.Unclassified++
@@ -254,6 +271,13 @@ func getStatement(activities *activity.Service, profiles *profile.Service) http.
 		if err != nil {
 			httpio.WriteError(w, r, err)
 			return
+		}
+		for _, day := range agents {
+			l := statementLine(day.sum)
+			if day.count > 1 {
+				l.What, l.TxHash, l.Payments = strconv.Itoa(day.count)+" AI agent payments", "", day.count
+			}
+			s.Lines[day.line] = l
 		}
 		slices.Reverse(s.Lines) // oldest first
 		pdf, err := document.StatementPDF(s)

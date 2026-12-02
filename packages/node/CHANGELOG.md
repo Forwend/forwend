@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1 (2026-12-02)
+
+- `paid()` takes prices from $0.001, down from $0.01, to $100. The API takes the same range.
+
 ## 0.3.0 (2026-12-02)
 
 Breaking, types only: the answer types are smaller, as listed below.

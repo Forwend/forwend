@@ -343,6 +343,17 @@ func TestStatement(t *testing.T) {
 		    resource, description, payload, requirements, status, tx_hash, idempotency_key, request_hash, settled_at)
 		VALUES ($1, false, 84532, $2, $3, $4, 10000, $5, 'https://api.example/weather', '', '{}', '{}', 'settled', $6, 'k',
 		    '\x00', now())`, e.aliceProfile, usdc, stranger, aliceWallet, fmt.Sprintf("0x%064x", 1), agent)
+	// Ten 0.001 USD agent payments in one day: one 0.01 line, where ten lines would each round to 0.00.
+	var tiny []string
+	for n := 20; n < 30; n++ {
+		hash := add(n, day(13, n-10), "in", stranger, "1000", "confirmed")
+		tiny = append(tiny, hash)
+		e.exec(t, `INSERT INTO x402_payments (profile_id, livemode, chain_id, token_contract, payer, pay_to, amount,
+			    nonce, resource, description, payload, requirements, status, tx_hash, idempotency_key, request_hash,
+			    settled_at)
+			VALUES ($1, false, 84532, $2, $3, $4, 1000, $5, 'https://api.example/weather', '', '{}', '{}', 'settled', $5,
+			    $6, '\x00', now())`, e.aliceProfile, usdc, stranger, aliceWallet, hash, fmt.Sprintf("k%d", n))
+	}
 	label := func(hash string) {
 		t.Helper()
 		if r := e.call(t, "PUT", fmt.Sprintf("/v1/profiles/%s/transactions/84532/%s/0/label", e.aliceProfile, hash),
@@ -371,12 +382,13 @@ func TestStatement(t *testing.T) {
 		"2025-10-09 10:00", "INV-0001 · Bob Ltd", "5.00", "4.00", "5.00 USDC on Base Sepolia", paid,
 		"2025-10-09 12:00", "Income", "1.23", "0.99", "1.234567 USDC on Base Sepolia", income,
 		"2025-10-12 09:00", "AI agent payment", "0.01", "0.01 USDC on Base Sepolia", agent,
+		"2025-10-13 19:00", "10 AI agent payments", "10 transactions, each in the CSV export",
 		"2025-10-20 09:00", "no rate", late,
-		"Total", "9.26", "—",
+		"Total", "9.27", "—",
 		"no EUR value, so the EUR total is left out", "1 payment in is unclassified and not listed",
 		"Test mode: testnet tokens have no value")
-	for _, never := range []string{fmt.Sprintf("0x%064x", 3), fmt.Sprintf("0x%064x", 4), fmt.Sprintf("0x%064x", 5),
-		fmt.Sprintf("0x%064x", 7)} {
+	for _, never := range append([]string{fmt.Sprintf("0x%064x", 3), fmt.Sprintf("0x%064x", 4),
+		fmt.Sprintf("0x%064x", 5), fmt.Sprintf("0x%064x", 7)}, tiny...) {
 		if strings.Contains(text, never) {
 			t.Fatalf("the statement lists %s:\n%s", never, text)
 		}

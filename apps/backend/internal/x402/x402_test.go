@@ -9,9 +9,9 @@ import (
 	"time"
 )
 
-func TestPriceIsACentToAHundredDollarsInTheTokensUnits(t *testing.T) {
-	for price, want := range map[string]string{"0.01": "10000", "1": "1000000", "100": "100000000", "0.123456": "123456",
-		"0.009": "", "100.01": "", "1e2": "", "-1": "", "0.1234567": "", " 1": "", "": "", "1,5": ""} {
+func TestPriceIsATenthOfACentToAHundredDollarsInTheTokensUnits(t *testing.T) {
+	for price, want := range map[string]string{"0.001": "1000", "0.01": "10000", "1": "1000000", "100": "100000000",
+		"0.123456": "123456", "0.0009": "", "100.01": "", "1e2": "", "-1": "", "0.1234567": "", " 1": "", "": "", "1,5": ""} {
 		usd, err := parsePrice(price)
 		var got string
 		if err == nil {

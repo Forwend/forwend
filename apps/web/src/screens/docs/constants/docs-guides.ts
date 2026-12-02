@@ -381,7 +381,7 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
         id: "setup",
         title: "Add a price to a route",
         paragraphs: [
-          "Install forwend 0.3.0 or later, which has forwend/x402. Then set FORWEND_API_KEY and FORWEND_PROFILE_ID on your server, and put paid() on each route you charge for.",
+          "Install forwend 0.3.1 or later, which has forwend/x402. Then set FORWEND_API_KEY and FORWEND_PROFILE_ID on your server, and put paid() on each route you charge for.",
         ],
         code: { language: "TypeScript", code: X402_PAID },
       },
@@ -389,7 +389,7 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
         id: "rules",
         title: "What gets charged",
         points: [
-          "A price is 0.01 to 100 USD.",
+          "A price is 0.001 to 100 USD.",
           "A test key takes USDC on Base Sepolia. A live key takes USDC on the live networks your profile accepts.",
           "Your handler runs only for a verified payment. One signed payment pays once.",
           "When your handler answers 400 or more, the payment is released and nothing is charged.",
@@ -418,10 +418,10 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
         id: "install",
         title: "Install the Node package",
         paragraphs: [
-          "forwend 0.3.0 requires Node 20 or later and has no runtime dependencies. It covers checkout sessions, payments, invoices, stores, webhook events and AI agent payments, plus verifyWebhook.",
+          "forwend 0.3.1 requires Node 20 or later and has no runtime dependencies. It covers checkout sessions, payments, invoices, stores, webhook events and AI agent payments, plus verifyWebhook.",
           "The base URL must be https, or http on localhost while you develop.",
         ],
-        code: { language: "Shell", code: "npm install forwend@0.3.0" },
+        code: { language: "Shell", code: "npm install forwend@0.3.1" },
       },
       {
         id: "client",

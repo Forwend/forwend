@@ -1070,7 +1070,7 @@ paths:
         - name: price
           in: query
           required: true
-          description: A USD amount from 0.01 to 100, such as 0.01.
+          description: A USD amount from 0.001 to 100, such as 0.01.
           schema: { type: string }
       responses:
         "200":
@@ -1114,7 +1114,7 @@ paths:
               required: [paymentSignature, price, resource]
               properties:
                 paymentSignature: { type: string, maxLength: 16384, description: The PAYMENT-SIGNATURE header as the agent sent it. }
-                price: { type: string, description: A USD amount from 0.01 to 100. }
+                price: { type: string, description: A USD amount from 0.001 to 100. }
                 resource:
                   type: object
                   additionalProperties: false

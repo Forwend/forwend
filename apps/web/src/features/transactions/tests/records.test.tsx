@@ -355,6 +355,7 @@ describe("records", () => {
       <TooltipProvider>
         <RecordsValue value={{ currency: "EUR", amount: "1234567.89", rateDate: "2026-10-16" }} />
         <RecordsValue value={{ currency: "JPY", amount: "151", rateDate: "2026-10-13" }} />
+        <RecordsValue value={{ currency: "EUR", amount: "0.00", rateDate: "2026-10-16" }} />
       </TooltipProvider>,
     );
     const money = (amount: number, currency: string, digits: number) =>
@@ -376,6 +377,12 @@ describe("records", () => {
     expect(
       screen.getByRole("button", {
         name: `${money(151, "JPY", 0)}, At the ECB rate of ${day("2026-10-13")}`,
+      }),
+    ).toBeTruthy();
+    // A 0.001 USD agent payment is worth less than a cent, not nothing.
+    expect(
+      screen.getByRole("button", {
+        name: `<${money(0.01, "EUR", 2)}, At the ECB rate of ${day("2026-10-16")}`,
       }),
     ).toBeTruthy();
   });
