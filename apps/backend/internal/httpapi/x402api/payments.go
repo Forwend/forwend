@@ -89,9 +89,7 @@ func list(payments *x402.Service) http.HandlerFunc {
 			httpio.WriteError(w, r, err)
 			return
 		}
-		access := mid.ProfileAccess(r)
-		page, err := payments.List(r.Context(), r.PathValue("profileId"), access.Stores, access.Livemode,
-			r.URL.Query().Get("cursor"), limit)
+		page, err := payments.List(r.Context(), caller(r), r.URL.Query().Get("cursor"), limit)
 		if err != nil {
 			httpio.WriteError(w, r, err)
 			return

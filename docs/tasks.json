@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "nextId": 520,
+  "nextId": 521,
   "tasks": [
     {
       "id": "F332",
@@ -2379,6 +2379,78 @@
         "branch": "fix/f519-agent-payments-take",
         "base": "main"
       }
+    },
+    {
+      "id": "F520",
+      "type": "fix",
+      "behavior": "The agent payments list reads one mode's payments straight from an index, however many payments of the other mode a profile has",
+      "acceptance": [
+        "GET .../x402/payments filters on the caller's mode, and its plan finds the page through an index on profile, mode and order, with no sort and no filter on mode"
+      ],
+      "dependsOn": [],
+      "state": "verified",
+      "verification": [
+        "backend",
+        "docs-check"
+      ],
+      "refs": [],
+      "keep": [],
+      "review": false,
+      "notes": [
+        "2026-12-02 review pass by reviewer: Pass: no blocking findings. Acceptance 1 holds in both plan kinds. Probe (overlay test: PREPARE listSQL, plan_cache_mode = force_generic_plan, EXPLAIN EXECUTE): Index Scan using x402_payments_listed, Index Cond (profile_id = $1) AND (livemode = $3), no Sort.\nSHOULD FIX\n1. apps/backend/internal/x402/payments.go listSQL: in that same generic plan, the cursor is a Filter, ($4 IS NULL OR seq < $4), not an Index Cond. It is the same OR pattern this task removed for livemode. pgx caches the prepared statement, and after five runs Postgres may keep the generic plan. Then page k reads every newer row of the mode, about k x 51 heap rows, before it reaches the cursor. Fix: AND p.seq < coalesce($4::bigint, 9223372036854775807). Make list_test force a generic plan (PREPARE + EXPLAIN EXECUTE, as in the probe); today it EXPLAINs with bound values, a custom plan that folds both ORs away.\nNIT\n2. Migration 00135 uses a plain DROP plus CREATE INDEX in goose's transaction. It is atomic, and on today's small x402_payments it blocks writes for milliseconds, so it is acceptable. The repo's rule for live tables (00119, 00120, 00129) is CONCURRENTLY with '-- +goose NO TRANSACTION', building before dropping. A concurrent version needs a new name (create the new one, then drop the old), so the list never runs without an index. Say in the comment why plain is fine here, or follow the rule.\nCHECKED\n- List's only caller is x402api.list, through caller(r). A nil Livemode maps to test mode (Live false), and none reaches it: auth.CheckAccess and apikey both set it. No test or reader relies on 'nil means both modes'.\n- Stores: nil is NULL, so every store; a store key's [] or list filters after the index, as before.\n- Down restores the old index.\nRan: go test ./internal/x402/ (pass) with the probe.",
+        "2026-12-02 review pass by reviewer: Second review: pass, no findings. 1 fixed: the cursor is p.seq < coalesce($4::bigint, 9223372036854775807). list_test forces a generic plan (PREPARE with types + EXPLAIN EXECUTE) and checks a first and a later page: Index Scan using x402_payments_by_mode, livemode and seq < in the Index Cond, no Sort, no Filter on either. 2 fixed: 00135 follows 00129's rule (NO TRANSACTION; drop an invalid x402_payments_by_mode; build it CONCURRENTLY before dropping x402_payments_listed); Down rebuilds the old index before dropping the new one, so the list always has an index. Ran: go test ./internal/x402/ and the x402 httpapi tests (pass)."
+      ],
+      "blockedReason": null,
+      "evidence": {
+        "version": 3,
+        "status": "passed",
+        "at": "2026-12-02T10:28:41Z",
+        "checks": [
+          {
+            "id": "docs-check",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": ""
+          },
+          {
+            "id": "backend",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 60.0,
+            "log": ""
+          },
+          {
+            "id": "backend-affected",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 51.2,
+            "log": ""
+          },
+          {
+            "id": "backend-e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 24.2,
+            "log": ""
+          }
+        ],
+        "taskHash": "82d336cd5132d65a",
+        "filesHash": "2c5f51c0e6cab408",
+        "proof": {
+          "1": "backend: TestAPageOfAgentPaymentsComesFromItsModesIndex forces Postgres's generic plan and EXPLAINs listSQL for the first page and a later one: both read x402_payments_by_mode with livemode and seq in the index condition, no Sort, and no filter on mode or cursor (failed before: 'Filter: livemode', then the cursor as a filter); migration 00135 builds (profile_id, livemode, seq DESC) concurrently before dropping the old index; the x402 API tests pass"
+        },
+        "review": {
+          "result": "pass",
+          "by": "reviewer",
+          "summary": "Second review: pass, no findings. 1 fixed: the cursor is p.seq < coalesce($4::bigint, 9223372036854775807). list_test forces a generic plan (PREPARE with types + EXPLAIN EXECUTE) and checks a first and a later page: Index Scan using x402_payments_by_mode, livemode and seq < in the Index Cond, no Sort, no Filter on either. 2 fixed: 00135 follows 00129's rule (NO TRANSACTION; drop an invalid x402_payments_by_mode; build it CONCURRENTLY before dropping x402_payments_listed); Down rebuilds the old index before dropping the new one, so the list always has an index. Ran: go test ./internal/x402/ and the x402 httpapi tests (pass).",
+          "at": "2026-12-02T10:30:58Z",
+          "filesHash": "2c5f51c0e6cab408"
+        }
+      },
+      "branch": "fix/f520-agent-payments-list",
+      "baseCommit": "3c6c43fcc47a539154376dda3be7112ddae08bb3",
+      "failedVerifies": 0
     }
   ],
   "lastWrapup": {
