@@ -57,3 +57,40 @@ func header(v any) string {
 	b, _ := json.Marshal(v)
 	return base64.StdEncoding.EncodeToString(b)
 }
+
+type totalJSON struct {
+	ChainID  uint64 `json:"chainId"`
+	Token    string `json:"token"`
+	Decimals int    `json:"decimals"`
+	Payments int64  `json:"payments"`
+	Amount   string `json:"amount"`
+}
+
+type periodJSON struct {
+	Days     int         `json:"days"`
+	Payments int64       `json:"payments"`
+	Amounts  []totalJSON `json:"amounts"`
+}
+
+type routeJSON struct {
+	URL         string      `json:"url"`
+	Description string      `json:"description"`
+	Payments    int64       `json:"payments"`
+	Amounts     []totalJSON `json:"amounts"`
+}
+
+type summaryJSON struct {
+	Periods []periodJSON `json:"periods"`
+	Routes  []routeJSON  `json:"routes"`
+}
+
+func totalsJSON(totals []x402.Total) (int64, []totalJSON) {
+	var n int64
+	out := []totalJSON{}
+	for _, t := range totals {
+		n += t.Payments
+		out = append(out, totalJSON{ChainID: t.ChainID, Token: t.Token, Decimals: t.Decimals, Payments: t.Payments,
+			Amount: t.Amount.String()})
+	}
+	return n, out
+}

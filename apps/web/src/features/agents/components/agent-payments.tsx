@@ -17,6 +17,7 @@ import {
 import { Bot } from "lucide-react";
 import { useListAgentPaymentsInfiniteQuery } from "@/features/agents/api/agents-api";
 import { AGENTS_COPY as COPY } from "@/features/agents/constants/agents-copy";
+import { routeAddress } from "@/features/agents/lib/agents";
 import type { AgentPayment } from "@/features/agents/types/agents";
 import { AssetIcon } from "@/shared/components/chains/asset-icon";
 import { ExplorerLink } from "@/shared/components/chains/explorer-link";
@@ -29,11 +30,9 @@ export interface AgentPaymentsProps {
   profileId: string;
 }
 
-const address = (url: string) => url.replace(/^https?:\/\//, "");
-
 /** What the agent paid for: the route's description, else its address. */
 function paidFor(p: AgentPayment): string {
-  return p.resource.description || address(p.resource.url);
+  return p.resource.description || routeAddress(p.resource.url);
 }
 
 /** The agents' settling and settled payments, newest first. */
@@ -92,7 +91,7 @@ export function AgentPayments({ profileId }: AgentPaymentsProps) {
                       <span className="block truncate font-medium text-ink">{paidFor(p)}</span>
                       {p.resource.description ? (
                         <span className="hidden truncate text-xs text-muted @3xl:block">
-                          {address(p.resource.url)}
+                          {routeAddress(p.resource.url)}
                         </span>
                       ) : null}
                       {/* Each fact wraps whole, never inside an address or an amount. */}

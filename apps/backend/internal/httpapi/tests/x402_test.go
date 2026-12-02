@@ -5,6 +5,7 @@ import (
 	"crypto/ecdsa"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -235,6 +236,11 @@ func TestAgentPaymentsStayInTheirStoreAndTokens(t *testing.T) {
 		if r := e.withKey(t, "GET", base+"/payments", k, ""); len(r.body["items"].([]any)) != want {
 			t.Fatalf("list: %v, want %d", r.body, want)
 		}
+		// The settle added to the day's sum, which only its store's key reads.
+		today := e.withKey(t, "GET", base+"/summary", k, "").body["periods"].([]any)[0].(map[string]any)
+		if today["days"] != float64(1) || today["payments"] != float64(want) {
+			t.Fatalf("summary today: %v, want %d payments", today, want)
+		}
 	}
 	// A token the store turned off is no way to pay.
 	if _, err := e.pool.Exec(context.Background(), `INSERT INTO store_tokens_off (store_id, chain_id, token_contract)
@@ -303,4 +309,70 @@ func TestAPayloadWithTwoAuthorizationsIsRefused(t *testing.T) {
 	if r.status != http.StatusUnprocessableEntity || errorCode(r) != "payment_invalid" {
 		t.Fatalf("a payload with two authorizations: %d %v", r.status, r.body)
 	}
+}
+
+func TestAgentPaymentsSumByDayAndRoute(t *testing.T) {
+	t.Parallel()
+	e := invoiceAPI(t)
+	key := e.x402Key(t, e.aliceProfile, "")
+	n := 0
+	// settled adds a payment in status, settled ago before now: a settle is what the trigger counts.
+	settled := func(resource string, amount int64, ago string, live bool, status string) {
+		t.Helper()
+		n++
+		nonce := fmt.Sprintf("0x%064x", n)
+		e.exec(t, `INSERT INTO x402_payments (profile_id, livemode, chain_id, token_contract, payer, pay_to, amount,
+			    nonce, resource, description, payload, requirements, status, idempotency_key, request_hash)
+			VALUES ($1, $2, 84532, $3, '0x00000000000000000000000000000000000000aa', $4, $5, $6, $7, $8, '{}', '{}',
+			    'settling', $6, '\x00')`, e.aliceProfile, live, usdc, strings.ToLower(aliceWallet), amount, nonce,
+			"https://api.example/"+resource, strings.ToUpper(resource[:1])+strings.FieldsFunc(resource[1:],
+				func(r rune) bool { return r == '?' || r == '#' })[0])
+		e.exec(t, `UPDATE x402_payments SET status = $2, failure = CASE WHEN $2 = 'failed' THEN 'declined' END,
+			settled_at = CASE WHEN $2 = 'settled' THEN now() - $3::interval END WHERE nonce = $1`, nonce, status, ago)
+	}
+	// A route's query and fragment are its input, not another route.
+	settled("weather?city=Kyiv", 1000, "0 days", false, "settled")
+	settled("weather?city=Lviv#now", 1000, "0 days", false, "settled")
+	settled("weather", 1000, "3 days", false, "settled")
+	settled("report", 250000, "20 days", false, "settled")
+	settled("report", 250000, "40 days", false, "settled") // older than 30 days
+	settled("weather", 1000, "0 days", true, "settled")    // the other mode
+	settled("weather", 1000, "0 days", false, "failed")    // no money moved
+	r := e.withKey(t, "GET", "/v1/profiles/"+e.aliceProfile+"/x402/summary", key, "")
+	if r.status != http.StatusOK {
+		t.Fatalf("summary: %d %v", r.status, r.body)
+	}
+	total := func(v any) string {
+		m := v.(map[string]any)
+		amounts := m["amounts"].([]any)
+		if len(amounts) != 1 {
+			return "amounts " + strings.Repeat("?", len(amounts))
+		}
+		a := amounts[0].(map[string]any)
+		if a["chainId"] != float64(84532) || a["token"] != usdc || a["decimals"] != float64(6) ||
+			a["payments"] != m["payments"] {
+			return "token " + a["token"].(string)
+		}
+		return strings.Join([]string{jsonNumber(m["payments"]), a["amount"].(string)}, " ")
+	}
+	var periods []string
+	for _, p := range r.body["periods"].([]any) {
+		periods = append(periods, jsonNumber(p.(map[string]any)["days"])+": "+total(p))
+	}
+	if want := "1: 2 2000, 7: 3 3000, 30: 4 253000"; strings.Join(periods, ", ") != want {
+		t.Fatalf("periods %q, want %q", strings.Join(periods, ", "), want)
+	}
+	var routes []string
+	for _, v := range r.body["routes"].([]any) {
+		m := v.(map[string]any)
+		routes = append(routes, m["url"].(string)+" "+m["description"].(string)+" "+total(v))
+	}
+	if want := "https://api.example/weather Weather 3 3000, https://api.example/report Report 1 250000"; strings.Join(routes, ", ") != want {
+		t.Fatalf("routes %q, want %q", strings.Join(routes, ", "), want)
+	}
+}
+
+func jsonNumber(v any) string {
+	b, _ := json.Marshal(v)
+	return string(b)
 }

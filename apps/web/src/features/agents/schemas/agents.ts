@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { AGENT_PAYMENT_STATUSES } from "@/features/agents/constants/agents";
-import { apiTime, baseUnits, evmAddress, hash32, pageOf } from "@/shared/schemas/api";
+import { apiTime, baseUnits, count, evmAddress, hash32, pageOf } from "@/shared/schemas/api";
 
 /** One way an agent can pay, as x402's PaymentRequirements. */
 export const x402RequirementsSchema = z.object({
@@ -39,3 +39,26 @@ export const agentPaymentSchema = z.object({
 });
 
 export const agentPaymentsPageSchema = pageOf(agentPaymentSchema);
+
+/** Settled agent payments per token, by chain and contract. */
+const agentTotalsSchema = z.array(
+  z.object({
+    chainId: count,
+    token: evmAddress,
+    decimals: count,
+    payments: count,
+    amount: baseUnits,
+  }),
+);
+
+export const agentSummarySchema = z.object({
+  periods: z.array(z.object({ days: count, payments: count, amounts: agentTotalsSchema })),
+  routes: z.array(
+    z.object({
+      url: z.string(),
+      description: z.string(),
+      payments: count,
+      amounts: agentTotalsSchema,
+    }),
+  ),
+});

@@ -253,6 +253,7 @@ var profileRoutes = []struct{ method, path, body string }{
 	{"GET", "/v1/profiles/%s/x402/requirements?price=0.01", ""},
 	{"POST", "/v1/profiles/%s/x402/payments", `{"paymentSignature": "", "price": "0.01", "resource": {"url": "https://a.example"}}`},
 	{"GET", "/v1/profiles/%s/x402/payments", ""},
+	{"GET", "/v1/profiles/%s/x402/summary", ""},
 	{"POST", "/v1/profiles/%s/x402/payments/" + storeA + "/settle", ""},
 	{"POST", "/v1/profiles/%s/x402/payments/" + storeA + "/release", ""},
 	{"GET", "/v1/profiles/%s/webhooks", ""},

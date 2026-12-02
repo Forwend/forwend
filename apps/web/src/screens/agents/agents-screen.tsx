@@ -6,6 +6,7 @@ import { useListAgentPaymentsInfiniteQuery } from "@/features/agents/api/agents-
 import { AgentNetworks } from "@/features/agents/components/agent-networks";
 import { AgentPayments } from "@/features/agents/components/agent-payments";
 import { AgentSetup } from "@/features/agents/components/agent-setup";
+import { AgentSummary } from "@/features/agents/components/agent-summary";
 import { AGENTS_COPY as COPY } from "@/features/agents/constants/agents-copy";
 import { PERMISSIONS, PROFILE_KINDS } from "@/features/profiles/constants/profile";
 import { useAppSession } from "@/features/profiles/hooks/use-app-session";
@@ -19,8 +20,8 @@ export function AgentsScreen() {
   const personal = profile.kind === PROFILE_KINDS.personal;
   // The same query AgentPayments reads, so one request serves both.
   const payments = useListAgentPaymentsInfiniteQuery(profile.profileId, { skip: personal });
-  // Setup leads until an agent has paid; then the payments do. One placeholder holds both places until the list
-  // says which, so neither jumps.
+  // Setup leads until an agent has paid; then the summary and the payments do. One placeholder holds the place until
+  // the list says which, so nothing jumps.
   const loading = !payments.currentData && !payments.isError;
   const unpaid = payments.currentData?.pages[0]?.items.length === 0;
   const setup = (
@@ -65,7 +66,7 @@ export function AgentsScreen() {
           ) : unpaid ? (
             [setup, list]
           ) : (
-            [list, setup]
+            [<AgentSummary key="summary" profileId={profile.profileId} />, list, setup]
           )}
         </>
       )}
