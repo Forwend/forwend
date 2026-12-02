@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { marketUsd } from "@/features/balances/lib/balances";
+import { heldUsdText, marketUsd } from "@/features/balances/lib/balances";
 import type { TokenBalance } from "@/features/balances/types/balances";
 import type { TokenPrice } from "@/features/prices/types/prices";
 
@@ -65,5 +65,14 @@ describe("marketUsd", () => {
     expect(marketUsd(older, "settling", ONE)).toBe(100n);
     expect(marketUsd(older, "confirming", ONE)).toBe(0n);
     expect(marketUsd(older, "partial", ONE)).toBe(0n);
+  });
+});
+
+describe("heldUsdText", () => {
+  it("never shows a held amount as 0.00 USD", () => {
+    // 0.01 USDC at 0.999594 USD is 0.0099959 USD: less than a cent, not nothing.
+    expect(heldUsdText(10000n, 0n)).toBe("<0.01 USD");
+    expect(heldUsdText(0n, 0n)).toBe("0.00 USD");
+    expect(heldUsdText(1000000n, 99n)).toBe("0.99 USD");
   });
 });

@@ -4,7 +4,7 @@ import { Card, PAYMENT_STATUSES, Skeleton } from "@forwend/ui-web";
 import { ChevronRight, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { BALANCE_FIELDS } from "@/features/balances/constants/balances";
-import { fieldUnits, marketUsd } from "@/features/balances/lib/balances";
+import { fieldUnits, holds, marketUsd, usdFigure } from "@/features/balances/lib/balances";
 import type { BalanceField, Balances } from "@/features/balances/types/balances";
 import { PAYMENT_PARAMS } from "@/features/payments/constants/payments";
 import { paymentsHref } from "@/features/payments/lib/payments";
@@ -14,7 +14,6 @@ import { LoadError } from "@/shared/components/load-error";
 import { APP_ROUTES } from "@/shared/config/routes";
 import { MONEY_COPY } from "@/shared/constants/money-copy";
 import { API_PAYMENT_STATES, API_SETTLEMENT_STATUSES } from "@/shared/constants/payment-state";
-import { shortUsd } from "@/shared/lib/money";
 import { STATE_STATUS } from "@/shared/lib/payment-state";
 
 // Surest first. Only "settling" matches its Payments list; the others follow ledger bookings.
@@ -55,11 +54,16 @@ export function OnItsWayCard({ balances, prices, failed, onRetry }: OnItsWayCard
       : balances.tokens.every((t) => fieldUnits(t, field) === "0")
         ? 0n
         : marketUsd(balances, field, prices);
-  const parts = PARTS.map((part) => ({ ...part, cents: usd(part.field) }));
+  const parts = PARTS.map((part) => ({
+    ...part,
+    cents: usd(part.field),
+    some: !!balances && holds(balances, part.field),
+  }));
   const total = parts.every((p) => p.cents !== null)
     ? parts.reduce((n, p) => n + (p.cents ?? 0n), 0n)
     : null;
   const held = usd(BALANCE_FIELDS.held);
+  const holding = !!balances && holds(balances, BALANCE_FIELDS.held);
   return (
     <Card id="on-its-way" title={COPY.onItsWay} className="flex flex-col">
       {!balances && failed ? (
@@ -73,7 +77,10 @@ export function OnItsWayCard({ balances, prices, failed, onRetry }: OnItsWayCard
               ) : total === null ? (
                 "—"
               ) : (
-                shortUsd(total)
+                usdFigure(
+                  total,
+                  parts.some((p) => p.some),
+                )
               )}
             </span>
             <span className="text-sm text-muted">{MONEY_COPY.usd}</span>
@@ -100,7 +107,7 @@ export function OnItsWayCard({ balances, prices, failed, onRetry }: OnItsWayCard
               </li>
             ))}
           </ul>
-          {held !== null && held > 0n ? (
+          {held !== null && holding ? (
             <Link
               href={APP_ROUTES.balances}
               className="group mt-auto flex items-center gap-3 border-t border-line pt-3 text-sm outline-none focus-visible:outline-2 focus-visible:outline-focus"
@@ -108,7 +115,7 @@ export function OnItsWayCard({ balances, prices, failed, onRetry }: OnItsWayCard
               <ShieldCheck aria-hidden className="size-[var(--fw-icon-sm)] shrink-0 text-muted" />
               <span className="min-w-0 flex-1">
                 <span className="block font-medium text-ink tabular-nums">
-                  {COPY.onHold(shortUsd(held))}
+                  {COPY.onHold(usdFigure(held, true))}
                 </span>
                 <span className="block text-xs text-muted">{COPY.heldNote}</span>
               </span>
@@ -132,12 +139,14 @@ function Part({
   label,
   href,
   cents,
+  some,
   loading,
 }: {
   dot: string;
   label: string;
   href: string;
   cents: bigint | null;
+  some: boolean;
   loading: boolean;
 }) {
   const body = (
@@ -148,13 +157,13 @@ function Part({
         <Skeleton className="h-4 w-16" />
       ) : (
         <span className="tabular-nums">
-          {cents === null ? "—" : shortUsd(cents)}
+          {cents === null ? "—" : usdFigure(cents, some)}
           <span className="sr-only"> {MONEY_COPY.usd}</span>
         </span>
       )}
     </>
   );
-  if (loading || cents === 0n)
+  if (loading || !some)
     return (
       <div className={`${ROW} text-muted`}>
         {body}

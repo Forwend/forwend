@@ -4,6 +4,7 @@ import { buttonClasses, Card, EmptyState, Money, Skeleton } from "@forwend/ui-we
 import { Wallet } from "lucide-react";
 import Link from "next/link";
 import { BALANCES_COPY } from "@/features/balances/constants/balances-copy";
+import { heldUsdText } from "@/features/balances/lib/balances";
 import type { Balances } from "@/features/balances/types/balances";
 import { findPrice, latestUsd, usdCents } from "@/features/prices/lib/prices";
 import type { TokenPrice } from "@/features/prices/types/prices";
@@ -12,7 +13,6 @@ import { TokenMark } from "@/shared/components/chains/token-mark";
 import { LoadError } from "@/shared/components/load-error";
 import { LineSkeleton } from "@/shared/components/rows-skeleton";
 import { APP_ROUTES } from "@/shared/config/routes";
-import { usdText } from "@/shared/lib/money";
 
 export interface AssetsCardProps {
   balances: Balances | null;
@@ -129,7 +129,7 @@ export function AssetsCard({ balances, failed, onRetry, prices }: AssetsCardProp
                     )}
                     {cents !== null ? (
                       <span className="flex gap-2 text-xs text-muted tabular-nums">
-                        <span>{usdText(cents)}</span>
+                        <span>{heldUsdText(BigInt(t.wallet ?? 0), cents)}</span>
                         {total > 0n ? (
                           <span className="text-subtle">{share(cents, total)}</span>
                         ) : null}

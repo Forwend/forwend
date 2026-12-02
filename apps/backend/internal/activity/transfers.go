@@ -91,7 +91,8 @@ func inMode(chainID string) string {
 		" AND mc.livemode = mp.livemode)"
 }
 
-// ListedSQL hides incoming dust under 0.10 USD (look-alike address spam), except settlements and own transfers.
+// ListedSQL hides incoming dust under 0.10 USD (look-alike address spam), except settlements, own transfers and AI
+// agents' x402 payments, which Forwend verified and settled.
 // t is the wallet transfer, tk its token and w its profile wallet.
 const ListedSQL = `(t.direction = 'out' OR t.amount >= (10::numeric ^ (tk.decimals - 1))
 	OR EXISTS (SELECT 1 FROM receiver_outflows o WHERE o.kind = 'settlement' AND o.chain_id = t.chain_id
@@ -99,7 +100,10 @@ const ListedSQL = `(t.direction = 'out' OR t.amount >= (10::numeric ^ (tk.decima
 	    AND o.destination = t.wallet_address)
 	OR EXISTS (SELECT 1 FROM profiles p JOIN profiles op ON op.user_id = p.user_id AND op.id <> p.id
 	    JOIN profile_wallets ow ON ow.profile_id = op.id
-	    WHERE p.id = w.profile_id AND ow.chain_family = t.chain_family AND ow.address = t.counterparty))`
+	    WHERE p.id = w.profile_id AND ow.chain_family = t.chain_family AND ow.address = t.counterparty)
+	OR EXISTS (SELECT 1 FROM x402_payments x WHERE x.status = 'settled' AND x.tx_hash = t.tx_hash
+	    AND x.chain_id = t.chain_id AND x.token_contract = t.token_contract AND x.payer = t.counterparty
+	    AND x.pay_to = t.wallet_address AND x.amount = t.amount))`
 
 // IncomingCap bounds IncomingSince: a wallet sprayed with dust is read up to its newest transfers, never in full.
 const IncomingCap = 100

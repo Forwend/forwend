@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "nextId": 515,
+  "nextId": 516,
   "tasks": [
     {
       "id": "F332",
@@ -1818,6 +1818,110 @@
         "branch": "feat/f514-ai-agents-page",
         "base": "main"
       }
+    },
+    {
+      "id": "F515",
+      "type": "fix",
+      "behavior": "An agent payment under 0.10 USD shows in Transactions, and an asset worth less than a cent reads <0.01 USD, not 0.00 USD",
+      "acceptance": [
+        "A settled x402 payment's transfer is listed in Transactions and counted for the bell like any payment, while other incoming transfers under 0.10 USD stay hidden as spam",
+        "My assets on the overview and on Balances shows <0.01 USD for a non-zero amount worth less than a cent"
+      ],
+      "dependsOn": [],
+      "state": "verified",
+      "verification": [
+        "backend",
+        "backend-affected",
+        "web-unit",
+        "docs-check"
+      ],
+      "refs": [],
+      "keep": [],
+      "review": false,
+      "notes": [
+        "2026-12-02 review fail by reviewer: BLOCKING\n1. apps/web/src/features/balances/components/balance-figure.tsx:36-37: the headline balance still shows 0.00 USD for a sub-cent holding. It is shortUsd(marketUsd(wallet)); for the user's own case, 0.01 USDC at 0.999594, marketUsd floors to 0 cents. BalanceFigure is the business overview's Balance card (screens/dashboard/balance-card.tsx), the personal overview hero (balance-hero.tsx) and the Balances page header (balances-screen.tsx). So the overview reads 'Balance 0.00 USD' right above My assets '0.01 USDC <0.01 USD'. AGENTS.md says a fix covers every place that shows the same data, or names it; this one is neither. The same floor shows in screens/dashboard/on-its-way-card.tsx:76, :111 and :151 for sub-cent pending or held parts. BalanceFigure's own pending summaries (:109) already show '<0.01' for 0 cents. Fix: use that rule (non-zero units and 0 cents -> '<0.01') for the headline and the On its way figures, with a test.\nSHOULD FIX\n2. apps/backend/internal/activity/transfers.go:104-105: the x402 exemption matches tx_hash, chain, pay_to and amount, but not the token or the sender. Overlay probe on Postgres: a settled x402 row for tx 5 (payer 0x5555...) plus a second 0.01 transfer in the same tx from 0x...dead0 lists both. wallet_transfers has token_contract and counterparty, so add x.token_contract = t.token_contract AND x.payer = t.counterparty. Only an agent-built transaction can carry that second transfer (the resolve path), but the exemption should bind the transfer it vouches for, as the settlement one binds its log index.\nNIT\n3. Design note: the exemption lowers the cost of getting an address into a profile's Transactions from 0.10 USD (D-90) to the 0.01 USD x402 minimum. Anyone can pay a public paid route from a vanity look-alike address. The owner chose this trade-off; say it in R-38 or D-90, so a later reader doesn't take agent payments as screened.\nFINE: only Forwend writes settled x402 rows (the profile's own key pays, then a facilitator success or the chain-checked transfer); pay_to is always the profile's wallet; lowercase tx_hash and addresses on both sides; numeric against uint256. Probe EXPLAIN: Index Scan using x402_payments_tx, Index Cond tx_hash, others as a filter; the check runs only for incoming dust rows after the cheaper ORs. IncomingSince (the bell) and the list share ListedSQL, the only reader of the dust rule (CSV keeps everything). heldUsdText and its test; assets-card and balances-list use it. The api.md line and the R-38 row. Ran: go test ./internal/activity/ (pass), web tests for balances and dashboard (18 pass), tsc --noEmit (clean).",
+        "2026-12-02 review pass by reviewer: Second review: pass, no findings. 1 fixed: usdFigure (balances.ts) is the one rule, above zero at 0 cents reads <0.01. holds() feeds it. BalanceFigure's headline (business Balance card, personal hero, Balances header) and its pending summary use it. OnItsWayCard's total, parts and on-hold link use it. A sub-cent part is a link, and the on-hold link shows for any held units. New tests cover 0.01 USDC at 0.999594 in balance-figure and on-its-way-card. The other figures read balance history at 1:1 (D-75), so they are not floored this way. 2 fixed: the x402 exemption also binds token_contract and payer = counterparty, and the test keeps the same transaction's 0.01 transfer from 0x...ff hidden. 3 fixed: D-90 states the trade-off. Ran: go test ./internal/activity/ (pass), web tests for balances and dashboard (20 pass), tsc --noEmit (clean)."
+      ],
+      "blockedReason": null,
+      "evidence": {
+        "version": 3,
+        "status": "passed",
+        "at": "2026-12-02T01:36:54Z",
+        "checks": [
+          {
+            "id": "docs-check",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": ""
+          },
+          {
+            "id": "lint",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.3,
+            "log": ""
+          },
+          {
+            "id": "typecheck",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 2.8,
+            "log": ""
+          },
+          {
+            "id": "backend",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 71.0,
+            "log": ""
+          },
+          {
+            "id": "backend-affected",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 59.5,
+            "log": ""
+          },
+          {
+            "id": "backend-e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 18.4,
+            "log": ""
+          },
+          {
+            "id": "web-unit",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 13.9,
+            "log": ""
+          },
+          {
+            "id": "web-e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 45.8,
+            "log": ""
+          }
+        ],
+        "taskHash": "4b35190095795492",
+        "filesHash": "ae4119148d48cec5",
+        "proof": {
+          "1": "backend: TestSmallIncomingTransfersAreNotListed lists an AI agent's settled 0.01 USD x402 payment; a 0.099999 USD transfer from a stranger and a second 0.01 transfer from another sender in the agent's own transaction stay hidden (the check pins tx, chain, token, sender, wallet and amount); IncomingSince (the bell) reads the same ListedSQL; migration 00134 indexes settled payments by tx_hash; D-90 records that a paid route lists any sender for its price",
+          "2": "web-unit: one rule, usdFigure in balances.ts, reads an amount above zero worth under a cent as <0.01: My assets and Balances rows (balances.test.ts), the headline balance on both overviews and Balances (balance-figure.test.tsx), and On its way's total, parts and on-hold link (on-its-way-card.test.tsx), each tested with 0.01 USDC at 0.999594 USD"
+        },
+        "review": {
+          "result": "pass",
+          "by": "reviewer",
+          "summary": "Second review: pass, no findings. 1 fixed: usdFigure (balances.ts) is the one rule, above zero at 0 cents reads <0.01. holds() feeds it. BalanceFigure's headline (business Balance card, personal hero, Balances header) and its pending summary use it. OnItsWayCard's total, parts and on-hold link use it. A sub-cent part is a link, and the on-hold link shows for any held units. New tests cover 0.01 USDC at 0.999594 in balance-figure and on-its-way-card. The other figures read balance history at 1:1 (D-75), so they are not floored this way. 2 fixed: the x402 exemption also binds token_contract and payer = counterparty, and the test keeps the same transaction's 0.01 transfer from 0x...ff hidden. 3 fixed: D-90 states the trade-off. Ran: go test ./internal/activity/ (pass), web tests for balances and dashboard (20 pass), tsc --noEmit (clean).",
+          "at": "2026-12-02T01:39:37Z",
+          "filesHash": "ae4119148d48cec5"
+        }
+      },
+      "branch": "fix/f515-agent-payment-under",
+      "baseCommit": "436f86576a6758e18fa9227cf52ba32c358bb6c3",
+      "failedVerifies": 0
     }
   ],
   "lastWrapup": {

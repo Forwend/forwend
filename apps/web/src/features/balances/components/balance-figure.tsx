@@ -6,13 +6,12 @@ import type { CSSProperties, ReactNode } from "react";
 import { EstimateHint } from "@/features/balances/components/estimate-hint";
 import { BALANCE_FIELDS } from "@/features/balances/constants/balances";
 import { BALANCES_COPY } from "@/features/balances/constants/balances-copy";
-import { fieldUnits, marketUsd } from "@/features/balances/lib/balances";
+import { fieldUnits, holds, marketUsd, usdFigure } from "@/features/balances/lib/balances";
 import type { Balances } from "@/features/balances/types/balances";
 import type { TokenPrice } from "@/features/prices/types/prices";
 import { LoadError } from "@/shared/components/load-error";
 import { APP_ROUTES } from "@/shared/config/routes";
 import { MONEY_COPY } from "@/shared/constants/money-copy";
-import { shortUsd } from "@/shared/lib/money";
 
 export interface BalanceFigureProps {
   balances: Balances | null;
@@ -34,7 +33,8 @@ export function BalanceFigure({
 }: BalanceFigureProps) {
   const tokens = balances?.tokens ?? [];
   const total = balances ? marketUsd(balances, BALANCE_FIELDS.wallet, prices) : null;
-  const text = total === null ? "—" : shortUsd(total);
+  const text =
+    !balances || total === null ? "—" : usdFigure(total, holds(balances, BALANCE_FIELDS.wallet));
   const align = "items-center text-center sm:items-start sm:text-left";
 
   if (!balances && failed) {
@@ -106,7 +106,7 @@ function PendingHeld({
           >
             <span>
               <span className="font-medium tabular-nums text-ink">
-                {total === 0n ? BALANCES_COPY.lessThanCent : shortUsd(total)} {MONEY_COPY.usd}
+                {usdFigure(total, true)} {MONEY_COPY.usd}
               </span>{" "}
               {label}
             </span>
