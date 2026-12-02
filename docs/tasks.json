@@ -1729,7 +1729,7 @@
         "The payments table shows the token logo by the amount, the chain logo by the network, and the agent's full wallet in a tooltip; 390 px fits and axe finds 0 blocking findings"
       ],
       "dependsOn": [],
-      "state": "verified",
+      "state": "passing",
       "verification": [
         "web-unit",
         "typecheck",
@@ -1806,11 +1806,18 @@
           "summary": "Second review: pass, no findings. All 5 are fixed: MoneyChip takes an opt-in chainBadge (AssetIcon, aria-hidden), Send and Receive keep the plain mark, and AgentNetworks renders MoneyChip with its own pill gone; while the payments have no data and no error, one aria-hidden placeholder stands for both panels (AgentPayments mounts after, on the same cached query, so still one request); the phone line uses the same WalletTip button as the wide column, and the hidden copy can't take focus; step 1 asks an owner or admin when the person lacks the keys permission; DESIGN.md matches, in short bullets. Ran: web tests for agents, app-shell, send and receive (33 pass), tsc --noEmit (clean). Live suite not run.",
           "at": "2026-12-02T01:19:02Z",
           "filesHash": "fe874147a8f47e51"
-        }
+        },
+        "commit": "681e0682",
+        "doneAt": "2026-12-02T01:19:19Z"
       },
       "branch": "feat/f514-ai-agents-page",
       "baseCommit": "d87981efe7af3f6bb6646dbb79a7f2c106fe517e",
-      "failedVerifies": 0
+      "failedVerifies": 0,
+      "delivery": {
+        "mode": "pr",
+        "branch": "feat/f514-ai-agents-page",
+        "base": "main"
+      }
     }
   ],
   "lastWrapup": {
