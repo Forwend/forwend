@@ -1,0 +1,139 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { Provider } from "react-redux";
+import { afterEach, expect, it, vi } from "vitest";
+import { AgentNetworks } from "@/features/agents/components/agent-networks";
+import { AgentPayments } from "@/features/agents/components/agent-payments";
+import { makeStore } from "@/store/store";
+
+const PROFILE = "6f9619ff-8b86-4011-b42d-00c04fc964ff";
+const USDC = "0x036cbd53842c5426634e7929541ec2318f3dcf7e";
+const WALLET = "0x1111111111111111111111111111111111111111";
+const payment = (n: number, fields: object = {}) => ({
+  paymentId: `aaaaaaaa-0000-4000-8000-00000000000${n}`,
+  status: "settled",
+  network: "eip155:84532",
+  chainId: 84532,
+  token: USDC,
+  symbol: "USDC",
+  decimals: 6,
+  amount: "10000",
+  payer: "0x2222222222222222222222222222222222222222",
+  payTo: WALLET,
+  resource: { url: "https://shop.example/weather?city=Kyiv", description: "" },
+  txHash: `0x${"ab".repeat(32)}`,
+  failure: null,
+  storeId: null,
+  livemode: false,
+  createdAt: "2026-12-02T09:30:00Z",
+  settledAt: "2026-12-02T09:30:02Z",
+  ...fields,
+});
+
+afterEach(cleanup);
+
+function mount(ui: React.ReactNode, answer: (url: URL) => Response) {
+  const seen: URL[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (request: Request) => {
+      const url = new URL(request.url);
+      seen.push(url);
+      if (url.pathname.endsWith("/tokens")) {
+        return Response.json({
+          tokens: [
+            {
+              chainId: 84532,
+              token: USDC,
+              symbol: "USDC",
+              decimals: 6,
+              network: "base-sepolia",
+              on: true,
+            },
+          ],
+          crossChain: true,
+        });
+      }
+      return answer(url);
+    }),
+  );
+  render(<Provider store={makeStore({ getAccessToken: async () => "token" })}>{ui}</Provider>);
+  return seen;
+}
+
+it("lists the networks agents pay on, with the wallet they pay", async () => {
+  mount(<AgentNetworks profileId={PROFILE} live={false} />, () =>
+    Response.json({
+      x402Version: 2,
+      accepts: [
+        {
+          scheme: "exact",
+          network: "eip155:84532",
+          amount: "10000",
+          asset: "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+          payTo: "0x1111111111111111111111111111111111111111",
+          maxTimeoutSeconds: 60,
+          extra: { name: "USDC", version: "2" },
+        },
+      ],
+    }),
+  );
+  expect(await screen.findByText("USDC on Base Sepolia")).toBeTruthy();
+  expect(screen.getByText("Test mode")).toBeTruthy();
+  expect(screen.getByTitle(WALLET)).toBeTruthy();
+});
+
+it("says when the server takes no agent payments, or no network does", async () => {
+  mount(<AgentNetworks profileId={PROFILE} live />, () =>
+    Response.json(
+      { error: { code: "x402_unavailable", message: "agent payments are unavailable" } },
+      { status: 503 },
+    ),
+  );
+  expect(await screen.findByText("Agent payments are unavailable right now.")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+  cleanup();
+  mount(<AgentNetworks profileId={PROFILE} live={false} />, () =>
+    Response.json({ x402Version: 2, accepts: [] }),
+  );
+  expect(await screen.findByText("No network takes agent payments in this mode")).toBeTruthy();
+  expect(screen.getByText("Turn on USDC on Base Sepolia in Accepted assets.")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Open Accepted assets" })).toBeTruthy();
+});
+
+it("lists agent payments with their amount, network and transaction, page after page", async () => {
+  const seen = mount(<AgentPayments profileId={PROFILE} />, (url) =>
+    url.searchParams.get("cursor") === "2"
+      ? Response.json({ items: [payment(3, { amount: "2500000" })], nextCursor: null })
+      : Response.json({
+          items: [
+            payment(1, {
+              resource: { url: "https://shop.example/report", description: "Daily report" },
+            }),
+            payment(2, { status: "settling", txHash: null, settledAt: null }),
+          ],
+          nextCursor: "2",
+        }),
+  );
+  const first = (await screen.findByText("Daily report")).closest("tr") as HTMLElement;
+  expect(within(first).getAllByText("0.01 USDC").length).toBeGreaterThan(0);
+  expect(within(first).getByRole("link", { name: /View transaction/ })).toBeTruthy();
+  const second = screen.getByText("shop.example/weather?city=Kyiv").closest("tr") as HTMLElement;
+  expect(within(second).getByText("Settling")).toBeTruthy();
+  expect(within(second).queryByRole("link")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+  expect((await screen.findAllByText("2.50 USDC")).length).toBeGreaterThan(0);
+  expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+  expect(
+    seen
+      .filter((u) => u.pathname.endsWith("/x402/payments"))
+      .map((u) => u.searchParams.get("cursor")),
+  ).toEqual([null, "2"]);
+});
+
+it("shows an empty list before any agent pays", async () => {
+  mount(<AgentPayments profileId={PROFILE} />, () =>
+    Response.json({ items: [], nextCursor: null }),
+  );
+  expect(await screen.findByText("No agent payments yet")).toBeTruthy();
+});

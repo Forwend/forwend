@@ -176,7 +176,14 @@ export { FreelancerIcon, MerchantIcon, PaymentPathIcon } from "./icons/custom-ic
 export type { LogoMarkProps, LogoProps } from "./icons/logo";
 export { Logo, LogoMark } from "./icons/logo";
 export { cx } from "./lib/cx";
-export { ROW_INTERACTIVE_CLASSES, TABLE_HEAD_CLASSES, TABLE_ROW_CLASSES } from "./lib/row-classes";
+export {
+  ROW_INTERACTIVE_CLASSES,
+  TABLE_CELL_NARROW_CLASSES,
+  TABLE_CELL_WIDE_CLASSES,
+  TABLE_HEAD_CLASSES,
+  TABLE_ROW_CLASSES,
+  TABLE_ROW_COMPACT_CLASSES,
+} from "./lib/row-classes";
 export type { Tone } from "./lib/tone";
 export { TONES } from "./lib/tone";
 export type { LoaderProps } from "./types/loader";

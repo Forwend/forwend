@@ -2,6 +2,7 @@ import {
   ArrowLeftRight,
   BanknoteArrowDown,
   Bell,
+  Bot,
   BriefcaseBusiness,
   ChartLine,
   Code,
@@ -21,6 +22,7 @@ import {
   WalletMinimal,
 } from "lucide-react";
 import { ACTIVITY_COPY } from "@/features/activity/constants/activity-copy";
+import { AGENTS_COPY } from "@/features/agents/constants/agents-copy";
 import { API_KEYS_COPY } from "@/features/api-keys/constants/api-keys-copy";
 import { BALANCES_COPY } from "@/features/balances/constants/balances-copy";
 import { CHECKOUT_COPY } from "@/features/checkout/constants/checkout-copy";
@@ -123,6 +125,12 @@ export const NAV = {
     icon: Code,
     permission: PERMISSIONS.keys,
   },
+  agents: {
+    href: APP_ROUTES.agents,
+    label: AGENTS_COPY.title,
+    icon: Bot,
+    permission: PERMISSIONS.invoicesRead,
+  },
   analytics: { href: null, label: "Analytics", icon: ChartLine },
 } satisfies Record<string, NavItem>;
 
@@ -141,7 +149,7 @@ export const APP_NAV: Readonly<Record<ProfileKind, readonly NavGroup[]>> = {
       label: GET_PAID,
       items: [NAV.payments, NAV.invoices, NAV.links, NAV.jobs, NAV.clients, NAV.activity],
     },
-    { label: "Build", items: [NAV.developers] },
+    { label: "Build", items: [NAV.developers, NAV.agents] },
     INSIGHTS,
   ],
   [PROFILE_KINDS.merchant]: [
@@ -158,7 +166,7 @@ export const APP_NAV: Readonly<Record<ProfileKind, readonly NavGroup[]>> = {
         NAV.activity,
       ],
     },
-    { label: "Build", items: [NAV.developers] },
+    { label: "Build", items: [NAV.developers, NAV.agents] },
     INSIGHTS,
   ],
 };
