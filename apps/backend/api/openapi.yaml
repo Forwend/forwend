@@ -957,6 +957,24 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "429": { $ref: "#/components/responses/RateLimited" }
         "500": { $ref: "#/components/responses/Internal" }
+  /v1/status:
+    get:
+      operationId: getStatus
+      summary: The health of each Forwend service (R-262)
+      description: |
+        Public, with no key. Each component is judged by what it records: heartbeats, the watcher's scans, queue
+        ages and the facilitator's supported list. Off is a service this deployment doesn't run; the overall status is
+        the worst component that is not off. Each api process reads the services at most every 15 seconds.
+      security: []
+      responses:
+        "200":
+          description: The services' health
+          headers:
+            Cache-Control: { schema: { type: string, enum: ["public, max-age=15"] } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ServiceStatus" }
+        "500": { $ref: "#/components/responses/Internal" }
   /v1/profiles:
     post:
       operationId: createProfile
@@ -5495,6 +5513,38 @@ components:
           properties:
             name: { type: string }
             version: { type: string }
+    ServiceState:
+      type: string
+      enum: [operational, degraded, outage, "off"]
+    ServiceStatus:
+      type: object
+      required: [status, updatedAt, components]
+      properties:
+        status: { $ref: "#/components/schemas/ServiceState" }
+        updatedAt: { type: string, format: date-time, description: When the services were read. }
+        components:
+          type: array
+          description: In this order api, payment_detection, settlement, agent_payments, cross_chain, webhooks, email, prices.
+          items:
+            type: object
+            required: [id, name, status]
+            properties:
+              id:
+                type: string
+                enum: [api, payment_detection, settlement, agent_payments, cross_chain, webhooks, email, prices]
+              name: { type: string }
+              status: { $ref: "#/components/schemas/ServiceState" }
+              networks:
+                type: array
+                description: Payment detection's only; each enabled network, live ones first. Live networks decide its status.
+                items:
+                  type: object
+                  required: [chainId, name, livemode, status]
+                  properties:
+                    chainId: { type: integer }
+                    name: { type: string }
+                    livemode: { type: boolean }
+                    status: { $ref: "#/components/schemas/ServiceState" }
     AgentPaymentTotals:
       type: array
       description: One entry per token that was paid, by chain and contract.

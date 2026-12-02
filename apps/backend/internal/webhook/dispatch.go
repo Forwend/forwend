@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/forwend/forwend/apps/backend/internal/heartbeat"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -81,6 +82,7 @@ func (s *Service) Run(ctx context.Context, client *http.Client, body Body) {
 	wake := make(chan struct{}, Batch)
 	var workers sync.WaitGroup
 	workers.Go(func() {
+		heart := heartbeat.New(s.pool, heartbeat.Webhooks)
 		for {
 			select {
 			case <-ctx.Done():
@@ -97,6 +99,7 @@ func (s *Service) Run(ctx context.Context, client *http.Client, body Body) {
 			for due && len(wake) < cap(wake) {
 				wake <- struct{}{}
 			}
+			heart.Beat(ctx)
 		}
 	})
 	for range Batch {

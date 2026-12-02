@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "nextId": 525,
+  "nextId": 526,
   "tasks": [
     {
       "id": "F332",
@@ -2695,6 +2695,82 @@
         "branch": "docs/f524-agentic-payments-read",
         "base": "main"
       }
+    },
+    {
+      "id": "F525",
+      "type": "feat",
+      "behavior": "GET /v1/status reports the health of each Forwend service: API, payment detection per network, settlement, agent payments, cross-chain, webhooks, email and prices",
+      "acceptance": [
+        "GET /v1/status, without a key, answers {status, updatedAt, components[]}: each component has an id, a name and operational, degraded, outage or off, and payment detection lists each enabled network; the overall status is the worst component that is not off",
+        "The signer, the webhooks sender and the worker's email round record heartbeats; a service is operational up to 2 minutes after its last one, degraded up to 10, then an outage; a halted network is an outage; the answer is cached 15 s and shows no internals"
+      ],
+      "dependsOn": [],
+      "state": "verified",
+      "verification": [
+        "backend",
+        "docs-check"
+      ],
+      "refs": [],
+      "keep": [],
+      "review": false,
+      "notes": [
+        "2026-12-02 review fail by reviewer: BLOCKING\n1. apps/backend/internal/status/status.go:73-96 and :210-216: Report builds the shared, cached report on the first caller's request context.\n   - read() treats any Ping error as a database outage and returns that report with a nil error, so it is cached for 15 s.\n   - A client that disconnects (or times out) while its request rebuilds the report cancels ctx. Ping fails with context canceled, and every component reads outage for everyone. Cache-Control public, max-age=15 lets a CDN keep it longer.\n   - Probe (overlay test): Report on a canceled context gives status=outage, err=nil; the next Report with a live context within 15 s also gives outage (api=outage).\n   - The same holds for facilitator.Supported(ctx): a canceled refresh caches agent_payments as outage.\n   - Anyone can do this to the public status page with no key: open a request when the cache is stale and drop it.\n   - Fix: build the report on context.WithoutCancel(ctx) with its own timeout, so no one caller's cancel decides what everyone sees. Or return an error, uncached, when ctx.Err() != nil. Test both.\nSHOULD FIX\n2. payment_detection and the overall status count every enabled network, testnets included (ENABLE_TESTNET_USDC). A flaky Base Sepolia RPC turns the public overall status degraded or outage for live merchants. List test networks, but judge payment_detection, and so the overall status, by live networks, or say in api.md that they count.\nNITS\n3. 'settlement' is the signer's loop running: it beats after Tick even when every settle fails (RPC down, executor out of gas). An oldest-due-settle age, like email's lateness, would show a stuck queue.\n4. Email: the heartbeat row survives deploys. With the Resend key later removed it reads outage, not off, as the row ages.\nCHECKED (fine)\n- The lateness SQL: least() skips the NULL for attempts=0, so a due email counts from next_attempt_at and a retrying one from created_at. A scheduled email is left out until due. Every outbox kind is an email (notify.Deliver claims them all in id order).\n- A 401 from Resend beats, but the retries then turn email degraded after 15 minutes.\n- The handler's Cache-Control is set after SecureHeaders' no-store, and the test proves it; error answers keep no-store.\n- Disclosure: chain ids and mode, and which services are off (no facilitator, no webhook key, cross-chain off). Public status pages show as much; no hosts, errors or keys.\n- The mutex wait: the facilitator call happens at most once per 10 minutes when healthy (Supported's own cache), so queuing is rare. With fix 1, give read() a short timeout.\n- Thresholds: 2 and 10 minutes against a 5 s POLL_INTERVAL and the 15 s write throttle leave room; only a signer round over 2 minutes shows degraded.",
+        "2026-12-02 review pass by reviewer: Second review: pass, no blocking findings. 1 fixed: Report reads on context.WithTimeout(context.WithoutCancel(ctx), 15 s) under the mutex, so a caller that leaves can't cache an outage (TestALeavingCallerCannotCacheAnOutage: cancelled then live, both api operational). 2 fixed: payment_detection is the worst live network, or of all networks when none is live; each network keeps its own status (test: halted testnet 84532 listed as outage, the component degraded from live 42161). Nit 4 fixed: heartbeat.Off deletes the email row when the worker starts without a sender (TestAServiceTurnedOffClearsItsBeat). Nit 3 is documented in api.md: settlement means the signer loop runs, since intents wait on purpose. The send flake is outside this diff (internal/send untouched). Ran: status, heartbeat and health/status httpapi tests (pass)."
+      ],
+      "blockedReason": null,
+      "evidence": {
+        "version": 3,
+        "status": "passed",
+        "at": "2026-12-02T12:05:05Z",
+        "checks": [
+          {
+            "id": "docs-check",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": ""
+          },
+          {
+            "id": "backend",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": "",
+            "cached": true
+          },
+          {
+            "id": "backend-affected",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 50.3,
+            "log": ""
+          },
+          {
+            "id": "backend-e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": "",
+            "cached": true
+          }
+        ],
+        "taskHash": "7f3d3e8f9c744053",
+        "filesHash": "0b216085f1167a60",
+        "proof": {
+          "1": "backend: TestStatusIsPublicAndNamesEveryService GETs /v1/status with no key: 200, Cache-Control public max-age=15, {status, updatedAt, components} with api, payment_detection, settlement, agent_payments, cross_chain, webhooks, email, prices in order, off for services the server doesn't run and outage overall while the signer never beat; TestALeavingCallerCannotCacheAnOutage: a cancelled caller and the next one both read the API operational (failed before)",
+          "2": "backend: TestEachServiceIsJudgedByItsOwnSignal: networks read operational, degraded and outage, and payment detection is degraded from the live ones while the halted testnet stays listed as an outage (failed before); signer, webhooks, email lateness, facilitator, 1Click tokens and prices as before; TestAServiceTurnedOffClearsItsBeat, and the worker clears the email beat without a Resend key; R-262, api.md and openapi describe it"
+        },
+        "review": {
+          "result": "pass",
+          "by": "reviewer",
+          "summary": "Second review: pass, no blocking findings. 1 fixed: Report reads on context.WithTimeout(context.WithoutCancel(ctx), 15 s) under the mutex, so a caller that leaves can't cache an outage (TestALeavingCallerCannotCacheAnOutage: cancelled then live, both api operational). 2 fixed: payment_detection is the worst live network, or of all networks when none is live; each network keeps its own status (test: halted testnet 84532 listed as outage, the component degraded from live 42161). Nit 4 fixed: heartbeat.Off deletes the email row when the worker starts without a sender (TestAServiceTurnedOffClearsItsBeat). Nit 3 is documented in api.md: settlement means the signer loop runs, since intents wait on purpose. The send flake is outside this diff (internal/send untouched). Ran: status, heartbeat and health/status httpapi tests (pass).",
+          "at": "2026-12-02T12:06:27Z",
+          "filesHash": "0b216085f1167a60"
+        }
+      },
+      "branch": "feat/f525-v1-status-reports",
+      "baseCommit": "d7746ac28ff29fc2ba1aedaa1ad5c6fa5a708cfe",
+      "failedVerifies": 0
     }
   ],
   "lastWrapup": {

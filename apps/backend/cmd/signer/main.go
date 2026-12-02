@@ -14,6 +14,7 @@ import (
 	"github.com/forwend/forwend/apps/backend/internal/chain"
 	"github.com/forwend/forwend/apps/backend/internal/config"
 	"github.com/forwend/forwend/apps/backend/internal/database"
+	"github.com/forwend/forwend/apps/backend/internal/heartbeat"
 	"github.com/forwend/forwend/apps/backend/internal/settlement"
 )
 
@@ -70,11 +71,13 @@ func run() error {
 	rounds := settlement.NewRounds(pool, cfg.ExecutorKey, specs, cfg.Chains.RPCRate, lock.Held, budget)
 	defer rounds.Close()
 	slog.Info("signer ready", "executor", executor.Hex(), "every", cfg.Chains.PollInterval)
+	heart := heartbeat.New(pool, heartbeat.Signer)
 	for {
 		if err := lock.Held(ctx); err != nil {
 			return err
 		}
 		rounds.Tick(ctx)
+		heart.Beat(ctx)
 		if !wait(ctx, cfg.Chains.PollInterval) {
 			return nil
 		}

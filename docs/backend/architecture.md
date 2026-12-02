@@ -339,6 +339,8 @@ Built in `internal/database/migrations` (R-17). Postgres enforces the rules belo
 - `x402_daily` (R-261): settled agent payments summed per profile, mode, store, UTC day, token and route.
   - A route is the resource without its query and fragment, so an API's inputs don't each make a row.
   - A trigger adds each payment as it becomes settled, on any path; the summary reads these rows, never the payments.
+- `service_heartbeats` (R-262): the last finished round of the signer, the webhooks sender and the worker's email round.
+  - Each writes at most every 15 s; `GET /v1/status` reads them, and payment detection from `chain_cursors.updated_at`.
 - `sends.fee_asset` and `sends.privy_transaction_id`: a paymaster send, and the Privy transaction that carries it.
   - Its hash is NULL until Privy gives it; nothing else sets it (D-49).
   - A paymaster's fee Transfer in a send's transaction is not money sent: activity hides it and it tells nobody (R-224).

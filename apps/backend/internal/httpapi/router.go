@@ -32,6 +32,7 @@ import (
 	"github.com/forwend/forwend/apps/backend/internal/profile"
 	"github.com/forwend/forwend/apps/backend/internal/reauth"
 	"github.com/forwend/forwend/apps/backend/internal/send"
+	"github.com/forwend/forwend/apps/backend/internal/status"
 	"github.com/forwend/forwend/apps/backend/internal/team"
 	"github.com/forwend/forwend/apps/backend/internal/webhook"
 	"github.com/forwend/forwend/apps/backend/internal/x402"
@@ -45,7 +46,7 @@ func NewMux(pool *pgxpool.Pool, verifier *auth.Verifier, wallets *privy.Client, 
 	keys := apikey.NewService(pool)
 	guards := mid.NewGuards(verifier, auth.NewService(pool), keys, wallets, codes, userBurst, trustProxy)
 	mux := http.NewServeMux()
-	healthapi.Routes(mux, pool)
+	healthapi.Routes(mux, pool, status.NewService(pool, facilitator, crossChain != nil, webhookKey != nil))
 	profiles := profile.NewService(pool, wallets)
 	profileapi.Routes(mux, guards, profiles)
 	invoices, hooks := invoice.NewService(pool), webhook.NewService(pool, webhookKey)
