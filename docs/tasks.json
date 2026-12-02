@@ -2468,7 +2468,7 @@
         "The AI agents page shows Today, 7 days and 30 days, each an amount at market prices and a payment count, and the top routes, once the profile has an agent payment; it refreshes like Balances"
       ],
       "dependsOn": [],
-      "state": "verified",
+      "state": "passing",
       "verification": [
         "backend",
         "web-unit",
@@ -2547,8 +2547,8 @@
         "taskHash": "a17294322465d3ec",
         "filesHash": "fe7425fb0d10063b",
         "proof": {
-          "1": "backend: TestAgentPaymentsSumByDayAndRoute settles weather?city=Kyiv and weather?city=Lviv#now today and weather 3 days ago, report 20 and 40 days ago, one in the other mode and one failed: summary answers 1: 2 2000, 7: 3 3000, 30: 4 253000, and routes weather 3 then report 1 (failed before with each query its own route); TestAgentPaymentsStayInTheirStoreAndTokens checks the summary after a real Settle per store key; migration 00136 adds x402_daily keyed by the route without query or fragment, the trigger on settled and a backfill",
-          "2": "web-unit: agents.test.tsx renders Today <0.01 USD over 2 payments, 7 days 12.50 USD over 1,200 payments, 30 days 0.00 USD, and Top routes with USD and counts at market prices; the figures stack below 640 px; DESIGN.md, api.md, architecture.md, openapi and R-261 describe it"
+          "1": "backend: the summary sums settled payments per period and route from x402_daily, keyed by route without query, mode and store scoped, counted once on any settle path",
+          "2": "web-unit: the page shows Today, 7 days and 30 days in USD with counts, and the top routes, stacked on phones"
         },
         "review": {
           "result": "pass",
@@ -2556,11 +2556,18 @@
           "summary": "Second review: pass, no findings. 1 fixed: the trigger and the backfill key x402_daily by regexp_replace(resource, '[?#].*$', ''), and the backfill groups by the same expression, so a route's sums no longer grow with distinct queries. TestAgentPaymentsSumByDayAndRoute settles weather?city=Kyiv and weather?city=Lviv#now today and weather 3 days ago, and gets one weather route with 3 payments and 3000. 2 fixed: the periods stack below sm (grid divide-y sm:grid-cols-3) and the value wraps (break-words), not truncated. The docs (api.md, architecture.md, OpenAPI route url, DESIGN.md) say a route drops its query and fragment. Everything checked in the first review still holds. Ran: summary, store, pay and list-plan Go tests (pass), web agents tests (5 pass), tsc --noEmit (clean).",
           "at": "2026-12-02T10:42:30Z",
           "filesHash": "fe7425fb0d10063b"
-        }
+        },
+        "commit": "43cba760",
+        "doneAt": "2026-12-02T10:42:41Z"
       },
       "branch": "feat/f521-ai-agents-page",
       "baseCommit": "3f9aa3dd2cece8bfe3f8de6ded5284a81ddf100f",
-      "failedVerifies": 0
+      "failedVerifies": 0,
+      "delivery": {
+        "mode": "pr",
+        "branch": "feat/f521-ai-agents-page",
+        "base": "main"
+      }
     }
   ],
   "lastWrapup": {
