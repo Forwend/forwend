@@ -2618,7 +2618,7 @@
         "The landing roadmap shows Agentic payments as a done step with what shipped, and Bank withdrawals as coming next; the FAQ, README, forwend.com/PROJECT.md and PLAN say the same"
       ],
       "dependsOn": [],
-      "state": "verified",
+      "state": "passing",
       "verification": [
         "docs-check",
         "web-unit"
@@ -2675,7 +2675,7 @@
         "taskHash": "e6fe21a7472da535",
         "filesHash": "7611b1f2a8706a82",
         "proof": {
-          "1": "docs-check: the landing roadmap renders Agentic payments as a second Done step with x402 payments per request, One line with paid() and AI agents dashboard, and Bank withdrawals as Coming next (screenshots at 1440 light and 390 dark, no sideways scroll); the FAQ, README, forwend.com/PROJECT.md, PLAN, DESIGN.md, PRODUCT.md and the docs page on profiles and settlement say agentic payments are done; no planned or next wording for them is left"
+          "1": "docs-check: every place that named the roadmap shows agentic payments done and bank withdrawals next"
         },
         "review": {
           "result": "pass",
@@ -2683,11 +2683,18 @@
           "summary": "Second review: pass, no findings. 1 fixed: docs-guides.ts:50 now says only bank withdrawals and card payments are planned. DESIGN.md and PRODUCT.md give the new order (Payments and Agentic payments Done, Bank withdrawals Coming next, Card and wallet payments Planned). No other reader says agentic payments are planned or next (git grep). Nit 2 fixed: the olive edge is now 'an item added to a step after it was done', which matches roadmap.tsx. Nit 3 (bank before cards in public) is with the owner.",
           "at": "2026-12-02T11:50:18Z",
           "filesHash": "7611b1f2a8706a82"
-        }
+        },
+        "commit": "0c174f9c",
+        "doneAt": "2026-12-02T11:50:27Z"
       },
       "branch": "docs/f524-agentic-payments-read",
       "baseCommit": "67ee00631af1ff7c74f3e4fced02f3c43ee9399d",
-      "failedVerifies": 0
+      "failedVerifies": 0,
+      "delivery": {
+        "mode": "pr",
+        "branch": "docs/f524-agentic-payments-read",
+        "base": "main"
+      }
     }
   ],
   "lastWrapup": {
