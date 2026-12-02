@@ -2705,7 +2705,7 @@
         "The signer, the webhooks sender and the worker's email round record heartbeats; a service is operational up to 2 minutes after its last one, degraded up to 10, then an outage; a halted network is an outage; the answer is cached 15 s and shows no internals"
       ],
       "dependsOn": [],
-      "state": "verified",
+      "state": "passing",
       "verification": [
         "backend",
         "docs-check"
@@ -2757,8 +2757,8 @@
         "taskHash": "7f3d3e8f9c744053",
         "filesHash": "0b216085f1167a60",
         "proof": {
-          "1": "backend: TestStatusIsPublicAndNamesEveryService GETs /v1/status with no key: 200, Cache-Control public max-age=15, {status, updatedAt, components} with api, payment_detection, settlement, agent_payments, cross_chain, webhooks, email, prices in order, off for services the server doesn't run and outage overall while the signer never beat; TestALeavingCallerCannotCacheAnOutage: a cancelled caller and the next one both read the API operational (failed before)",
-          "2": "backend: TestEachServiceIsJudgedByItsOwnSignal: networks read operational, degraded and outage, and payment detection is degraded from the live ones while the halted testnet stays listed as an outage (failed before); signer, webhooks, email lateness, facilitator, 1Click tokens and prices as before; TestAServiceTurnedOffClearsItsBeat, and the worker clears the email beat without a Resend key; R-262, api.md and openapi describe it"
+          "1": "backend: GET /v1/status answers every service publicly and cacheably, names no internals, and a leaving caller can't cache an outage",
+          "2": "backend: heartbeats, network scans, email lateness, facilitator, token and price ages each judge their own component; live networks decide payment detection"
         },
         "review": {
           "result": "pass",
@@ -2766,11 +2766,18 @@
           "summary": "Second review: pass, no blocking findings. 1 fixed: Report reads on context.WithTimeout(context.WithoutCancel(ctx), 15 s) under the mutex, so a caller that leaves can't cache an outage (TestALeavingCallerCannotCacheAnOutage: cancelled then live, both api operational). 2 fixed: payment_detection is the worst live network, or of all networks when none is live; each network keeps its own status (test: halted testnet 84532 listed as outage, the component degraded from live 42161). Nit 4 fixed: heartbeat.Off deletes the email row when the worker starts without a sender (TestAServiceTurnedOffClearsItsBeat). Nit 3 is documented in api.md: settlement means the signer loop runs, since intents wait on purpose. The send flake is outside this diff (internal/send untouched). Ran: status, heartbeat and health/status httpapi tests (pass).",
           "at": "2026-12-02T12:06:27Z",
           "filesHash": "0b216085f1167a60"
-        }
+        },
+        "commit": "af807a4a",
+        "doneAt": "2026-12-02T12:06:39Z"
       },
       "branch": "feat/f525-v1-status-reports",
       "baseCommit": "d7746ac28ff29fc2ba1aedaa1ad5c6fa5a708cfe",
-      "failedVerifies": 0
+      "failedVerifies": 0,
+      "delivery": {
+        "mode": "pr",
+        "branch": "feat/f525-v1-status-reports",
+        "base": "main"
+      }
     }
   ],
   "lastWrapup": {
