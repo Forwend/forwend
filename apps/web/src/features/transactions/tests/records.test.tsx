@@ -6,6 +6,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { ExportTransactions } from "@/features/transactions/components/export-transactions";
 import { RecordsCurrency } from "@/features/transactions/components/records-currency";
 import { RecordsValue } from "@/features/transactions/components/records-value";
+import { TransactionPhoneRow } from "@/features/transactions/components/transaction-phone-row";
 import { TransactionType } from "@/features/transactions/components/transaction-type";
 import type { Transaction } from "@/features/transactions/types/transactions";
 import { makeStore } from "@/store/store";
@@ -121,6 +122,18 @@ describe("records", () => {
     renderType(base);
     await choose("Refund");
     expect(await screen.findByText("This transaction takes no type any more.")).toBeTruthy();
+  });
+
+  it("names an AI agent's payment, with no type to choose, and links to the agent payments", () => {
+    const agent: Transaction = { ...base, classification: "agent_payment", labelable: false };
+    renderType(agent);
+    expect(screen.getByRole("link", { name: "AI agent payment" }).getAttribute("href")).toBe(
+      "/app/agents",
+    );
+    expect(screen.queryByRole("combobox")).toBeNull();
+    cleanup();
+    render(<TransactionPhoneRow t={agent} typed onOpen={() => {}} />, { wrapper: TooltipProvider });
+    expect(screen.getByRole("button").textContent).toMatch(/^AI agent payment from 0xabcd/);
   });
 
   it("exports the days chosen as the API's CSV, and says why one fails", async () => {

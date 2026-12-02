@@ -22,6 +22,7 @@ export const TRANSACTION_CLASSES = {
   invoice: "invoice",
   payment: "payment",
   paymentException: "payment_exception",
+  agentPayment: "agent_payment",
   ownTransfer: "own_transfer",
   sent: "sent",
   unclassified: "unclassified",

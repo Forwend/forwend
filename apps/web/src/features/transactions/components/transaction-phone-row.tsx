@@ -27,11 +27,13 @@ function rowTitle(t: Transaction): ReactNode {
   const lead =
     t.payment && !t.labelable
       ? TRANSACTIONS_COPY.paymentFrom
-      : !incoming && t.classification === TRANSACTION_CLASSES.ownTransfer
-        ? TRANSACTIONS_COPY.ownTransferTo
-        : incoming
-          ? TRANSACTIONS_COPY.from
-          : TRANSACTIONS_COPY.to;
+      : t.classification === TRANSACTION_CLASSES.agentPayment
+        ? TRANSACTIONS_COPY.agentPaymentFrom
+        : !incoming && t.classification === TRANSACTION_CLASSES.ownTransfer
+          ? TRANSACTIONS_COPY.ownTransferTo
+          : incoming
+            ? TRANSACTIONS_COPY.from
+            : TRANSACTIONS_COPY.to;
   return (
     <>
       {lead}{" "}

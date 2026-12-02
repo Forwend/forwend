@@ -2450,8 +2450,8 @@ paths:
       operationId: getStatement
       summary: The profile's income statement for the UTC days given, as a PDF (R-112)
       description: |
-        Confirmed money in classified invoice or labelled income, oldest first, with each line's USD value to the cent and
-        its value in the records currency, and their totals. The billing details are the account holder.
+        Confirmed money in classified invoice, payment or agent_payment, or labelled income, oldest first, with each line's
+        USD value to the cent and its value in the records currency, and their totals. The billing details are the account holder.
       parameters:
         - $ref: "#/components/parameters/ProfileId"
         - name: from
@@ -5696,9 +5696,10 @@ components:
           description: confirmed once the block is at or below the chain's confirmed head (D-45); an option of 10,000 USD or more also waits for finalized.
         classification:
           type: string
-          enum: [invoice, payment, payment_exception, own_transfer, sent, unclassified, income, refund, other]
+          enum: [invoice, payment, payment_exception, agent_payment, own_transfer, sent, unclassified, income, refund, other]
           description: |
             invoice or payment requires the exact booked settlement event and token transfer.
+            agent_payment is an AI agent's settled x402 payment to the profile: the same transaction, token, sender and amount.
             payment_exception preserves a policy exception or unresolved attribution; it requires review or a manual label.
             own_transfer is between the user's profiles; sent is other money out. Other receipts require a label.
         labelable:

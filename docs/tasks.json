@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "nextId": 516,
+  "nextId": 517,
   "tasks": [
     {
       "id": "F332",
@@ -1929,6 +1929,109 @@
         "branch": "fix/f515-agent-payment-under",
         "base": "main"
       }
+    },
+    {
+      "id": "F516",
+      "type": "fix",
+      "behavior": "An AI agent's payment in Transactions has the type AI agent payment, not Unclassified, and counts as income in the statement",
+      "acceptance": [
+        "A transfer that is a settled x402 payment of the profile reads agent_payment (AI agent payment) in Transactions and the CSV, and takes no label",
+        "The statement lists an agent payment as income, named AI agent payment, and never counts it as unclassified"
+      ],
+      "dependsOn": [],
+      "state": "verified",
+      "verification": [
+        "backend",
+        "backend-affected",
+        "web-unit",
+        "docs-check"
+      ],
+      "refs": [],
+      "keep": [],
+      "review": false,
+      "notes": [
+        "2026-12-02 review pass by reviewer: Pass: no blocking findings.\nNIT\n1. apps/backend/api/openapi.yaml:2452-2454 (getStatement): the description still says 'Confirmed money in classified invoice or labelled income'. api.md and R-112 now say invoice, payment or agent_payment, or labelled income. It already missed payment before; update it with the others.\nOn the questions asked:\n- An existing label on a transfer that becomes agent_payment: the class wins (Classification checks agent before Label), and SetLabel refuses it, even a clear. The label row stays inert. Acceptable: agent payments are income by definition, and x402 went live this week, so few such labels can exist.\n- w resolves in all three uses: the Transfers page's lateral over profile_wallets w, IncomingSince's CROSS JOIN LATERAL (SELECT t.profile_id) w, and transferSQL's JOIN profile_wallets w.\n- Readers of the classification: Classification() feeds the API model (moneyapi/model.go), the CSV (activity.go:117) and the statement switch, all handled. The web parses it with openEnum and names it through TRANSACTIONS_COPY.classes (typeName) everywhere. TransactionType and the phone row handle it, and needsType still means only unclassified or payment_exception. No package (node, js, react) types the classification. The OpenAPI enum and api.md are updated.\n- Cost: in transferSQL the EXISTS runs once per row. t.direction = 'in' is decided before x402_payments is read; an incoming row costs one probe of the x402_payments_tx partial index. In ListedSQL it runs only for dust rows. Binding (tx, chain, token, payer, pay_to, amount, profile) is exact; the test's same-payer transfer in another transaction stays unclassified.\nRan: go test for activity and httpapi tests (classification, statement, transfers: pass), web transactions tests (13 pass), tsc --noEmit (clean)."
+      ],
+      "blockedReason": null,
+      "evidence": {
+        "version": 3,
+        "status": "passed",
+        "at": "2026-12-02T01:59:17Z",
+        "checks": [
+          {
+            "id": "docs-check",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": ""
+          },
+          {
+            "id": "lint",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.3,
+            "log": ""
+          },
+          {
+            "id": "typecheck",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 2.1,
+            "log": ""
+          },
+          {
+            "id": "backend",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 64.6,
+            "log": ""
+          },
+          {
+            "id": "backend-affected",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 67.2,
+            "log": ""
+          },
+          {
+            "id": "backend-e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 18.3,
+            "log": ""
+          },
+          {
+            "id": "web-unit",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 13.1,
+            "log": ""
+          },
+          {
+            "id": "web-e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 49.7,
+            "log": ""
+          }
+        ],
+        "taskHash": "033dcc30d6de7f09",
+        "filesHash": "85827708a4bdf3de",
+        "proof": {
+          "1": "backend: TestTransferClassification reads a settled x402 payment's transfer as agent_payment that SetLabel refuses, and the same payer's transfer in another transaction stays unclassified; the CSV writes Classification(); web-unit records.test.tsx shows AI agent payment as a link to /app/agents with no type select, and the phone row title AI agent payment from",
+          "2": "backend: TestStatement lists the 0.01 USDC agent payment as an AI agent payment line, total 9.26, and still counts 1 unclassified payment in"
+        },
+        "review": {
+          "result": "pass",
+          "by": "reviewer",
+          "summary": "Pass: no blocking findings.\nNIT\n1. apps/backend/api/openapi.yaml:2452-2454 (getStatement): the description still says 'Confirmed money in classified invoice or labelled income'. api.md and R-112 now say invoice, payment or agent_payment, or labelled income. It already missed payment before; update it with the others.\nOn the questions asked:\n- An existing label on a transfer that becomes agent_payment: the class wins (Classification checks agent before Label), and SetLabel refuses it, even a clear. The label row stays inert. Acceptable: agent payments are income by definition, and x402 went live this week, so few such labels can exist.\n- w resolves in all three uses: the Transfers page's lateral over profile_wallets w, IncomingSince's CROSS JOIN LATERAL (SELECT t.profile_id) w, and transferSQL's JOIN profile_wallets w.\n- Readers of the classification: Classification() feeds the API model (moneyapi/model.go), the CSV (activity.go:117) and the statement switch, all handled. The web parses it with openEnum and names it through TRANSACTIONS_COPY.classes (typeName) everywhere. TransactionType and the phone row handle it, and needsType still means only unclassified or payment_exception. No package (node, js, react) types the classification. The OpenAPI enum and api.md are updated.\n- Cost: in transferSQL the EXISTS runs once per row. t.direction = 'in' is decided before x402_payments is read; an incoming row costs one probe of the x402_payments_tx partial index. In ListedSQL it runs only for dust rows. Binding (tx, chain, token, payer, pay_to, amount, profile) is exact; the test's same-payer transfer in another transaction stays unclassified.\nRan: go test for activity and httpapi tests (classification, statement, transfers: pass), web transactions tests (13 pass), tsc --noEmit (clean).",
+          "at": "2026-12-02T02:03:06Z",
+          "filesHash": "85827708a4bdf3de"
+        }
+      },
+      "branch": "fix/f516-ai-agent-payment",
+      "baseCommit": "c925f58c80d8bb471631d08afd0bea8a370c094a",
+      "failedVerifies": 0
     }
   ],
   "lastWrapup": {
