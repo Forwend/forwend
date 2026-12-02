@@ -1615,7 +1615,7 @@
       "dependsOn": [
         "F511"
       ],
-      "state": "verified",
+      "state": "passing",
       "verification": [
         "web-unit",
         "typecheck",
@@ -1706,11 +1706,18 @@
           "summary": "Second review: pass, no findings. All 7 are fixed: x402_unavailable is a LoadError 'unavailable right now' with Try again (tested); TABLE_ROW_COMPACT_CLASSES, TABLE_CELL_WIDE_CLASSES and TABLE_CELL_NARROW_CLASSES live in ui-web row-classes.ts, and api-keys, webhooks and agent-payments import them with no local copies left; the block label is .env; the phone line shows amount, network, agent wallet and date, each kept whole (checked in the 390 px screenshot); AI agents is in TOP_PAGES; the test-mode empty state names Base Sepolia (tested); the setup says read and write invoices; DESIGN.md matches. Ran: web tests for agents, app-shell, api-keys and webhooks (22 pass), tsc --noEmit for apps/web and packages/ui-web (clean). Live suite not run.",
           "at": "2026-12-02T00:15:27Z",
           "filesHash": "8ee2e3078cb36a11"
-        }
+        },
+        "commit": "66cccc36",
+        "doneAt": "2026-12-02T00:15:44Z"
       },
       "branch": "feat/f513-ai-agents-section",
       "baseCommit": "f0c7edd0173c07eb657fc30ce4eb4e6507bc39f5",
-      "failedVerifies": 0
+      "failedVerifies": 0,
+      "delivery": {
+        "mode": "pr",
+        "branch": "feat/f513-ai-agents-section",
+        "base": "main"
+      }
     }
   ],
   "lastWrapup": {
