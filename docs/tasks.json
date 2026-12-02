@@ -2052,7 +2052,7 @@
         "No page, README or doc says forwend/x402 comes in a later release; install lines and version tables say 0.3.0"
       ],
       "dependsOn": [],
-      "state": "verified",
+      "state": "passing",
       "verification": [
         "web-unit",
         "docs-check"
@@ -2132,8 +2132,8 @@
         "taskHash": "3a96e30f4d5025b3",
         "filesHash": "b21dc09208aea9ae",
         "proof": {
-          "1": "docs-check: packages/node/package.json is 0.3.0 and its npm description names AI agent payments with x402; CHANGELOG has '## 0.3.0 (2026-12-02)' with 'Breaking, types only', the checkoutSessions.list type and no decision numbers; npm pack --dry-run lists version 0.3.0 with dist/x402.js and 33 package tests pass",
-          "2": "web-unit: no 'next release' or 'not on npm' text left in apps/web/src, the node README or docs except the dated 2026-12-01 entry, which now says (0.3.0); the setup page installs forwend@0.3.0, the version table says 0.3.0, and the AI agents setup drops its release note"
+          "1": "docs-check: packages/node is 0.3.0 with a dated, breaking-types-only CHANGELOG section; npm pack --dry-run lists 16 files, version 0.3.0",
+          "2": "web-unit: the docs and AI agents page name 0.3.0 as published; no next-release text is left"
         },
         "review": {
           "result": "pass",
@@ -2141,11 +2141,18 @@
           "summary": "Second review: pass, no findings. Nits 1-3 are fixed: package.json's description adds AI agent payments with x402 (valid JSON); the 0.3.0 CHANGELOG drops both D-104 mentions and adds checkoutSessions.list yielding CheckoutSessionItem { sessionId, status, payment }, which matches types.ts; the 2026-12-01 docs entry says the next release (0.3.0). Nit 4 is the publish order, which the coordinator will follow. Nothing else changed from the reviewed diff.",
           "at": "2026-12-02T02:14:29Z",
           "filesHash": "b21dc09208aea9ae"
-        }
+        },
+        "commit": "597bbd79",
+        "doneAt": "2026-12-02T02:14:43Z"
       },
       "branch": "chore/f517-release-forwend-0",
       "baseCommit": "d48a78c6acb64057626df85c21672df6b77d0c6b",
-      "failedVerifies": 0
+      "failedVerifies": 0,
+      "delivery": {
+        "mode": "pr",
+        "branch": "chore/f517-release-forwend-0",
+        "base": "main"
+      }
     }
   ],
   "lastWrapup": {
