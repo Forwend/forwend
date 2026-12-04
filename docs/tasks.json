@@ -2921,81 +2921,9 @@
       "blockedReason": null,
       "evidence": {
         "version": 3,
-        "status": "passed",
-        "at": "2026-12-04T11:36:45Z",
-        "checks": [
-          {
-            "id": "harness",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 18.0,
-            "log": ""
-          },
-          {
-            "id": "docs-check",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 0.6,
-            "log": ""
-          },
-          {
-            "id": "structure-check",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 1.0,
-            "log": ""
-          },
-          {
-            "id": "lint",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 1.0,
-            "log": ""
-          },
-          {
-            "id": "typecheck",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 0.3,
-            "log": ""
-          },
-          {
-            "id": "unit",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 127.1,
-            "log": ""
-          },
-          {
-            "id": "build",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 13.3,
-            "log": ""
-          },
-          {
-            "id": "e2e",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 50.7,
-            "log": ""
-          },
-          {
-            "id": "keep",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 0.0,
-            "log": ""
-          }
-        ],
-        "taskHash": "11c4a8b235947df7",
-        "filesHash": "1bf15fb27629fec0",
-        "proof": {
-          "1": "structure-check: 0 errors on the repo; tests/test_structure.py (harness) plants one violation per rule and each is named once",
-          "2": "harness: tests/test_docs_check.py fails before the runs-path fix and passes after; covers misplaced D rows and the cited-files note",
-          "3": "lint: biome style/useImportType is an error; a planted value import used only as a type fails lint",
-          "4": "docs-check: the trimmed docs pass links, IDs and the 25-word rule with the skills removed"
-        }
+        "status": "running",
+        "at": "2026-12-04T11:49:13Z",
+        "pid": 20541
       },
       "branch": "chore/f527-rules-script-can",
       "baseCommit": "dac03065c9a54c088fb70cbfe484464d6b04dd3c",

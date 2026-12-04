@@ -144,8 +144,9 @@ def check_web(path, read, fail):
     if not name.endswith(('.ts', '.tsx', '.css')):
         return
     text = read(path)
-    # A short all-digit match in TS is more often a number (Invoice #1042) than a color.
-    colors = [m for m in HEX.findall(text) if len(m) > 5 or re.search('[a-fA-F]', m) or name.endswith('.css')]
+    # A short all-digit match right after a word ("Invoice #1042") is a number, not a color.
+    colors = [m for m in HEX.finditer(text) if len(m[0]) > 5 or re.search('[a-fA-F]', m[0])
+              or not re.search(r'[A-Za-z] $', text[max(0, m.start() - 2):m.start()])]
     if colors and path not in RAW_HEX and not test:
         fail(path, 'colors come from design tokens, not raw hex')
     if name.endswith('.css'):
