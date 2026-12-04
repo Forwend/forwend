@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "nextId": 527,
+  "nextId": 528,
   "tasks": [
     {
       "id": "F332",
@@ -2889,6 +2889,32 @@
         "branch": "fix/f526-confirm-you-offers",
         "base": "main"
       }
+    },
+    {
+      "id": "F527",
+      "type": "chore",
+      "behavior": "Rules a script can check fail the precommit checks, and agent docs keep only what no check catches",
+      "acceptance": [
+        "structure-check fails on each backend import, env, init and package-name rule and each web file, folder, import and control rule it lists",
+        "A commit message that credits an AI is refused by the commit-msg hook",
+        "Agent docs and skills no longer state rules a check enforces or facts the code already states"
+      ],
+      "dependsOn": [],
+      "state": "active",
+      "verification": [
+        "structure-check"
+      ],
+      "refs": [],
+      "keep": [
+        "apps/**",
+        "packages/**"
+      ],
+      "review": false,
+      "notes": [],
+      "blockedReason": null,
+      "evidence": null,
+      "branch": "chore/f527-rules-script-can",
+      "baseCommit": "dac03065c9a54c088fb70cbfe484464d6b04dd3c"
     }
   ],
   "lastWrapup": {

@@ -64,7 +64,8 @@ the task. The structure rules do not authorize adding dependencies or moving cod
 
 `docs-check` checks documentation links, that cited R-/D-/Q-/A- IDs and PROJECT check names exist, and that each
 decision is defined once, in PROJECT. It does not check source architecture.
-Structure review is manual: no check enforces import boundaries, so passing lint does not prove ownership.
+`structure-check` enforces the placement, naming and import rules in `scripts/check-structure.py`.
+Ownership, names and when to split a file stay a reviewer's call.
 
 ## Evidence and scope
 

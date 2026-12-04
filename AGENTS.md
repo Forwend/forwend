@@ -31,7 +31,6 @@ Read only the requirement rows the task cites and the `AGENTS.md` of each packag
 ## Where code goes
 
 - Application code goes in `apps/` or `packages/`, tooling in `scripts/` and `tests/`, local services in `infra/`.
-- Docs go in `docs/`. Only the entry files (`AGENTS.md`, `CLAUDE.md`, `README.md`) and `PLAN.md` sit at the root.
 - Before you add a file or folder, find the feature it belongs to.
   - Then follow the layout rules for [web and shared UI](docs/web/structure.md) or the [Go backend](docs/backend/rules.md).
 - Keep code and its tests together. Put unrelated jobs in separate files with concrete names.
@@ -39,7 +38,6 @@ Read only the requirement rows the task cites and the `AGENTS.md` of each packag
 - Reuse before you create. When a shared component or helper almost fits, extend it.
 - TypeScript types and constants live with the feature, component or shared module that owns them (D-11).
   - Derive unions from domain constants, and write each domain string once.
-  - Use type-only imports for types.
 
 ## Comments
 
@@ -52,10 +50,7 @@ Read only the requirement rows the task cites and the `AGENTS.md` of each packag
 
 - Money is an integer in base units plus its decimals: `bigint`, `*big.Int`, `NUMERIC(78,0)`.
 - A token is identified by its chain and contract address.
-- Secrets go only in the ignored `.env` of the package that reads them. There is no root `.env`.
-  - Those packages are `apps/backend`, `apps/web`, `apps/example-merchant` and `packages/contracts`.
-  - Each lists its variable names in `.env.example`.
-- The one root secret is the npm publish token, in the ignored `.npmrc` made from `.npmrc.example`.
+- Secrets go only in the ignored `.env` of the package that reads them, or the root `.npmrc` for npm.
 - Never print, log or commit keys, tokens or request bodies.
 
 ## Changes and delivery
@@ -64,7 +59,7 @@ Read only the requirement rows the task cites and the `AGENTS.md` of each packag
   - Never commit or push to the base branch directly, and never skip hooks.
 - Commit and publish only as far as the user allows.
 - Spending money, deploying and creating provider accounts need the user's explicit yes.
-- No AI attribution in commits, pull requests or comments.
+- No AI attribution in code or GitHub comments.
 - A fix covers every place that shows the same data or behavior.
   - Check every place that uses the component or function you change.
   - Check the other readers: lists, detail pages, activity, search, toasts, PDFs, API reads, owner and payer pages.
@@ -88,6 +83,7 @@ Read only the requirement rows the task cites and the `AGENTS.md` of each packag
 - Keep each rule in the doc that owns it. Link to it instead of copying it.
 - Update the owning doc when behavior changes.
 - Write short sentences of at most 25 words, one fact per bullet. Split a longer bullet into sub-bullets (D-84).
+- `structure-check` and `docs-check` enforce the placement, import and naming rules; their messages state them.
 - Written behavior is not final (R-182): docs, requirements, decisions and tests describe the app as it is today.
   - When you know a better rule or behavior, change it.
   - Change the rule, the code and the tests together, and say why in the commit.

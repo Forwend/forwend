@@ -5,6 +5,8 @@ Do not move unrelated code while delivering a feature.
 Redux Toolkit with RTK Query is the request cache (D-47); this document does not authorize other state tools,
 adding services, or creating empty folders.
 Create only the parts a task needs. Behavior and design rules remain in [rules.md](rules.md).
+`structure-check` enforces kind folders, file names, `.tsx` placement, test folders and import directions.
+It also enforces the one `createApi`, no direct `fetch`, raw controls and raw hex colors; its messages state each rule.
 
 ## App ownership
 
@@ -36,8 +38,6 @@ features/invoices/
   tests/        invoices.test.ts        unit tests of this owner
 ```
 
-- No `.ts` and `.tsx` side by side, and no files at a feature root: only the kind folders. Next.js `app/` keeps the
-  framework's file names (`page.tsx`, `robots.ts`).
 - A file in `types/`, `constants/` or `lib/` is named after its owner or topic (`invoices.ts`, `receive-address.ts`);
   the folder says the kind. A private helper stays in the file of the only code that uses it.
 - `shared/` uses the same folders at its top: `shared/components/chains/token-mark.tsx`, `shared/lib/chains.ts`,
@@ -53,82 +53,28 @@ features/invoices/
 
 ## Shared owners
 
-Several features use each of these. Reuse them before writing a helper.
-
-- Money text and parsing: `shared/lib/money.ts` (`exactAmount`, `amountText`, `usdText`, `parseTokenAmount`).
-  - USD limits, patterns and amount errors: `shared/constants/money.ts`.
-- Dates: `shared/lib/dates.ts` (`dateTime`, `formatDueDate`, `timeNear`, `monthDayTime`).
-- Chains, tokens, explorer links and logos: `shared/lib/chains.ts` (`tokenKey`, `tokensOn`, `chainName`, `txLink`).
-- Countries: `shared/lib/countries.ts` (`countryName`, `countryOptions`).
-- Accepted assets: `shared/components/chains/asset-selection.tsx` with `shared/lib/asset-selection.ts`.
-- A failed request: `shared/api/api-error.ts` (`HTTP_STATUS`, `errorStatus`, `apiError`, `notFound`, `namedField`).
-  - `failureText` gives the words for an error code that means the same everywhere (`shared/constants/api-error-copy.ts`).
-- A profile's API path: `profilePath` in `shared/api/api-slice.ts`.
-- Hooks: `useNow`, `useDesktop`, `useFormSteps`, `useListSearch`, `useListFilters` and `useShownData` in
-  `shared/hooks/`.
-- URL parameters: `setParam` and `withParam` in `shared/lib/url-params.ts`.
-- Motion classes: `FADE_IN` and `STEP_IN` in `shared/constants/motion.ts`.
-- Page parts: `PageTitle`, `DataTable`, `DetailHeader`, `StepForm`, `LoadError` and the rest of `shared/components/`.
+Shared owners already exist for money text and parsing, dates, chains and tokens, countries and accepted assets.
+So do failed requests, profile API paths, URL parameters, motion classes, list hooks and page parts. Search `shared/lib`,
+`shared/constants`, `shared/hooks`, `shared/api` and `shared/components` before writing a helper.
 
 ## TypeScript and React conventions
 
 - A component is a function declaration with its props typed on the parameter: `export function TokenMark({ chainId }:
-  TokenMarkProps)`. No `React.FC`: it adds nothing on a declaration and hides generics.
+  TokenMarkProps)`.
 - Props of an exported component are an `interface <Component>Props` beside it; a private component may type its
-  props inline. No `I` prefix (`Props`, not `IProps`): TypeScript's own style names interfaces by what they describe.
+  props inline.
 - Let TypeScript infer a component's return type; annotate the return type of exported non-component functions.
 - Prefer `interface` for object shapes and `type` for unions, mapped types and aliases.
-- Use the shared kit (`@forwend/ui-web`) for every control: `Button` (variants primary, secondary, ghost, link,
-  soon and danger), `IconButton` (icon-only, with a required label), `RowButton` (a full-width choice or menu
-  trigger), `Form`, `ChoiceCard`, the fields, `TruncatedAddress` and the rest. A link that looks like a button uses
-  `buttonClasses`. Raw controls remain only where the kit has no such control:
-  - `screens/app-shell/command-menu.tsx`: the search box is an ARIA combobox inside its own dialog.
-  - `screens/app-shell/app-header.tsx`: the two search triggers that look like a field and open the command menu.
-  - `screens/app-shell/phone-tab-bar.tsx`: the More tab, styled like its sibling tab links.
-    - The profile card at the top of the More sheet, styled like the sheet's rows.
-  - `screens/settings/settings-screen.tsx` and `screens/wallet/wallet-screen.tsx`: a dialog trigger styled as a
-    settings row (Sign out of all devices, Export private key).
-  - `shared/components/list-filters.tsx`: each filter chip is a hidden radio inside its label.
-  - `screens/landing/sections/cross-chain/cross-chain-route.tsx`: the sample route's token picks.
-  - `screens/kit-directions/*-comp.tsx`: the direction comps' sample buttons.
-  - `features/stores/components/store-form.tsx`: the browser's color picker, as the Accent color field's action.
-  - `features/stores/components/store-logo.tsx`: a hidden file input that the Upload logo button opens.
-  - `features/onboarding/components/ready-step.tsx`: the finish screen's action cards, buttons styled as its link cards.
-  - `features/onboarding/components/setup-guide.tsx`: the title row that opens and closes the setup guide.
-  - `features/pay/components/crosschain-picker.tsx`: the chain rows and the phone's Back row.
-  - `features/transactions/components/transaction-phone-row.tsx`: a phone row that opens the transaction.
-  - A tooltip trigger with a 44px hit area: `features/payments/components/payment-detail.tsx` (the held status),
-    `features/receive/components/receive-sheet.tsx` (the minimum) and
-    `features/transactions/components/records-value.tsx` (the rate date).
-  Add a kit component instead the second time any of these is needed.
+- Use the shared kit (`@forwend/ui-web`) for every control. A link that looks like a button uses `buttonClasses`.
+  A raw control is allowed only where the kit has none, in the files `structure-check` lists.
+  Add a kit component instead the second time one is needed.
 
 ## Landing sections
 
-```text
-screens/landing/
-  landing-screen.tsx
-  landing.module.css                 page layout and section styles
-  layout/                            landing-header.tsx, landing-footer.tsx and their CSS modules
-  sections/
-    hero/                            landing-hero.tsx, hero-dashboard.tsx, hero-received-chart.tsx and its CSS module
-      constants/                     hero-content.ts (also used by the share image), hero-dashboard.ts
-    example-payment/                 the sample transaction and its amount, shared by the product drawings
-    supported-networks.tsx           the token and network logo strip
-    supported-networks.module.css
-    features/                        product-features.tsx, feature-visuals.tsx and their CSS module
-    cross-chain/                     section 04: cross-chain-payments.tsx, the animated cross-chain-route.tsx
-      constants/                     cross-chain.ts: the sample tokens and the route's timing
-    roadmap.tsx                      the roadmap timeline
-    roadmap.module.css
-    faq.tsx                          questions and answers
-    faq.module.css
-```
-
-Group the hero's rendering and supporting copy together. Keep section-only styles beside their component.
-A folder is useful when a section has supporting files, not merely because it appears on the page.
-An image also used by sign-in is shared branding, not landing-only data.
-The site bar that landing and sign-in share lives in `shared/components/site-bar/`.
-The landscape page that sign-in and the 404 share lives in `shared/components/landscape-page/`.
+The landing lives in `screens/landing/`: one folder per section with supporting files, section-only styles beside
+their component. Group the hero's rendering and supporting copy together. A folder is useful when a section has
+supporting files, not merely because it appears on the page. An image also used by sign-in is shared branding, not
+landing-only data: the site bar and the landscape page shared with sign-in live in `shared/components/`.
 
 ## Requests, services and hooks
 
@@ -152,12 +98,11 @@ The store holds only the RTK Query request cache. What exists:
 - `providers/store-provider.tsx` (the `(app)` group, inside Privy) and `providers/public-store-provider.tsx` (no
   token: the `(checkout)` group with `/pay`, `/embed` and `/l`, plus `/reminders/<token>` and `/w/<token>`).
 - `shared/api/api-slice.ts`: the one `apiSlice` with the common request setup. Each feature injects its endpoints in
-  `features/<feature>/api/<feature>-api.ts` with `injectEndpoints`; no endpoints in the shared file and no second
-  `createApi`.
+  `features/<feature>/api/<feature>-api.ts` with `injectEndpoints`; no endpoints in the shared file.
 
 No slices, typed store hooks or plain fetch client exist. `shared/api/server-reach.ts` reads the cache with `useSelector`
 and `RootState`. Add typed hooks in `store/` and a slice in `features/<feature>/store/` only with the first client
-state shared across screens. Never fetch an endpoint outside RTK Query.
+state shared across screens.
 
 Keep menu state, forms and animations local. Put shareable filters in the URL. Use a request cache for server
 data; do not also copy the same responses into ordinary slices. Redux is for client state shared across screens.
@@ -173,28 +118,8 @@ requests. Follow [Redux with Next.js](https://redux.js.org/usage/nextjs) and [en
 Group by the purpose of the component. The groups below place the current component families; add another only
 for a distinct family of real components. Avoid one flat folder for every component in the package.
 
-```text
-packages/ui-web/src/
-  components/
-    buttons/                   button, action-button, hold-button, icon-button, row-button
-    forms/                     text-field, text-area-field, amount-field, select-field, combobox-field, search-field,
-                               checkbox, switch, switch-card, choice-card, code-input, email-capture, form,
-                               field-classes, field-message (a field's error or hint line),
-                               date-picker/ (calendar, range-calendar, calendar-grid, date-picker,
-                               date-range-picker, use-date-popover, iso-date)
-    navigation/                tabs, nav-pill, theme-switch, segmented-control, select-menu, stepper
-    overlays/                  dialog, sheet, menu, tooltip, step-transition
-    feedback/                  toast, notice, empty-state, spinner, skeleton, shimmer, dot-loader, success-check
-    display/                   panel, card, badge, stat-tile, detail-list, accordion, progress-bar, code-block,
-                               timeline, step-ring
-    payments/                  money, address, activity-row, status-pill, token-chip, payment-timeline,
-                               receive-address, network-warning, qr-code
-  hooks/                       hooks shared by multiple component families
-  lib/                         small named capabilities shared by component families
-  types/                       types shared by component families, grouped by domain
-  icons/
-  index.ts                     stable public package exports
-```
+Families: `buttons`, `forms` (with `date-picker/`), `navigation`, `overlays`, `feedback`, `display` and `payments`
+under `components/`; package-wide `hooks/`, `lib/`, `types/` and `icons/`; `index.ts` holds the stable public exports.
 
 - A component starts as one file in its family folder, such as `packages/ui-web/src/components/buttons/button.tsx`.
   When it gains supporting files, give it a folder and name each file after its topic.
@@ -210,20 +135,15 @@ packages/ui-web/src/
 
 ## Names, imports and checks
 
-- Use kebab-case for TS/TSX filenames, PascalCase for components/types, `useX` for hooks and verbs for operations.
-  Preserve framework filenames such as `page.tsx` and `layout.tsx`. Avoid `manager`, `helpers`, `common`, `misc`,
-  numbered files and repeated `global` prefixes that do not explain the responsibility.
-- Routes and providers compose the app. Screens import features and shared code. Features import shared code
-  and UI packages; shared code and UI packages never import screens or features. A feature does not import
+- PascalCase for components and types, `useX` for hooks and verbs for operations. Avoid `manager`, `helpers`,
+  `common`, `misc`, numbered files and repeated `global` prefixes that do not explain the responsibility.
+- Routes and providers compose the app. Screens import features and shared code. A feature does not import
   another feature's private files. Compose independent features in a screen; any necessary public dependency
   between features must be named in the architecture and remain acyclic.
-- API definitions must not import the store instance. Type-only references do not create runtime dependencies.
 - Use direct imports inside an owner. Do not add an `index.ts` in every directory. Keep a deliberate public entry
   point where there is a real package boundary. Keep server-only modules out of client import paths and preserve
   small client boundaries; see [Next.js server and client components](https://nextjs.org/docs/app/getting-started/server-and-client-components).
-- Put unit tests in a `tests/` folder inside their owner: the feature (`features/balances/tests/`), the shared
-  capability (`shared/api/tests/`), the screen, or the UI component family (`components/payments/tests/`).
-  No repository-wide folder for application tests. The other packages and `apps/example-merchant` keep their `test/`
+- No repository-wide folder for application tests. The other packages and `apps/example-merchant` keep their `test/`
   folders. Flow and browser tests stay in `apps/web/e2e/`; the live Privy tests share their sign-in setup in
   `e2e/privy/`.
   - Browser tests run fully parallel with no retries (R-257): each test sets up its own state.

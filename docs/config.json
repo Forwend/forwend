@@ -26,6 +26,13 @@
       "cache": false
     },
     {
+      "id": "structure-check",
+      "argv": ["python3", "scripts/check-structure.py"],
+      "required": true,
+      "precommit": true,
+      "cache": false
+    },
+    {
       "id": "lint",
       "argv": ["bun", "run", "lint"],
       "required": true,
@@ -334,7 +341,16 @@
   },
   "verification": {
     "always": ["docs-check"],
-    "fallback": ["harness", "docs-check", "lint", "typecheck", "unit", "build", "e2e"],
+    "fallback": [
+      "harness",
+      "docs-check",
+      "structure-check",
+      "lint",
+      "typecheck",
+      "unit",
+      "build",
+      "e2e"
+    ],
     "rules": [
       {
         "paths": ["*.md", "docs/archive/*.json", "docs/tasks.json", "docs/install.json"],
@@ -349,7 +365,16 @@
           "apps/web/next.config.*",
           "apps/web/tsconfig*"
         ],
-        "checks": ["harness", "docs-check", "lint", "typecheck", "unit", "build", "e2e"]
+        "checks": [
+          "structure-check",
+          "harness",
+          "docs-check",
+          "lint",
+          "typecheck",
+          "unit",
+          "build",
+          "e2e"
+        ]
       },
       {
         "paths": [
@@ -357,16 +382,25 @@
           "scripts/verification.py",
           "scripts/check-backend.py",
           "scripts/check-docs.py",
+          "scripts/check-structure.py",
           "tests/*",
           "docs/config.json",
           ".husky/*",
           ".gitignore"
         ],
-        "checks": ["harness", "lint"]
+        "checks": ["structure-check", "harness", "lint"]
       },
       {
         "paths": ["apps/web/scripts/*", "apps/web/playwright*", "apps/web/e2e/*"],
-        "checks": ["harness", "lint", "typecheck", "web-unit", "web-build", "web-e2e"]
+        "checks": [
+          "structure-check",
+          "harness",
+          "lint",
+          "typecheck",
+          "web-unit",
+          "web-build",
+          "web-e2e"
+        ]
       },
       {
         "paths": ["apps/web/src/features/*/constants/*-copy.ts"],
@@ -374,7 +408,7 @@
       },
       {
         "paths": ["apps/web/*"],
-        "checks": ["lint", "typecheck", "web-unit", "web-build", "web-e2e"]
+        "checks": ["structure-check", "lint", "typecheck", "web-unit", "web-build", "web-e2e"]
       },
       {
         "paths": ["apps/example-merchant/*"],
@@ -387,6 +421,7 @@
       {
         "paths": ["packages/ui-web/*", "packages/design-tokens/*"],
         "checks": [
+          "structure-check",
           "lint",
           "typecheck",
           "tokens-unit",
@@ -422,11 +457,11 @@
           "apps/backend/internal/team/*",
           "apps/backend/cmd/*"
         ],
-        "checks": ["backend-affected", "backend-e2e"]
+        "checks": ["structure-check", "backend-affected", "backend-e2e"]
       },
       {
         "paths": ["apps/backend/*"],
-        "checks": ["backend-affected"]
+        "checks": ["structure-check", "backend-affected"]
       },
       {
         "paths": ["packages/contracts/*"],

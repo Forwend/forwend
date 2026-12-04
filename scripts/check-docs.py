@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check navigation, canonical decision IDs, cited IDs, check names and staging variables without enforcing prose or heading style."""
+"""Check navigation, canonical decision IDs, cited IDs, check names, staging variables and sentence length in agent instructions."""
 import json
 from pathlib import Path
 import re
@@ -52,6 +52,21 @@ for name in sorted(documented - composed):
     errors.append(f'docs/staging.md: {name} is in the Environment table, but infra/docker-compose.yml never reads it')
 for name in sorted(composed - documented):
     errors.append(f'infra/docker-compose.yml: {name} is missing from the Environment table in docs/staging.md')
+# D-84 in the files every agent reads: prose sentences of at most 25 words (tables and code blocks excluded).
+instructions = [root / 'AGENTS.md', *root.glob('apps/*/AGENTS.md'), *root.glob('packages/*/AGENTS.md'),
+                *root.glob('docs/*/rules.md'), root / 'docs/web/structure.md']
+for path in instructions:
+    text = re.sub(r'```.*?```', '', path.read_text(), flags=re.S)
+    item = []
+    for line in text.splitlines() + ['']:
+        starts = not line.strip() or line.lstrip().startswith(('|', '#')) or re.match(r'\s*([-*]|\d+\.)\s', line)
+        if starts:
+            for sentence in re.split(r'(?<=[.!?:;])\s+(?=[A-Z`(\[])', ' '.join(item)):
+                if len(sentence.split()) > 25:
+                    errors.append(f'{path.relative_to(root)}: over 25 words (D-84): {sentence[:60]}...')
+            item = [] if not line.strip() or line.lstrip().startswith(('|', '#')) else [re.sub(r'^\s*([-*]|\d+\.)\s+', '', line)]
+        else:
+            item.append(line.strip())
 for error in errors:
     print(error)
 print(f'docs-check: {len(errors)} errors')

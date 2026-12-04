@@ -1,13 +1,13 @@
 # Web app
 
-Next.js app: landing page, private `/kit`, signed-in `/app`, public checkout `/pay/<token>` and its embed
-`/embed/<token>`, the public stop reminders page `/reminders/<token>`, the public quote page `/w/<token>`, the public
-payment link page `/l/<slug>` and the public API docs `/docs`. Team invites open `/invite/<token>`.
+Next.js app: landing page, private `/kit` and signed-in `/app`.
+Public pages: checkout `/pay/<token>` and its embed `/embed/<token>`, stop reminders `/reminders/<token>`, quotes
+`/w/<token>`, payment links `/l/<slug>` and the API docs `/docs`. Team invites open `/invite/<token>`.
 
 ## Commands
 
-- `bun run dev` from the root starts the web app (http://localhost:3000) and the backend (Postgres in Docker, api,
-  worker, signer and webhooks; it needs `EXECUTOR_PRIVATE_KEY` in `apps/backend/.env`).
+- `bun run dev` from the root starts the web app (http://localhost:3000) and the backend.
+  The backend is Postgres in Docker, api, worker, signer and webhooks; it needs `EXECUTOR_PRIVATE_KEY` in `apps/backend/.env`.
   `/kit` works in dev; a production build needs `KIT_ENABLED=1`. Sign-in and `/app` need
   `apps/web/.env` (copy `.env.example`) and the backend api at `API_URL`.
 - `bun run --cwd apps/web test` (Vitest), `e2e` (deterministic Playwright), `e2e:live` (explicit Privy tests), `lighthouse`.

@@ -6,129 +6,51 @@ and [interface guidance](https://go.dev/wiki/CodeReviewComments#interfaces).
 
 ## Layout
 
-```text
-apps/backend/
-  cmd/
-    api/main.go           process startup and dependency wiring only
-    worker/main.go
-    signer/main.go
-    webhooks/main.go
-    canary/main.go        the canary, run on its own host
-    ops/                  support's command for held money
-  api/openapi.yaml         HTTP request and response contract
-  internal/
-    config/               environment loading and validation
-    httpapi/              the HTTP layer
-      router.go           NewMux: shared middleware, then every module's Routes; the one place modules are mounted
-      server.go           Serve: drain and shut down
-      mid/                middleware: sign-in, profile access (Guards), rate limits, security headers
-      httpio/             JSON in and out, the error shape and its codes, query parsing
-      paymentio/          payment JSON the invoice, checkout and payment modules share; not a module
-      invoiceapi/         one package per module: routes.go (its routes), model.go (its JSON), handler files
-      checkoutapi/        checkout sessions
-      paymentapi/         payments, their movements, reconciliation and attention list
-      jobapi/
-      linkapi/
-      profileapi/         account and profiles
-      moneyapi/           balances, activity, transactions, records currency, statement
-      sendapi/            sends out of a profile wallet
-      priceapi/           stablecoin display prices
-      reauthapi/          Confirm it's you codes
-      teamapi/
-      keyapi/
-      webhookapi/
-      healthapi/
-      tests/              API tests through the whole router, one file per feature
-    profile/              profile domain and operations
-      profile.go          domain types, constants and rules
-      service.go          service dependencies and constructor
-      signup.go           one substantial operation and its private helpers
-      signup_test.go
-    invoice/              same ownership rule for invoices
-    job/                  jobs: quotes with a payment schedule, each payment an invoice
-    team/                 a merchant profile's members and invites; what each role may do is auth's map
-    link/                 payment links: templates a payer pays through
-    apikey/               secret API keys: their text, scopes and checks
-    webhook/              endpoints, sealed secrets, events and signed delivery
-    balance/
-    activity/
-    ledger/
-    watcher/
-    settlement/
-    worker/               the worker's round over the enabled chains: watcher scan, then ledger
-    chain/                blockchain connection and RPC behavior
-    privy/                Privy integration
-    database/             connection pool and embedded migrations
-      migrations/
-      databasetest/
-  e2e/                    flows involving the real binaries
-```
+`structure-check` enforces the import, environment-variable, `init()` and package-name rules. Each package's comment
+says what it owns (`go doc ./internal/<name>`). Keep the current Go backend; do not copy frontend folders or NestJS
+layers into it.
 
-Other packages under `internal/` (each package comment says what it owns):
-- Accounts and access: `auth`, `reauth`.
-- Money and chain: `address`, `finality`, `send`, `canary`, `chaintest`.
-- Records and email: `history`, `outbox`, `notify`, `email`, `document`, `search`.
-- Outside services: `intents` (NEAR Intents 1Click), `price` (CoinGecko), `ecb` (euro rates), `outbound` (an HTTP
-  client that connects only to public addresses).
-
-Keep the current Go backend; do not copy frontend folders or NestJS layers into it.
-
-- Production application logic belongs in `internal/`. `cmd/` owns startup, wiring and process lifetime;
-  balance reads, RPC selection/retry and other reusable behavior belong in a named internal package.
-- Group by domain (`profile`, `invoice`, `ledger`), not global `services/`, `repositories/`, `models/` or
-  `controllers/` packages. A directory is a Go package boundary, not just a visual folder.
+- `cmd/` owns startup, wiring and process lifetime. Reusable behavior belongs in a named `internal/` package.
+- Group by domain (`profile`, `invoice`, `ledger`), not global `services/`, `repositories/` or `controllers/`
+  packages. A directory is a Go package boundary, not just a visual folder.
 - Start a small feature in one or two files. Split a growing package into files by operation, such as
-  `create.go`, `signup.go`, `reconcile.go` or `reopen.go`, while keeping the same package. Do not move unrelated
-  operations into `service.go` indefinitely, or split files only to meet a line-count limit.
+  `create.go`, `signup.go` or `reopen.go`. Do not move unrelated operations into `service.go`, or split files only
+  to meet a line count.
 - Add a subpackage only when it has its own responsibility and a small usable public interface. If two proposed
-  packages constantly need each other's private details, keep them together. Shared behavior needs a named owner,
-  not a `common` package created to hide an import cycle.
+  packages constantly need each other's private details, keep them together.
 - HTTP handlers parse and validate the request shape, apply route authorization, call a feature operation, and map
   the result to HTTP. Domain services own business decisions and transactions. Keep HTTP request/response structs
-  at the HTTP boundary and domain types with their domain; do not force transport types into services.
-- A new API area is a module: `internal/httpapi/<name>api/` with `routes.go` (`func Routes(mux, guards, deps...)`
-  listing its routes and the guard each needs), `model.go` (request and response JSON) and handler files named for
-  what they do; then one line in `router.go`.
-  - A module imports `mid`, `httpio`, `paymentio` and its domain packages, never another module.
-  - Middleware is `func(http.Handler) http.Handler` in `mid`; route-specific limits stay in their module.
-- Unit tests stay beside their package: Go tests read the package's unexported names. API tests, which go through
-  `httpapi.NewMux` like a client, live in `internal/httpapi/tests/`.
-- Dependencies flow from `cmd` to HTTP/worker orchestration, then domain operations and integrations. Domain
-  packages never import `httpapi` or `cmd`; database infrastructure never imports domains. Explicit dependencies
-  between domain packages must remain acyclic. Integrations must not call back into HTTP handlers.
+  at the HTTP boundary and domain types with their domain.
+- A new API area is a module, `internal/httpapi/<name>api/`, mounted by one line in `router.go`.
+  - `routes.go` has `func Routes(mux, guards, deps...)`, listing its routes and the guard each needs.
+  - `model.go` holds its request and response JSON; handler files are named for what they do.
+  - Route-specific limits stay in their module.
+- API tests go through `httpapi.NewMux` like a client and live in `internal/httpapi/tests/`, one file per feature.
+  Unit tests stay beside their package, helpers in `<package>test`, fixtures in the owner's `testdata/`, and
+  cross-process flows in `e2e/`.
 - The operation owns its transaction boundary. Keep handwritten SQL with its feature, in a dedicated file when
-  it grows; do not add a repository interface or database rewrite just to move files.
-- Keep migrations in `internal/database/migrations/`. Do not edit generated code; regenerate it. Adding a
-  SQL-generation tool is a separate task from reorganizing existing code.
-- Keep tests beside the package code (`signup_test.go`), shared test helpers in `<package>test`, fixture files
-  under the owning package's `testdata/`, and cross-process flows in `e2e/`.
+  it grows; do not add a repository interface just to move files.
+- Do not edit generated code; regenerate it. Adding a SQL-generation tool is a separate task.
 
 ## Naming
 
-- Package = folder name: short, lowercase, one noun (`invoice`, `ledger`).
-- Never `util`, `common`, `misc`, `types`, `interfaces`, `api`, `helpers`, `models`, `base`.
-- No stutter: `invoice.Service`, not `invoice.InvoiceService`.
+- A package name is short, lowercase and one noun. No stutter: `invoice.Service`, not `invoice.InvoiceService`.
 - Constructors name their type: `invoice.NewService`, `watcher.NewChain`. Bare `New` only when it returns the type
   named like the package.
-- Test helpers: `<package>test` (`databasetest`).
-- Files: descriptive lowercase names, with underscores for multiple words (`payment_readiness.go`); `_test.go`
-  for tests. Use the operation name within a domain package (`invoice/create.go`), not `invoice_service_impl.go`.
-  Keep domain structs, constants and errors with their owner, not central `types.go` or `constants.go` collections
-  spanning unrelated domains. Export only what another package needs.
+- Files: descriptive lowercase names, with underscores for multiple words (`payment_readiness.go`). Name a file for
+  its operation (`invoice/create.go`), not `invoice_service_impl.go`.
+- Keep domain structs, constants and errors with their owner, not central `types.go` or `constants.go` files.
+  Export only what another package needs.
 
 ## Code
 
-- Config: only `internal/config` reads env vars, one loader per set of needs (`LoadAPI`, `LoadWorker`).
-  - A missing required variable stops the binary with an error naming every missing one.
-  - Optional variables with a public default set it in `internal/config`: the 1Click, ECB and CoinGecko URLs and
-    the email sender.
-- Dependencies come through constructors. No mutable global dependencies; named errors and embedded migration files are allowed.
-  No `init()` side effects except driver registration.
+- Config: one loader per set of needs (`LoadAPI`, `LoadWorker`) in `internal/config`.
+- Dependencies come through constructors. No mutable global dependencies; named errors and embedded migration files
+  are allowed.
 - `context.Context` is the first parameter of anything doing I/O.
 - Errors: wrap with `%w`; expected failures are sentinel errors (`invoice.ErrConflict`). Never panic on input.
 - Interfaces only for an external boundary tests must replace (Privy) or two real implementations. Declare a
-  small interface in the consuming package and return concrete types from constructors. Do not create global
-  interface packages or a service/repository interface pair for every domain.
+  small interface in the consuming package and return concrete types from constructors.
 - Money: decimal strings in JSON, never `float64` (the root AGENTS.md money rule).
 - Logs: `log/slog` (the root AGENTS.md secret rule applies).
   - A request logs its route pattern (`r.Pattern`), never its path: a path can carry a link token.
