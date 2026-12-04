@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 
 root = Path(__file__).resolve().parent.parent
@@ -15,7 +16,7 @@ defined = {m[1] for line in project if (m := re.match(r'\| ([RDQA]-\d+) \|', lin
 checks = {check['id'] for check in json.loads((root / 'docs/config.json').read_text())['checks']}
 CITED = re.compile(r'\b[RDQA]-\d+\b')
 for path in files:
-    if 'runs' in path.parts:
+    if 'runs' in path.relative_to(root).parts:
         continue
     for number, line in enumerate(path.read_text().splitlines(), 1):
         for target in re.findall(r'\[[^\]]*\]\(([^)]+)\)', line):
@@ -37,7 +38,12 @@ for task in json.loads((root / 'docs/tasks.json').read_text())['tasks']:
     for ident in task.get('refs') or []:
         if CITED.fullmatch(ident) and ident not in defined:
             errors.append(f'docs/tasks.json: {task["id"]} refs {ident}, which docs/PROJECT.md does not define')
+SECTIONS = {'R': '## Requirements', 'D': '## Decisions', 'A': '## Assumptions', 'Q': '## Open questions'}
+section = None
 for number, line in enumerate(project, 1):
+    section = line.strip() if line.startswith('## ') else section
+    if (row := re.match(r'\| ([RDQA])-\d+ \|', line)) and section != SECTIONS[row[1]]:
+        errors.append(f'docs/PROJECT.md:{number}: a {row[1]}- row belongs under {SECTIONS[row[1]]}')
     if re.match(r'\| R-\d+ \|', line):
         named = re.sub(r'\([^)]*\)', '', line.split(' | ')[3]).split('manual')[0]  # notes in (), free text after manual
         for name in named.split(','):
@@ -67,6 +73,18 @@ for path in instructions:
             item = [] if not line.strip() or line.lstrip().startswith(('|', '#')) else [re.sub(r'^\s*([-*]|\d+\.)\s+', '', line)]
         else:
             item.append(line.strip())
+# An edited requirement may still be stated the old way where it is cited: list those files, without failing.
+git = lambda *args: subprocess.run(['git', *args], cwd=root, capture_output=True, text=True).stdout
+edited = {m[1] for line in git('diff', 'HEAD', '--', 'docs/PROJECT.md').splitlines()
+          if (m := re.match(r'[-+]\| (R-\d+) \|', line))}
+touched = set(git('diff', 'HEAD', '--name-only').split()) | set(git('ls-files', '--others', '--exclude-standard').split())
+for ident in sorted(edited):
+    cited = [p for p in git('ls-files').split() if p not in touched and p != 'docs/tasks.json'
+             and not p.startswith(('docs/archive/', 'docs/runs/')) and (root / p).is_file()
+             and not (root / p).is_symlink()
+             and re.search(rf'\b{ident}\b', (root / p).read_text(errors='ignore'))]
+    if cited:
+        print(f'note: {ident} changed; check these unchanged files that cite it: {", ".join(cited)}')
 for error in errors:
     print(error)
 print(f'docs-check: {len(errors)} errors')

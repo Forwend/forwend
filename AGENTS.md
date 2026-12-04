@@ -8,8 +8,7 @@ Stablecoin payments: invoices, checkout, balances and send. Bank withdrawal come
 1. Run `python3 scripts/harness.py status` at the start of every session and after a restart.
 2. Run `python3 scripts/harness.py show ID` for the task's acceptance lines, checks and notes.
 3. Follow [the task workflow](docs/workflow.md). Change tasks only through harness commands.
-4. Before you write, test, debug or review code, read the matching skill in `.agents/skills/`.
-5. Do only what the task or the user asks.
+4. Do only what the task or the user asks.
 <!-- harness:end -->
 
 Read only the requirement rows the task cites and the `AGENTS.md` of each package you change.
