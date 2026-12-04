@@ -54,7 +54,7 @@ for name in sorted(composed - documented):
     errors.append(f'infra/docker-compose.yml: {name} is missing from the Environment table in docs/staging.md')
 # D-84 in the files every agent reads: prose sentences of at most 25 words (tables and code blocks excluded).
 instructions = [root / 'AGENTS.md', *root.glob('apps/*/AGENTS.md'), *root.glob('packages/*/AGENTS.md'),
-                *root.glob('docs/*/rules.md'), root / 'docs/web/structure.md']
+                *root.glob('docs/*/rules.md'), *root.glob('docs/web/structure.md')]
 for path in instructions:
     text = re.sub(r'```.*?```', '', path.read_text(), flags=re.S)
     item = []
