@@ -2901,7 +2901,7 @@
         "Agent docs no longer state rules a check enforces or facts the code already states, and the generic skills are gone"
       ],
       "dependsOn": [],
-      "state": "verified",
+      "state": "passing",
       "verification": [
         "structure-check"
       ],
@@ -3004,11 +3004,18 @@
           "summary": "Fresh reviewer, three rounds. Round 1 failed: four structure-check rules lacked a failing test case; also check selection, the cited-files note, backend package list, .env.example rule. All fixed. Rounds 2-3 caught two hex-color regressions (#000 in TS, solid #000 in CSS); both fixed with test cases. Final: pass, no open findings.",
           "at": "2026-12-04T11:55:23Z",
           "filesHash": "3d7e60d44f5bd4eb"
-        }
+        },
+        "commit": "55c82d37",
+        "doneAt": "2026-12-04T11:55:29Z"
       },
       "branch": "chore/f527-rules-script-can",
       "baseCommit": "dac03065c9a54c088fb70cbfe484464d6b04dd3c",
-      "failedVerifies": 0
+      "failedVerifies": 0,
+      "delivery": {
+        "mode": "pr",
+        "branch": "chore/f527-rules-script-can",
+        "base": "main"
+      }
     }
   ],
   "lastWrapup": {
