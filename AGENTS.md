@@ -58,7 +58,7 @@ Read only the requirement rows the task cites and the `AGENTS.md` of each packag
   - Never commit or push to the base branch directly, and never skip hooks.
 - Commit and publish only as far as the user allows.
 - Spending money, deploying and creating provider accounts need the user's explicit yes.
-- No AI attribution in code or GitHub comments.
+- No AI attribution in commits, pull requests or comments.
 - A fix covers every place that shows the same data or behavior.
   - Check every place that uses the component or function you change.
   - Check the other readers: lists, detail pages, activity, search, toasts, PDFs, API reads, owner and payer pages.

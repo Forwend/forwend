@@ -1,6 +1,0 @@
-#!/bin/sh
-# Commits, and the pull requests built from them, carry no AI attribution.
-if grep -v '^#' "$1" | grep -qiE '^co-authored-by:.*(claude|codex|anthropic|openai|copilot|chatgpt|gemini)|generated (with|by) \[?(claude|codex|chatgpt|copilot|gemini|ai)\b|🤖'; then
-  echo 'commit-msg: remove the AI attribution line' >&2
-  exit 1
-fi

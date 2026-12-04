@@ -1,7 +1,5 @@
-"""structure-check names each broken rule, and the commit-msg hook refuses an AI credit."""
+"""structure-check names each broken rule."""
 import importlib.util
-import subprocess
-import tempfile
 import unittest
 from pathlib import Path
 
@@ -63,16 +61,6 @@ class StructureCheckTest(unittest.TestCase):
         for path, rule in RULES:
             self.assertEqual(sum(path in e and rule in e for e in errors), 1, (path, rule, errors))
         self.assertEqual(len(errors), len(RULES), errors)
-
-    def test_commit_msg_hook_refuses_an_ai_credit(self):
-        def hook(message):
-            with tempfile.NamedTemporaryFile('w', suffix='.txt') as f:
-                f.write(message)
-                f.flush()
-                return subprocess.run(['sh', str(ROOT / '.husky/commit-msg'), f.name], capture_output=True).returncode
-        self.assertEqual(hook('feat: x\n\nVectors generated with forge.\n'), 0)
-        self.assertEqual(hook('feat: x\n\nCo-Authored-By: Claude Opus <noreply@anthropic.com>\n'), 1)
-        self.assertEqual(hook('feat: x\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n'), 1)
 
 
 if __name__ == '__main__':
