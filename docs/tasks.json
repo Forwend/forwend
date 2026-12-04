@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "nextId": 527,
+  "nextId": 528,
   "tasks": [
     {
       "id": "F332",
@@ -2887,6 +2887,133 @@
       "delivery": {
         "mode": "pr",
         "branch": "fix/f526-confirm-you-offers",
+        "base": "main"
+      }
+    },
+    {
+      "id": "F527",
+      "type": "chore",
+      "behavior": "Rules a script can check fail the precommit checks, and agent docs keep only what no check catches",
+      "acceptance": [
+        "structure-check fails on each backend import, env, init and package-name rule and each web file, folder, import and control rule it lists",
+        "docs-check fails on a duplicate or misplaced PROJECT row wherever the checkout lives",
+        "Biome refuses a value import used only as a type",
+        "Agent docs no longer state rules a check enforces or facts the code already states, and the generic skills are gone"
+      ],
+      "dependsOn": [],
+      "state": "passing",
+      "verification": [
+        "structure-check"
+      ],
+      "refs": [
+        "D-11",
+        "D-84",
+        "R-182"
+      ],
+      "keep": [
+        "apps/backend/internal/**",
+        "apps/backend/cmd/**",
+        "apps/web/src/**",
+        "packages/*/src/**"
+      ],
+      "review": false,
+      "notes": [
+        "2026-12-04 review pass by reviewer: Fresh reviewer, three rounds. Round 1 failed: four structure-check rules lacked a failing test case; also check selection, the cited-files note, backend package list, .env.example rule. All fixed. Rounds 2-3 caught two hex-color regressions (#000 in TS, solid #000 in CSS); both fixed with test cases. Final: pass, no open findings."
+      ],
+      "blockedReason": null,
+      "evidence": {
+        "version": 3,
+        "status": "passed",
+        "at": "2026-12-04T11:52:46Z",
+        "checks": [
+          {
+            "id": "harness",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 15.6,
+            "log": ""
+          },
+          {
+            "id": "docs-check",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.1,
+            "log": ""
+          },
+          {
+            "id": "structure-check",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 1.0,
+            "log": ""
+          },
+          {
+            "id": "lint",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.7,
+            "log": ""
+          },
+          {
+            "id": "typecheck",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.2,
+            "log": ""
+          },
+          {
+            "id": "unit",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 149.0,
+            "log": ""
+          },
+          {
+            "id": "build",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 2.6,
+            "log": ""
+          },
+          {
+            "id": "e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 82.8,
+            "log": ""
+          },
+          {
+            "id": "keep",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": ""
+          }
+        ],
+        "taskHash": "414f0766ccf545f1",
+        "filesHash": "3d7e60d44f5bd4eb",
+        "proof": {
+          "1": "harness: tests/test_structure.py plants one violation per structure-check rule, each named once; removing any rule fails it",
+          "2": "harness: tests/test_docs_check.py fails before the runs-path fix and passes after; covers a misplaced D row",
+          "3": "lint: biome style/useImportType is an error; a planted value import used only as a type fails lint",
+          "4": "docs-check: the trimmed docs pass links, IDs, row sections and the 25-word rule with the skills removed"
+        },
+        "review": {
+          "result": "pass",
+          "by": "reviewer",
+          "summary": "Fresh reviewer, three rounds. Round 1 failed: four structure-check rules lacked a failing test case; also check selection, the cited-files note, backend package list, .env.example rule. All fixed. Rounds 2-3 caught two hex-color regressions (#000 in TS, solid #000 in CSS); both fixed with test cases. Final: pass, no open findings.",
+          "at": "2026-12-04T11:55:23Z",
+          "filesHash": "3d7e60d44f5bd4eb"
+        },
+        "commit": "55c82d37",
+        "doneAt": "2026-12-04T11:55:29Z"
+      },
+      "branch": "chore/f527-rules-script-can",
+      "baseCommit": "dac03065c9a54c088fb70cbfe484464d6b04dd3c",
+      "failedVerifies": 0,
+      "delivery": {
+        "mode": "pr",
+        "branch": "chore/f527-rules-script-can",
         "base": "main"
       }
     }

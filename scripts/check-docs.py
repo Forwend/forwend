@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check navigation, canonical decision IDs, cited IDs, check names and staging variables without enforcing prose or heading style."""
+"""Check navigation, canonical decision IDs, cited IDs, check names, staging variables and sentence length in agent instructions."""
 import json
 from pathlib import Path
 import re
@@ -15,7 +15,7 @@ defined = {m[1] for line in project if (m := re.match(r'\| ([RDQA]-\d+) \|', lin
 checks = {check['id'] for check in json.loads((root / 'docs/config.json').read_text())['checks']}
 CITED = re.compile(r'\b[RDQA]-\d+\b')
 for path in files:
-    if 'runs' in path.parts:
+    if 'runs' in path.relative_to(root).parts:
         continue
     for number, line in enumerate(path.read_text().splitlines(), 1):
         for target in re.findall(r'\[[^\]]*\]\(([^)]+)\)', line):
@@ -37,7 +37,12 @@ for task in json.loads((root / 'docs/tasks.json').read_text())['tasks']:
     for ident in task.get('refs') or []:
         if CITED.fullmatch(ident) and ident not in defined:
             errors.append(f'docs/tasks.json: {task["id"]} refs {ident}, which docs/PROJECT.md does not define')
+SECTIONS = {'R': '## Requirements', 'D': '## Decisions', 'A': '## Assumptions', 'Q': '## Open questions'}
+section = None
 for number, line in enumerate(project, 1):
+    section = line.strip() if line.startswith('## ') else section
+    if (row := re.match(r'\| ([RDQA])-\d+ \|', line)) and section != SECTIONS[row[1]]:
+        errors.append(f'docs/PROJECT.md:{number}: a {row[1]}- row belongs under {SECTIONS[row[1]]}')
     if re.match(r'\| R-\d+ \|', line):
         named = re.sub(r'\([^)]*\)', '', line.split(' | ')[3]).split('manual')[0]  # notes in (), free text after manual
         for name in named.split(','):
@@ -52,6 +57,21 @@ for name in sorted(documented - composed):
     errors.append(f'docs/staging.md: {name} is in the Environment table, but infra/docker-compose.yml never reads it')
 for name in sorted(composed - documented):
     errors.append(f'infra/docker-compose.yml: {name} is missing from the Environment table in docs/staging.md')
+# D-84 in the files every agent reads: prose sentences of at most 25 words (tables and code blocks excluded).
+instructions = [root / 'AGENTS.md', *root.glob('apps/*/AGENTS.md'), *root.glob('packages/*/AGENTS.md'),
+                *root.glob('docs/*/rules.md'), *root.glob('docs/web/structure.md')]
+for path in instructions:
+    text = re.sub(r'```.*?```', '', path.read_text(), flags=re.S)
+    item = []
+    for line in text.splitlines() + ['']:
+        starts = not line.strip() or line.lstrip().startswith(('|', '#')) or re.match(r'\s*([-*]|\d+\.)\s', line)
+        if starts:
+            for sentence in re.split(r'(?<=[.!?:;])\s+(?=[A-Z`(\[])', ' '.join(item)):
+                if len(sentence.split()) > 25:
+                    errors.append(f'{path.relative_to(root)}: over 25 words (D-84): {sentence[:60]}...')
+            item = [] if not line.strip() or line.lstrip().startswith(('|', '#')) else [re.sub(r'^\s*([-*]|\d+\.)\s+', '', line)]
+        else:
+            item.append(line.strip())
 for error in errors:
     print(error)
 print(f'docs-check: {len(errors)} errors')

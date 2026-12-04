@@ -25,9 +25,9 @@ class SelectionTests(unittest.TestCase):
         self.config = json.loads((ROOT / 'docs/config.json').read_text())
 
     def test_docs_and_ui_copy_do_not_select_backend_or_browser_suites(self):
-        self.assertEqual(v.select(self.config, ['docs/README.md']), ['docs-check'])
+        self.assertEqual(v.select(self.config, ['docs/README.md']), ['docs-check', 'structure-check'])
         names = v.select(self.config, ['apps/web/src/features/profiles/constants/profiles-copy.ts'])
-        self.assertEqual(set(names), {'docs-check', 'lint', 'typecheck', 'web-unit'})
+        self.assertEqual(set(names), {'docs-check', 'structure-check', 'lint', 'typecheck', 'web-unit'})
 
     def test_unknown_paths_fall_back_and_explicit_checks_are_preserved(self):
         for paths in (None, ['new-runtime/file.xyz'], ['bun.lock']):

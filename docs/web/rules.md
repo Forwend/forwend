@@ -4,15 +4,17 @@ Apply to `apps/web`, `packages/ui-web` and `packages/design-tokens`. Before addi
 [structure.md](structure.md): ownership, filenames, shared owners, landing sections, shared UI groups, hooks, services
 and state (D-11).
 
-- Start every new screen or control from the closest one that exists, and reuse its layout and components, not only
-  its look: the kit on `/kit`, `apps/web/src/shared/`, and a screen of the same kind with its section in
-  [DESIGN.md](DESIGN.md) (a list like Invoices, a form page like New invoice, a detail page like an invoice).
-- When nothing fits, research the pattern before building it: its keyboard and screen-reader behavior in the
-  [WAI-ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/patterns/), and how two or three well-known products
-  solve it. Build it once where its next use will find it: presentation without app behavior in `packages/ui-web`
-  (on `/kit` with every state, in the same change), app-level pieces in `apps/web/src/shared/`, and a piece tied to
-  one product feature in that feature. Describe the pattern in DESIGN.md.
-- Use tokens from `packages/design-tokens` for every color, size, radius, shadow and duration. No raw hex or pixels.
+- Start every new screen or control from the closest one that exists. Reuse its layout and components, not only its look.
+  - Look in the kit on `/kit`, in `apps/web/src/shared/`, and at a screen of the same kind in [DESIGN.md](DESIGN.md).
+  - Examples: a list like Invoices, a form page like New invoice, a detail page like an invoice.
+- When nothing fits, research the pattern before building it.
+  - Its keyboard and screen-reader behavior: [WAI-ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/patterns/).
+  - How two or three well-known products solve it.
+- Build it once where its next use will find it.
+  - Presentation without app behavior goes in `packages/ui-web`, on `/kit` with every state, in the same change.
+  - App-level pieces go in `apps/web/src/shared/`; a piece tied to one product feature stays in that feature.
+  - Describe the pattern in DESIGN.md.
+- Use tokens from `packages/design-tokens` for every color, size, radius, shadow and duration. No pixel values.
 - Landing copy is honest: no customer logos, funding badges, or claims of being regulated, insured or live.
 - Mood images (landscapes, textures) come from Codex `image_gen` via `codex exec` (D-9). Product UI, charts and text
   are code. Store images as WebP in `apps/web/public/images/` and log them in [images.md](images.md).

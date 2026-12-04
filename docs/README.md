@@ -14,7 +14,6 @@ Start with the root [AGENTS.md](../AGENTS.md). Read only the row relevant to you
 | Contracts | [architecture](contracts/architecture.md), [code rules](contracts/rules.md), [operations](contracts/operations.md) |
 | Web and shared UI | [architecture](web/architecture.md), [code rules](web/rules.md), [design](web/DESIGN.md), [product copy](web/PRODUCT.md) |
 | Image sources | [web/images.md](web/images.md) |
-| Coding rules read before writing, testing, debugging or reviewing code | [`.agents/skills/`](../.agents/skills/) |
 | Measured integration results | `spikes/` (optional local notes) |
 | Product research behind a phase plan | `research/` (optional local notes); owner interview questions in [owner-research.md](owner-research.md) |
 | System diagrams | [diagrams/](diagrams/) |

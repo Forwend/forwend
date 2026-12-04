@@ -5,5 +5,4 @@ Node 20 or later, no runtime dependency. `README.md` is its npm page.
 - The package uses MIT (D-103). Version 0.3.1 is published on npm.
 - Later releases need the owner's approval and publish from CI ([PLAN](../../PLAN.md)).
 
-- Test: `bun run --cwd packages/node test`. Build: `bun run --cwd packages/node build` writes `dist/`.
 - The API's routes and answers: [docs/backend/api.md](../../docs/backend/api.md) and `apps/backend/api/openapi.yaml`.
