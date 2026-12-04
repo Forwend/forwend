@@ -2922,8 +2922,8 @@
       "evidence": {
         "version": 3,
         "status": "running",
-        "at": "2026-12-04T11:49:13Z",
-        "pid": 20541
+        "at": "2026-12-04T11:51:50Z",
+        "pid": 26721
       },
       "branch": "chore/f527-rules-script-can",
       "baseCommit": "dac03065c9a54c088fb70cbfe484464d6b04dd3c",

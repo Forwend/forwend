@@ -145,7 +145,7 @@ def check_web(path, read, fail):
         return
     text = read(path)
     # A short all-digit match right after a word ("Invoice #1042") is a number, not a color.
-    colors = [m for m in HEX.finditer(text) if len(m[0]) > 5 or re.search('[a-fA-F]', m[0])
+    colors = [m for m in HEX.finditer(text) if len(m[0]) > 5 or re.search('[a-fA-F]', m[0]) or name.endswith('.css')
               or not re.search(r'[A-Za-z] $', text[max(0, m.start() - 2):m.start()])]
     if colors and path not in RAW_HEX and not test:
         fail(path, 'colors come from design tokens, not raw hex')
