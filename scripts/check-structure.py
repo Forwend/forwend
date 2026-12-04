@@ -65,6 +65,7 @@ HEX = re.compile(r'#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\b')
 
 def go_imports(text):
     found = []
+    text = re.sub(r'//[^\n]*', '', text)
     for block, single in re.findall(r'^import\s*(?:\((.*?)\)|([^\n]*))', text, re.M | re.S):
         found += re.findall(r'"([^"]+)"', block or single)
     return found
@@ -143,11 +144,14 @@ def check_web(path, read, fail):
     if not name.endswith(('.ts', '.tsx', '.css')):
         return
     text = read(path)
-    if HEX.search(text) and path not in RAW_HEX and not test:
+    # A short all-digit match in TS is more often a number (Invoice #1042) than a color.
+    colors = [m for m in HEX.findall(text) if len(m) > 5 or re.search('[a-fA-F]', m) or name.endswith('.css')]
+    if colors and path not in RAW_HEX and not test:
         fail(path, 'colors come from design tokens, not raw hex')
     if name.endswith('.css'):
         return
-    if inner and not test and path not in FETCH_OK and re.search(r'(^|[^.\w])fetch\(', text, re.M):
+    direct_fetch = re.search(r'(^|[^.\w]|\b(?:window|globalThis|self)\.)fetch\(', text, re.M)
+    if inner and not test and path not in FETCH_OK and direct_fetch:
         fail(path, 'requests go through RTK Query endpoints, never a direct fetch')
     if name.endswith('.tsx') and not test and re.search(r'\buppercase\b|tracking-wide|[→←↑↓]', text):
         fail(path, 'no tracked-uppercase eyebrow labels and no arrow glyphs in UI text')

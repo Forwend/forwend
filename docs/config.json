@@ -340,7 +340,7 @@
     "checksWaitSeconds": 90
   },
   "verification": {
-    "always": ["docs-check"],
+    "always": ["docs-check", "structure-check"],
     "fallback": [
       "harness",
       "docs-check",

@@ -63,7 +63,7 @@ test discovery, and the relevant existing checks. Record unrelated cleanup separ
 the task. The structure rules do not authorize adding dependencies or moving code outside the task scope.
 
 `docs-check` checks documentation links, that cited R-/D-/Q-/A- IDs and PROJECT check names exist, and that each
-decision is defined once, in PROJECT. It does not check source architecture.
+decision is defined once, in PROJECT, under its section. It holds agent docs to 25-word sentences (D-84).
 `structure-check` enforces the placement, naming and import rules in `scripts/check-structure.py`.
 Ownership, names and when to split a file stay a reviewer's call.
 

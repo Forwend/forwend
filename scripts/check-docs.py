@@ -3,7 +3,6 @@
 import json
 from pathlib import Path
 import re
-import subprocess
 import sys
 
 root = Path(__file__).resolve().parent.parent
@@ -73,18 +72,6 @@ for path in instructions:
             item = [] if not line.strip() or line.lstrip().startswith(('|', '#')) else [re.sub(r'^\s*([-*]|\d+\.)\s+', '', line)]
         else:
             item.append(line.strip())
-# An edited requirement may still be stated the old way where it is cited: list those files, without failing.
-git = lambda *args: subprocess.run(['git', *args], cwd=root, capture_output=True, text=True).stdout
-edited = {m[1] for line in git('diff', 'HEAD', '--', 'docs/PROJECT.md').splitlines()
-          if (m := re.match(r'[-+]\| (R-\d+) \|', line))}
-touched = set(git('diff', 'HEAD', '--name-only').split()) | set(git('ls-files', '--others', '--exclude-standard').split())
-for ident in sorted(edited):
-    cited = [p for p in git('ls-files').split() if p not in touched and p != 'docs/tasks.json'
-             and not p.startswith(('docs/archive/', 'docs/runs/')) and (root / p).is_file()
-             and not (root / p).is_symlink()
-             and re.search(rf'\b{ident}\b', (root / p).read_text(errors='ignore'))]
-    if cited:
-        print(f'note: {ident} changed; check these unchanged files that cite it: {", ".join(cited)}')
 for error in errors:
     print(error)
 print(f'docs-check: {len(errors)} errors')

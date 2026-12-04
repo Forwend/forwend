@@ -1,14 +1,27 @@
 # Backend code rules
 
-Read this before adding files or packages. The layout below is Forwend's application of the official
+Read this before adding files or packages. These rules apply the official
 [Go layout guide](https://go.dev/doc/modules/layout), [package naming advice](https://go.dev/blog/package-names)
 and [interface guidance](https://go.dev/wiki/CodeReviewComments#interfaces).
 
 ## Layout
 
-`structure-check` enforces the import, environment-variable, `init()` and package-name rules. Each package's comment
-says what it owns (`go doc ./internal/<name>`). Keep the current Go backend; do not copy frontend folders or NestJS
-layers into it.
+`structure-check` enforces the import, environment-variable, `init()` and package-name rules. Keep the current Go
+backend; do not copy frontend folders or NestJS layers into it.
+
+Most `internal/` packages say what they own in their package comment (`go doc ./internal/<name>`). These have none:
+
+- `httpapi/router.go`: `NewMux` adds the shared middleware, then mounts every module's `Routes`.
+  `server.go`: `Serve` drains requests and shuts down.
+- `httpapi/mid/`: sign-in, profile access (`Guards`), rate limits and security headers.
+- `httpapi/httpio/`: JSON in and out, the error shape and its codes, query parsing.
+- `httpapi/paymentio/`: payment JSON that the invoice, checkout and payment modules share; not a module.
+- `httpapi/<name>api/`: one module per API area. `moneyapi` holds balances, activity, transactions and the statement.
+  `reauthapi` holds the Confirm it's you codes; `x402api` holds agent payments.
+- `httpapi/tests/`: API tests through the whole router, one file per feature.
+- `database/`: the connection pool and the embedded migrations in `migrations/`.
+- `outbound/`: an HTTP client that connects only to public addresses.
+- `databasetest`, `historytest`, `ledgertest`: test helpers for their package.
 
 - `cmd/` owns startup, wiring and process lifetime. Reusable behavior belongs in a named `internal/` package.
 - Group by domain (`profile`, `invoice`, `ledger`), not global `services/`, `repositories/` or `controllers/`

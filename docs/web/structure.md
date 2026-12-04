@@ -49,7 +49,7 @@ features/invoices/
 - Put component-only props beside the component, domain types in the feature's `types/`, and shared types in
   `shared/types/`. Define each domain concept once; derive related types from the owner (`Pick`, `extends`, an indexed
   type) instead of copying fields. Keep HTTP request and response shapes apart from internal types when they differ.
-- Keep finite domain values in `constants/` and derive unions from them. Use type-only imports.
+- Keep finite domain values in `constants/` and derive unions from them.
 
 ## Shared owners
 
@@ -110,8 +110,8 @@ Profile-specific queries include the profile identity in their cache arguments, 
 cached data. Preserve the project's exact money representation; do not convert amounts to floating point to
 fit a store.
 
-Server Components do not read or write Redux. Fetch server-rendered data on the server; use RTK Query for client
-requests. Follow [Redux with Next.js](https://redux.js.org/usage/nextjs) and [endpoint splitting](https://redux.js.org/toolkit/rtk-query/usage/code-splitting).
+Server Components do not read or write Redux. Fetch server-rendered data on the server, in a file `structure-check` allows
+(`FETCH_OK`); use RTK Query for client requests. Follow [Redux with Next.js](https://redux.js.org/usage/nextjs) and [endpoint splitting](https://redux.js.org/toolkit/rtk-query/usage/code-splitting).
 
 ## Shared UI package
 

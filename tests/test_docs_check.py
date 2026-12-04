@@ -1,4 +1,4 @@
-"""docs-check: duplicate or misplaced decisions anywhere a checkout lives, and the files citing an edited requirement."""
+"""docs-check finds a duplicate or misplaced decision wherever the checkout lives."""
 import shutil
 import subprocess
 import tempfile
@@ -26,19 +26,6 @@ def fixture(repo, project):
 
 
 class DocsCheckTest(unittest.TestCase):
-    def test_lists_unchanged_files_that_cite_an_edited_requirement(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            repo = Path(tmp)
-            fixture(repo, '## Requirements\n\n| R-1 | Old. | Given. | manual | |\n')
-            (repo / 'api.yaml').write_text('description: R-1. The old way.\n')
-            (repo / 'other.md').write_text('Not cited.\n')
-            for args in (['init', '-q'], ['add', '.'], ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'x']):
-                subprocess.run(['git', *args], cwd=repo, check=True)
-            (repo / 'docs/PROJECT.md').write_text('## Requirements\n\n| R-1 | New. | Given. | manual | |\n')
-            out = subprocess.run(['python3', 'scripts/check-docs.py'], cwd=repo, capture_output=True, text=True)
-            self.assertIn('note: R-1 changed; check these unchanged files that cite it: api.yaml\n', out.stdout)
-            self.assertEqual(out.returncode, 0)
-
     def test_reports_duplicate_and_misplaced_decisions_in_a_checkout_under_a_runs_folder(self):
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp) / 'runs' / 'repo'

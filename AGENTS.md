@@ -30,6 +30,7 @@ Read only the requirement rows the task cites and the `AGENTS.md` of each packag
 ## Where code goes
 
 - Application code goes in `apps/` or `packages/`, tooling in `scripts/` and `tests/`, local services in `infra/`.
+- Docs go in `docs/`.
 - Before you add a file or folder, find the feature it belongs to.
   - Then follow the layout rules for [web and shared UI](docs/web/structure.md) or the [Go backend](docs/backend/rules.md).
 - Keep code and its tests together. Put unrelated jobs in separate files with concrete names.
@@ -50,6 +51,7 @@ Read only the requirement rows the task cites and the `AGENTS.md` of each packag
 - Money is an integer in base units plus its decimals: `bigint`, `*big.Int`, `NUMERIC(78,0)`.
 - A token is identified by its chain and contract address.
 - Secrets go only in the ignored `.env` of the package that reads them, or the root `.npmrc` for npm.
+  - Each has a committed `.example` that lists every variable name.
 - Never print, log or commit keys, tokens or request bodies.
 
 ## Changes and delivery
