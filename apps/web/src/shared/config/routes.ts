@@ -30,4 +30,6 @@ export const APP_ROUTES = {
   developers: "/app/developers",
   agents: "/app/agents",
   docs: "/docs",
+  terms: "/terms",
+  privacy: "/privacy",
 } as const;

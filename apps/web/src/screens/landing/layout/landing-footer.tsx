@@ -65,6 +65,12 @@ export function LandingFooter() {
           <Link prefetch={false} href={APP_ROUTES.signIn}>
             Sign in
           </Link>
+          <Link prefetch={false} href={APP_ROUTES.terms}>
+            Terms
+          </Link>
+          <Link prefetch={false} href={APP_ROUTES.privacy}>
+            Privacy
+          </Link>
         </div>
         <p className={styles.copyright}>© {new Date().getUTCFullYear()} Forwend</p>
       </div>

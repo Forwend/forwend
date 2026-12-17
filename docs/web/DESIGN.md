@@ -68,11 +68,13 @@ Read only the sections your change touches. Any new control also needs
   - A done step lists what shipped. An item added to a step after it was done, "Pay from other chains", has an
     olive edge.
 - The footer places its final action above original rolling grassland artwork, with distinct light and dark compositions.
-- The footer shows no social buttons until the accounts exist; Questions and Sign in sit in their place.
+- The footer shows no social buttons until the accounts exist; Questions, Sign in, Terms and Privacy sit in their place.
 - Sign-in keeps all authentication behavior. Its form is centered in the space under the site bar, on every screen.
   - The form sits in the middle of the screen: the bottom padding matches the bar.
+  - Under the buttons, one small centered line links the Terms and the Privacy Policy (D-130).
   - Large screens keep quiet terrain below the form; only its faded top may sit behind the last button.
 - On phones, sign-in uses an almost plain token surface. Decorative backgrounds do not receive pointer input.
+- The Terms (`/terms`) and Privacy Policy (`/privacy`) are laid out like Stop reminders: the logo with a Legal nav, then one readable column.
 - The 404 page uses sign-in's layout (`LandscapePage`): the bar, the landscape strip and one centered column.
   - A large 404 in the display face leads, then the heading, one line, and a full-width Back to Forwend.
 

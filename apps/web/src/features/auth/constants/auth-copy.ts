@@ -108,6 +108,13 @@ export const SIGN_IN_COPY = {
   resend: "Send a new code",
   resent: "We sent a new code.",
   otherEmail: "Use another email",
+  agree: {
+    before: "By continuing, you agree to the ",
+    terms: "Terms of Service",
+    and: ", confirm you have read the ",
+    privacy: "Privacy Policy",
+    after: " and are 18 or older.",
+  },
   errors: {
     email: EMAIL_COPY.invalid,
     sendFailed: "We could not send the code. Try again.",

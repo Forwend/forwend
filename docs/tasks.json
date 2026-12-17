@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "nextId": 528,
+  "nextId": 529,
   "tasks": [
     {
       "id": "F332",
@@ -3016,6 +3016,131 @@
         "branch": "chore/f527-rules-script-can",
         "base": "main"
       }
+    },
+    {
+      "id": "F528",
+      "type": "feat",
+      "behavior": "Anyone can read the Terms of Service and Privacy Policy, and sign-in links to both",
+      "acceptance": [
+        "/terms and /privacy render without sign-in, show the last-updated date and link to each other",
+        "The Terms require age 18 or older and have a Copyright section with notice, counter-notice, repeat-infringer rule and the designated agent",
+        "The Privacy Policy names each kind of personal data, why it is kept, each provider it goes to, and no analytics, ads or session recording",
+        "Sign-in says under its buttons that continuing accepts the Terms, confirms the Privacy Policy was read and age 18 or older, with links",
+        "The landing footer and the sitemap list both pages",
+        "axe finds 0 serious or critical violations on both pages in light and dark, and both fit 390 px"
+      ],
+      "dependsOn": [],
+      "state": "verified",
+      "verification": [
+        "a11y-e2e"
+      ],
+      "refs": [
+        "R-263",
+        "D-130",
+        "Q-20"
+      ],
+      "keep": [
+        "apps/backend/*",
+        "packages/contracts/*"
+      ],
+      "review": true,
+      "notes": [
+        "2026-12-17 review pass by subagent: R-263 acceptance met; check-docs and check-structure 0 errors. Checked claims in code: no IP stored or logged (mid/guards.go, migrations); API key secrets and confirm codes stored as SHA-256 (00067, 00099); no analytics or session-recording script; CSP font-src/img-src 'self', fonts via next/font (self-hosted), store logos in the DB; WalletConnect off; providers Privy, Turnstile, Resend, 1Click, CDP, RPC match backend config; fees fixed by trigger (00110/00111) and shown in New invoice (fee-summary); held money via support (D-118); x402 to profile wallet (D-129). Non-blocking notes: (1) privacy.ts:78/89 and terms.ts:124-126 promise account closing and data deletion, but no code path closes an account or deletes user data; this is manual operator work. (2) The pay page receipt email field and the quote accept form collect payer data with no link to the Privacy Policy; follow-up. (3) privacy.ts:50-63 Who gets it does not name the user a payer pays, who gets the payer's from and refund addresses through the API and webhooks; Privy's SDK also sends its own usage events. (4) privacy.ts:15 says Forwend keeps the Google name; only Privy keeps it. (5) sign-in-form.tsx:203 notice shows on the email step only, not on the code step, although the comment says every way to continue. (6) terms.ts:11 says the Terms cover the npm packages, which are MIT. (7) terms.ts:54-60 omit that the client may pay fees on top (D-122), the send network fee (D-121), and that settled payments are final. (8) company.ts host placeholder depends on Q-8, which Q-20 does not name.",
+        "2026-12-17 review pass by subagent: Re-review after fixes to notes 3-10: all fixed. terms.ts covers fees net of the contract, the client-carried network fee and send fees, and excludes the MIT npm code. privacy.ts says Privy keeps the Google name and gets sign-in technical data, names the user a payer pays, and says all public chains are public. Sign-in copy and comment, R-263, D-130, Q-20 (manual closing and deletion, Q-2 and Q-8) and accept line 4 agree. The footer .more spans the row on phones. check-docs and check-structure 0 errors; verify passed 13:14:12Z. Notes 1-2 (no deletion code; no privacy link at the pay page receipt email and quote form) are follow-ups by agreement. Minor: terms.ts:57 says the client can carry the network fee; D-122 adds both fees, which matches the UI only while the platform fee is 0%. terms.ts:11 'you accept them' now follows the MIT sentence; 'these terms' is clearer.",
+        "2026-12-17 review pass by subagent: Third review: both wording points fixed in terms.ts. Line 11 ends 'you accept these terms'. Line 57 says 'You can add the fees to what your client pays', which matches D-122 and R-227 (the client pays price plus both fees). No other file changed. check-docs and check-structure 0 errors; verify passed 13:16:20Z. Earlier checks stand. Follow-ups outside this task: account closing and deletion code; a Privacy Policy link at the pay page receipt email and the quote form. Minor: the New invoice label still says 'Add the network fee to what your client pays'; it is correct while the platform fee is 0%."
+      ],
+      "blockedReason": null,
+      "evidence": {
+        "version": 3,
+        "status": "passed",
+        "at": "2026-12-17T13:16:20Z",
+        "checks": [
+          {
+            "id": "harness",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": "",
+            "cached": true
+          },
+          {
+            "id": "docs-check",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": ""
+          },
+          {
+            "id": "structure-check",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.3,
+            "log": ""
+          },
+          {
+            "id": "lint",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.3,
+            "log": ""
+          },
+          {
+            "id": "typecheck",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 1.5,
+            "log": ""
+          },
+          {
+            "id": "a11y-e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 15.5,
+            "log": ""
+          },
+          {
+            "id": "web-unit",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 11.4,
+            "log": ""
+          },
+          {
+            "id": "web-e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 32.1,
+            "log": ""
+          },
+          {
+            "id": "keep",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": ""
+          }
+        ],
+        "taskHash": "e7bf8c33791e3555",
+        "filesHash": "afbf9d2bfdabe214",
+        "proof": {
+          "1": "a11y-e2e: /terms and /privacy load signed out and show their h1; screenshots docs/runs/F528 show the date line and the Legal nav linking both",
+          "2": "a11y-e2e: /terms renders Who can use Forwend (18 or older) and Copyright complaints (notice, counter-notice, repeat infringers, agent) from terms.ts",
+          "3": "a11y-e2e: /privacy renders What we keep, Who gets it and What we don't do (no analytics, ads or session recording) from privacy.ts",
+          "4": "a11y-e2e: /sign-in passes axe in light and dark with the notice and its two links; docs/runs/F528/sign-in-*.png show the line under the buttons",
+          "5": "web-e2e: the landing renders with Terms and Privacy in the footer (screenshots desktop and 390 px); typecheck covers the sitemap entries, which curl showed in /sitemap.xml",
+          "6": "a11y-e2e: four new tests, light and dark per page, 0 serious or critical axe violations and 0 px sideways scroll at 390 px"
+        },
+        "review": {
+          "result": "pass",
+          "by": "subagent",
+          "summary": "Third review: both wording points fixed in terms.ts. Line 11 ends 'you accept these terms'. Line 57 says 'You can add the fees to what your client pays', which matches D-122 and R-227 (the client pays price plus both fees). No other file changed. check-docs and check-structure 0 errors; verify passed 13:16:20Z. Earlier checks stand. Follow-ups outside this task: account closing and deletion code; a Privacy Policy link at the pay page receipt email and the quote form. Minor: the New invoice label still says 'Add the network fee to what your client pays'; it is correct while the platform fee is 0%.",
+          "at": "2026-12-17T13:17:32Z",
+          "filesHash": "afbf9d2bfdabe214"
+        }
+      },
+      "branch": "feat/f528-anyone-can-read",
+      "baseCommit": "12ef9c86182efaee6a8e6a3a85fa008306167f52",
+      "failedVerifies": 0
     }
   ],
   "lastWrapup": {
