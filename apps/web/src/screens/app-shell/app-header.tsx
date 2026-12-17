@@ -5,7 +5,11 @@ import { skipToken } from "@reduxjs/toolkit/query";
 import { ChevronRight, PanelLeftClose, PanelLeftOpen, QrCode, Search, Send } from "lucide-react";
 import Link from "next/link";
 import { Fragment } from "react";
-import { AccountInitial, AccountMenu } from "@/features/auth/components/account-menu";
+import {
+  AccountInitial,
+  AccountMenu,
+  AccountMenuSkeleton,
+} from "@/features/auth/components/account-menu";
 import { AUTH_COPY } from "@/features/auth/constants/auth-copy";
 import { BALANCES_COPY } from "@/features/balances/constants/balances-copy";
 import { useGetProfileInvoiceQuery } from "@/features/invoices/api/invoices-api";
@@ -18,6 +22,7 @@ import type { Profile } from "@/features/profiles/types/profile";
 import { NotificationsMenu } from "@/features/transactions/components/notifications-menu";
 import { breadcrumb, pageAllowed } from "@/screens/app-shell/lib/app-nav";
 import type { Crumb } from "@/screens/app-shell/types/app-nav";
+import { LineSkeleton } from "@/shared/components/rows-skeleton";
 import { APP_ROUTES } from "@/shared/config/routes";
 
 const SEARCH_TRIGGER =
@@ -41,6 +46,7 @@ export interface AppHeaderProps {
   onSearch: () => void;
   collapsed: boolean;
   onToggleCollapsed: () => void;
+  pending: boolean; // the profiles are loading: the session is a placeholder, so its actions wait (inert)
 }
 
 export function AppHeader({
@@ -49,6 +55,7 @@ export function AppHeader({
   onSearch,
   collapsed,
   onToggleCollapsed,
+  pending,
 }: AppHeaderProps) {
   const { profile: active, signOut, openReceive, openSend } = useAppSession();
   const CollapseIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
@@ -60,19 +67,24 @@ export function AppHeader({
   return (
     <header className="max-sm:[body:has([data-phone-flow])_&]:hidden lg:[body:has([data-editor])_&]:hidden sticky top-0 z-[var(--fw-z-nav)] flex min-h-16 items-center gap-2 border-b border-line bg-[color-mix(in_oklab,var(--fw-bg)_88%,transparent)] fw-safe-x pt-[env(safe-area-inset-top)] backdrop-blur-md sm:gap-3">
       <div className="lg:hidden">
-        <AccountMenu
-          email={email}
-          onSignOut={signOut}
-          side="bottom"
-          trigger={
-            <IconButton label={`${AUTH_COPY.account}: ${email}`} size="md">
-              <AccountInitial email={email} />
-            </IconButton>
-          }
-        />
+        {pending ? (
+          <AccountMenuSkeleton compact />
+        ) : (
+          <AccountMenu
+            email={email}
+            onSignOut={signOut}
+            side="bottom"
+            trigger={
+              <IconButton label={`${AUTH_COPY.account}: ${email}`} size="md">
+                <AccountInitial email={email} />
+              </IconButton>
+            }
+          />
+        )}
       </div>
       <button
         type="button"
+        inert={pending}
         onClick={onSearch}
         className={`${SEARCH_TRIGGER} flex min-w-0 flex-1 lg:hidden`}
       >
@@ -90,9 +102,20 @@ export function AppHeader({
           <CollapseIcon aria-hidden className="size-[var(--fw-icon-md)]" />
         </IconButton>
       </div>
-      <Breadcrumb active={active} pathname={pathname} />
+      {pending ? (
+        <div aria-hidden className="hidden min-w-0 flex-1 lg:block">
+          <LineSkeleton size="text-sm" className="w-56" />
+        </div>
+      ) : (
+        <Breadcrumb active={active} pathname={pathname} />
+      )}
       <DeveloperModeBadge />
-      <button type="button" onClick={onSearch} className={`${SEARCH_TRIGGER} hidden w-72 lg:flex`}>
+      <button
+        type="button"
+        inert={pending}
+        onClick={onSearch}
+        className={`${SEARCH_TRIGGER} hidden w-72 lg:flex`}
+      >
         <Search aria-hidden className="size-[var(--fw-icon-sm)]" />
         <span className="flex-1 text-left">{HEADER_COPY.searchOrJump}</span>
         <kbd className="rounded-sm border border-line bg-surface px-1.5 font-mono text-2xs text-muted">
@@ -100,9 +123,11 @@ export function AppHeader({
         </kbd>
       </button>
 
-      <NotificationsMenu profileId={active.profileId} transfers={money} viewAllHref={viewAll} />
+      <div inert={pending} className="contents">
+        <NotificationsMenu profileId={active.profileId} transfers={money} viewAllHref={viewAll} />
+      </div>
 
-      <div className="hidden items-center gap-2 lg:flex">
+      <div inert={pending} className="hidden items-center gap-2 lg:flex">
         {openSend ? (
           <Button variant="secondary" onClick={openSend}>
             <Send aria-hidden className="size-[var(--fw-icon-sm)]" />

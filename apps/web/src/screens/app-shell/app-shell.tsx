@@ -4,7 +4,7 @@ import { Button, ToastProvider } from "@forwend/ui-web";
 import { usePrivy } from "@privy-io/react-auth";
 import { skipToken } from "@reduxjs/toolkit/query";
 import { usePathname, useRouter } from "next/navigation";
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { PaymentToasts } from "@/features/activity/components/payment-toasts";
 import { AUTH_COPY } from "@/features/auth/constants/auth-copy";
 import { loginEmail, passkeyIds } from "@/features/auth/lib/privy-user";
@@ -13,7 +13,7 @@ import { FirstRun } from "@/features/onboarding/components/first-run";
 import { rememberReturnPage, takeReturnPage } from "@/features/onboarding/lib/onboarding";
 import { useSignUpQuery } from "@/features/profiles/api/profiles-api";
 import { ProfileSheet } from "@/features/profiles/components/profile-sheet";
-import { PERMISSIONS } from "@/features/profiles/constants/profile";
+import { PERMISSIONS, PROFILE_KINDS, ROLES } from "@/features/profiles/constants/profile";
 import { AppSessionContext } from "@/features/profiles/hooks/use-app-session";
 import {
   chosenProfile,
@@ -22,22 +22,34 @@ import {
 } from "@/features/profiles/lib/chosen-profile";
 import { can } from "@/features/profiles/lib/profile";
 import type { AppSession } from "@/features/profiles/types/app-session";
+import type { Profile } from "@/features/profiles/types/profile";
 import { ReceiveSheet } from "@/features/receive/components/receive-sheet";
 import { SendSheet } from "@/features/send/components/send-sheet";
 import { SEND_MODES } from "@/features/send/constants/send";
 import { transferTargets } from "@/features/send/lib/send";
 import type { SendMode } from "@/features/send/types/send";
+import { WaitingStoreProvider } from "@/providers/waiting-store-provider";
 import { AppHeader } from "@/screens/app-shell/app-header";
 import { AppSidebar } from "@/screens/app-shell/app-sidebar";
 import { CommandMenu } from "@/screens/app-shell/command-menu";
 import { useCollapsedSidebar } from "@/screens/app-shell/hooks/use-collapsed-sidebar";
+import { useShellOutline } from "@/screens/app-shell/hooks/use-shell-outline";
 import { firstPage, pageAllowed } from "@/screens/app-shell/lib/app-nav";
 import { PhoneTabBar } from "@/screens/app-shell/phone-tab-bar";
-import { ShellSkeleton } from "@/screens/app-shell/shell-skeleton";
+import type { ShellOutline } from "@/screens/app-shell/types/shell-outline";
 import { useRetryUnreachable, useServerUnreachable } from "@/shared/api/server-reach";
 import { ServerStrip } from "@/shared/components/server-strip";
 import { LIVE_QUERY } from "@/shared/config/refresh";
 import { APP_ROUTES } from "@/shared/config/routes";
+
+// Before this browser has saved an outline, and on the server: a new account's own profile. Its menu stays hidden.
+const NEW_ACCOUNT: ShellOutline = {
+  kind: PROFILE_KINDS.personal,
+  role: ROLES.owner,
+  permissions: Object.values(PERMISSIONS),
+  livemode: true,
+  transfers: false,
+};
 
 const SHELL_COPY = {
   loading: "Loading your profiles",
@@ -137,6 +149,37 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
     [profiles, active, moves, transfers, switchProfile, router, signOut],
   );
 
+  const live =
+    ready && authenticated && firstRun === onOnboarding && allowed && profiles ? session : null;
+  const outline = useShellOutline(
+    live
+      ? {
+          kind: live.profile.kind,
+          role: live.profile.role,
+          permissions: live.profile.permissions,
+          livemode: live.profile.livemode,
+          transfers,
+        }
+      : null,
+  );
+  // The stand-in session while the profiles load: the saved outline, with no name or wallet and actions that do
+  // nothing. The shell and the page draw from it; the page's requests wait in WaitingStoreProvider.
+  const placeholder = useMemo<AppSession>(() => {
+    const { transfers: moveBetween, ...shape } = outline ?? NEW_ACCOUNT;
+    const profile: Profile = { ...shape, profileId: "", name: null, walletAddress: null };
+    const nothing = () => {};
+    return {
+      profile,
+      profiles: [profile],
+      chooseProfile: nothing,
+      openReceive: nothing,
+      openSend: can(profile, PERMISSIONS.moneyMove) ? nothing : null,
+      openTransfer: moveBetween ? nothing : null,
+      openRequest: nothing,
+      signOut,
+    };
+  }, [outline, signOut]);
+
   // Every user has a personal profile, so none is an error, not loading.
   if (me.isError || (profiles && !active)) {
     return (
@@ -153,23 +196,11 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
       </main>
     );
   }
-  // Also in the gap after sign out: the shell never shows to a signed-out visitor.
-  if (
-    !ready ||
-    !authenticated ||
-    !profiles ||
-    !active ||
-    !session ||
-    firstRun !== onOnboarding ||
-    !allowed
-  ) {
-    return <ShellSkeleton pathname={pathname} collapsed={collapsed} label={SHELL_COPY.loading} />;
-  }
 
-  if (firstRun) {
+  if (live && firstRun) {
     return (
       <FirstRun
-        profiles={profiles}
+        profiles={live.profiles}
         email={loginEmail(user) ?? ""}
         passkeyLinked={passkeyIds(user).length > 0}
         onSignOut={() => void signOut()}
@@ -183,75 +214,102 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
     );
   }
 
+  // Also in the gap after sign out: the shell never shows a signed-out visitor anyone's data.
+  const shown = live ?? placeholder;
   const email = loginEmail(user) ?? AUTH_COPY.signedIn;
   return (
     // Phones: toasts sit above the tab bar, its border and the safe area.
     <ToastProvider className="max-lg:bottom-[calc(5rem+1px+env(safe-area-inset-bottom)+1rem)]">
-      <AppSessionContext value={session}>
-        <div className="min-h-dvh bg-bg">
-          <a
-            href="#app-content"
-            className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[var(--fw-z-toast)] focus:rounded-md focus:bg-primary focus:px-4 focus:py-3 focus:text-on-primary"
-          >
-            {SHELL_COPY.skip}
-          </a>
-          {money ? <PaymentToasts profileId={active.profileId} /> : null}
-          <AppSidebar pathname={pathname} email={email} collapsed={collapsed} />
-          <div className={`min-w-0 ${collapsed ? "lg:pl-16" : "lg:pl-64"}`}>
-            <AppHeader
+      <WaitingStoreProvider waiting={!live}>
+        <AppSessionContext value={shown}>
+          <div className="min-h-dvh bg-bg">
+            <a
+              href="#app-content"
+              className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[var(--fw-z-toast)] focus:rounded-md focus:bg-primary focus:px-4 focus:py-3 focus:text-on-primary"
+            >
+              {SHELL_COPY.skip}
+            </a>
+            {live ? null : (
+              <p role="status" className="sr-only">
+                {SHELL_COPY.loading}
+              </p>
+            )}
+            {live && money ? <PaymentToasts profileId={live.profile.profileId} /> : null}
+            <AppSidebar
               pathname={pathname}
               email={email}
-              onSearch={() => setSearching(true)}
               collapsed={collapsed}
-              onToggleCollapsed={toggleCollapsed}
+              pending={!live}
+              menu={Boolean(live || outline)}
             />
-            {down ? (
-              // Over an open editor, which covers the header, it sits at the foot of the screen.
-              <ServerStrip className="sticky top-[calc(4rem+env(safe-area-inset-top,0px))] z-[var(--fw-z-nav)] rounded-none lg:[body:has([data-editor])_&]:fixed lg:[body:has([data-editor])_&]:inset-x-0 lg:[body:has([data-editor])_&]:top-auto lg:[body:has([data-editor])_&]:bottom-0 lg:[body:has([data-editor])_&]:z-[var(--fw-z-overlay)]" />
+            <div className={`min-w-0 ${collapsed ? "lg:pl-16" : "lg:pl-64"}`}>
+              <AppHeader
+                pathname={pathname}
+                email={email}
+                onSearch={() => setSearching(true)}
+                collapsed={collapsed}
+                onToggleCollapsed={toggleCollapsed}
+                pending={!live}
+              />
+              {down ? (
+                // Over an open editor, which covers the header, it sits at the foot of the screen.
+                <ServerStrip className="sticky top-[calc(4rem+env(safe-area-inset-top,0px))] z-[var(--fw-z-nav)] rounded-none lg:[body:has([data-editor])_&]:fixed lg:[body:has([data-editor])_&]:inset-x-0 lg:[body:has([data-editor])_&]:top-auto lg:[body:has([data-editor])_&]:bottom-0 lg:[body:has([data-editor])_&]:z-[var(--fw-z-overlay)]" />
+              ) : null}
+              {/* Inert until the real profile is in: the page then starts over, so a key or press now would be lost. */}
+              <main
+                id="app-content"
+                tabIndex={-1}
+                inert={!live}
+                aria-busy={!live || undefined}
+                // A page that is only an empty or error state fills the screen under the header.
+                className="fw-safe-x pt-6 pb-[calc(7rem+env(safe-area-inset-bottom,0px))] max-sm:[body:has([data-phone-flow])_&]:pt-0 max-sm:[body:has([data-phone-flow])_&]:pb-0 outline-none has-[[data-page-empty]]:flex has-[[data-page-empty]]:min-h-[calc(100dvh-4rem-env(safe-area-inset-top,0px))] has-[[data-page-empty]]:flex-col sm:pt-8 lg:pb-10 [&_*:has([data-page-empty])]:grow"
+              >
+                {live ? (
+                  <Fragment key="live">{children}</Fragment>
+                ) : outline && pageAllowed(placeholder.profile, pathname) ? (
+                  <Fragment key="placeholder">{children}</Fragment>
+                ) : null}
+              </main>
+            </div>
+            <PhoneTabBar pathname={pathname} onProfiles={() => setChoosing(true)} pending={!live} />
+            {live ? (
+              <>
+                <ProfileSheet
+                  profiles={live.profiles}
+                  active={live.profile}
+                  onSwitch={switchProfile}
+                  open={choosing}
+                  onOpenChange={setChoosing}
+                />
+                <ReceiveSheet
+                  open={receiving}
+                  onOpenChange={setReceiving}
+                  address={live.profile.walletAddress}
+                  balances={balances.currentData ?? null}
+                  failed={balances.isError}
+                  onRetry={balances.refetch}
+                />
+                <SendSheet
+                  open={sending !== null}
+                  mode={sending ?? SEND_MODES.send}
+                  onOpenChange={(next) => {
+                    if (!next) setSending(null);
+                  }}
+                  profile={live.profile}
+                  profiles={live.profiles}
+                  balances={balances.currentData ?? null}
+                  failed={balances.isError}
+                  onRetry={balances.refetch}
+                  onSent={() => {
+                    if (!balances.isUninitialized) balances.refetch();
+                  }}
+                />
+                <CommandMenu open={searching} onOpenChange={setSearching} />
+              </>
             ) : null}
-            <main
-              id="app-content"
-              tabIndex={-1}
-              // A page that is only an empty or error state fills the screen under the header.
-              className="fw-safe-x pt-6 pb-[calc(7rem+env(safe-area-inset-bottom,0px))] max-sm:[body:has([data-phone-flow])_&]:pt-0 max-sm:[body:has([data-phone-flow])_&]:pb-0 outline-none has-[[data-page-empty]]:flex has-[[data-page-empty]]:min-h-[calc(100dvh-4rem-env(safe-area-inset-top,0px))] has-[[data-page-empty]]:flex-col sm:pt-8 lg:pb-10 [&_*:has([data-page-empty])]:grow"
-            >
-              {children}
-            </main>
           </div>
-          <PhoneTabBar pathname={pathname} onProfiles={() => setChoosing(true)} />
-          <ProfileSheet
-            profiles={profiles}
-            active={active}
-            onSwitch={switchProfile}
-            open={choosing}
-            onOpenChange={setChoosing}
-          />
-          <ReceiveSheet
-            open={receiving}
-            onOpenChange={setReceiving}
-            address={active.walletAddress}
-            balances={balances.currentData ?? null}
-            failed={balances.isError}
-            onRetry={balances.refetch}
-          />
-          <SendSheet
-            open={sending !== null}
-            mode={sending ?? SEND_MODES.send}
-            onOpenChange={(next) => {
-              if (!next) setSending(null);
-            }}
-            profile={active}
-            profiles={profiles}
-            balances={balances.currentData ?? null}
-            failed={balances.isError}
-            onRetry={balances.refetch}
-            onSent={() => {
-              if (!balances.isUninitialized) balances.refetch();
-            }}
-          />
-          <CommandMenu open={searching} onOpenChange={setSearching} />
-        </div>
-      </AppSessionContext>
+        </AppSessionContext>
+      </WaitingStoreProvider>
     </ToastProvider>
   );
 }

@@ -97,6 +97,7 @@ The store holds only the RTK Query request cache. What exists:
   singleton.
 - `providers/store-provider.tsx` (the `(app)` group, inside Privy) and `providers/public-store-provider.tsx` (no
   token: the `(checkout)` group with `/pay`, `/embed` and `/l`, plus `/reminders/<token>` and `/w/<token>`).
+- `providers/waiting-store-provider.tsx`: the app shell's store while the profiles load. It never sends a request.
 - `shared/api/api-slice.ts`: the one `apiSlice` with the common request setup. Each feature injects its endpoints in
   `features/<feature>/api/<feature>-api.ts` with `injectEndpoints`; no endpoints in the shared file.
 

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, type Page, type Request, test } from "@playwright/test";
 import { mockApi } from "./sample-api";
 import { session } from "./session";
 
@@ -301,4 +301,174 @@ test("when the server can't be reached, one strip under the header says so, in p
   down = false;
   await expect(strip).toHaveCount(0, { timeout: 20_000 });
   await context.close();
+});
+
+test("a reload draws the app's own frame and the overview's own cards while the profiles load, and nothing moves when they arrive", async ({
+  browser,
+}) => {
+  // Boxes of the frame, the menu, the header's controls and the first cards, by name.
+  const layout = (page: Page) =>
+    page.evaluate(() => {
+      const boxes: Record<string, number[]> = {};
+      const add = (name: string, el: Element | null) => {
+        if (!el?.getClientRects().length) return;
+        const r = el.getBoundingClientRect();
+        boxes[name] = [r.x, r.y, r.width, r.height].map(Math.round);
+      };
+      add("sidebar", document.querySelector("aside"));
+      add("header", document.querySelector("header"));
+      for (const item of document.querySelectorAll('nav[aria-label="Main"] li'))
+        add(`menu ${item.textContent?.trim()}`, item);
+      // The breadcrumb and the account name the profile and the person, so they wait as placeholders.
+      for (const control of document.querySelectorAll("header :is(a, button)")) {
+        // The bell's name adds the count of new events, which arrives with the data.
+        const [name = ""] = (control.getAttribute("aria-label") ?? control.textContent ?? "")
+          .trim()
+          .split(",");
+        if (!control.closest('[aria-label="Breadcrumb"]') && !name.startsWith("Account"))
+          add(`header ${name}`, control);
+      }
+      for (const [i, card] of [...document.querySelectorAll("main section")].slice(0, 4).entries())
+        add(`card ${i + 1}`, card);
+      return boxes;
+    });
+  const differences = (loading: Record<string, number[]>, loaded: Record<string, number[]>) =>
+    [...new Set([...Object.keys(loading), ...Object.keys(loaded)])].filter(
+      (name) =>
+        !loading[name] ||
+        !loaded[name] ||
+        loading[name].some((value, i) => Math.abs(value - (loaded[name]?.[i] ?? 0)) > 2),
+    );
+
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 390, height: 844 },
+  ]) {
+    const context = await browser.newContext({ viewport, storageState: session });
+    const page = await context.newPage();
+    await mockApi(page);
+    await page.goto("/app");
+    const main = page.getByRole("main");
+    await expect(main.getByText("18,420", { exact: false }).first()).toBeVisible();
+    await expect(page.locator("[data-skeleton]")).toHaveCount(0);
+    const loaded = await layout(page);
+
+    // The first paint, before any script runs, already has the frame in place.
+    const still = await browser.newContext({ viewport, javaScriptEnabled: false });
+    const plain = await still.newPage();
+    await plain.goto("/app");
+    const frame = await layout(plain);
+    await still.close();
+    const edges = (boxes: Record<string, number[]>) =>
+      Object.fromEntries(Object.entries(boxes).filter(([name]) => !name.includes(" ")));
+    expect(differences(edges(frame), edges(loaded))).toEqual([]);
+
+    // A reload that waits on the profiles stays in its first loading state until they are let through.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/api/v1/me", async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.addInitScript(() => {
+      const w = window as unknown as { shift: number };
+      w.shift = 0;
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries() as unknown as { value: number }[])
+          w.shift += entry.value;
+      }).observe({ type: "layout-shift", buffered: true });
+    });
+    const early: string[] = [];
+    const note = (request: Request) => {
+      if (request.url().includes("/api/v1/profiles/")) early.push(request.url());
+    };
+    page.on("request", note);
+    await page.reload();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Loading your profiles" }),
+    ).toBeAttached();
+    await expect
+      .poll(async () => differences(await layout(page), loaded), { timeout: 10_000 })
+      .toEqual([]);
+    // The page drawn before its profile is known asks for nothing.
+    page.off("request", note);
+    expect(early).toEqual([]);
+
+    release();
+    await expect(main.getByText("18,420", { exact: false }).first()).toBeVisible();
+    await expect(page.locator("[data-skeleton]")).toHaveCount(0);
+    expect(differences(await layout(page), loaded)).toEqual([]);
+    expect(await page.evaluate(() => (window as unknown as { shift: number }).shift)).toBeLessThan(
+      0.01,
+    );
+    await context.close();
+  }
+});
+
+test("while the profiles load, the page and the header's actions take no key or press, and page links still go", async ({
+  browser,
+}) => {
+  // An inert or disabled element refuses focus(), as it refuses a key or a press.
+  const takesFocus = (locator: Locator) =>
+    locator.evaluate((el: HTMLElement) => {
+      el.focus();
+      return document.activeElement === el;
+    });
+  const opacity = (locator: Locator) =>
+    locator.evaluate((el) => {
+      let shown = 1;
+      for (let at: Element | null = el; at; at = at.parentElement)
+        shown *= Number(getComputedStyle(at).opacity);
+      return shown;
+    });
+
+  for (const [viewport, action, pageLink] of [
+    [{ width: 1440, height: 900 }, "Receive", 'aside a[href="/app/invoices"]'],
+    [{ width: 390, height: 844 }, "Search", 'nav[aria-label="Main"] a[href="/app"]:visible'],
+  ] as const) {
+    const context = await browser.newContext({ viewport, storageState: session });
+    const page = await context.newPage();
+    await mockApi(page);
+    await page.goto("/app/invoices");
+    // A CSS locator: while waiting, the region is inert, so it leaves the accessibility tree.
+    const main = page.locator("main");
+    const field = main.locator("input").first();
+    await expect(field).toBeVisible();
+    await expect(main.locator("[data-skeleton]")).toHaveCount(0);
+
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/api/v1/me", async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.reload();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Loading your profiles" }),
+    ).toBeAttached();
+    await expect(field).toBeVisible();
+    const button = page.locator("header button:visible", { hasText: action });
+    // Typing now would be lost when the page starts over with the real profile, and a press would do nothing.
+    expect(await takesFocus(field)).toBe(false);
+    expect(await takesFocus(button)).toBe(false);
+    await expect(main).toHaveAttribute("aria-busy", "true");
+    expect(await takesFocus(page.locator(pageLink))).toBe(true);
+    // Waiting doesn't dim anything.
+    expect(await opacity(field)).toBe(1);
+    expect(await opacity(button)).toBe(1);
+
+    release();
+    await expect(page.getByRole("status").filter({ hasText: "Loading your profiles" })).toHaveCount(
+      0,
+    );
+    await expect(main).not.toHaveAttribute("aria-busy", "true");
+    await field.fill("Mara");
+    await expect(field).toHaveValue("Mara");
+    expect(await takesFocus(button)).toBe(true);
+    await context.close();
+  }
 });
