@@ -1,6 +1,6 @@
 "use client";
 
-import { ActionButton, Card, Skeleton } from "@forwend/ui-web";
+import { ActionButton, ActionRow, Card, Skeleton } from "@forwend/ui-web";
 import { ArrowDownLeft, FilePlus2, Link2, Send, ShoppingCart } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { BalanceArt } from "@/features/balances/components/balance-art";
@@ -82,21 +82,18 @@ export function BalanceCard({
           }
         />
       </div>
-      <fieldset className="m-0 mt-auto border-0 p-0 pt-6">
-        <legend className="sr-only">{COPY.actions}</legend>
-        <div className="grid auto-cols-fr grid-flow-col gap-1 sm:flex sm:flex-wrap sm:justify-start sm:gap-5">
-          {actions.map((action) => (
-            <ActionButton
-              key={action.label}
-              icon={action.icon}
-              label={action.label}
-              primary={action.primary}
-              className="text-center leading-tight"
-              onClick={action.onClick ?? (() => router.push(action.href ?? APP_ROUTES.home))}
-            />
-          ))}
-        </div>
-      </fieldset>
+      <ActionRow label={COPY.actions} className="mt-auto pt-6">
+        {actions.map((action) => (
+          <ActionButton
+            key={action.label}
+            icon={action.icon}
+            label={action.label}
+            primary={action.primary}
+            className="leading-tight"
+            onClick={action.onClick ?? (() => router.push(action.href ?? APP_ROUTES.home))}
+          />
+        ))}
+      </ActionRow>
     </Card>
   );
 }

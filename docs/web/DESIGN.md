@@ -332,7 +332,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - It keeps its own height: a taller My assets beside it doesn't stretch it.
   - Pending and held money each use one USD summary link to Balances; never list every token in the card.
   - Positive totals below a cent read `<0.01 USD`.
-  - Phones center the total with the actions under it (five equal columns, labels smaller below 360 px).
+  - Phones center the total with the actions under it.
   - The Balance chart card holds the range control; beside it Money in and out stacks In over Out.
 - Business overview (merchant, freelancer, R-63) is three rows of cards (`Card`, unruled headers):
   - Row 1: the Balance card and Pending payments, both at the row's height.
@@ -1001,6 +1001,8 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - The sheet ends with "Back to Items, where you left it"; the form stays as it was.
 - Money actions are round icon buttons with the label underneath, on desktop and phones. Only the view's main
   action is filled with the lime; other working actions are surface circles, and coming ones are subtle.
+  - `ActionRow` sets them in equal columns of at most 6rem, centered as a group on phones.
+  - So any number of actions has the same room on both sides. From small screens up they start at the left.
 - Personal overview actions: Receive (lime, the QR icon), Request, Send, Transfer, Withdraw, in one row with a narrow
   gap on phones. Send and Transfer open the Send sheet; Withdraw is coming. Transfer shows only when the owner has
   another profile with a wallet.

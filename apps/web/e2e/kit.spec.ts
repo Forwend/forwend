@@ -85,6 +85,36 @@ test("a long list's panel opens where it has room and stays in the window", asyn
   }
 });
 
+test("a row of round actions sits centered on a phone, whatever its number of actions", async ({
+  page,
+}) => {
+  await page.goto(`${KIT_URL}/kit`);
+  const counts = new Set<number>();
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const row of await page.getByRole("group", { name: "Actions", exact: true }).all()) {
+      // From the edges of the row's box to the first and the last circle.
+      const room = await row.evaluate((el) => {
+        const box = (el.parentElement as HTMLElement).getBoundingClientRect();
+        const circles = [...el.querySelectorAll("button > span:first-child")].map((circle) =>
+          circle.getBoundingClientRect(),
+        );
+        const last = circles[circles.length - 1] as DOMRect;
+        return {
+          count: circles.length,
+          left: (circles[0] as DOMRect).left - box.left,
+          right: box.right - last.right,
+        };
+      });
+      counts.add(room.count);
+      expect
+        .soft(Math.abs(room.left - room.right), `${room.count} actions at ${width}px`)
+        .toBeLessThanOrEqual(1);
+    }
+  }
+  expect([...counts].sort()).toEqual(expect.arrayContaining([4, 5]));
+});
+
 test("a tap opens a tooltip on a touch screen, and a tap elsewhere closes it", async ({
   browser,
 }) => {

@@ -1,4 +1,4 @@
-import type { ComponentPropsWithoutRef, ComponentType } from "react";
+import type { ComponentPropsWithoutRef, ComponentType, ReactNode } from "react";
 import { cx } from "../../lib/cx";
 
 export interface ActionButtonProps extends ComponentPropsWithoutRef<"button"> {
@@ -23,7 +23,7 @@ export function ActionButton({
       type="button"
       aria-disabled={disabled || undefined}
       className={cx(
-        "group flex min-w-0 flex-col items-center gap-2 text-xs text-ink outline-none sm:min-w-16 sm:text-sm aria-disabled:cursor-not-allowed aria-disabled:text-subtle",
+        "group flex min-w-0 flex-col items-center gap-2 text-center text-xs text-ink outline-none sm:min-w-16 sm:text-sm aria-disabled:cursor-not-allowed aria-disabled:text-subtle",
         className,
       )}
       {...props}
@@ -41,5 +41,26 @@ export function ActionButton({
       {label}
       {disabled ? <span className="sr-only">: {disabledReason}</span> : null}
     </button>
+  );
+}
+
+export interface ActionRowProps {
+  label: string;
+  children: ReactNode;
+  className?: string;
+}
+
+/**
+ * Round actions in equal columns, centered as a group, so any number of them has even room on both sides.
+ * From small screens up they line up at the start, under a left-aligned figure.
+ */
+export function ActionRow({ label, children, className }: ActionRowProps) {
+  return (
+    <fieldset className={cx("m-0 w-full min-w-0 border-0 p-0", className)}>
+      <legend className="sr-only">{label}</legend>
+      <div className="grid auto-cols-[minmax(0,--spacing(24))] grid-flow-col justify-center gap-1 sm:flex sm:justify-start sm:gap-5">
+        {children}
+      </div>
+    </fieldset>
   );
 }
