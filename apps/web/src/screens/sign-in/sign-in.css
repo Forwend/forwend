@@ -1,4 +1,4 @@
-/* Sign-in in the landing's style: warm sky with contour lines, the form on clear paper, mountains at the foot.
+/* Sign-in in the landing's style: a white sky with grey contour lines, the form on clear paper, mountains at the foot.
    Every rule sits under .ss.sign-in, so nothing reaches other pages after a client-side navigation. */
 
 /* The form keeps the app's own type. */
@@ -12,7 +12,6 @@
   inset: 0 0 auto;
   z-index: -1;
   height: min(100%, 880px);
-  background: linear-gradient(var(--backdrop), var(--bg) 90%);
   pointer-events: none;
 }
 .ss.sign-in .sign-in-sky canvas {

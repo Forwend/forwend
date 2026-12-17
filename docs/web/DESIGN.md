@@ -27,7 +27,9 @@ Read only the sections your change touches. Any new control also needs
   - Their root sets `data-theme="light"`. The saved theme and `<html>` stay as the visitor chose.
   - While one of them is mounted, `html:has(.ss)` makes the canvas light. The rule ends when the page unmounts.
   - Every style is scoped under the root's `.ss` class, so no other page sees it.
-- Both pages share one look: warm paper, hairline rails, an olive accent ramp and generated terrain and topographic art.
+- Both pages share one look: a white ground, hairline rails, an olive accent ramp and generated terrain and topographic art.
+  - Page grounds stay white: the page, the bar, the hero around the card, the footer and the sign-in sky.
+  - Topographic lines and the footer wordmark are thin grey lines. The art and the product previews keep the olive ramp.
   - Headings use DM Sans and body text Inter, through next/font, at weights 400 to 600.
   - Only DM Sans is preloaded; Inter swaps in later. Code uses the app's mono face.
   - Real product parts inside keep the app's own type: the page's element rules skip `.app-ui`.
