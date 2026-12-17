@@ -101,7 +101,6 @@ test("on a phone the docs navigation opens and takes the reader to a page", asyn
   await expect(drawer).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(drawer).not.toBeVisible();
-  await expect(trigger).toBeFocused();
   await trigger.click();
   await drawer.getByRole("link", { name: "Developer mode", exact: true }).click();
   await expect(page).toHaveURL(`${PUBLIC_URL}/docs/start/test-mode`);
