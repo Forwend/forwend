@@ -34,10 +34,10 @@ import { SiteRoot } from "./site-root";
 import { Statement } from "./statement";
 import { UseCases } from "./use-cases";
 
-// next/font serves these files from this site, and only on the landing. Both are preloaded: the first view
-// sets the headline in the heading face and the bar and the network strip in the body face.
+// next/font serves these files from this site, and only on the landing. Only the heading face is
+// preloaded: the first view on a phone is the headline, and body text swaps in from a size-matched fallback.
 const heading = DM_Sans({ subsets: ["latin"], axes: ["opsz"], variable: "--ss-font-heading" });
-const body = Inter({ subsets: ["latin"], variable: "--ss-font-body" });
+const body = Inter({ subsets: ["latin"], variable: "--ss-font-body", preload: false });
 
 const ROOT_ID = "landing";
 
