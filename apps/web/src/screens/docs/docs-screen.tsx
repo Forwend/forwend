@@ -1,6 +1,6 @@
-import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { docsPath } from "@/shared/config/docs-routes";
+import { ArticleOutline, MobileOutline } from "./article-outline";
 import { ArticleSection } from "./article-section";
 import { DOCS_PAGES } from "./constants/docs-content";
 import styles from "./docs.module.css";
@@ -9,19 +9,6 @@ import { DocsHome } from "./docs-home";
 import { DocsNavigation } from "./docs-navigation";
 import { buildDocsIndex } from "./lib/docs-search";
 import type { DocsArticle } from "./types/docs";
-
-function Outline({ article }: { article: DocsArticle }) {
-  return (
-    <nav aria-label="On this page" className={styles.outline}>
-      <p>On this page</p>
-      {article.sections.map((section) => (
-        <a href={`#${section.id}`} key={section.id}>
-          {section.title}
-        </a>
-      ))}
-    </nav>
-  );
-}
 
 export interface DocsScreenProps {
   article?: DocsArticle;
@@ -35,7 +22,7 @@ export function DocsScreen({ article }: DocsScreenProps) {
       <a href="#docs-content" className={styles.skipLink}>
         Skip to content
       </a>
-      <DocsHeader currentSlug={article?.slug} index={buildDocsIndex(DOCS_PAGES)} />
+      <DocsHeader area="docs" currentSlug={article?.slug} index={buildDocsIndex(DOCS_PAGES)} />
       <div className={`${styles.layout} ${!article ? styles.homeLayout : ""}`}>
         <aside className={styles.sidebar}>
           <DocsNavigation currentSlug={article?.slug} />
@@ -52,13 +39,7 @@ export function DocsScreen({ article }: DocsScreenProps) {
                 <h1>{article.title}</h1>
                 <p>{article.description}</p>
               </header>
-              <details className={styles.mobileOutline}>
-                <summary>
-                  On this page
-                  <ChevronDown aria-hidden className="size-4" />
-                </summary>
-                <Outline article={article} />
-              </details>
+              <MobileOutline sections={article.sections} />
               {article.sections.map((section) => (
                 <ArticleSection section={section} key={section.id} />
               ))}
@@ -92,7 +73,7 @@ export function DocsScreen({ article }: DocsScreenProps) {
         </main>
         {article ? (
           <aside className={styles.rightOutline}>
-            <Outline article={article} />
+            <ArticleOutline sections={article.sections} />
           </aside>
         ) : null}
       </div>

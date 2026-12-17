@@ -74,7 +74,6 @@ Read only the sections your change touches. Any new control also needs
   - Under the buttons, one small centered line links the Terms and the Privacy Policy (D-130).
   - Large screens keep quiet terrain below the form; only its faded top may sit behind the last button.
 - On phones, sign-in uses an almost plain token surface. Decorative backgrounds do not receive pointer input.
-- The Terms (`/terms`) and Privacy Policy (`/privacy`) are laid out like Stop reminders: the logo with a Legal nav, then one readable column.
 - The 404 page uses sign-in's layout (`LandscapePage`): the bar, the landscape strip and one centered column.
   - A large 404 in the display face leads, then the heading, one line, and a full-width Back to Forwend.
 
@@ -1402,6 +1401,10 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
 - Disclosures use the chevron the FAQ uses, turning when open, instead of the browser's triangle.
 - All examples distinguish test mode, server secrets, base-unit amounts and verified completion.
 - The route helper keeps documentation paths separate from application destinations and API origins.
+- The Terms (`/terms`) and the Privacy Policy (`/privacy`) use this layout under Forwend / Legal.
+  - The side list holds the legal pages, and the header has no search.
+  - Under the title: the last-updated date, then the pre-launch notice, then numbered sections.
+- Until launch, the docs home and both legal pages say Forwend is in development (R-263).
 - A `/docs#anchor` link opens its topic page (`LEGACY_DOCS_ANCHORS`); canonical metadata and sitemap entries follow the routes.
 
 ## Emails

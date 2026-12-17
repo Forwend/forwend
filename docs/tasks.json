@@ -3022,13 +3022,14 @@
       "type": "feat",
       "behavior": "Anyone can read the Terms of Service and Privacy Policy, and sign-in links to both",
       "acceptance": [
-        "/terms and /privacy render without sign-in, show the last-updated date and link to each other",
+        "/terms and /privacy render without sign-in in the docs layout under Forwend / Legal, with the last-updated date, numbered sections, On this page and a link to each other",
         "The Terms require age 18 or older and have a Copyright section with notice, counter-notice, repeat-infringer rule and the designated agent",
         "The Privacy Policy names each kind of personal data, why it is kept, each provider it goes to, and no analytics, ads or session recording",
         "Sign-in says under its buttons that continuing accepts the Terms, confirms the Privacy Policy was read and age 18 or older, with links",
         "The landing footer and the sitemap list both pages",
         "axe finds 0 serious or critical violations on both pages in light and dark, and both fit 390 px",
-        "The sidebar's account menu button shows only the email, without the Signed in line under it"
+        "The sidebar's account menu button shows only the email, without the Signed in line under it",
+        "The docs home and both legal pages say Forwend is in development and not launched, so features and text may be unfinished or wrong"
       ],
       "dependsOn": [],
       "state": "verified",
@@ -3050,20 +3051,23 @@
         "2026-12-17 review pass by subagent: Re-review after fixes to notes 3-10: all fixed. terms.ts covers fees net of the contract, the client-carried network fee and send fees, and excludes the MIT npm code. privacy.ts says Privy keeps the Google name and gets sign-in technical data, names the user a payer pays, and says all public chains are public. Sign-in copy and comment, R-263, D-130, Q-20 (manual closing and deletion, Q-2 and Q-8) and accept line 4 agree. The footer .more spans the row on phones. check-docs and check-structure 0 errors; verify passed 13:14:12Z. Notes 1-2 (no deletion code; no privacy link at the pay page receipt email and quote form) are follow-ups by agreement. Minor: terms.ts:57 says the client can carry the network fee; D-122 adds both fees, which matches the UI only while the platform fee is 0%. terms.ts:11 'you accept them' now follows the MIT sentence; 'these terms' is clearer.",
         "2026-12-17 review pass by subagent: Third review: both wording points fixed in terms.ts. Line 11 ends 'you accept these terms'. Line 57 says 'You can add the fees to what your client pays', which matches D-122 and R-227 (the client pays price plus both fees). No other file changed. check-docs and check-structure 0 errors; verify passed 13:16:20Z. Earlier checks stand. Follow-ups outside this task: account closing and deletion code; a Privacy Policy link at the pay page receipt email and the quote form. Minor: the New invoice label still says 'Add the network fee to what your client pays'; it is correct while the platform fee is 0%.",
         "2026-12-17 F528 PR #547 open for owner review; do not run done (it merges) until the owner approves. Before merge: fill company.ts placeholders (Q-20), register the DMCA agent, lawyer review. Follow-ups: account closing and data deletion code; Privacy Policy link at the pay page receipt email and the quote form.",
-        "2026-12-17 review pass by subagent: Fourth review, accept 7: account-menu.tsx drops the Signed in span and its {' '}; the RowButton keeps the sr-only 'Account: ' prefix and the truncated email. AUTH_COPY.signedIn stays in use as the no-email fallback (app-shell.tsx:186). Collapsed sidebar (app-sidebar.tsx:121) and the phone header (app-header.tsx:63) pass their own IconButton trigger, so they don't change. No unit test, e2e or doc expects the Signed in line: the Privy e2e tests find the button by /^Account: /, which still matches, and DESIGN.md names only the account menu. Screenshot docs/runs/F528/account-menu-dark.png shows the initial, the email and the chevron. check-docs and check-structure 0 errors; verify passed. Earlier findings and follow-ups stand."
+        "2026-12-17 review pass by subagent: Fourth review, accept 7: account-menu.tsx drops the Signed in span and its {' '}; the RowButton keeps the sr-only 'Account: ' prefix and the truncated email. AUTH_COPY.signedIn stays in use as the no-email fallback (app-shell.tsx:186). Collapsed sidebar (app-sidebar.tsx:121) and the phone header (app-header.tsx:63) pass their own IconButton trigger, so they don't change. No unit test, e2e or doc expects the Signed in line: the Privy e2e tests find the button by /^Account: /, which still matches, and DESIGN.md names only the account menu. Screenshot docs/runs/F528/account-menu-dark.png shows the initial, the email and the chevron. check-docs and check-structure 0 errors; verify passed. Earlier findings and follow-ups stand.",
+        "2026-12-17 review pass by subagent: Fifth review, docs layout move (accept 1 and 8). Docs behavior is unchanged: docs-screen passes area=docs, and DocsHeader keeps search, the Docs identity and the 'Documentation navigation' sheet that docs.spec.ts:112 uses. ArticleOutline and MobileOutline are the old private Outline and details markup, now shared. Placement: legal-screen.tsx sits in screens/docs because it reuses the docs header, outline, ArticleSection and styles. A separate screens/legal would import another screen's private files, so this is the right owner; structure-check 0 errors. Text: legal-terms.ts and legal-privacy.ts keep every claim I reviewed. Only lead-ins were added ('You must not use Forwend to do any of the following', 'Send copyright notices and counter-notices to:', 'We keep these kinds of personal data:'), the copyright section split into 9, 10 and 11, the IP line became a Technical point, and the public-chain sentence moved. a11y: h1 then numbered h2 sections, the same as docs articles; the intro region with aria-label and no heading is valid. verify passed 14:03:18Z (axe light and dark, 390 px); check-docs 0 errors. Minor: (1) DocsHeader is a client component and imports LegalNavigation -> LEGAL_PAGES, so the full Terms and Privacy text ships in the JS of every docs and legal page; this follows the existing DocsNavigation -> DOCS_PAGES pattern. LEGAL_PAGES could hold only href and title. (2) LegalDocument repeats title, description and sections from DocsArticle; Pick could derive them. (3) Privacy 1: the Technical point says 'We don't store it' under 'We keep these kinds of personal data'. (4) On phones without JavaScript, the link to the other legal page is only in the Navigation sheet. Follow-ups from earlier reviews stand.",
+        "2026-12-17 review pass by subagent: Sixth review: minor points 1-3 fixed. (1) constants/legal-pages.ts holds only LEGAL_LINKS (href and title), so the client LegalNavigation no longer imports the legal text. In the current build, grep finds 'penalty of perjury' in 0 files under apps/web/.next/static. legal-terms.ts and legal-privacy.ts spread their entry, so each title is written once. (2) LegalDocument extends Pick<DocsArticle, 'title' | 'description' | 'sections'> and adds href, updated and intro. (3) legal-privacy.ts: the IP sentence is now in the lead-in, before 'We keep these kinds of personal data:', and the Technical point is gone. No other claim changed. Point 4 (the other legal page is linked only in the JS sheet on phones) matches docs and stays. check-docs and check-structure 0 errors; verify passed 14:06:21Z. Follow-ups from earlier reviews stand."
       ],
       "blockedReason": null,
       "evidence": {
         "version": 3,
         "status": "passed",
-        "at": "2026-12-17T13:52:54Z",
+        "at": "2026-12-17T14:06:21Z",
         "checks": [
           {
             "id": "harness",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 4.3,
-            "log": ""
+            "seconds": 0.0,
+            "log": "",
+            "cached": true
           },
           {
             "id": "docs-check",
@@ -3076,28 +3080,28 @@
             "id": "structure-check",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 0.2,
+            "seconds": 0.3,
             "log": ""
           },
           {
             "id": "lint",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 0.3,
+            "seconds": 0.2,
             "log": ""
           },
           {
             "id": "typecheck",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 1.5,
+            "seconds": 0.1,
             "log": ""
           },
           {
             "id": "a11y-e2e",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 16.6,
+            "seconds": 17.6,
             "log": ""
           },
           {
@@ -3111,7 +3115,7 @@
             "id": "web-e2e",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 32.9,
+            "seconds": 35.9,
             "log": ""
           },
           {
@@ -3122,23 +3126,24 @@
             "log": ""
           }
         ],
-        "taskHash": "43665f89a744c511",
-        "filesHash": "8381ed6ec5855b2f",
+        "taskHash": "abe451f3d717f70e",
+        "filesHash": "2e22a0d6a7f0aaee",
         "proof": {
-          "1": "a11y-e2e: /terms and /privacy load signed out and show their h1; screenshots docs/runs/F528 show the date line and the Legal nav linking both",
-          "2": "a11y-e2e: /terms renders Who can use Forwend (18 or older) and Copyright complaints (notice, counter-notice, repeat infringers, agent) from terms.ts",
-          "3": "a11y-e2e: /privacy renders What we keep, Who gets it and What we don't do (no analytics, ads or session recording) from privacy.ts",
+          "1": "a11y-e2e: /terms and /privacy load signed out and show their h1; docs/runs/F528/v2-*.png show the docs layout under Forwend / Legal, the date, numbered sections, On this page and the Legal list",
+          "2": "a11y-e2e: /terms renders Who can use Forwend (18 or older) and the Copyright complaints, agent and counter-notice sections from legal-terms.ts",
+          "3": "a11y-e2e: /privacy renders What we keep, Who gets it and What we don't do (no analytics, ads or session recording) from legal-privacy.ts",
           "4": "a11y-e2e: /sign-in passes axe in light and dark with the notice and its two links; docs/runs/F528/sign-in-*.png show the line under the buttons",
           "5": "web-e2e: the landing renders with Terms and Privacy in the footer (screenshots desktop and 390 px); typecheck covers the sitemap entries, which curl showed in /sitemap.xml",
-          "6": "a11y-e2e: four new tests, light and dark per page, 0 serious or critical axe violations and 0 px sideways scroll at 390 px",
-          "7": "typecheck: AccountMenu's button keeps only the email span; a throwaway render found no Signed in text, and docs/runs/F528/account-menu-*.png show it"
+          "6": "a11y-e2e: four tests, light and dark per page, 0 serious or critical axe violations and 0 px sideways scroll at 390 px, now in the docs layout",
+          "7": "typecheck: AccountMenu's button keeps only the email span; a throwaway render found no Signed in text, and docs/runs/F528/account-menu-*.png show it",
+          "8": "web-e2e: the docs specs pass with PrelaunchNotice on the docs home; a11y-e2e covers it on both legal pages; docs/runs/F528/v2-*.png show it in light, dark and 390 px"
         },
         "review": {
           "result": "pass",
           "by": "subagent",
-          "summary": "Fourth review, accept 7: account-menu.tsx drops the Signed in span and its {' '}; the RowButton keeps the sr-only 'Account: ' prefix and the truncated email. AUTH_COPY.signedIn stays in use as the no-email fallback (app-shell.tsx:186). Collapsed sidebar (app-sidebar.tsx:121) and the phone header (app-header.tsx:63) pass their own IconButton trigger, so they don't change. No unit test, e2e or doc expects the Signed in line: the Privy e2e tests find the button by /^Account: /, which still matches, and DESIGN.md names only the account menu. Screenshot docs/runs/F528/account-menu-dark.png shows the initial, the email and the chevron. check-docs and check-structure 0 errors; verify passed. Earlier findings and follow-ups stand.",
-          "at": "2026-12-17T13:54:38Z",
-          "filesHash": "8381ed6ec5855b2f"
+          "summary": "Sixth review: minor points 1-3 fixed. (1) constants/legal-pages.ts holds only LEGAL_LINKS (href and title), so the client LegalNavigation no longer imports the legal text. In the current build, grep finds 'penalty of perjury' in 0 files under apps/web/.next/static. legal-terms.ts and legal-privacy.ts spread their entry, so each title is written once. (2) LegalDocument extends Pick<DocsArticle, 'title' | 'description' | 'sections'> and adds href, updated and intro. (3) legal-privacy.ts: the IP sentence is now in the lead-in, before 'We keep these kinds of personal data:', and the Technical point is gone. No other claim changed. Point 4 (the other legal page is linked only in the JS sheet on phones) matches docs and stays. check-docs and check-structure 0 errors; verify passed 14:06:21Z. Follow-ups from earlier reviews stand.",
+          "at": "2026-12-17T14:07:46Z",
+          "filesHash": "2e22a0d6a7f0aaee"
         }
       },
       "branch": "feat/f528-anyone-can-read",

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { PRIVACY } from "@/screens/legal/constants/privacy";
-import { LegalScreen } from "@/screens/legal/legal-screen";
+import { PRIVACY } from "@/screens/docs/constants/legal-privacy";
+import { LegalScreen } from "@/screens/docs/legal-screen";
 import { APP_ROUTES } from "@/shared/config/routes";
 
 export const metadata: Metadata = {

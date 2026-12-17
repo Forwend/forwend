@@ -10,14 +10,16 @@ import { SITE_COPY } from "@/shared/constants/site-copy";
 import styles from "./docs.module.css";
 import { DocsNavigation } from "./docs-navigation";
 import { DocsSearch } from "./docs-search";
+import { LegalNavigation } from "./legal-navigation";
 import type { DocsSearchEntry } from "./types/docs";
 
-export interface DocsHeaderProps {
-  currentSlug?: string;
-  index: readonly DocsSearchEntry[];
-}
+// The Terms and the Privacy Policy share the docs layout with their own navigation and no search.
+export type DocsHeaderProps =
+  | { area: "docs"; currentSlug?: string; index: readonly DocsSearchEntry[] }
+  | { area: "legal"; currentHref: string };
 
-export function DocsHeader({ currentSlug, index }: DocsHeaderProps) {
+export function DocsHeader(props: DocsHeaderProps) {
+  const legal = props.area === "legal";
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLDivElement>(null);
   function close() {
@@ -32,12 +34,12 @@ export function DocsHeader({ currentSlug, index }: DocsHeaderProps) {
             <Logo />
           </Link>
           <span aria-hidden="true">/</span>
-          <Link href={docsPath()} className={styles.docsIdentity}>
-            Docs
+          <Link href={legal ? APP_ROUTES.terms : docsPath()} className={styles.docsIdentity}>
+            {legal ? "Legal" : "Docs"}
           </Link>
         </div>
         <div className={styles.headerActions}>
-          <DocsSearch index={index} />
+          {legal ? null : <DocsSearch index={props.index} />}
           <ThemeSwitch />
           <Link
             href={APP_ROUTES.signIn}
@@ -57,9 +59,13 @@ export function DocsHeader({ currentSlug, index }: DocsHeaderProps) {
       <Sheet
         open={open}
         onOpenChange={(next) => (next ? setOpen(true) : close())}
-        title="Documentation navigation"
+        title={legal ? "Legal navigation" : "Documentation navigation"}
       >
-        <DocsNavigation currentSlug={currentSlug} onNavigate={close} />
+        {legal ? (
+          <LegalNavigation currentHref={props.currentHref} onNavigate={close} />
+        ) : (
+          <DocsNavigation currentSlug={props.currentSlug} onNavigate={close} />
+        )}
       </Sheet>
     </header>
   );
