@@ -110,17 +110,23 @@ Every control comes from `@forwend/ui-web`; a link that looks like a button uses
 - One height scale: 32px (`sm`) in dense rows and panel headers, 40px (`md`, the default) in toolbars, the header,
   fields and forms, 48px (`lg`) for the actions of a standalone screen (sign-in, first run, checkout).
   On touch screens fields grow to 44px and every control's hit area reaches 44px.
-- Buttons, fields, segmented tracks and icon buttons are rounded rectangles (`radius-md`, 10px); panels use
-  `radius-lg` (16px). Pills are only for avatars, dots and the round money actions.
+- Buttons, fields and icon buttons are rounded rectangles (`radius-md`, 10px); panels use `radius-lg` (16px).
+- Pills are only for avatars, dots, the round money actions, and the tracks of segmented controls and tabs.
 - Primary is the lime fill with ink text and an olive inset edge. Secondary is the surface with a hairline and no
   lift; dark grounds use the strong line. Ghost has no edge until hovered. Icon buttons tint whatever lies under
   them with the ink on hover and press, so they read the same on a page, a card or a filled row. Anything pressed
   (a nav row, a search trigger) goes one small step past its hover toward the ink, never into a dark well.
-- A segmented control is a recessed rounded track with the chosen option as a raised segment: the surface in light mode,
-  a lighter step of the track in dark mode. With room, every segment is as wide as the widest label; short of room,
-  each shrinks to its own label first. It holds a few short options: a chart range, Transactions' direction (All, In,
-  Out) and a choice inside a form; 40px in toolbars and forms, 32px beside a chart or in a panel's header. If it still
-  can't fit, the track scrolls sideways, fading at the edge that has more (a scroll-driven mask, so no script).
+- A segmented control is a recessed pill track (`surface-2`) with the chosen option on a raised pill.
+  - The raised pill is the surface with a soft shadow in light mode, and a lighter step of the track in dark mode.
+  - It slides to a new choice: `transform` and `width`, on `duration-slow` and `ease-out`.
+  - It is placed at once on the first paint and after a resize or font swap, and moves at once under reduced motion.
+  - Until the page's script runs, the chosen option raises itself, so the server's HTML already shows the choice.
+  - With room, every segment is as wide as the widest label; short of room, each shrinks to its own label first.
+  - It holds a few short options: a chart range, Transactions' direction (All, In, Out) and a choice inside a form.
+  - It is 40px in toolbars and forms, and 32px beside a chart or in a panel's header.
+  - If it still can't fit, the track scrolls sideways, fading at the edge that has more (a scroll-driven mask).
+  - The raised pill sits inside the track, so it scrolls with the options.
+- Tabs (`Tabs`) that switch panels in place use the same track and sliding pill, at 40px, full width on phones.
 - A longer choice (the status of payments, invoices, requests and activity) is a select menu: a secondary button showing the
   choice with its icon (and the filter's name from small screens up), opening a menu of every option.
   - Each option has its status pill's label and icon: Waiting for payment a circle, Paid a check, Closed unpaid a clock,
@@ -1489,6 +1495,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - A transition that names no duration or easing takes `duration-fast` and `ease-out`.
   - The current page's mark (sidebar, tab bar, settings, profile sheet) moves with the page at once; only hover
     fades.
+  - The raised pill of a segmented control or tabs slides to a new choice on `duration-slow` and `ease-out`.
   - Enter from an edge: menus, toasts and the phone sheet rise from where they open on `duration-base` with
     `ease-out`. Menus and the sheet close at once; toasts leave on `duration-fast`.
   - A modal dialog and the centered sheet fade in on `duration-base`, and close at once.
