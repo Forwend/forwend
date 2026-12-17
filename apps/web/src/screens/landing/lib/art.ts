@@ -241,3 +241,74 @@ export function drawTerrain(
   ctx.fillStyle = pattern;
   ctx.fillRect(0, 0, w, h);
 }
+
+/**
+ * A mountain range: ridges from back to front, each in its own color, with haze in the valleys and faint strata.
+ * Peaks are sized in pixels, not in widths, so a wide band shows many peaks instead of a few stretched ones.
+ * Without a sky color the sky stays transparent, so the art sits on whatever surface is behind it.
+ */
+export function drawRange(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  seed: number,
+  colors: readonly string[],
+  sky?: string,
+): void {
+  ctx.clearRect(0, 0, w, h);
+  const last = Math.max(1, colors.length - 1);
+  colors.forEach((color, li) => {
+    const t = li / last;
+    // Far ridges sit higher, rise more and show finer peaks; near ones are low and broad.
+    const base = h * (0.5 + 0.42 * t);
+    const amp = h * (0.48 - 0.22 * t);
+    const span = 200 + 260 * t;
+    const ridge = (x: number) => {
+      const crest = 1 - Math.abs(2 * fbm(x / span + li * 3.1, li + 4.2, seed, 4) - 1);
+      const detail = fbm(x / (span / 5) + li * 7.3, li * 2.1, seed + 9, 3);
+      return base - amp * (0.8 * crest ** 2 + 0.2 * detail);
+    };
+    const pts: Point[] = [];
+    for (let x = -2; x <= w + 2; x += 2) pts.push([x, ridge(x)]);
+    const top = Math.min(...pts.map((p) => p[1]));
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(-2, h);
+    for (const [x, y] of pts) ctx.lineTo(x, y);
+    ctx.lineTo(w + 2, h);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.clip();
+    const light = ctx.createLinearGradient(0, top, 0, base);
+    light.addColorStop(0, "rgba(255,255,255,.14)");
+    light.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = light;
+    ctx.fillRect(0, top, w, h - top);
+    ctx.lineWidth = 1;
+    for (let y = top + 3; y < h; y += 3) {
+      ctx.beginPath();
+      for (let x = 0; x <= w; x += 8) {
+        const yy = y + (fbm(x / span, y / 30 + li, seed + 5, 3) - 0.5) * 12;
+        if (x) ctx.lineTo(x, yy);
+        else ctx.moveTo(x, yy);
+      }
+      ctx.strokeStyle = `rgba(${(y / 3) % 2 ? "255,255,255" : "0,0,0"},${0.025 + 0.025 * hash(y, li, seed)})`;
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Haze settles in the valley in front of each ridge but the nearest.
+    if (sky && li < last) {
+      const haze = ctx.createLinearGradient(0, base - amp * 0.35, 0, h);
+      haze.addColorStop(0, `rgb(from ${sky} r g b / 0)`);
+      haze.addColorStop(1, sky);
+      ctx.save();
+      ctx.globalAlpha = 0.6;
+      ctx.fillStyle = haze;
+      ctx.fillRect(0, 0, w, h);
+      ctx.restore();
+    }
+  });
+}

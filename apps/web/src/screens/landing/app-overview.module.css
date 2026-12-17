@@ -141,16 +141,6 @@
   min-height: 17rem;
   overflow: hidden;
 }
-.balanceArt {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background-image: var(--balance-art);
-  background-size: cover;
-  background-position: 50% 75%;
-  filter: saturate(0.65);
-  mask-image: linear-gradient(90deg, transparent 30%, black 85%);
-}
 .label {
   color: var(--fw-muted);
 }
@@ -288,14 +278,6 @@
   }
   .balance {
     min-height: 0;
-  }
-  /* The figures sit centered over the art here, so soft ridges replace the painting. */
-  .balanceArt {
-    background-image:
-      radial-gradient(60% 46% at 86% 104%, var(--fw-art-ridge-near) 0 99.5%, transparent 100%),
-      radial-gradient(70% 62% at 58% 110%, var(--fw-art-ridge-mid) 0 99.5%, transparent 100%),
-      radial-gradient(90% 80% at 96% 100%, var(--fw-art-ridge-far) 0 99.5%, transparent 100%);
-    filter: none;
   }
   .balanceFigure {
     font-size: 2.75rem;

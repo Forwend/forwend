@@ -6,14 +6,19 @@ Every raster in `apps/web/public/images/` needs one row here; `node scripts/chec
 
 Files are WebP (cwebp -q 82); the original PNGs stay in `$CODEX_HOME/generated_images/`.
 
-The overviews' balance cards use one abstract grain landscape (D-113): the first row below.
+The overviews' balance cards use a mountain range drawn in code, one file per theme: the first two rows below.
+- `drawRange` in `apps/web/src/screens/landing/lib/art.ts` drew them once in a browser canvas, 1400 × 600.
+- The ridges fill the lower 340 px. The sky is transparent, so the card's surface shows through.
+- The canvas saved them as WebP at quality 0.82.
+
 The other rows are the direction candidates that `/kit/directions` shows.
 Dawn Path's style suffix: painterly digital illustration, soft morning light, gentle haze, muted greens and sky blues,
 wide cinematic composition, no text, no people in focus.
 
 | Slot | File | Prompt | Date |
 |---|---|---|---|
-| Balance card artwork on the personal and business overviews (1920x1280, from a 1536x1024 original); one file for both themes, muted by CSS filters in dark mode (D-113) | `images/hero-signal.webp` | Abstract landscape of soft rolling dunes made of light, in a smooth gradient from chartreuse lime through mint to deep teal and near-black at the bottom, covered in fine film grain and stipple noise like a risograph print. Minimal, calm, modern, wide composition, the top 40 percent pale mint sky fading to white. No text, no objects, no people, no logos, no border. | 2026-10-25 |
+| Balance card art, light theme (1400x600) | `images/balance-light.webp` | Generated in code: `drawRange`, seed 3, four ridges from back to front in OKLCH lightness 0.955, 0.925, 0.895 and 0.865, chroma 0.014 to 0.032, hue 125.4 (the olive accent). | 2026-12-17 |
+| Balance card art, dark theme (1400x600) | `images/balance-dark.webp` | Generated in code: `drawRange`, seed 3, four ridges from back to front in OKLCH lightness 0.235, 0.255, 0.275 and 0.295, chroma 0.014 to 0.026, hue 125.4. | 2026-12-17 |
 | Direction A Dawn Path (1672x941) | `images/hero-dawn.webp` | Wide valley at sunrise seen from a low hill. A calm river starts at the bottom center of the frame and winds gently up to a bright horizon in the exact center. Pine forests on the left and right edges, layered blue-grey mountains in the distance, soft morning haze. The upper 45 percent of the image is open pale sky with no objects, reserved for a headline. Painterly digital illustration, soft morning light, gentle haze, muted greens and cool sky blues, no cream or warm beige tones, wide cinematic composition, no text, no people, no buildings, no logos. | 2026-10-08 |
 | Direction B Dusk Ledger (1916x821) | `images/checkout-dusk.webp` | Mountain ridges at dusk seen from a high viewpoint. Layered ridgelines fade from deep violet in the foreground to warm amber near a low setting sun on the right third of the horizon. The lower 40 percent of the image falls into near-black shadow (#0d0c11 tone) so light text and dark product panels can sit on it. The upper sky is a calm gradient from dark indigo to soft peach with no objects. Painterly digital illustration, quiet and cinematic, fine atmospheric haze, no text, no people, no buildings, no logos. | 2026-10-08 |
 | Direction C Halftone Horizon (2043x770) | `images/candidates/hero-c-halftone-horizon.webp` | A mountain ridge that rises from left to right like a gently climbing line chart, rendered entirely in a halftone dot pattern: cobalt blue dots on a cool off-white (#f1f4fa) ground, dots large and dense at the bottom, shrinking to tiny points at the ridge edge. Clean editorial print style, like a risograph halftone. The upper half is empty off-white space for a headline. No other colors, no text, no numbers, no axes, no grid lines, no logos. | 2026-10-08 |

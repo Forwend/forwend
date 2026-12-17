@@ -1,7 +1,7 @@
 "use client";
 
 import { Skeleton } from "@forwend/ui-web";
-import Image from "next/image";
+import { BalanceArt } from "@/features/balances/components/balance-art";
 import { BalanceChange } from "@/features/balances/components/balance-change";
 import { BalanceFigure } from "@/features/balances/components/balance-figure";
 import { MoneyActions } from "@/features/balances/components/money-actions";
@@ -14,7 +14,6 @@ import { BALANCES_COPY } from "@/features/balances/constants/balances-copy";
 import { usePricedHistory } from "@/features/balances/hooks/use-priced-balances";
 import { historySeries } from "@/features/balances/lib/balance-history";
 import type { Balances } from "@/features/balances/types/balances";
-import { HERO_IMAGE } from "@/shared/assets/images";
 
 export interface BalanceHeroProps {
   profileId: string;
@@ -47,15 +46,7 @@ export function BalanceHero({
       aria-labelledby="balance-title"
       className="relative isolate -mx-4 -mt-4 flex min-h-80 flex-col overflow-hidden border-b border-line bg-surface sm:mx-0 sm:mt-0 sm:min-h-64 sm:rounded-lg sm:border xl:self-start"
     >
-      <Image
-        src={HERO_IMAGE.src}
-        alt=""
-        fill
-        priority
-        sizes="(min-width: 64rem) 60vw, 100vw"
-        className="-z-10 object-cover object-right saturate-[.8] dark:brightness-[.45] dark:contrast-[1.1] dark:grayscale-[.7] dark:saturate-100"
-      />
-      <div className="absolute inset-0 -z-10 bg-[color-mix(in_oklab,var(--fw-surface)_78%,transparent)] sm:bg-transparent sm:bg-[linear-gradient(90deg,var(--fw-surface)_30%,color-mix(in_oklab,var(--fw-surface)_55%,transparent)_62%,transparent)] dark:sm:bg-[linear-gradient(90deg,var(--fw-surface)_30%,color-mix(in_oklab,var(--fw-surface)_60%,transparent)_62%,color-mix(in_oklab,var(--fw-surface)_15%,transparent))]" />
+      <BalanceArt />
 
       <div className="flex flex-1 flex-col items-center gap-6 px-4 py-8 sm:items-start sm:p-6">
         <div className="@container flex w-full flex-col items-center gap-2 sm:max-w-md sm:items-start">

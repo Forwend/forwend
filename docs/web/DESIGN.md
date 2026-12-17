@@ -303,7 +303,9 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - Recent transactions spans the width below. Phones stack them in that order.
   - The balance card: Total balance, the total (`BigAmount`, cents subtle), its change over the past month.
   - Under them the no-prices line when there is no total, the pending and held links, then the round actions at the card's foot.
-  - The valley art sits behind a surface veil: from small screens it shows only on the right, on phones it is faint.
+  - The mountain art (`BalanceArt`) is a static image per theme, listed in [images](images.md).
+  - From small screens it fades in from the right, so the total and actions sit on the plain surface.
+  - On phones the ridges sit under the actions; every text keeps at least 4.5:1 contrast.
   - The card is at least 16rem tall (20rem on phones). The total scales with its column (container units).
   - It keeps its own height: a taller My assets beside it doesn't stretch it.
   - Pending and held money each use one USD summary link to Balances; never list every token in the card.
@@ -312,7 +314,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - The Balance chart card holds the range control; beside it Money in and out stacks In over Out.
 - Business overview (merchant, freelancer, R-63) is three rows of cards (`Card`, unruled headers):
   - Row 1: the Balance card and Pending payments, both at the row's height.
-    - Balance: the personal card's figure over the art with a surface veil: the total, USD and its hint, then
+    - Balance: the personal card's figure over the same mountain art: the total, USD and its hint, then
       its change over the past month. Its pending and held links stay off: Pending payments sits beside it.
     - Then round actions: New invoice (lime), Payment link, Checkout (merchants), Receive, Send (roles that move money).
     - Pending payments: the USD total not in the wallet yet, a three-part bar, then one row per part.

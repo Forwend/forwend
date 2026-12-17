@@ -2,8 +2,8 @@
 
 import { ActionButton, Card, Skeleton } from "@forwend/ui-web";
 import { ArrowDownLeft, FilePlus2, Link2, Send, ShoppingCart } from "lucide-react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { BalanceArt } from "@/features/balances/components/balance-art";
 import { BalanceChange } from "@/features/balances/components/balance-change";
 import { BalanceFigure } from "@/features/balances/components/balance-figure";
 import {
@@ -17,7 +17,6 @@ import { historySeries } from "@/features/balances/lib/balance-history";
 import type { Balances } from "@/features/balances/types/balances";
 import type { TokenPrice } from "@/features/prices/types/prices";
 import { BUSINESS_COPY as COPY } from "@/screens/dashboard/constants/business-copy";
-import { HERO_IMAGE } from "@/shared/assets/images";
 import { APP_ROUTES } from "@/shared/config/routes";
 
 export interface BalanceCardProps {
@@ -63,15 +62,7 @@ export function BalanceCard({
   ];
   return (
     <Card id="balance-title" className="isolate flex min-h-64 flex-col overflow-hidden xl:min-h-72">
-      <Image
-        src={HERO_IMAGE.src}
-        alt=""
-        fill
-        priority
-        sizes="(min-width: 80rem) 50vw, 100vw"
-        className="-z-10 object-cover object-[50%_75%] saturate-[.65] dark:brightness-[.45] dark:grayscale-[.7]"
-      />
-      <div className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,var(--fw-surface)_0%,color-mix(in_oklab,var(--fw-surface)_92%,transparent)_42%,color-mix(in_oklab,var(--fw-surface)_35%,transparent)_80%,transparent_100%)] max-sm:bg-[color-mix(in_oklab,var(--fw-surface)_86%,transparent)]" />
+      <BalanceArt />
       <div className="@container flex w-full flex-col items-center gap-2 sm:max-w-md sm:items-start">
         <h2 id="balance-title" className="text-sm text-muted">
           {BALANCES_COPY.totalBalance}
