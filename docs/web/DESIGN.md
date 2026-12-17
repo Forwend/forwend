@@ -308,7 +308,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   Figure strips and tables use hairline rules between cells and rows, not separate cards.
   - A panel is a card at every width (`fw-panel`, `fw-panel-head`): on a phone it keeps the page's 1rem margin.
   - It never touches the screen's edge there (R-251).
-  - A personal profile's Overview balance is the one edge-to-edge block.
+  - The overview's balance is the one edge-to-edge block, for every profile kind.
   - A panel's header row is ruled off on phones too, with the rows' own side padding.
 - Holdings across tokens (the total balance, the pending parts, On hold) are USD at market prices
   (D-115). An info icon after "USD" says so in a tooltip. Pages name no price provider.
@@ -326,9 +326,11 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - The balance card: Total balance, the total (`BigAmount`, cents subtle), its change over the past month.
   - Under them the no-prices line when there is no total, the pending and held links, then the round actions at the card's foot.
   - The mountain art (`BalanceArt`) is a static image per theme, listed in [images](images.md).
-  - From small screens it fades in from the right, so the total and actions sit on the plain surface.
-  - On phones the ridges sit under the actions; every text keeps at least 4.5:1 contrast.
-  - The card is at least 16rem tall (20rem on phones). The total scales with its column (container units).
+  - From small screens it fades in from the right, past the actions, so the total and actions sit on the plain surface.
+  - On phones it is a low band at the block's foot, under the actions.
+  - Every text keeps at least 4.5:1 contrast, art included.
+  - From small screens the card is at least 16rem tall. The total scales with its column (container units).
+  - Its placeholders keep the loaded height, so nothing moves when the figures arrive.
   - It keeps its own height: a taller My assets beside it doesn't stretch it.
   - Pending and held money each use one USD summary link to Balances; never list every token in the card.
   - Positive totals below a cent read `<0.01 USD`.
@@ -336,8 +338,9 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - The Balance chart card holds the range control; beside it Money in and out stacks In over Out.
 - Business overview (merchant, freelancer, R-63) is three rows of cards (`Card`, unruled headers):
   - Row 1: the Balance card and Pending payments, both at the row's height.
-    - Balance: the personal card's figure over the same mountain art: the total, USD and its hint, then
-      its change over the past month. Its pending and held links stay off: Pending payments sits beside it.
+    - Balance: the personal overview's balance (`BalanceHero`) with the business actions.
+      - On phones it is the same edge-to-edge block, with no card around it.
+      - Its pending and held links stay off: Pending payments sits beside it.
     - Then round actions: New invoice (lime), Payment link, Checkout (merchants), Receive, Send (roles that move money).
     - Pending payments: the USD total not in the wallet yet, a three-part bar, then one row per part.
       - Moving to wallet (paid, ink), Confirming (muted), then Partially paid (subtle): surest first.
@@ -1534,6 +1537,7 @@ Product wording: [PRODUCT.md](PRODUCT.md). Code rules: [rules.md](rules.md). Ima
 
 - Keep the overview landscape and breadcrumb-only desktop page headers. Phone page titles use one size on every
   page; the new invoice or request action sits beside its title.
+  - The overview shows no page title at any width: the balance leads it. Its h1 is for screen readers only.
 - Filters stay one row, never a grid (see Controls); a segmented control keeps native radio keyboard behavior, a
   select menu the menu's arrow keys.
 - Receive walks token, then network: one step at a time, each fading in place, with Back.

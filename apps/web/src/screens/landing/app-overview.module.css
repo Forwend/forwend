@@ -300,6 +300,7 @@
   }
   .balance {
     align-items: center;
+    padding-bottom: 6rem;
     text-align: center;
   }
   .actions {

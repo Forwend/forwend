@@ -1,28 +1,17 @@
 "use client";
 
-import { ActionButton, ActionRow, Card, Skeleton } from "@forwend/ui-web";
+import { ActionButton, ActionRow } from "@forwend/ui-web";
 import { ArrowDownLeft, FilePlus2, Link2, Send, ShoppingCart } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { BalanceArt } from "@/features/balances/components/balance-art";
-import { BalanceChange } from "@/features/balances/components/balance-change";
-import { BalanceFigure } from "@/features/balances/components/balance-figure";
-import {
-  DEFAULT_RANGE,
-  HISTORY_FIELDS,
-  HISTORY_RANGES,
-} from "@/features/balances/constants/balance-history";
+import { BalanceHero } from "@/features/balances/components/balance-hero";
 import { BALANCES_COPY } from "@/features/balances/constants/balances-copy";
-import { usePricedHistory } from "@/features/balances/hooks/use-priced-balances";
-import { historySeries } from "@/features/balances/lib/balance-history";
 import type { Balances } from "@/features/balances/types/balances";
-import type { TokenPrice } from "@/features/prices/types/prices";
 import { BUSINESS_COPY as COPY } from "@/screens/dashboard/constants/business-copy";
 import { APP_ROUTES } from "@/shared/config/routes";
 
 export interface BalanceCardProps {
   profileId: string;
   balances: Balances | null;
-  prices: readonly TokenPrice[] | undefined;
   failed: boolean;
   onRetry: () => void;
   merchant: boolean;
@@ -34,7 +23,6 @@ export interface BalanceCardProps {
 export function BalanceCard({
   profileId,
   balances,
-  prices,
   failed,
   onRetry,
   merchant,
@@ -43,10 +31,6 @@ export function BalanceCard({
   onSend,
 }: BalanceCardProps) {
   const router = useRouter();
-  const history = usePricedHistory(profileId, HISTORY_RANGES[DEFAULT_RANGE]);
-  const series = history.currentData
-    ? historySeries(history.currentData, HISTORY_FIELDS.balances, prices)
-    : null;
   const actions = [
     ...(canBill
       ? [
@@ -61,39 +45,27 @@ export function BalanceCard({
     ...(onSend ? [{ label: BALANCES_COPY.send, icon: Send, onClick: onSend }] : []),
   ];
   return (
-    <Card id="balance-title" className="isolate flex min-h-64 flex-col overflow-hidden xl:min-h-72">
-      <BalanceArt />
-      <div className="@container flex w-full flex-col items-center gap-2 sm:max-w-md sm:items-start">
-        <h2 id="balance-title" className="text-sm text-muted">
-          {BALANCES_COPY.totalBalance}
-        </h2>
-        <BalanceFigure
-          balances={balances}
-          prices={prices}
-          failed={failed}
-          onRetry={onRetry}
-          pending={false}
-          change={
-            series ? (
-              <BalanceChange series={series} />
-            ) : history.currentData || history.isError ? null : (
-              <Skeleton className="h-5 w-40" />
-            )
-          }
-        />
-      </div>
-      <ActionRow label={COPY.actions} className="mt-auto pt-6">
-        {actions.map((action) => (
-          <ActionButton
-            key={action.label}
-            icon={action.icon}
-            label={action.label}
-            primary={action.primary}
-            className="leading-tight"
-            onClick={action.onClick ?? (() => router.push(action.href ?? APP_ROUTES.home))}
-          />
-        ))}
-      </ActionRow>
-    </Card>
+    <BalanceHero
+      profileId={profileId}
+      balances={balances}
+      failed={failed}
+      onRetry={onRetry}
+      pending={false}
+      className="xl:min-h-72"
+      actions={
+        <ActionRow label={COPY.actions}>
+          {actions.map((action) => (
+            <ActionButton
+              key={action.label}
+              icon={action.icon}
+              label={action.label}
+              primary={action.primary}
+              className="leading-tight"
+              onClick={action.onClick ?? (() => router.push(action.href ?? APP_ROUTES.home))}
+            />
+          ))}
+        </ActionRow>
+      }
+    />
   );
 }

@@ -58,7 +58,7 @@ export function ActionRow({ label, children, className }: ActionRowProps) {
   return (
     <fieldset className={cx("m-0 w-full min-w-0 border-0 p-0", className)}>
       <legend className="sr-only">{label}</legend>
-      <div className="grid auto-cols-[minmax(0,--spacing(24))] grid-flow-col justify-center gap-1 sm:flex sm:justify-start sm:gap-5">
+      <div className="grid auto-cols-[minmax(0,--spacing(24))] grid-flow-col justify-center gap-3 sm:flex sm:justify-start sm:gap-5">
         {children}
       </div>
     </fieldset>
