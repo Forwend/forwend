@@ -38,9 +38,10 @@ const HEADING = "px-1 pb-2 text-xs font-medium text-muted";
 export interface PhoneTabBarProps {
   pathname: string;
   onProfiles: () => void;
+  pending: boolean; // the profiles are loading: More waits for them
 }
 
-export function PhoneTabBar({ pathname, onProfiles }: PhoneTabBarProps) {
+export function PhoneTabBar({ pathname, onProfiles, pending }: PhoneTabBarProps) {
   const { profile: active } = useAppSession();
   const [open, setOpen] = useState(false);
   const tabs = TABS.filter(({ href }) => pageAllowed(active, href));
@@ -95,6 +96,7 @@ export function PhoneTabBar({ pathname, onProfiles }: PhoneTabBarProps) {
               aria-expanded={open}
               aria-current={!primary ? "true" : undefined}
               data-active={!primary || open}
+              disabled={pending}
               onClick={() => setOpen(true)}
               className={TAB}
             >

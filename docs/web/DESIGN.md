@@ -188,6 +188,12 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
       the header.
   - Send is a secondary button with a send icon, only for the profile's owner; Receive is the lime button with a QR
     icon.
+- While the profiles load, on a reload or the first open, the shell is the real one, never a separate placeholder.
+  - The logo, page links, search, header buttons and tab bar are real.
+  - The profile switcher, breadcrumb and account wait as placeholders of their size.
+  - Page links and the page follow the profile this browser last opened; with none saved, they wait for the profiles.
+  - The page draws its own loading state, so it goes from its placeholders to its content with nothing moving.
+  - Its requests wait until the profile is known; then the page starts over with it.
 - On desktop a page does not repeat the breadcrumb's last step as a visible heading; its h1 is for screen readers
   only, except an invoice with no title, whose number is its heading since nothing else names it. Phones have no
   breadcrumb, so they show the h1 (and a back link on an invoice). Page actions, status filters
