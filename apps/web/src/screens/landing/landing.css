@@ -672,6 +672,12 @@ html:has(.ss .sheet-open) {
   border-radius: var(--r-3xl);
   background: var(--surface);
 }
+/* The heavy blocks below the fold skip style, layout and paint until they near the screen, so the first view
+   paints sooner and their fonts load later. Each already clips its content, so paint containment changes nothing. */
+.ss :is(.feature-art, .bento > .card, .use-panel, .showcase) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 480px;
+}
 .ss .card-title {
   font: 500 16px / 24px var(--font-body);
   letter-spacing: 0.01em;
@@ -1191,6 +1197,13 @@ html:has(.ss .sheet-open) {
   letter-spacing: normal;
   color: var(--fw-ink);
   text-align: start;
+}
+/* Until its block is revealed, the invoice preview sets in the app face, so the document face loads after the
+   first view, not with it. The block is still blurred when the face swaps in. */
+@media (scripting: enabled) {
+  .ss [data-reveal]:not(.is-in) .example {
+    --fw-font-document-loaded: initial;
+  }
 }
 .ss .feature-art .example {
   width: min(100%, 400px);
