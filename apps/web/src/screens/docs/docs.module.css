@@ -519,47 +519,223 @@
   align-items: center;
   text-decoration: underline;
 }
-.searchHint {
-  margin-block: 1rem;
-  font-size: 0.8125rem;
+.searchKey {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.125rem;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding-inline: 0.3125rem;
+  border: 1px solid var(--fw-line);
+  border-radius: var(--fw-radius-sm);
+  background: var(--fw-surface);
   color: var(--fw-muted);
-  line-height: 1.5;
+  font-family: var(--fw-font-sans);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1;
 }
-.emptyResults {
-  padding-block: 1rem 2rem;
-  font-size: 0.9375rem;
+.searchKeyIcon {
+  width: 0.75rem;
+  height: 0.75rem;
 }
-.searchResults {
+.searchTrigger .searchKey {
+  margin-inline-start: auto;
+}
+/* Near the top and one fixed height, so the field never moves and the panel never resizes as results change. */
+.searchPanel {
+  width: min(40rem, calc(100vw - 2rem));
+  max-width: none;
+  height: min(32rem, 76dvh);
+  max-height: none;
+  margin: 12dvh auto auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--fw-line);
+  border-radius: var(--fw-radius-lg);
+  background: var(--fw-surface);
+  color: var(--fw-ink);
+  box-shadow: var(--fw-shadow-lg);
+  transition:
+    opacity var(--fw-duration-base) var(--fw-ease-out),
+    translate var(--fw-duration-base) var(--fw-ease-out);
+}
+.searchPanel[open] {
   display: flex;
   flex-direction: column;
 }
-.searchResults a {
-  display: block;
-  padding: 1rem 0.5rem;
-  border-top: 1px solid var(--fw-line);
+.searchPanel::backdrop {
+  background: var(--fw-scrim);
+  transition: opacity var(--fw-duration-base) var(--fw-ease-out);
+}
+@starting-style {
+  .searchPanel[open] {
+    opacity: 0;
+    translate: 0 0.5rem;
+  }
+  .searchPanel[open]::backdrop {
+    opacity: 0;
+  }
+}
+.searchBar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.75rem;
+  padding-inline: 1.25rem 1rem;
+  border-bottom: 1px solid var(--fw-line);
+}
+.searchBarIcon {
+  flex-shrink: 0;
+  width: var(--fw-icon-md);
+  height: var(--fw-icon-md);
+  color: var(--fw-muted);
+}
+.searchInput {
+  flex: 1;
+  min-width: 0;
+  height: 3.5rem;
+  background: transparent;
   color: var(--fw-ink);
+  font-size: 1rem;
+  outline: none;
 }
-.searchResults a:hover,
-.searchResults a:focus-visible {
-  background: var(--fw-surface-2);
+.searchInput::placeholder {
+  color: var(--fw-subtle);
 }
-.searchResults strong,
-.searchResults a > span {
-  display: block;
+.searchCancel {
+  display: none;
 }
-.searchResults strong {
+.searchBody {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.5rem;
+  scrollbar-width: thin;
+  scrollbar-color: var(--fw-line-strong) transparent;
+}
+.searchEmpty {
+  padding: 1.25rem 0.75rem 0.75rem;
+  font-size: 0.875rem;
+  color: var(--fw-muted);
+  overflow-wrap: anywhere;
+}
+.searchEmpty p:first-child {
+  color: var(--fw-ink);
   font-weight: 500;
 }
-.searchResults a > span {
-  font-size: 0.8125rem;
+.searchLabel {
+  padding: 0.75rem 0.75rem 0.375rem;
+  font-size: 0.75rem;
+  font-weight: 500;
   color: var(--fw-muted);
-  margin-top: 0.15rem;
 }
-.searchResults p {
+.searchBody [role="group"] + [role="group"] {
+  margin-top: 0.375rem;
+}
+.searchPage,
+.searchSection {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.6875rem 0.75rem;
+  border-radius: var(--fw-radius-md);
+  color: var(--fw-ink);
+  cursor: pointer;
+}
+.searchSection {
+  padding-inline-start: 2.5rem;
+}
+/* The rail ties a page's sections to it, under the page's icon. */
+.searchSection::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 1.25rem;
+  border-inline-start: 1px solid var(--fw-line-strong);
+}
+.searchPage[aria-selected="true"],
+.searchSection[aria-selected="true"] {
+  background: var(--fw-surface-2);
+}
+.searchIcon {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.125rem;
+  color: var(--fw-muted);
+}
+.searchText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+.searchTitle {
+  overflow: hidden;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.searchSnippet {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--fw-muted);
   font-size: 0.8125rem;
-  line-height: 1.65;
-  margin-top: 0.5rem;
+  line-height: 1.5;
   overflow-wrap: anywhere;
+}
+.searchPanel mark {
+  border-radius: calc(var(--fw-radius-sm) / 2);
+  background: color-mix(in oklab, var(--fw-accent) 18%, transparent);
+  color: var(--fw-ink);
+}
+.searchTag {
+  flex-shrink: 0;
+  color: var(--fw-subtle);
+  font-size: 0.75rem;
+  line-height: 1.6;
+}
+/* Always laid out, so the active row's text never rewraps when the icon shows. */
+.searchEnter {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.125rem;
+  color: var(--fw-muted);
+  visibility: hidden;
+}
+[aria-selected="true"] > .searchEnter {
+  visibility: visible;
+}
+.searchFooter {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 1.25rem;
+  min-height: 2.5rem;
+  padding-inline: 1.25rem;
+  border-top: 1px solid var(--fw-line);
+  color: var(--fw-muted);
+  font-size: 0.75rem;
+}
+.searchHint {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.searchHint > kbd:last-of-type {
+  margin-inline-end: 0.25rem;
 }
 @media (max-width: 80rem) {
   .layout {
@@ -661,6 +837,29 @@
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
+  }
+  .searchTrigger .searchKey,
+  .searchFooter,
+  .searchEnter {
+    display: none;
+  }
+  /* 100vw also covers the scrollbar room the page keeps while a modal locks it. */
+  .searchPanel {
+    width: 100vw;
+    height: 100dvh;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .searchBar {
+    padding-inline: 1rem 0.5rem;
+  }
+  .searchCancel {
+    display: inline-flex;
+  }
+  .searchBody {
+    padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
   }
   .layout,
   .homeLayout {

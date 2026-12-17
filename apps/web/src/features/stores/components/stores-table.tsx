@@ -9,6 +9,7 @@ import type { Store } from "@/features/stores/types/stores";
 import { DataTable, DataTableSkeleton } from "@/shared/components/data-table";
 import { LoadError } from "@/shared/components/load-error";
 import { PageTitle } from "@/shared/components/page-title";
+import { PhoneBarCreate } from "@/shared/components/phone-bar";
 import { APP_ROUTES } from "@/shared/config/routes";
 
 const storeHref = (store: Store) => `${APP_ROUTES.stores}/${store.storeId}`;
@@ -44,9 +45,14 @@ export function StoresTable({ profileId, closeLabel, canAdd }: StoresTableProps)
       aria-busy={!list.currentData && !list.isError}
       className="flex flex-col gap-4"
     >
-      <div className="flex items-center justify-between gap-3 lg:contents">
+      <div className="flex items-center justify-between gap-3 max-sm:contents lg:contents">
         <PageTitle id="stores-title">{COPY.title}</PageTitle>
-        {canAdd ? <AddStoreLink size="sm" className="lg:hidden" /> : null}
+        {canAdd ? (
+          <>
+            <AddStoreLink size="sm" className="max-sm:hidden lg:hidden" />
+            <PhoneBarCreate href={APP_ROUTES.newStore} label={COPY.add} />
+          </>
+        ) : null}
       </div>
       {canAdd ? <AddStoreLink className="self-end max-lg:hidden" /> : null}
 

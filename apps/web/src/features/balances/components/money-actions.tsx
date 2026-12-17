@@ -1,6 +1,6 @@
 "use client";
 
-import { ActionButton, Tooltip } from "@forwend/ui-web";
+import { ActionButton, ActionRow, Tooltip } from "@forwend/ui-web";
 import { ArrowLeftRight, HandCoins, Landmark, type LucideIcon, QrCode, Send } from "lucide-react";
 import { BALANCES_COPY } from "@/features/balances/constants/balances-copy";
 
@@ -10,8 +10,6 @@ export interface MoneyActionsProps {
   onSend: (() => void) | null;
   onTransfer: (() => void) | null;
 }
-
-const NARROW = "min-w-0 max-[359px]:text-xs sm:w-20";
 
 export function MoneyActions({ onReceive, onRequest, onSend, onTransfer }: MoneyActionsProps) {
   const actions: readonly {
@@ -30,26 +28,16 @@ export function MoneyActions({ onReceive, onRequest, onSend, onTransfer }: Money
     { label: BALANCES_COPY.withdraw, icon: Landmark, soon: BALANCES_COPY.withdrawSoon },
   ];
   return (
-    <fieldset className="m-0 mx-auto w-full max-w-sm min-w-0 border-0 p-0 sm:mx-0 sm:w-auto sm:max-w-none">
-      <legend className="sr-only">{BALANCES_COPY.actions}</legend>
-      <div className="grid grid-cols-5 gap-1 min-[360px]:gap-2 sm:flex sm:gap-2">
-        {actions.map(({ label, icon, soon, primary, onClick }) =>
-          soon ? (
-            <Tooltip key={label} content={BALANCES_COPY.comingSoon}>
-              <ActionButton icon={icon} label={label} disabledReason={soon} className={NARROW} />
-            </Tooltip>
-          ) : (
-            <ActionButton
-              key={label}
-              icon={icon}
-              label={label}
-              primary={primary}
-              onClick={onClick}
-              className={NARROW}
-            />
-          ),
-        )}
-      </div>
-    </fieldset>
+    <ActionRow label={BALANCES_COPY.actions}>
+      {actions.map(({ label, icon, soon, primary, onClick }) =>
+        soon ? (
+          <Tooltip key={label} content={BALANCES_COPY.comingSoon}>
+            <ActionButton icon={icon} label={label} disabledReason={soon} />
+          </Tooltip>
+        ) : (
+          <ActionButton key={label} icon={icon} label={label} primary={primary} onClick={onClick} />
+        ),
+      )}
+    </ActionRow>
   );
 }

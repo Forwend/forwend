@@ -25,6 +25,7 @@ import { ListFilters } from "@/shared/components/list-filters";
 import { ListToolbar } from "@/shared/components/list-toolbar";
 import { LoadError } from "@/shared/components/load-error";
 import { PageTitle } from "@/shared/components/page-title";
+import { PhoneBarAction } from "@/shared/components/phone-bar";
 import { APP_ROUTES } from "@/shared/config/routes";
 import { API_SETTLEMENT_STATUSES, PAYMENT_STATE_FILTERS } from "@/shared/constants/payment-state";
 import { useListFilters } from "@/shared/hooks/use-list-filters";
@@ -81,7 +82,7 @@ export function PaymentsScreen() {
   const personal = profile.kind === PROFILE_KINDS.personal;
   const storeName = storeList.find((s) => s.storeId === storeId)?.name;
 
-  const exportButton = (
+  const exportButton = (compact: boolean) => (
     <ExportPayments
       profileId={profile.profileId}
       filters={filters}
@@ -91,6 +92,7 @@ export function PaymentsScreen() {
         unknownStore ||
         (merchant && stores.error !== undefined)
       }
+      compact={compact}
     />
   );
   const head = (
@@ -109,7 +111,7 @@ export function PaymentsScreen() {
             { value: PAYMENT_VIEWS.reconciliation, label: COPY.views.reconciliation },
           ]}
         />
-        <div className="max-sm:hidden">{exportButton}</div>
+        <div className="max-sm:hidden">{exportButton(false)}</div>
       </div>
       {view === PAYMENT_VIEWS.reconciliation ? null : (
         <ListToolbar
@@ -196,14 +198,12 @@ export function PaymentsScreen() {
   );
 
   return (
-    // No payments, nothing to export: the empty state hides the phone's Export too.
-    <div className="flex flex-col gap-4 [&:has([data-page-empty])_[data-phone-export]]:hidden">
-      <div className="flex items-center justify-between gap-3">
-        <PageTitle>{COPY.title}</PageTitle>
-        <div data-phone-export className="sm:hidden">
-          {exportButton}
-        </div>
-      </div>
+    <div className="flex flex-col gap-4">
+      <PageTitle>{COPY.title}</PageTitle>
+      <PhoneBarAction>
+        {/* No payments, nothing to export: the empty state hides the phone's Export too. */}
+        <div className="contents [body:has([data-page-empty])_&]:hidden">{exportButton(true)}</div>
+      </PhoneBarAction>
       {unknownSource || unknownSettlement || unknownStore ? (
         <>
           {head}

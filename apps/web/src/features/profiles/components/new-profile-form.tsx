@@ -78,7 +78,7 @@ export function NewProfileForm() {
   return (
     <div className="grid justify-center gap-x-18 gap-y-8 pt-2 lg:grid-cols-[minmax(0,37.5rem)_minmax(0,22.5rem)] lg:pt-6">
       <Form onSubmit={submit} className="w-full max-w-[37.5rem]">
-        <h1 className="text-[1.625rem] leading-tight font-medium tracking-tight text-ink sm:text-[1.875rem]">
+        <h1 className="text-[1.625rem] leading-tight font-medium tracking-tight text-ink max-sm:sr-only sm:text-[1.875rem]">
           {COPY.title}
         </h1>
         <fieldset className="flex flex-col gap-2.5">

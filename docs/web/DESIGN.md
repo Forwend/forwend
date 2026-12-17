@@ -22,59 +22,68 @@ Read only the sections your change touches. Any new control also needs
 
 ## Composition
 
-- Landing navigation, content and footer share page gutters and the app theme.
 - The app icon and favicons retain the brand mark on an ink tile.
-- Navigation exposes Product, Roadmap, Docs, Sign in, Create account and the theme switch.
-- Mobile keeps Create account visible; secondary destinations open below the header and dismiss with Escape or an outside click.
-- The header is a floating glass bar with rounded corners, inset from the window edge, over the art and the page alike.
-  - Landing and sign-in share it (`SiteBar`). Sign-in shows only the logo, without the glass, in the same place and size.
-  - Its offset and height, the page gutter and the content width are the `--fw-page-*` and `--fw-site-bar-*` tokens.
-  - The theme switch sits in it as a plain icon. The phone menu opens inside the bar.
-- The header's action says Create account; the hero's says Get started. Both open sign-in.
-  - Create account is ink, so Get started is the first view's one lime action.
-- An original valley landscape frames the centered headline, with a clear sky behind text.
-  - The hero holds the headline, one sentence and two actions, then a still picture of the merchant overview.
-  - It is built from the app's own parts: the merchant sidebar groups, the header controls, `Card`, `ActionButton`
-    and the overview's Received chart, drawn from a sample month that ends today.
-  - Desktops show the overview's first two rows: Total balance with its actions, Pending payments, Received and My assets.
-  - It is shrunk as one picture with CSS zoom, inert, and one image to assistive technology.
-  - Tablets drop the sidebar.
-  - Phones show only Total balance and Latest payments, at 90% size, so the text stays readable.
-- A logo strip under the hero names the enabled tokens and networks, then NEAR Intents, without a heading.
-  - It loops slowly and pauses on hover. With reduced motion it is a still, wrapped row.
-- Five sections follow, with no numbers: invoices, payment links, checkout, cross-chain payments, payment status.
-  - The ways to ask for money come first; cross-chain payments says how a customer can pay any of them.
-  - Each other section has a heading, one paragraph, three checked points, a docs link and a drawn product fragment.
-  - Drawings sit on a flat panel with the landscape's ridge at its foot; no lime glow.
-  - On phones the floating cards stay inside the panel.
-  - Text and drawing alternate sides on desktop and stack on phones, text first.
-  - The status section links to exact token and network pairings.
-- Cross-chain payments is a full-width band with a centered heading and "Powered by NEAR Intents" once under it.
-  - A sample route shows a token leaving the customer, NEAR Intents converting it and USDC on Base arriving.
-  - It carries an Example badge. Its three numbered steps light up in order; the received amount counts up once.
-  - It loops over ETH on Arbitrum, USDT on Tron and SOL on Solana, and its token buttons pick one.
-  - It pauses under the pointer or keyboard focus, and runs only while on screen.
-  - With reduced motion, and before scripts run, it shows its last frame: paid, the whole amount in.
-  - Below 60rem the route turns down the page.
-  - Three one-line facts and a link to the cross-chain docs page follow it.
-  - Its steps are titles only; the docs page holds the details.
-- The roadmap is a vertical timeline beside a sticky heading, as product changelogs show it.
-  - The rail is solid ink from the done step to the current one, then dashed.
-  - The current step has the olive node, which pulses; planned titles are muted.
-- Landing sections share one vertical spacing.
-- Motion runs only without reduced motion: the hero rises in, the dashboard tilts up and draws its chart,
-  sections rise as they scroll in, floating cards settle, and anchor links scroll smoothly.
-- Payments and Agentic payments are Done, Bank withdrawals is Coming next, and Card and wallet payments is Planned.
-  - A done step lists what shipped. An item added to a step after it was done, "Pay from other chains", has an
-    olive edge.
-- The footer places its final action above original rolling grassland artwork, with distinct light and dark compositions.
-- The footer shows no social buttons until the accounts exist; Questions, Sign in, Terms and Privacy sit in their place.
-- Sign-in keeps all authentication behavior. Its form is centered in the space under the site bar, on every screen.
-  - The form sits in the middle of the screen: the bottom padding matches the bar.
+- The landing and sign-in are light only, with no theme switch.
+  - Their root sets `data-theme="light"`. The saved theme and `<html>` stay as the visitor chose.
+  - While one of them is mounted, `html:has(.ss)` makes the canvas light. The rule ends when the page unmounts.
+  - Every style is scoped under the root's `.ss` class, so no other page sees it.
+- Both pages share one look: a white ground, hairline rails, an olive accent ramp and generated terrain and topographic art.
+  - Page grounds stay white: the page, the bar, the hero around the card, the footer and the sign-in sky.
+  - Topographic lines and the footer wordmark are thin grey lines. The art and the product previews keep the olive ramp.
+  - Headings use DM Sans and body text Inter, through next/font, at weights 400 to 600.
+  - Only DM Sans is preloaded; Inter swaps in later. Code uses the app's mono face.
+  - Real product parts inside keep the app's own type: the page's element rules skip `.app-ui`.
+  - Spacing uses a 4 px scale (`--s-1` to `--s-24`). Radii use the `--r-*` steps.
+  - Sections pad 96 px (64 px on phones). A heading block sits 48 px above its content.
+- The header is a plain bar, with the logo at the left edge of the content column.
+  - Sign-in renders the same bar (`NavBar`) with only the logo, in the same place to the pixel.
+- Navigation: Get paid (a menu of the four ways), Use cases, Docs, Sign in and Create account.
+  - The Get paid menu opens on hover or click in one fade and lift, with no blur behind it.
+  - Each way carries the app sidebar's icon, 16 px in a quiet tone, on its title's line.
+  - Where the menu button shows (820 px and narrower), the bar keeps only the logo and that button.
+  - The button's two bars turn into a cross while the menu is open.
+- The phone menu is a full-height panel under the bar, on the page ground.
+  - Large DM Sans links come first: the Get paid ways with their icons, then Use cases and Docs. No arrows.
+  - Create account (primary) and Sign in sit full width at its foot.
+  - Its rows rise in one after another; reduced motion shows them at once.
+  - Focus stays between the menu button and the panel's links while it is open.
+  - Escape closes it and returns focus to the menu button. The page behind does not scroll.
+- The hero has two takes on a terrain frame: "Money moves." and "You move forward.".
+  - Both takes share one grid cell, so a swap never moves the layout.
+  - At the top of the page they take turns every 3.4 s, in a crossfade that only fades and lifts.
+  - One CSS animation times the turns. It pauses when the tab is hidden or the hero is off screen.
+  - Scrolling snaps the frame into a card behind "move", and the second take holds.
+  - On phones each snapped word fades out as it nears the bar, so none shows through it.
+  - Back at the top, the turns start again.
+  - Screen readers get one heading, "Money moves. You move forward."; the animated words are hidden from them.
+  - With reduced motion, or before scripts run, the second take shows still.
+- A strip at the foot of the frame names the live tokens and networks. One sentence and three figures follow.
+  - Each item is the brand mark at one size, in full color with no disc, and the name.
+  - The strip moves at a constant speed by transform, and pauses on hover and away from the top.
+- Sections follow with no numbers: ways to get paid, a statement, cross-chain payments, use cases, the overview, questions.
+  - Ways to get paid is an auto-advancing list beside a real preview of each way.
+  - Cross-chain payments is a bento: flow lanes through NEAR Intents, a real payment journey, a coin and a bar chart.
+  - The lanes start at ETH on Arbitrum, USDT on Tron and SOL on Solana, as token marks with network badges.
+  - A soft light runs each lane into NEAR Intents in turn, then on to USDC on Base, which pulses on arrival.
+  - The lanes are SVG and CSS. Under 520 px they stack top to bottom; reduced motion shows them still.
+  - Use cases switch between four profiles with the kit's `Tabs`.
+    - Each shows three facts, a link at the card's foot and a real preview.
+  - Freelancers see an invoice, merchants a checkout, developers code with webhook events, personal a receive screen.
+  - The overview is the real merchant overview in a browser frame, with a Sample data tag.
+  - The frame sits centered, with one padding on top, on both sides and above the caption strip.
+  - The overview fades out at the frame's foot, and the strip is clipped to the card's corners.
+  - A dark card with Create account closes the page.
+- Product previews are real components with sample data, and never call the API or need a signed-in user.
+  - Each is inert and one image to assistive technology, named "Example …, with sample data".
+- The footer lists Product, Developers, Account and Legal links over an outlined wordmark.
+  - It shows no social buttons until the accounts exist.
+- Sign-in keeps all authentication behavior and its form (`SignInForm`), centered under the bar.
   - Under the buttons, one small centered line links the Terms and the Privacy Policy (D-130).
-  - Large screens keep quiet terrain below the form; only its faded top may sit behind the last button.
-- On phones, sign-in uses an almost plain token surface. Decorative backgrounds do not receive pointer input.
-- The 404 page uses sign-in's layout (`LandscapePage`): the bar, the landscape strip and one centered column.
+  - On larger screens topographic lines frame the form.
+  - A range of light olive ridges, drawn in code, runs edge to edge at the foot on every screen.
+  - It shrinks on short screens, so the page never scrolls and the form and Terms line stay clear.
+  - Decorative art does not receive pointer input.
+- The 404 page keeps the older layout (`LandscapePage`): the floating bar, the landscape strip and one centered column.
   - A large 404 in the display face leads, then the heading, one line, and a full-width Back to Forwend.
 
 ## Type and color
@@ -110,17 +119,23 @@ Every control comes from `@forwend/ui-web`; a link that looks like a button uses
 - One height scale: 32px (`sm`) in dense rows and panel headers, 40px (`md`, the default) in toolbars, the header,
   fields and forms, 48px (`lg`) for the actions of a standalone screen (sign-in, first run, checkout).
   On touch screens fields grow to 44px and every control's hit area reaches 44px.
-- Buttons, fields, segmented tracks and icon buttons are rounded rectangles (`radius-md`, 10px); panels use
-  `radius-lg` (16px). Pills are only for avatars, dots and the round money actions.
+- Buttons, fields and icon buttons are rounded rectangles (`radius-md`, 10px); panels use `radius-lg` (16px).
+- Pills are only for avatars, dots, the round money actions, and the tracks of segmented controls and tabs.
 - Primary is the lime fill with ink text and an olive inset edge. Secondary is the surface with a hairline and no
   lift; dark grounds use the strong line. Ghost has no edge until hovered. Icon buttons tint whatever lies under
   them with the ink on hover and press, so they read the same on a page, a card or a filled row. Anything pressed
   (a nav row, a search trigger) goes one small step past its hover toward the ink, never into a dark well.
-- A segmented control is a recessed rounded track with the chosen option as a raised segment: the surface in light mode,
-  a lighter step of the track in dark mode. With room, every segment is as wide as the widest label; short of room,
-  each shrinks to its own label first. It holds a few short options: a chart range, Transactions' direction (All, In,
-  Out) and a choice inside a form; 40px in toolbars and forms, 32px beside a chart or in a panel's header. If it still
-  can't fit, the track scrolls sideways, fading at the edge that has more (a scroll-driven mask, so no script).
+- A segmented control is a recessed pill track (`surface-2`) with the chosen option on a raised pill.
+  - The raised pill is the surface with a soft shadow in light mode, and a lighter step of the track in dark mode.
+  - It slides to a new choice: `transform` and `width`, on `duration-slow` and `ease-out`.
+  - It is placed at once on the first paint and after a resize or font swap, and moves at once under reduced motion.
+  - Until the page's script runs, the chosen option raises itself, so the server's HTML already shows the choice.
+  - With room, every segment is as wide as the widest label; short of room, each shrinks to its own label first.
+  - It holds a few short options: a chart range, Transactions' direction (All, In, Out) and a choice inside a form.
+  - It is 40px in toolbars and forms, and 32px beside a chart or in a panel's header.
+  - If it still can't fit, the track scrolls sideways, fading at the edge that has more (a scroll-driven mask).
+  - The raised pill sits inside the track, so it scrolls with the options.
+- Tabs (`Tabs`) that switch panels in place use the same track and sliding pill, at 40px, full width on phones.
 - A longer choice (the status of payments, invoices, requests and activity) is a select menu: a secondary button showing the
   choice with its icon (and the filter's name from small screens up), opening a menu of every option.
   - Each option has its status pill's label and icon: Waiting for payment a circle, Paid a check, Closed unpaid a clock,
@@ -176,6 +191,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   The collapse button sits at the start of the header. Collapsed, the sidebar is an icon rail with the profile tile on
   top and names as tooltips; the choice is remembered in the browser.
   - A personal profile's money group: Overview, Transactions, My assets, Payments, Requests and Activity.
+  - Its page links fit a window 820 px tall, with the setup guide. In a shorter window, only they scroll.
 - Desktop header: a sticky bar across the content. Breadcrumb of links (profile, page, then the invoice number or the
   form under the page) on the left; on the right a search field with the ⌘K hint, notifications, then Send and
   Receive, every control 40px tall. Content uses the header's side padding, with no maximum width, so its edges line
@@ -186,12 +202,20 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - Its tooltip says test networks only and that tokens have no value; for owners and Admins it opens Developer mode.
     - Phones show it in the header beside search, and in the bar of a full-screen phone flow. No strip runs under
       the header.
+    - Beside a page's name in the phone's top bar only the flask shows; its name stays for screen readers.
   - Send is a secondary button with a send icon, only for the profile's owner; Receive is the lime button with a QR
     icon.
+- While the profiles load, on a reload or the first open, the shell is the real one, never a separate placeholder.
+  - The logo, page links, search, header buttons and tab bar are real.
+  - The profile switcher, breadcrumb and account wait as placeholders of their size.
+  - Page links and the page follow the profile this browser last opened; with none saved, they wait for the profiles.
+  - The page draws its own loading state, so it goes from its placeholders to its content with nothing moving.
+  - Its requests wait until the profile is known; then the page starts over with it.
+  - Until then the page, search, bell, Send, Receive and More are inert, with no dimming. Page links still open.
 - On desktop a page does not repeat the breadcrumb's last step as a visible heading; its h1 is for screen readers
-  only, except an invoice with no title, whose number is its heading since nothing else names it. Phones have no
-  breadcrumb, so they show the h1 (and a back link on an invoice). Page actions, status filters
-  and search sit in one slim toolbar row at the top.
+  only, except an invoice with no title, whose number is its heading since nothing else names it. Tablets have no
+  breadcrumb, so they show the h1 (and a back link on a record). Phones name the page in the top bar (see Phones
+  below). Page actions, status filters and search sit in one slim toolbar row at the top.
 - ⌘K (or the search field) opens one command dialog: pages, actions, other profiles and recent transactions,
   filtered as you type. Arrow keys move, Enter opens, Escape closes.
   - Pages are the role's sidebar pages, then Settings.
@@ -213,11 +237,13 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
 - Settings (R-255) is one area. From large screens a section column (13rem) sits beside the page.
   - `/app/settings` opens the first section there, Security (`/app/account`).
   - Phones open `/app/settings` as a list of the sections, like a phone's settings app: grouped rows with an icon
-    and a chevron. Each section page starts with a back link to that list. No row of tabs scrolls sideways.
+    and a chevron. Each section page goes back to that list: from the top bar on phones, a back link on tablets.
+  - No row of tabs scrolls sideways.
   - Your account: Security, Notifications. This profile (its name): Billing details, Accepted assets,
     Developer mode, Team (merchants), Wallet.
-  - A section page is its title (large on phones), then groups (`SettingsGroup`): a small title, one panel of rows,
-    and at most one short note under it. No intro line and no description column.
+  - A section page is its title (large on tablets, in the top bar on phones), then groups (`SettingsGroup`).
+    - A group is a small title, one panel of rows, and at most one short note under it.
+    - No intro line and no description column.
   - A row (`SETTINGS_ROW`) has its label on the left and its value or control on the right, on phones too.
   - A destructive action, such as Sign out of all devices, is a row in the danger color that confirms first.
   - The page column is at most 48rem wide.
@@ -285,7 +311,9 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - A wrong or expired code reads "That code is wrong or expired.", and the step stays open.
   - A user with no email login reads that they need one.
   - A request no form claimed asks in a dialog of its own.
-- Phones: the header becomes a top bar with the account initial, a search field and notifications. A bottom tab bar has Home, Transactions, My assets and More;
+- Phones: the header becomes a top bar with the account initial, a search field and notifications.
+  - On every page but the overview the bar names the page instead of the search field (see [Phone page titles](#interaction-and-device-rules)).
+- A bottom tab bar has Home, Transactions, My assets and More;
   large icons over labels, with the whole current tab on the second surface. More opens a sheet: first the setup guide
   while steps remain, then one card with the profile row (avatar, name, Switch profile and an up/down selector icon)
   and Settings, then the remaining
@@ -303,7 +331,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   Figure strips and tables use hairline rules between cells and rows, not separate cards.
   - A panel is a card at every width (`fw-panel`, `fw-panel-head`): on a phone it keeps the page's 1rem margin.
   - It never touches the screen's edge there (R-251).
-  - A personal profile's Overview balance is the one edge-to-edge block.
+  - The overview's balance is the one edge-to-edge block, for every profile kind.
   - A panel's header row is ruled off on phones too, with the rows' own side padding.
 - Holdings across tokens (the total balance, the pending parts, On hold) are USD at market prices
   (D-115). An info icon after "USD" says so in a tooltip. Pages name no price provider.
@@ -320,17 +348,22 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - Recent transactions spans the width below. Phones stack them in that order.
   - The balance card: Total balance, the total (`BigAmount`, cents subtle), its change over the past month.
   - Under them the no-prices line when there is no total, the pending and held links, then the round actions at the card's foot.
-  - The valley art sits behind a surface veil: from small screens it shows only on the right, on phones it is faint.
-  - The card is at least 16rem tall (20rem on phones). The total scales with its column (container units).
+  - The mountain art (`BalanceArt`) is a static image per theme, listed in [images](images.md).
+  - From small screens it fades in from the right, past the actions, so the total and actions sit on the plain surface.
+  - On phones it is a low band at the block's foot, under the actions.
+  - Every text keeps at least 4.5:1 contrast, art included.
+  - From small screens the card is at least 16rem tall. The total scales with its column (container units).
+  - Its placeholders keep the loaded height, so nothing moves when the figures arrive.
   - It keeps its own height: a taller My assets beside it doesn't stretch it.
   - Pending and held money each use one USD summary link to Balances; never list every token in the card.
   - Positive totals below a cent read `<0.01 USD`.
-  - Phones center the total with the actions under it (five equal columns, labels smaller below 360 px).
+  - Phones center the total with the actions under it.
   - The Balance chart card holds the range control; beside it Money in and out stacks In over Out.
 - Business overview (merchant, freelancer, R-63) is three rows of cards (`Card`, unruled headers):
   - Row 1: the Balance card and Pending payments, both at the row's height.
-    - Balance: the personal card's figure over the art with a surface veil: the total, USD and its hint, then
-      its change over the past month. Its pending and held links stay off: Pending payments sits beside it.
+    - Balance: the personal overview's balance (`BalanceHero`) with the business actions.
+      - On phones it is the same edge-to-edge block, with no card around it.
+      - Its pending and held links stay off: Pending payments sits beside it.
     - Then round actions: New invoice (lime), Payment link, Checkout (merchants), Receive, Send (roles that move money).
     - Pending payments: the USD total not in the wallet yet, a three-part bar, then one row per part.
       - Moving to wallet (paid, ink), Confirming (muted), then Partially paid (subtle): surest first.
@@ -994,6 +1027,8 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - The sheet ends with "Back to Items, where you left it"; the form stays as it was.
 - Money actions are round icon buttons with the label underneath, on desktop and phones. Only the view's main
   action is filled with the lime; other working actions are surface circles, and coming ones are subtle.
+  - `ActionRow` sets them in equal columns of at most 6rem, centered as a group on phones.
+  - So any number of actions has the same room on both sides. From small screens up they start at the left.
 - Personal overview actions: Receive (lime, the QR icon), Request, Send, Transfer, Withdraw, in one row with a narrow
   gap on phones. Send and Transfer open the Send sheet; Withdraw is coming. Transfer shows only when the owner has
   another profile with a wallet.
@@ -1394,7 +1429,25 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
 - A restrained header provides branding, search, theme control and an application entry link.
 - Desktop keeps page navigation left, readable prose center and a local heading outline right when space permits.
 - Mobile uses labeled navigation and a collapsible local outline without squeezing the article.
-- Search indexes titles, headings and article text; results show context and link directly to a page or heading.
+- Search indexes page titles, descriptions, headings, prose and code samples; it opens a command panel.
+  - The header button shows ⌘K or Ctrl K. ⌘K or Ctrl K opens it, and so does / outside a text field.
+  - The panel sits near the top at one fixed height, so it never jumps. Only its results scroll.
+  - The field leads the panel, with no title bar. A footer shows the keys: arrows move, Enter opens, Esc closes.
+  - Under 640px it fills the screen: a 16px field with Cancel beside it, and no key footer.
+  - It opens with a 200ms fade and a small rise. Results change in place, with no motion.
+- Before anything is typed, it suggests four pages from the docs index (`DOCS_SEARCH_SUGGESTIONS`).
+- Results group by page, at most five pages. The page is a group's first row, with its docs group at the end.
+  - Up to three matching sections follow it on a rail.
+  - Each row has one snippet around the match, cut between words. Matched words are marked with the olive tint.
+  - The best match starts active, even when it is a section under its page's row.
+- Every query word must match. A title beats prose, prose beats code, and a word start beats a match inside a word.
+  - camelCase humps and symbols such as `_` start words, so "usd" finds `amountUsd`.
+  - Matches inside words count only when no word starts with the query, and only for 3+ letters.
+  - Code samples match only words of 3+ letters. A snippet comes from code only when the prose has no match.
+  - The whole phrase, or a title that starts with the query, ranks higher.
+- No match says "No results for “…”" with a hint, then the suggestions.
+- Opening a result goes to its page and heading, then focuses the heading's link. Esc returns focus to the button.
+- The search code and its index load when the panel first opens, so a docs page carries no search work.
 - Guides teach complete tasks. API pages state methods, scopes, fields, responses and errors.
 - Field tables align every cell to the start. A table without its own label keeps its caption for screen readers only.
 - Code blocks fade at the side that still has more to scroll, since some systems hide the scrollbar.
@@ -1473,8 +1526,9 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - A row that opens a page keeps its chevron at its end, and an icon-only Back button keeps its arrow.
 
 - Apply the saved theme, otherwise the system choice, before first paint using `data-theme` on `<html>`.
-  A part can force its theme with its own `data-theme`: invoice paper and logo boxes stay light, the landing's code
-  samples dark. Use the theme variant for theme-only differences.
+  A part can force its theme with its own `data-theme`: invoice paper, logo boxes, the landing and sign-in
+  stay light. Use the theme variant for theme-only differences.
+  - The `dark:` variant follows the nearest `data-theme`, so it stays off inside a part forced light.
 - A loading button shows only a centered spinner, at its own size and colors, and keeps its accessible name.
 - Status changes keep row geometry stable. Labels accompany status colors. Mark all demonstration data as Sample.
 - Use motion tokens; respect reduced motion. No scroll hijacking or layout jumps during state changes. Loading
@@ -1489,6 +1543,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - A transition that names no duration or easing takes `duration-fast` and `ease-out`.
   - The current page's mark (sidebar, tab bar, settings, profile sheet) moves with the page at once; only hover
     fades.
+  - The raised pill of a segmented control or tabs slides to a new choice on `duration-slow` and `ease-out`.
   - Enter from an edge: menus, toasts and the phone sheet rise from where they open on `duration-base` with
     `ease-out`. Menus and the sheet close at once; toasts leave on `duration-fast`.
   - A modal dialog and the centered sheet fade in on `duration-base`, and close at once.
@@ -1523,8 +1578,26 @@ Product wording: [PRODUCT.md](PRODUCT.md). Code rules: [rules.md](rules.md). Ima
 
 ## Interaction and device rules
 
-- Keep the overview landscape and breadcrumb-only desktop page headers. Phone page titles use one size on every
-  page; the new invoice or request action sits beside its title.
+- Keep the overview landscape and breadcrumb-only desktop page headers.
+  - The overview shows no page title at any width: the balance leads it. Its h1 is for screen readers only.
+- Phone page titles (below 640px): the top bar names the page, as a phone app does. No big title sits under the bar.
+  - The name is one line, semibold, in the base size. It truncates before any icon moves.
+  - A page from the tab bar or More: the account, the name, then a search icon and the bell.
+  - The search icon opens the same search as the overview's field.
+  - A page under another (a record, a form, a settings section): Back, the name, then search and the bell.
+  - Back is a link to the parent page; an edit form goes back to its record.
+  - A record page's bar names its kind (Invoice, Client, Payment details); its content leads with the record.
+  - The overview keeps the account, the search field and the bell, with no name.
+  - Full-screen phone flows, such as New invoice, keep their own bar.
+- Each page has one h1. Where the bar names the page, the h1 is for screen readers only.
+  - The bar's name is hidden from screen readers, so the name is read once.
+  - A record page keeps its own visible h1, the record's name.
+- A list's action goes in the bar before search: a plus for New invoice, New link, Add client, Add store and New job.
+  - Transactions and Payments put Export there.
+  - A record's actions stay with the record, under its name.
+  - Tablets and desktop keep these actions in the page.
+- While the profiles load, the bar already shows the page's name and its action.
+  - With no saved outline, the name waits as a placeholder of its size.
 - Filters stay one row, never a grid (see Controls); a segmented control keeps native radio keyboard behavior, a
   select menu the menu's arrow keys.
 - Receive walks token, then network: one step at a time, each fading in place, with Back.

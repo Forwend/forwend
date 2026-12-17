@@ -2,6 +2,7 @@
   "name": "@forwend/ui-web",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./src/index.ts"
   },

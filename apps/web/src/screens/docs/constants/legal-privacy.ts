@@ -96,7 +96,8 @@ export const PRIVACY: LegalDocument = {
       id: "storage",
       title: "8. Cookies and browser storage",
       paragraphs: [
-        "Forwend uses only the storage it needs to work. Privy keeps your sign-in in cookies and browser storage. The app keeps your theme, the tips you closed and an open pay page's state in your browser.",
+        "Forwend uses only the storage it needs to work. Privy keeps your sign-in in cookies and browser storage. The app keeps in your browser: your theme, the profile you chose, whether the sidebar is collapsed, when you last opened notifications, the tips you closed, the page to return to after setup, and an open pay page's state.",
+        "So the app can draw its menu before your profiles load, it also keeps an outline of the open profile: its type, whether Developer mode is on, your role and permissions, and whether you can move money to another of your profiles. The outline has no name, email or wallet.",
         "There are no tracking cookies, so Forwend asks for no cookie consent.",
       ],
     },

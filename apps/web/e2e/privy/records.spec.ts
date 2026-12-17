@@ -70,7 +70,8 @@ test("transactions show their type, take a label, and export the days chosen", a
   await expect(dialog).toBeHidden();
 
   // R-113
-  await main.getByRole("button", { name: "Export", exact: true }).click();
+  // On a phone Export is in the top bar.
+  await page.getByRole("banner").getByRole("button", { name: "Export", exact: true }).click();
   await pickRange(dialog, FIRST, TODAY);
   const statement = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Download statement (PDF)" }).click();

@@ -2,6 +2,7 @@
 
 import {
   ActionButton,
+  ActionRow,
   Badge,
   BUTTON_SIZES,
   BUTTON_VARIANTS,
@@ -16,8 +17,11 @@ import {
 } from "@forwend/ui-web";
 import { ArrowDownLeft, ArrowUpRight, Info, Landmark, Moon, X } from "lucide-react";
 import { useState } from "react";
+import { MoneyActions } from "@/features/balances/components/money-actions";
 import { CTA } from "@/screens/kit/constants/sample-cta";
 import { KitGroup } from "@/screens/kit/kit-section";
+
+const noop = () => {};
 
 export function ButtonsShowcase() {
   const [cardChoice, setCardChoice] = useState("merchant");
@@ -63,6 +67,21 @@ export function ButtonsShowcase() {
           label="Withdraw"
           disabledReason="Coming soon: withdraw to your bank account."
         />
+      </KitGroup>
+      <KitGroup title="Action row: three actions, then the personal overview's four and five; centered on phones">
+        <div className="w-full">
+          <ActionRow label="Actions">
+            <ActionButton icon={ArrowDownLeft} label="Receive" primary />
+            <ActionButton icon={ArrowUpRight} label="Send" />
+            <ActionButton icon={Landmark} label="Withdraw" />
+          </ActionRow>
+        </div>
+        <div className="w-full">
+          <MoneyActions onReceive={noop} onRequest={noop} onSend={noop} onTransfer={null} />
+        </div>
+        <div className="w-full">
+          <MoneyActions onReceive={noop} onRequest={noop} onSend={noop} onTransfer={noop} />
+        </div>
       </KitGroup>
       <KitGroup title="Icon buttons: inline hint, toolbar, avatar; Soon">
         <Tooltip content="An estimate in USD">

@@ -45,16 +45,14 @@ export function BusinessOverview() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageTitle>
-        <span className="sr-only">{profileLabel(profile)} </span>
-        {COPY.overview}
+      <PageTitle className="sr-only">
+        {profileLabel(profile)} {COPY.overview}
       </PageTitle>
 
       <div className={ROW}>
         <BalanceCard
           profileId={profile.profileId}
           balances={balances}
-          prices={prices}
           failed={failed}
           onRetry={retry}
           merchant={profile.kind === PROFILE_KINDS.merchant}

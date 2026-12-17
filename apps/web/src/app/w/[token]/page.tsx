@@ -1,3 +1,4 @@
+import { TooltipProvider } from "@forwend/ui-web";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { JOB_TOKEN_PATTERN } from "@/features/jobs/constants/jobs";
@@ -17,7 +18,9 @@ export default async function JobQuotePage({ params }: PageProps<"/w/[token]">) 
   if (!JOB_TOKEN_PATTERN.test(token)) notFound();
   return (
     <PublicStoreProvider>
-      <JobQuoteScreen token={token} />
+      <TooltipProvider>
+        <JobQuoteScreen token={token} />
+      </TooltipProvider>
     </PublicStoreProvider>
   );
 }

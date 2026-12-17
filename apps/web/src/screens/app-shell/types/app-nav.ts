@@ -19,6 +19,12 @@ export interface Crumb {
   href: string;
 }
 
+/** The phone bar's page name; back is the page a page under another returns to. */
+export interface PhoneTitle {
+  title: string;
+  back: string | null;
+}
+
 export interface SettingsPage {
   href: string;
   label: string;

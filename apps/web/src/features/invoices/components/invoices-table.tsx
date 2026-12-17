@@ -23,6 +23,7 @@ import { ListToolbar } from "@/shared/components/list-toolbar";
 import { LoadError } from "@/shared/components/load-error";
 import { NoMatch } from "@/shared/components/no-match";
 import { PageTitle } from "@/shared/components/page-title";
+import { PhoneBarCreate } from "@/shared/components/phone-bar";
 import { SKELETON_ROWS } from "@/shared/components/rows-skeleton";
 import { LIVE_QUERY } from "@/shared/config/refresh";
 import { APP_ROUTES } from "@/shared/config/routes";
@@ -184,10 +185,13 @@ export function InvoicesTable({ profileId, tokens, onRequest }: InvoicesTablePro
       aria-busy={(!list.currentData && !list.isError) || undefined}
       className="flex flex-col gap-4"
     >
-      <div className="flex items-center justify-between gap-3 lg:contents">
+      <div className="flex items-center justify-between gap-3 max-sm:contents lg:contents">
         <PageTitle id="invoices-title">{COPY.invoices}</PageTitle>
         {noInvoices ? null : (
-          <NewInvoiceLink size="sm" className="lg:hidden" onRequest={onRequest} />
+          <>
+            <NewInvoiceLink size="sm" className="max-sm:hidden lg:hidden" onRequest={onRequest} />
+            <PhoneBarCreate href={APP_ROUTES.newInvoice} label={COPY.newInvoice} />
+          </>
         )}
       </div>
       {onRequest || noInvoices ? null : <InvoicesAttention profileId={profileId} />}
