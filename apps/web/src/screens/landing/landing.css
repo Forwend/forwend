@@ -2144,6 +2144,11 @@ html:has(.ss .sheet-open) {
     transform: rotateY(28deg) rotateX(-6deg);
   }
 }
+@keyframes ss-under-bar {
+  to {
+    opacity: 0;
+  }
+}
 @keyframes ss-swap {
   from {
     opacity: 0;
@@ -2243,6 +2248,24 @@ html:has(.ss .sheet-open) {
   .ss .is-live :is(.beam > path, .flow-target .flow-dot),
   .ss .is-live .flow-dot::after {
     animation-play-state: running;
+  }
+}
+/* Phones, snapped: each word fades out as it reaches the bar, so none shows through it. The timeline reads the
+   layout box, so the outer words' insets add back their snap offset. */
+@supports (animation-timeline: view()) {
+  @media (max-width: 640px) and (prefers-reduced-motion: no-preference) {
+    .ss .hero.is-card .take-second > * {
+      --under-bar: calc(var(--header-h) + 1em);
+      animation: ss-under-bar linear both;
+      animation-timeline: view(block var(--under-bar) 0px);
+      animation-range: exit 0% exit 100%;
+    }
+    .ss .hero.is-card .take-second > :first-child {
+      --under-bar: calc(var(--header-h) + 1em + var(--apart));
+    }
+    .ss .hero.is-card .take-second > :last-child {
+      --under-bar: calc(var(--header-h) + 1em - var(--apart));
+    }
   }
 }
 @media (prefers-reduced-motion: reduce) {
