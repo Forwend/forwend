@@ -1,18 +1,31 @@
 "use client";
 
-import { TIMELINE_STATES, Timeline } from "@forwend/ui-web";
+import { Check } from "lucide-react";
 import Link from "next/link";
-import { type CSSProperties, type KeyboardEvent, useEffect, useRef, useState } from "react";
-import { USE_CASES } from "./constants/landing";
-import { Example } from "./previews";
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { USE_CASES, type UseCaseId } from "./constants/landing";
+import { CheckoutExample, InvoiceExample, ReceiveExample, WebhookExample } from "./previews";
 
-/** Segmented tabs by audience; arrows, Home and End move between tabs. */
+const PREVIEWS: Record<UseCaseId, () => ReactNode> = {
+  freelancers: InvoiceExample,
+  merchants: CheckoutExample,
+  developers: WebhookExample,
+  personal: ReceiveExample,
+};
+
+/** Segmented tabs by audience over one panel: the words on the left, the app as that person sees it on the right. */
 export function UseCases() {
   const [selected, setSelected] = useState(0);
   const [pill, setPill] = useState({ x: 3, y: 3, w: 0, h: 0 });
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const list = useRef<HTMLDivElement>(null);
-  const current = USE_CASES[selected] ?? USE_CASES[0];
 
   useEffect(() => {
     const measure = () => {
@@ -42,76 +55,71 @@ export function UseCases() {
 
   return (
     <div className="use-cases">
-      <div className="stack use-copy">
-        <div
-          ref={list}
-          className="seg block"
-          role="tablist"
-          aria-label="Who it is for"
-          style={
-            {
-              "--seg-x": `${pill.x}px`,
-              "--seg-y": `${pill.y}px`,
-              "--seg-w": `${pill.w}px`,
-              "--seg-h": `${pill.h}px`,
-            } as CSSProperties
-          }
-        >
-          {USE_CASES.map((useCase, i) => (
-            <button
-              key={useCase.id}
-              ref={(element) => {
-                tabs.current[i] = element;
-              }}
-              type="button"
-              role="tab"
-              id={`use-${useCase.id}`}
-              aria-selected={i === selected}
-              aria-controls={`use-${useCase.id}-panel`}
-              tabIndex={i === selected ? 0 : -1}
-              onClick={() => setSelected(i)}
-              onKeyDown={onKeyDown}
-            >
-              {useCase.tab}
-            </button>
-          ))}
-        </div>
+      <div
+        ref={list}
+        className="seg"
+        role="tablist"
+        aria-label="Who it is for"
+        style={
+          {
+            "--seg-x": `${pill.x}px`,
+            "--seg-y": `${pill.y}px`,
+            "--seg-w": `${pill.w}px`,
+            "--seg-h": `${pill.h}px`,
+          } as CSSProperties
+        }
+      >
         {USE_CASES.map((useCase, i) => (
+          <button
+            key={useCase.id}
+            ref={(element) => {
+              tabs.current[i] = element;
+            }}
+            type="button"
+            role="tab"
+            id={`use-${useCase.id}`}
+            aria-selected={i === selected}
+            aria-controls={`use-${useCase.id}-panel`}
+            tabIndex={i === selected ? 0 : -1}
+            onClick={() => setSelected(i)}
+            onKeyDown={onKeyDown}
+          >
+            {useCase.tab}
+          </button>
+        ))}
+      </div>
+      {USE_CASES.map((useCase, i) => {
+        const Preview = PREVIEWS[useCase.id];
+        return (
           <div
             key={useCase.id}
             id={`use-${useCase.id}-panel`}
-            className="card use-card"
+            className="card use-panel"
             role="tabpanel"
             aria-labelledby={`use-${useCase.id}`}
             hidden={i !== selected}
           >
-            <h3 className="h3">{useCase.title}</h3>
-            <p className="small subtle">{useCase.body}</p>
-            <Link prefetch={false} href={useCase.link.href} className="link small">
-              {useCase.link.label}
-            </Link>
+            <div className="use-copy">
+              <h3 className="h3">{useCase.title}</h3>
+              <p className="subtle">{useCase.body}</p>
+              <ul className="use-points">
+                {useCase.points.map((point) => (
+                  <li key={point}>
+                    <Check aria-hidden="true" />
+                    {point}
+                  </li>
+                ))}
+              </ul>
+              <Link prefetch={false} href={useCase.link.href} className="link small">
+                {useCase.link.label}
+              </Link>
+            </div>
+            <div className={`use-stage dots-bg is-${useCase.id}`}>
+              {i === selected ? <Preview /> : null}
+            </div>
           </div>
-        ))}
-      </div>
-      <div className="tint-card grain use-figure">
-        <div className="overlay grid-lines" />
-        <Example
-          key={current.id}
-          label={`Example: ${current.steps.join(", ")}. Sample data.`}
-          className="trail"
-        >
-          <div className="fw-panel trail-panel">
-            <Timeline
-              label={current.tab}
-              entries={current.steps.map((step) => ({
-                id: step,
-                title: step,
-                state: TIMELINE_STATES.done,
-              }))}
-            />
-          </div>
-        </Example>
-      </div>
+        );
+      })}
     </div>
   );
 }

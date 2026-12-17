@@ -7,6 +7,8 @@ import {
   CodeBlock,
   cx,
   PAYMENT_STATUS,
+  QrCode,
+  TruncatedAddress,
 } from "@forwend/ui-web";
 import { type ReactNode, useSyncExternalStore } from "react";
 import { AGENTS_COPY } from "@/features/agents/constants/agents-copy";
@@ -20,7 +22,12 @@ import { PaySummary } from "@/features/pay/components/pay-summary";
 import { PAY_COPY } from "@/features/pay/constants/pay-copy";
 import { PaymentJourney } from "@/features/payments/components/payment-journey";
 import { paymentJourney, paymentMoney } from "@/features/payments/lib/payment-journey";
+import { RECEIVE_COPY } from "@/features/receive/constants/receive-copy";
+import { DeliveryStatusBadge } from "@/features/webhooks/components/delivery-status-badge";
+import { DELIVERY_STATUSES } from "@/features/webhooks/constants/webhooks";
+import { MoneyChip } from "@/shared/components/chains/money-chip";
 import { SAMPLE_INVOICE } from "@/shared/examples/sample-invoice";
+import { chainName } from "@/shared/lib/chains";
 import { amountText } from "@/shared/lib/money";
 import {
   SAMPLE_AGENT_PAYMENTS,
@@ -28,6 +35,8 @@ import {
   SAMPLE_DOCUMENT,
   SAMPLE_JOURNEY,
   SAMPLE_LINK,
+  SAMPLE_RECEIVE,
+  SAMPLE_WEBHOOK,
 } from "./constants/samples";
 
 const USDC = { symbol: "USDC", decimals: 6 } as const;
@@ -157,6 +166,57 @@ export function AgentExample() {
             status={PAYMENT_STATUS.paid}
           />
         ))}
+      </div>
+    </Example>
+  );
+}
+
+export function WebhookExample() {
+  return (
+    <Example
+      label="Example server code that creates a checkout, and three delivered webhook events, with sample data"
+      className="stacked"
+    >
+      <CodeBlock code={SAMPLE_WEBHOOK.code} language="ts" />
+      <div className="fw-panel rows">
+        {SAMPLE_WEBHOOK.events.map((event) => (
+          <div key={event} className="event-row">
+            <code>{event}</code>
+            <DeliveryStatusBadge status={DELIVERY_STATUSES.succeeded} />
+          </div>
+        ))}
+      </div>
+    </Example>
+  );
+}
+
+export function ReceiveExample() {
+  const { chainId, address, from, amount } = SAMPLE_RECEIVE;
+  return (
+    <Example
+      label="Example receive address for USDC on Base, and a friend paying back 40.00 USDC, with sample data"
+      className="stacked"
+    >
+      <div className="fw-panel receive-box">
+        <MoneyChip chainId={chainId} symbol={USDC.symbol} />
+        <QrCode
+          value={address}
+          label={RECEIVE_COPY.receiveQrLabel}
+          className="w-36 p-2 shadow-sm"
+        />
+        <span className="grid justify-items-center gap-0.5 text-sm">
+          <span className="text-muted">{RECEIVE_COPY.yourAddress(chainName(chainId))}</span>
+          <TruncatedAddress address={address} />
+        </span>
+      </div>
+      <div className="fw-panel rows">
+        <ActivityRow
+          title={from}
+          detail="Paid back"
+          direction={ACTIVITY_DIRECTIONS.incoming}
+          amount={{ baseUnits: amount, decimals: USDC.decimals, token: USDC.symbol }}
+          status={PAYMENT_STATUS.paid}
+        />
       </div>
     </Example>
   );

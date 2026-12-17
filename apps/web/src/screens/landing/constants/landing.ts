@@ -76,39 +76,53 @@ export const USE_CASES = [
     id: "freelancers",
     tab: "Freelancers",
     title: "Bill clients for your work.",
-    body: "Send invoices with a PDF and save clients for next time. Reminders go out before and after the due date. A quote the client accepts becomes a job.",
+    body: "Send an invoice and get paid in stablecoins. Your client pays from a wallet or exchange, with no account.",
+    points: [
+      "A PDF and a payment page for each invoice",
+      "Reminders before and after the due date",
+      "Saved clients, and quotes that become jobs",
+    ],
     link: { label: "How invoices work", href: docsPath("collect/invoices") },
-    steps: ["Quote accepted", "Invoice INV-0042 sent", "Paid 1,250.00 USDC"],
   },
   {
     id: "merchants",
     tab: "Merchants",
     title: "Take payments online and in person.",
-    body: "Share payment links, add checkout to your site, or take payments at the counter. Stores and team roles split the work.",
+    body: "Share a link, add checkout to your site, or take payments at the counter.",
+    points: [
+      "Payment links with a fixed or open amount",
+      "Checkout, hosted or embedded in your site",
+      "Stores and team roles to split the work",
+    ],
     link: { label: "How payment links work", href: docsPath("collect/payment-links") },
-    steps: ["Order 1042 at the counter", "Paid 89.00 USDC", "In your profile wallet"],
   },
   {
     id: "developers",
     tab: "Developers",
     title: "Build payments into your product.",
-    body: "Use API keys, signed webhooks and the npm packages. Try every flow in Developer mode on testnets first.",
-    link: { label: "Make a first test payment", href: docsPath("start/first-test-payment") },
-    steps: [
-      "POST /checkout-sessions",
-      "Customer pays on the hosted page",
-      "Signed webhook to your server",
+    body: "Create checkouts from your server and hear back when each payment moves.",
+    points: [
+      "API keys and the npm packages",
+      "Signed webhooks, retried until they arrive",
+      "Developer mode on testnets, with free test tokens",
     ],
+    link: { label: "Make a first test payment", href: docsPath("start/first-test-payment") },
   },
   {
     id: "personal",
     tab: "Personal",
     title: "Ask a friend to pay you back.",
-    body: "Every account starts with a personal profile. Send a request with an amount and a note, see your balances and send money on.",
+    body: "Every account starts with a personal profile, ready to receive.",
+    points: [
+      "A request with an amount and a note",
+      "Your balances by token",
+      "Send money on to any wallet",
+    ],
     link: { label: "Create account", href: APP_ROUTES.signIn },
-    steps: ["Request for 40.00 USDC", "Paid from a wallet", "In your balance"],
   },
 ] as const;
+
+export type UseCaseId = (typeof USE_CASES)[number]["id"];
 
 /** The landing's questions, word for word. */
 export const QUESTIONS = [
@@ -145,10 +159,24 @@ export const QUESTIONS = [
 
 /** Tokens a customer can send from another chain; NEAR Intents converts them to USDC on Base. */
 export const CROSS_CHAIN_SOURCES = [
-  { token: "ETH", network: "Arbitrum" },
-  { token: "USDT", network: "Tron" },
-  { token: "SOL", network: "Solana" },
-] as const;
+  { token: "ETH", network: "Arbitrum", icon: "ethereum", chain: "arbitrum" },
+  { token: "USDT", network: "Tron", icon: "usdt", chain: "tron" },
+  { token: "SOL", network: "Solana", icon: "solana", chain: "solana" },
+] as const satisfies readonly CrossChainNode[];
+
+export const CROSS_CHAIN_TARGET = {
+  token: "USDC",
+  network: "on Base",
+  icon: "usdc",
+  chain: "base",
+} as const satisfies CrossChainNode;
+
+interface CrossChainNode {
+  token: string;
+  network: string;
+  icon: BrandIconName;
+  chain: BrandIconName;
+}
 
 export const FOOTER_COLUMNS = [
   {

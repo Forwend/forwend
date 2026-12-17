@@ -115,6 +115,7 @@ test("the phone menu works by keyboard and closes after a destination is chosen"
   for (const [name, href] of [
     ["Use cases", "#use-cases"],
     ["Docs", "/docs"],
+    ["Create account", "/sign-in"],
     ["Sign in", "/sign-in"],
   ] as const) {
     const link = menu.getByRole("link", { name, exact: true });
@@ -133,7 +134,18 @@ test("the phone menu works by keyboard and closes after a destination is chosen"
   await expect(page.locator("#use-cases")).toBeInViewport();
 });
 
-test("the phone menu dismisses on an outside click and stays out of reach when closed", async ({
+for (const width of [360, 768]) {
+  test(`at ${width}px the bar keeps only the logo and the menu button`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/");
+    const bar = page.getByRole("navigation", { name: "Main" });
+    await expect(bar.getByRole("button", { name: "Menu", exact: true })).toBeVisible();
+    await expect(bar.getByRole("link")).toHaveCount(0);
+    await expect(bar.getByRole("button")).toHaveCount(1);
+  });
+}
+
+test("the open phone menu holds focus and the page, and stays out of reach when closed", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 800 });
@@ -141,12 +153,28 @@ test("the phone menu dismisses on an outside click and stays out of reach when c
   const toggle = page.getByRole("button", { name: "Menu", exact: true });
   await expect(page.getByRole("navigation", { name: "Mobile" })).toHaveCount(0);
   await toggle.click();
-  await expect(page.getByRole("navigation", { name: "Mobile" })).toBeVisible();
+  const menu = page.getByRole("navigation", { name: "Mobile" });
+  await expect(menu).toBeVisible();
 
-  await page.mouse.click(180, 780);
+  const links = await menu.getByRole("link").count();
+  for (const target of await menu.getByRole("link").all()) {
+    const box = await target.boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+  }
+  await toggle.focus();
+  for (let step = 0; step < links; step += 1) await page.keyboard.press("Tab");
+  await expect(menu.getByRole("link").last()).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(toggle).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(menu.getByRole("link").last()).toBeFocused();
+
+  await page.mouse.wheel(0, 600);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+
+  await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByRole("navigation", { name: "Mobile" })).toHaveCount(0);
-
   await toggle.focus();
   await page
     .locator("#site-sheet a")
@@ -186,25 +214,34 @@ function takes(page: Page) {
   );
 }
 
-test("the hero swaps its first take for the second without moving the page", async ({ page }) => {
+test("the hero takes turn in a loop without moving the page", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   const title = page.getByRole("heading", { level: 1 });
   await expect(title).toHaveAccessibleName("Money moves. You move forward.");
   const before = await title.boundingBox();
   await expect.poll(() => takes(page)).toEqual(["shown", "hidden"]);
-  await expect.poll(() => takes(page), { timeout: 5_000 }).toEqual(["hidden", "shown"]);
+  await expect.poll(() => takes(page), { timeout: 6_000 }).toEqual(["hidden", "shown"]);
+  await expect.poll(() => takes(page), { timeout: 6_000 }).toEqual(["shown", "hidden"]);
   expect(await title.boundingBox()).toEqual(before);
 });
 
-test("scrolling before the hold ends swaps the hero at once", async ({ page }) => {
+test("the snapped hero holds the second take, and the loop resumes at the top", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   await expect.poll(() => takes(page)).toEqual(["shown", "hidden"]);
   await page.mouse.wheel(0, 40);
-  // Well inside the 2 s hold, the first take is already on its way out.
+  // Well inside the first take's turn, it is already on its way out.
   await expect.poll(async () => (await takes(page))[0], { timeout: 600 }).not.toBe("shown");
   await expect.poll(() => takes(page)).toEqual(["hidden", "shown"]);
+  // Longer than a full turn of the loop: the card keeps the second take.
+  await page.waitForTimeout(4_000);
+  expect(await takes(page)).toEqual(["hidden", "shown"]);
+
+  await page.mouse.wheel(0, -400);
+  await expect.poll(() => takes(page), { timeout: 6_000 }).toEqual(["shown", "hidden"]);
 });
 
 test("reduced motion shows the second take and every section still", async ({ page }) => {
@@ -274,8 +311,8 @@ test("the landing works without JavaScript", async ({ browser, baseURL }) => {
     page.getByRole("main").getByRole("link", { name: "Create account", exact: true }),
   ).toHaveAttribute("href", "/sign-in");
   await expect(page.getByRole("img", { name: /^Example Forwend overview/ })).toBeVisible();
-  await expect(page.getByRole("img", { name: /^Example invoice PDF/ })).toContainText(
-    "1,250.00 USDC",
-  );
+  await expect(
+    page.locator("#get-paid").getByRole("img", { name: /^Example invoice PDF/ }),
+  ).toContainText("1,250.00 USDC");
   await context.close();
 });

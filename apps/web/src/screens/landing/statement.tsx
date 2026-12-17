@@ -32,7 +32,7 @@ export function Statement() {
 
   return (
     <section className="statement line-top" aria-labelledby="statement-title">
-      <div className="glow" />
+      <div className="glow" data-loop />
       <h2 ref={ref} id="statement-title" className="fill-text">
         <span className="sr-only">{TEXT}</span>
         <span aria-hidden="true">

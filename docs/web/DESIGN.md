@@ -28,26 +28,44 @@ Read only the sections your change touches. Any new control also needs
   - While one of them is mounted, `html:has(.ss)` makes the canvas light. The rule ends when the page unmounts.
   - Every style is scoped under the root's `.ss` class, so no other page sees it.
 - Both pages share one look: warm paper, hairline rails, an olive accent ramp and generated terrain and topographic art.
-  - Headings use DM Sans, body text Inter and code DM Mono, through next/font, at weights 400 to 600.
+  - Headings use DM Sans and body text Inter, through next/font, at weights 400 to 600.
+  - Only DM Sans is preloaded; Inter swaps in later. Code uses the app's mono face.
   - Real product parts inside keep the app's own type: the page's element rules skip `.app-ui`.
+  - Spacing uses a 4 px scale (`--s-1` to `--s-24`). Radii use the `--r-*` steps.
+  - Sections pad 96 px (64 px on phones). A heading block sits 48 px above its content.
 - The header is a plain bar, with the logo at the left edge of the content column.
   - Sign-in renders the same bar (`NavBar`) with only the logo, in the same place to the pixel.
 - Navigation: Get paid (a menu of the four ways), Use cases, Docs, Sign in and Create account.
-  - Phones keep Create account in the bar. The rest opens in a sheet below it.
-  - Escape or an outside click closes the sheet.
-- The hero has two takes on a terrain frame.
-  - "Money moves." shows first, then blurs out while "You move forward." blurs in.
-  - The swap comes about 2 s after load, or at once when the visitor scrolls first.
-  - Then the frame snaps into a card behind "move", between the other two words.
+  - The Get paid menu opens on hover or click in one fade and lift, with no blur behind it.
+  - Where the menu button shows (820 px and narrower), the bar keeps only the logo and that button.
+  - The button's two bars turn into a cross while the menu is open.
+- The phone menu is a full-height panel under the bar, on the page ground.
+  - Large DM Sans links come first: the Get paid ways, then Use cases and Docs. No arrows.
+  - Create account (primary) and Sign in sit full width at its foot.
+  - Its rows rise in one after another; reduced motion shows them at once.
+  - Focus stays between the menu button and the panel's links while it is open.
+  - Escape closes it and returns focus to the menu button. The page behind does not scroll.
+- The hero has two takes on a terrain frame: "Money moves." and "You move forward.".
+  - Both takes share one grid cell, so a swap never moves the layout.
+  - At the top of the page they take turns every 3.4 s, in a crossfade that only fades and lifts.
+  - One CSS animation times the turns. It pauses when the tab is hidden or the hero is off screen.
+  - Scrolling snaps the frame into a card behind "move", and the second take holds.
+  - Back at the top, the turns start again.
   - Screen readers get one heading, "Money moves. You move forward."; the animated words are hidden from them.
   - With reduced motion, or before scripts run, the second take shows still.
-  - The swap and the snap move only transforms, so nothing else on the page shifts.
 - A strip at the foot of the frame names the live tokens and networks. One sentence and three figures follow.
+  - Each item is the brand mark at one size, in full color with no disc, and the name.
+  - The strip moves at a constant speed by transform, and pauses on hover and away from the top.
 - Sections follow with no numbers: ways to get paid, a statement, cross-chain payments, use cases, the overview, questions.
   - Ways to get paid is an auto-advancing list beside a real preview of each way.
   - Cross-chain payments is a bento: flow lanes through NEAR Intents, a real payment journey, a coin and a bar chart.
-  - Use cases switch between four profiles. Each profile shows a real timeline.
+  - The lanes start at ETH on Arbitrum, USDT on Tron and SOL on Solana, as token marks with network badges.
+  - A soft light runs each lane into NEAR Intents in turn, then on to USDC on Base, which pulses on arrival.
+  - The lanes are SVG and CSS. Under 520 px they stack top to bottom; reduced motion shows them still.
+  - Use cases switch between four profiles. Each shows three facts, a link at the card's foot and a real preview.
+  - Freelancers see an invoice, merchants a checkout, developers code with webhook events, personal a receive screen.
   - The overview is the real merchant overview in a browser frame, with a Sample data tag.
+  - The frame keeps space above the caption strip, and the strip is clipped to the card's corners.
   - A dark card with Create account closes the page.
 - Product previews are real components with sample data, and never call the API or need a signed-in user.
   - Each is inert and one image to assistive technology, named "Example …, with sample data".
@@ -55,8 +73,10 @@ Read only the sections your change touches. Any new control also needs
   - It shows no social buttons until the accounts exist.
 - Sign-in keeps all authentication behavior and its form (`SignInForm`), centered under the bar.
   - Under the buttons, one small centered line links the Terms and the Privacy Policy (D-130).
-  - On larger screens topographic lines frame the form and a terrain band sits at the foot.
-  - Phones show a plain surface. Decorative art does not receive pointer input.
+  - On larger screens topographic lines frame the form.
+  - A range of light olive ridges, drawn in code, runs edge to edge at the foot on every screen.
+  - It shrinks on short screens, so the page never scrolls and the form and Terms line stay clear.
+  - Decorative art does not receive pointer input.
 - The 404 page keeps the older layout (`LandscapePage`): the floating bar, the landscape strip and one centered column.
   - A large 404 in the display face leads, then the heading, one line, and a full-width Back to Forwend.
 

@@ -70,6 +70,23 @@ export const SAMPLE_CHECKOUT = {
   picked: hash("1"),
 } as const;
 
+/** A server creating a checkout, and the signed events its webhook endpoint received. */
+export const SAMPLE_WEBHOOK = {
+  code: `await forwend.invoices.create(
+  { amountUsd: "89.00" },
+  { idempotencyKey: "order-1042" },
+);`,
+  events: ["invoice.detected", "invoice.paid", "invoice.settled"],
+} as const;
+
+/** A personal profile's receive address, and a friend paying back. */
+export const SAMPLE_RECEIVE = {
+  chainId: BASE,
+  address: "0x5a1e7d2c9b0f4e3a8d6c1b2e9f0a3d4c5b6e7f81",
+  from: "Sam Lee",
+  amount: 40_000000n,
+} as const;
+
 /** Agents that paid a priced route. */
 export const SAMPLE_AGENT_PAYMENTS = [
   { id: "a", route: "GET /api/weather", amount: 10000n },

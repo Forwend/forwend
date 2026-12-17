@@ -53,12 +53,6 @@ export function Showcase() {
               <AppOverview />
             </Example>
           </div>
-          <div className="pblur">
-            <i />
-            <i />
-            <i />
-            <i />
-          </div>
           <div className="showcase-bar">
             <span className="row" style={{ gap: 10 }}>
               <Smartphone aria-hidden="true" />

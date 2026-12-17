@@ -1,6 +1,6 @@
 import { Logo } from "@forwend/ui-web";
 import { FlaskConical, UserCheck, Webhook } from "lucide-react";
-import { DM_Mono, DM_Sans, Inter } from "next/font/google";
+import { DM_Sans, Inter } from "next/font/google";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { docsPath } from "@/shared/config/docs-routes";
@@ -20,16 +20,16 @@ import { SiteRoot } from "./site-root";
 import { Statement } from "./statement";
 import { UseCases } from "./use-cases";
 
-// next/font serves these files from this site, and only on the landing.
+// next/font serves these files from this site, and only on the landing. Only the heading face is
+// preloaded: the first view on a phone is the headline, and body text swaps in from a size-matched fallback.
 const heading = DM_Sans({ subsets: ["latin"], axes: ["opsz"], variable: "--ss-font-heading" });
-const body = Inter({ subsets: ["latin"], variable: "--ss-font-body" });
-const mono = DM_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--ss-font-mono" });
+const body = Inter({ subsets: ["latin"], variable: "--ss-font-body", preload: false });
 
 const ROOT_ID = "landing";
 
 export function LandingScreen() {
   return (
-    <SiteRoot id={ROOT_ID} className={`${heading.variable} ${body.variable} ${mono.variable}`}>
+    <SiteRoot id={ROOT_ID} className={`${heading.variable} ${body.variable}`}>
       <a href="#main" className="skip">
         Skip to content
       </a>
@@ -46,7 +46,7 @@ export function LandingScreen() {
         <Statement />
 
         <section className="section line-top" aria-labelledby="money-title">
-          <div className="wrap stack" style={{ gap: 48 }}>
+          <div className="wrap section-stack">
             <div className="head-row" data-reveal>
               <h2 id="money-title" className="title">
                 <span className="line mute">Paid from other chains.</span>
@@ -116,7 +116,7 @@ export function LandingScreen() {
         </section>
 
         <section id="use-cases" className="section line-top" aria-labelledby="use-title">
-          <div className="wrap stack" style={{ gap: 40 }}>
+          <div className="wrap section-stack">
             <h2 id="use-title" className="title" data-reveal>
               <span className="line mute">One account.</span>
               <span className="line">A profile for each job.</span>

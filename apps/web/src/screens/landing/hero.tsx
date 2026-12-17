@@ -8,50 +8,48 @@ import { Roll } from "./roll";
 
 // Four copies keep the strip wider than any screen; it moves by two, so the seam never shows.
 const COPIES = ["a", "b", "c", "d"] as const;
-// The first take holds this long after load, then the second blurs in.
-const HOLD_MS = 2000;
-// A scroll before the swap changes the words first, then snaps the frame.
-const SWAP_LEAD_MS = 220;
 
 /**
- * The signature move: the full frame shows the first take, then the second blurs in,
- * and after the first scroll the frame snaps into a card under the middle word.
+ * The signature move: on the full frame the two takes trade places in a loop, and after the first scroll
+ * the frame snaps into a card under the middle word, holding the second take until the visitor is back at the top.
+ * A CSS animation is the loop's clock: each iteration swaps the take, so the timing never drifts and pausing it
+ * (off screen, hidden tab, snapped) pauses the loop.
  */
 export function Hero() {
-  const [swapped, setSwapped] = useState(false);
+  const [second, setSecond] = useState(false);
   const [card, setCard] = useState(false);
+  const [inView, setInView] = useState(true);
+  const [tabVisible, setTabVisible] = useState(true);
+  const [clock, setClock] = useState(0);
   const [size, setSize] = useState({ mid: 0, shift: 0 });
+  const stage = useRef<HTMLDivElement>(null);
   const first = useRef<HTMLSpanElement>(null);
   const mid = useRef<HTMLSpanElement>(null);
   const last = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
-    let done = window.scrollY > 8;
-    let leadUntil = 0;
-    let lead = 0;
-    setSwapped(done);
-    setCard(done);
-    const hold = window.setTimeout(() => {
-      done = true;
-      setSwapped(true);
-    }, HOLD_MS);
+    let down = false;
     const update = () => {
-      const down = window.scrollY > 8;
-      if (down && !done) {
-        done = true;
-        setSwapped(true);
-        window.clearTimeout(hold);
-        leadUntil = performance.now() + SWAP_LEAD_MS;
-        lead = window.setTimeout(update, SWAP_LEAD_MS);
-        return;
-      }
-      if (performance.now() >= leadUntil) setCard(down);
+      if (window.scrollY > 8 === down) return;
+      down = !down;
+      setCard(down);
+      if (down) setSecond(true);
+      // Back at the top the second take holds a full beat before the loop goes on.
+      else setClock((n) => n + 1);
     };
+    update();
+    const element = stage.current;
+    const observer = new IntersectionObserver(([entry]) =>
+      setInView(Boolean(entry?.isIntersecting)),
+    );
+    if (element) observer.observe(element);
+    const onVisibility = () => setTabVisible(document.visibilityState === "visible");
     window.addEventListener("scroll", update, { passive: true });
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
-      window.clearTimeout(hold);
-      window.clearTimeout(lead);
+      observer.disconnect();
       window.removeEventListener("scroll", update);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);
 
@@ -66,10 +64,13 @@ export function Hero() {
     return () => observer.disconnect();
   }, []);
 
+  const looping = !card && inView && tabVisible;
   const [before, middle, after] = HERO_TAKES.second;
   return (
     <section
-      className={["hero", swapped && "is-swapped", card && "is-card"].filter(Boolean).join(" ")}
+      className={["hero", second && "is-second", card && "is-card", looping && "is-looping"]
+        .filter(Boolean)
+        .join(" ")}
       style={
         size.mid
           ? ({ "--mid-w": `${size.mid}px`, "--line-shift": `${size.shift}px` } as CSSProperties)
@@ -77,18 +78,24 @@ export function Hero() {
       }
       aria-labelledby="hero-title"
     >
+      <span
+        key={clock}
+        className="hero-clock"
+        aria-hidden="true"
+        onAnimationIteration={() => setSecond((now) => !now)}
+      />
       <div className="backdrop" />
       <div className="hero-bg">
         <ArtCanvas kind="topo" seed={4} />
       </div>
-      <div className="hero-stage bleed">
+      <div ref={stage} className="hero-stage bleed">
         <div className="hero-frame notch">
           <ArtCanvas kind="terrain" seed={11} />
         </div>
         <h1 id="hero-title" className="hero-title">
           <span className="sr-only">{`${HERO_TAKES.first} ${HERO_TAKES.second.join(" ")}`}</span>
           <span className="take take-first" aria-hidden="true">
-            {HERO_TAKES.first}
+            <span>{HERO_TAKES.first}</span>
           </span>
           <span className="take take-second" aria-hidden="true">
             <span ref={first} style={{ "--i": 0 } as CSSProperties}>
@@ -113,9 +120,7 @@ export function Hero() {
               >
                 {NETWORKS.map((network) => (
                   <li key={network.name} className="logo-text">
-                    <span className="logo-mark">
-                      <BrandIcon name={network.icon} />
-                    </span>
+                    <BrandIcon name={network.icon} className="logo-mark" />
                     {network.name}
                   </li>
                 ))}

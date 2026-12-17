@@ -61,7 +61,7 @@ export function FeatureList() {
 
   return (
     <div className="split feature-split">
-      <div className="stack" style={{ gap: 40 }}>
+      <div className="section-stack">
         <div className="head" data-reveal>
           <h2 className="title">
             <span className="line mute">Four ways to ask.</span>

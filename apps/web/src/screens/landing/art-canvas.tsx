@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { drawTerrain, drawTopo, TERRAIN_STEPS, type TerrainStep } from "./lib/art";
+import { drawRange, drawTerrain, drawTopo, TERRAIN_STEPS, type TerrainStep } from "./lib/art";
+
+// Ramp steps of the mountain range, far ridge to near.
+const RANGE_STEPS = [200, 300, 400, 450] as const;
 
 interface ArtCanvasProps {
-  kind: "topo" | "terrain";
+  kind: "topo" | "terrain" | "range";
   seed: number;
   levels?: number;
 }
@@ -36,6 +39,11 @@ export function ArtCanvas({ kind, seed, levels = 18 }: ArtCanvasProps) {
       canvas.width = w * dpr;
       canvas.height = h * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (kind === "range") {
+        const colors = RANGE_STEPS.map((step) => resolveColor(host, `var(--a-${step})`));
+        drawRange(ctx, w, h, seed, colors, resolveColor(host, "var(--bg)"));
+        return;
+      }
       if (kind === "topo") {
         drawTopo(ctx, w, h, { seed, levels, color: resolveColor(host, "var(--topo)") });
         return;
