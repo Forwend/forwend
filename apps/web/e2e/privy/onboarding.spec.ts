@@ -332,3 +332,36 @@ test("the setup guide reads its steps from the data, keeps a skipped step hidden
   await expect(checklist(page)).toHaveCount(0);
   await context.close();
 });
+
+test("the desktop sidebar fits an 820 px window with the setup guide, for each profile type", async ({
+  browser,
+}) => {
+  for (const [kind, rows, guide] of [
+    ["personal", 7, true],
+    ["freelancer", 12, true],
+    // A merchant has no setup guide.
+    ["merchant", 13, false],
+  ] as const) {
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 820 },
+      storageState: session,
+    });
+    const page = await context.newPage();
+    const user = newUser();
+    user.onboardedAt = "2026-10-11T00:00:00Z";
+    user.profiles = [newProfile(PERSONAL_ID, kind)];
+    await mockNewUser(page, user);
+    await page.goto("/app");
+    const nav = page.locator("aside").getByRole("navigation", { name: "Main" });
+    await expect(nav.getByRole("listitem")).toHaveCount(rows);
+    await expect(page.locator("aside").getByRole("region", { name: /^Get started/ })).toHaveCount(
+      guide ? 1 : 0,
+    );
+    const { scroll, client } = await nav.evaluate((el) => ({
+      scroll: el.scrollHeight,
+      client: el.clientHeight,
+    }));
+    expect(scroll, kind).toBeLessThanOrEqual(client);
+    await context.close();
+  }
+});
