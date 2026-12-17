@@ -7,7 +7,7 @@ import type {
 import { apiError, errorStatus, HTTP_STATUS } from "@/shared/api/api-error";
 
 /** The API's answer when an action needs a sign-in from the last 15 minutes. */
-export const REAUTH_REQUIRED = "reauth_required";
+const REAUTH_REQUIRED = "reauth_required";
 
 type BaseQuery<Options> = BaseQueryFn<
   string | FetchArgs,

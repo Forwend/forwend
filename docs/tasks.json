@@ -15,7 +15,6 @@
       "dependsOn": [],
       "state": "blocked",
       "verification": [
-        "web-unit",
         "web-e2e"
       ],
       "refs": [
@@ -117,7 +116,7 @@
       "dependsOn": [],
       "state": "not_started",
       "verification": [
-        "web-unit",
+        "web-e2e",
         "lint",
         "typecheck"
       ],
@@ -144,7 +143,7 @@
       ],
       "state": "not_started",
       "verification": [
-        "web-unit",
+        "web-e2e",
         "lint",
         "typecheck"
       ],
@@ -167,7 +166,7 @@
       "dependsOn": [],
       "state": "not_started",
       "verification": [
-        "web-unit",
+        "web-e2e",
         "lint",
         "typecheck"
       ],
@@ -190,7 +189,7 @@
       "dependsOn": [],
       "state": "not_started",
       "verification": [
-        "web-unit",
+        "web-e2e",
         "lint",
         "typecheck",
         "docs-check"
@@ -214,7 +213,7 @@
       "dependsOn": [],
       "state": "not_started",
       "verification": [
-        "web-unit",
+        "web-e2e",
         "lint",
         "typecheck",
         "docs-check"
@@ -276,7 +275,7 @@
       "state": "not_started",
       "verification": [
         "backend",
-        "web-unit",
+        "web-e2e",
         "docs-check"
       ],
       "refs": [],
@@ -325,7 +324,6 @@
       "state": "not_started",
       "verification": [
         "backend",
-        "web-unit",
         "e2e"
       ],
       "refs": [],
@@ -369,11 +367,100 @@
         "packages/contracts/*"
       ],
       "review": true,
-      "notes": [],
+      "notes": [
+        "2026-12-17 review fail by subagent: Blocking: (1) apps/web/e2e/job-quote.spec.ts:86-87: the removed 'Quote accepted' focus wait was the only wait between the Accept click and the synchronous expect(accepts); the route handler may not have run yet, so the test races (fully parallel, no retries, R-257). Move the check after the status assertion or use expect.poll. (2) Acceptance 5 not met: PROJECT rows and a rule doc still name or rely on removed tests. R-2 text names 'the token unit test'; R-25 text names 'harness regression tests' (tests/*.py deleted, harness now only validates); docs/web/DESIGN.md:1519 says width checks, accessibility and money formatting have tests. Rows whose cited check no longer tests them: R-1 (e2e title test removed), R-45 (no third-party scripts, axe), R-66, R-68 (sender, axe, 390 px), R-64, R-72, R-74, R-75 (e2e), R-155 (no-JS docs test removed, web-e2e), R-154 (unit only; packages/node tests removed), R-169 (unit; React 18 test removed), R-203 (loading-live-e2e no longer has the card tests), R-257 (lanes test removed). Change each to manual or restore a test. Needs owner decision (not blocking by acceptance text): removed web security tests have no other check: smoke.spec frame/security headers, pay.spec same-origin scripts (R-45), embed framing headers incl. the /EMBED/ case bypass (D-117), example-merchant CSP. Notes: landing.spec theme test conflicts with the rule's 'no themes'; onboarding phone test was the only check of Skip setup's saved choices; scripts/harness.py:104 keeps a dead tests/ exemption. Passed here: structure-check 0 errors (rule correct, other rules unchanged), docs-check, harness validate, biome on changed files, apps/web typecheck, tsc --noUnusedLocals clean; no apps/backend or packages/contracts change.",
+        "2026-12-17 review fail by reviewer: Blocking (acceptance 5, same class as the first fail, only the named items were fixed): (1) docs/web/architecture.md:137 says the pay page's receive-address code is 'tested against the R-15 vectors'; that test (features/pay/tests/receive-address.test.ts) is deleted. It guarded the payer's address recompute over 20+ edge vectors and the v1.1 factory; e2e now covers two term sets. Fix the doc, and owner decides on an e2e vectors check (pay.spec already drives readPayPage). (2) docs/staging.md:7 says 'The harness tests fail when the workflow's lane list differs from the registry's lanes'; tests/ is deleted and harness validate has no lane check. (3) PROJECT rows still cite checks that no longer test them: R-261 (e2e) x402 middleware money rules (settle only below 400, release otherwise, 402 drops the answer, private to caches) were tested only by the deleted packages/node x402.test.ts, no e2e runs forwend/x402 (sibling of R-154); R-176 (unit, build, e2e) claims contrast (was tokens-unit, sibling of R-2) and axe; R-63 (e2e) is layout, widths, themes and axe only (sibling of R-64/R-74/R-75); R-170 (unit) claims per-visitor/shop order limits and other-shop isolation are tested, only in deleted apps/example-merchant tests; every row whose text says 'axe finds 0 serious or critical violations' with no manual marker: R-35, R-39, R-44, R-50, R-58, R-78, R-86, R-94, R-95, R-96, R-99, R-101, R-102, R-106, R-109, R-111, R-113, R-134-R-137, R-217 (axe is gone; R-45 got 'manual: axe in review' for the same case). Confirmed fixed: job-quote accepts now asserted after the status that only renders once the handler swapped the route (both accept tests); R-1/2/25/45/64/66/68/72/74/75/154/155/169/203/257 and DESIGN.md:1519; smoke security headers, embed frame-ancestors incl /EMBED/, pay same-origin scripts, example-merchant CSP all present; rule counts money-page security as money; harness.py tests/ exemption gone. Non-blocking: web-only rows citing 'unit' (R-53, R-65, R-85, R-166) now point at Go/Foundry only; R-72 (<0.01 USD rounding) and R-254 (QR hidden once money is on its way) lost automated money coverage; TokenHistory type now unused and several exports (IMPLEMENTATION, invoiceIdOf, optionIdOf, fromBase58, QuoteAsk, afterOnboarding, shortAmount, REAUTH_REQUIRED, HOLD_MS, openOrders) are now used only in their own file; packages/design-tokens keeps @types/node and types:[node] only the deleted contrast test used; agents.spec/keys.spec screenshots still named -1440 at the default 1280 viewport. Passed here: structure-check 0 errors (planted paths fail correctly), docs-check, harness validate, apps/web typecheck, tsc --noUnusedLocals, biome on 49 changed files; no test files outside allowed places; no removed check id, Vitest or removed file named outside F530's own text; no apps/backend or packages/contracts change; privy diffs read, no lost waits found."
+      ],
       "blockedReason": null,
-      "evidence": null,
+      "evidence": {
+        "version": 3,
+        "status": "failed",
+        "at": "2026-12-17T23:10:21Z",
+        "checks": [
+          {
+            "id": "harness",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.1,
+            "log": ""
+          },
+          {
+            "id": "docs-check",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": ""
+          },
+          {
+            "id": "structure-check",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.3,
+            "log": ""
+          },
+          {
+            "id": "lint",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.3,
+            "log": ""
+          },
+          {
+            "id": "typecheck",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 2.5,
+            "log": ""
+          },
+          {
+            "id": "unit",
+            "outcome": "failed",
+            "exit": 1,
+            "seconds": 86.9,
+            "log": "docs/runs/F530-20261217T231021Z-unit.log"
+          },
+          {
+            "id": "build",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 10.5,
+            "log": ""
+          },
+          {
+            "id": "e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 36.6,
+            "log": ""
+          },
+          {
+            "id": "browser-packages",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 1.8,
+            "log": ""
+          },
+          {
+            "id": "keep",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": ""
+          }
+        ],
+        "taskHash": "99b99919e5a0a6b6",
+        "filesHash": "a03e33fcaa3b5865",
+        "proof": {
+          "1": "structure-check: fails on any test file outside apps/web/e2e, apps/backend and packages/contracts/test; 0 errors on the tree with all Vitest and Python tests removed",
+          "2": "e2e: every remaining web and backend e2e test passes after the non-task specs and checks were removed",
+          "3": "structure-check: a planted web, package, tooling and e2e unit test each failed the check; the clean tree passes",
+          "4": "docs-check: the rule sits in docs/workflow.md, the root AGENTS.md links it, and every link and PROJECT check name resolves",
+          "5": "harness: validate finds no task or rule naming a removed check; lint, typecheck and build pass alongside"
+        }
+      },
       "branch": "test/f530-tests-e2e-only",
-      "baseCommit": "4b8afc8c0d7fb2b25087dba2491144f2541e11ea"
+      "baseCommit": "4b8afc8c0d7fb2b25087dba2491144f2541e11ea",
+      "failedVerifies": 1
     }
   ],
   "lastWrapup": {

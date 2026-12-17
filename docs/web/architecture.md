@@ -10,7 +10,7 @@ Whole system: [architecture.md](../architecture.md).
 
 | Part | Role |
 |---|---|
-| `packages/design-tokens` | Every color, type size, radius, shadow, blur and duration as CSS variables, light and dark (D-4). Tailwind v4 reads them; spacing is Tailwind's 4px scale. A unit test checks contrast (R-2). |
+| `packages/design-tokens` | Every color, type size, radius, shadow, blur and duration as CSS variables, light and dark (D-4). Tailwind v4 reads them; spacing is Tailwind's 4px scale. |
 | `packages/ui-web` | Shared React components built only on the tokens: buttons, fields, address, payment status and money display, motion, theme switch. Money is `bigint` base units plus decimals (D-6). |
 | `apps/web` | Routes, screens and features: landing, kit, `/app`, `/pay`, `/embed`, `/l`, `/reminders`, `/w`, `/docs`. Imports tokens and components; adds no raw colors or sizes. |
 | `/kit` | Shows every token and component with all states; private (`KIT_ENABLED=1`, `noindex`, not in the sitemap) (D-5, R-4). |
@@ -134,7 +134,7 @@ features own product behavior, and shared UI components are grouped by purpose. 
   `GET /v1/invoices/{payToken}` every 15 s (until settled, or closed with nothing confirming: `payFinal`) through a
   store whose requests carry no token (`providers/public-store-provider.tsx`). The browser recomputes the receive
   address from the terms with the factory and implementation built into the page (`features/pay/lib/receive-address.ts`,
-  keccak256 from `@noble/hashes`, tested against the R-15 vectors) and shows no address on a mismatch. The terms'
+  keccak256 from `@noble/hashes`) and shows no address on a mismatch. The terms'
   `invoiceId` must be keccak256 of the link's token (D-86). The terms include the option's fees, and fees over a tenth of
   the amount show no address, as `settle()` would refuse them (R-226). Token symbol and
   decimals come from `PAY_TOKENS` in the build, never the API; another token is refused, so enabling a token in the
@@ -191,8 +191,8 @@ A helper that several features use lives in `shared/` instead ([shared owners](s
 
 ## Tests
 
-Vitest for logic, Playwright for flows, axe for accessibility, Lighthouse for performance (D-10, R-10, R-11).
-- Browser specs, live ones too, check pages with `blockingViolations` from `e2e/axe.ts`.
+Playwright for user tasks and money flows, Lighthouse for performance (D-10, R-11). Tests follow
+[Which tests to keep](../workflow.md#which-tests-to-keep).
 - `bun run e2e` runs deterministic browser tests without contacting Privy.
   - It also starts a stub api (`e2e/stub-api.mjs`) for the embed check and checkout sessions.
   - The build and the server both get the stub's `API_URL`, so no request reaches another api.

@@ -4,7 +4,7 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { cx } from "../../lib/cx";
 import { Button, type ButtonProps } from "./button";
 
-export const HOLD_MS = 1200;
+const HOLD_MS = 1200;
 
 export interface HoldButtonProps extends Omit<ButtonProps, "onClick"> {
   onHold: () => void;

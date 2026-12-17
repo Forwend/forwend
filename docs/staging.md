@@ -4,7 +4,6 @@
   required review. Automatic GitHub Actions runs are disabled for PRs into main and pushes to main.
 - `staging` is the batch-validation branch. Its push event runs all required and CI-only checks fresh (`harness.py check --ci`).
   - One job runs each lane of the [check registry](config.json) side by side (`check --ci --lane NAME`).
-  - The harness tests fail when the workflow's lane list differs from the registry's lanes.
   There is no additional PR-triggered run. CI deploys nothing; the Dokploy environment below is configured separately.
 - Each staging job allows 30 minutes for setup, all fresh checks and cleanup. Individual check limits remain in the check registry.
 - Jobs restore only tool and compiler caches, never check results. Every check still runs.

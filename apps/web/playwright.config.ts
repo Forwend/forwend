@@ -7,8 +7,6 @@ import {
   EXAMPLE_PORT,
   EXAMPLE_URL,
   EXAMPLE_WEBHOOK_SECRET,
-  KIT_PORT,
-  KIT_URL,
   ONECLICK_TEST_KEY,
   PUBLIC_PORT,
   PUBLIC_URL,
@@ -42,13 +40,6 @@ export default defineConfig({
       url: PUBLIC_URL,
       reuseExistingServer: false,
       timeout: 240_000,
-    },
-    {
-      command: `bun run start -p ${KIT_PORT}`,
-      url: KIT_URL,
-      env: { KIT_ENABLED: "1", API_URL },
-      reuseExistingServer: false,
-      timeout: 60_000,
     },
     {
       command: "node e2e/stub-api.mjs",

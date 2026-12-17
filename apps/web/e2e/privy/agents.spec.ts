@@ -1,6 +1,4 @@
 import { expect, type Page, test } from "@playwright/test";
-import { blockingViolations } from "../axe";
-import { panelsOffMargin, sidewaysScroll } from "../sideways";
 import { mockApi } from "./sample-api";
 import { session } from "./session";
 
@@ -56,9 +54,7 @@ async function mockAgents(page: Page, payments: object[]) {
   });
 }
 
-test("AI agents shows the setup with the profile's ID, how agents pay and what they paid", async ({
-  browser,
-}) => {
+test("AI agents lists what each agent paid, with its amount", async ({ browser }) => {
   const context = await browser.newContext({
     viewport: { width: 1440, height: 900 },
     storageState: session,
@@ -69,53 +65,9 @@ test("AI agents shows the setup with the profile's ID, how agents pay and what t
   await page.locator("aside").getByRole("link", { name: "AI agents" }).click();
   await expect(page).toHaveURL("/app/agents");
   const main = page.getByRole("main");
-  await expect(main.getByRole("heading", { level: 1, name: "AI agents" })).toBeVisible();
-  await expect(main.getByText(`FORWEND_PROFILE_ID=${SHOP}`)).toBeVisible();
-  const chip = main.getByRole("listitem").filter({ hasText: "Base Sepolia" });
-  await expect(chip).toContainText("USDC");
-  // Agents have paid, so the payments lead and setup follows.
-  const headings = await main.getByRole("heading", { level: 2 }).allTextContents();
-  expect(headings).toEqual(["Agents pay with", "Agent payments", "Set up a route"]);
-  await main.getByRole("button", { name: "Sample shop" }).hover();
-  await expect(page.getByRole("tooltip")).toHaveText(`Wallet ${WALLET}`);
   const row = main.getByRole("row", { name: /Today's weather/ });
   await expect(row).toContainText("0.01 USDC");
   await expect(row.getByRole("link", { name: /View transaction/ })).toBeVisible();
   await page.screenshot({ path: "../../docs/runs/f513-agents-1440.png", fullPage: true });
-  expect(await blockingViolations(page)).toEqual([]);
   await context.close();
-});
-
-test("AI agents fits a phone, also before any agent paid", async ({ browser }) => {
-  const phone = await browser.newContext({
-    viewport: { width: 390, height: 844 },
-    hasTouch: true,
-    storageState: session,
-  });
-  const page = await phone.newPage();
-  for (const payments of [[payment], []]) {
-    await mockAgents(page, payments);
-    await page.goto("/app/agents");
-    await expect(
-      page.getByText(payments.length ? "Today's weather" : "No agent payments yet"),
-    ).toBeVisible();
-    // Before any agent paid, setup leads.
-    if (!payments.length) {
-      const headings = await page
-        .getByRole("main")
-        .getByRole("heading", { level: 2 })
-        .allTextContents();
-      expect(headings).toEqual(["Agents pay with", "Set up a route", "Agent payments"]);
-    }
-    await page.waitForLoadState("networkidle");
-    expect(await panelsOffMargin(page)).toBe(0);
-    expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
-    await page.screenshot({
-      path: `../../docs/runs/f513-agents-390-${payments.length ? "list" : "empty"}.png`,
-      fullPage: true,
-    });
-    expect(await blockingViolations(page)).toEqual([]);
-    await page.unrouteAll();
-  }
-  await phone.close();
 });

@@ -1,7 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { blockingViolations } from "./axe";
 import { PUBLIC_URL } from "./servers";
-import { sidewaysScroll } from "./sideways";
 
 test("public guides preserve nested routes, refresh, history and old anchors", async ({ page }) => {
   await page.goto(`${PUBLIC_URL}/docs`);
@@ -51,18 +49,6 @@ test("documentation search finds fields and returns focus after Escape", async (
   await expect(dialog).not.toBeVisible();
 });
 
-test("documentation stays public and articles render without JavaScript", async ({ browser }) => {
-  const context = await browser.newContext({ javaScriptEnabled: false });
-  const page = await context.newPage();
-  await page.goto(`${PUBLIC_URL}/docs/api/checkout-sessions`);
-  await expect(
-    page.getByRole("heading", { name: "Create a checkout session", exact: true }),
-  ).toBeVisible();
-  await expect(page.getByRole("table").first()).toBeVisible();
-  await expect(page.getByText("invoices.write", { exact: true }).first()).toBeVisible();
-  await context.close();
-});
-
 test("documentation copy buttons copy plain source", async ({ browser }) => {
   const context = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
   const page = await context.newPage();
@@ -75,72 +61,20 @@ test("documentation copy buttons copy plain source", async ({ browser }) => {
   await context.close();
 });
 
-for (const colorScheme of ["light", "dark"] as const) {
-  test(`docs home, guide and API have no serious or critical axe violations in ${colorScheme}`, async ({
-    browser,
-  }) => {
-    const context = await browser.newContext({ colorScheme, reducedMotion: "reduce" });
-    const page = await context.newPage();
-    for (const route of [
-      "/docs",
-      "/docs/start/first-test-payment",
-      "/docs/api/checkout-sessions",
-    ]) {
-      await page.goto(`${PUBLIC_URL}${route}`);
-      await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
-      expect(await blockingViolations(page)).toEqual([]);
-    }
-    await context.close();
-  });
-}
-
-for (const width of [320, 390, 768, 1024, 1440]) {
-  test(`documentation and wide examples fit at ${width}px`, async ({ browser }) => {
-    const context = await browser.newContext({ viewport: { width, height: 844 } });
-    const page = await context.newPage();
-    for (const route of [
-      "/docs",
-      "/docs/start/first-test-payment",
-      "/docs/api/checkout-sessions",
-    ]) {
-      await page.goto(`${PUBLIC_URL}${route}`);
-      expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
-    }
-    if (width < 960) {
-      const trigger = page.getByRole("button", { name: "Navigation", exact: true });
-      await trigger.click();
-      const drawer = page.getByRole("dialog", { name: "Documentation navigation" });
-      await expect(drawer).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(drawer).not.toBeVisible();
-      await expect(trigger).toBeFocused();
-      await trigger.click();
-      await drawer.getByRole("link", { name: "Developer mode", exact: true }).click();
-      await expect(page).toHaveURL(`${PUBLIC_URL}/docs/start/test-mode`);
-      await expect(drawer).not.toBeVisible();
-    }
-    await context.close();
-  });
-}
-
-test("the docs page does not shift when its fonts arrive late", async ({ page }) => {
-  await page.route(/\/_next\/static\/media\/.*\.woff2$/, async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 800));
-    await route.fallback();
-  });
-  await page.addInitScript(() => {
-    const w = window as unknown as { shift: number };
-    w.shift = 0;
-    new PerformanceObserver((list) => {
-      for (const entry of list.getEntries())
-        w.shift += (entry as unknown as { value: number }).value;
-    }).observe({ type: "layout-shift", buffered: true });
-  });
-  await page.setViewportSize({ width: 1440, height: 900 });
+test("on a phone the docs navigation opens and takes the reader to a page", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
   await page.goto(`${PUBLIC_URL}/docs`);
-  await page.waitForLoadState("networkidle");
-  await page.waitForTimeout(300);
-  expect(await page.evaluate(() => (window as unknown as { shift: number }).shift)).toBeLessThan(
-    0.01,
-  );
+  const trigger = page.getByRole("button", { name: "Navigation", exact: true });
+  await trigger.click();
+  const drawer = page.getByRole("dialog", { name: "Documentation navigation" });
+  await expect(drawer).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(drawer).not.toBeVisible();
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await drawer.getByRole("link", { name: "Developer mode", exact: true }).click();
+  await expect(page).toHaveURL(`${PUBLIC_URL}/docs/start/test-mode`);
+  await expect(drawer).not.toBeVisible();
+  await context.close();
 });

@@ -160,7 +160,7 @@ export function saveDismissal(profileId: string, dismissal: ChecklistDismissal) 
 }
 
 /** Only a path in this app: another site would make the link an open redirect. */
-export function afterOnboarding(next: string | null): string {
+function afterOnboarding(next: string | null): string {
   // Checked as the browser resolves it, so ".." or "//" can't step out of /app.
   const base = "http://forwend.invalid";
   let url: URL;

@@ -35,7 +35,6 @@ features/invoices/
   lib/          invoices.ts             pure functions: no React, no requests
   hooks/        (balances: use-chart.ts) one hook per file, named after it; a React context lives with its hook
   components/   invoice-detail.tsx      React components, and nothing else is .tsx
-  tests/        invoices.test.ts        unit tests of this owner
 ```
 
 - A file in `types/`, `constants/` or `lib/` is named after its owner or topic (`invoices.ts`, `receive-address.ts`);
@@ -143,14 +142,10 @@ under `components/`; package-wide `hooks/`, `lib/`, `types/` and `icons/`; `inde
 - Use direct imports inside an owner. Do not add an `index.ts` in every directory. Keep a deliberate public entry
   point where there is a real package boundary. Keep server-only modules out of client import paths and preserve
   small client boundaries; see [Next.js server and client components](https://nextjs.org/docs/app/getting-started/server-and-client-components).
-- No repository-wide folder for application tests. The other packages and `apps/example-merchant` keep their `test/`
-  folders. Flow and browser tests stay in `apps/web/e2e/`; the live Privy tests share their sign-in setup in
-  `e2e/privy/`.
+- Tests follow [Which tests to keep](../workflow.md#which-tests-to-keep). Browser tests stay in `apps/web/e2e/`; the
+  live Privy tests share their sign-in setup in `e2e/privy/`.
   - Browser tests run fully parallel with no retries (R-257): each test sets up its own state.
   - Go tests follow [backend rules](../backend/rules.md#layout).
-- `apps/web/vitest.setup.ts` holds the jsdom setup every web unit test shares: the same-origin `Request` and the modal
-  `<dialog>`. Do not copy it into a test file.
-- When moving existing tests, update Vitest discovery and prove the same tests still run. Update aliases, package
-  exports, fixtures and docs with a move.
+- Update aliases, package exports, fixtures and docs with a move.
 - A structure refactor preserves routes, rendered behavior, API contracts and package exports. Run the existing
-  relevant unit, type, build and browser checks through the harness. Do not install new state tools as part of a move.
+  relevant type, build and browser checks through the harness. Do not install new state tools as part of a move.

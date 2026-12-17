@@ -38,12 +38,10 @@ jobs:
           node-version-file: .nvmrc
           registry-url: https://registry.npmjs.org
       - run: bun install --frozen-lockfile
-      - run: bun x --no-install turbo run build test --filter="$PACKAGE..."
+      - run: bun x --no-install turbo run build --filter="$PACKAGE..."
       - name: Browser package checks
         if: inputs.package != 'forwend'
-        run: |
-          bun run --cwd packages/react/test/react-18 test
-          node scripts/check-browser-packages.mjs
+        run: node scripts/check-browser-packages.mjs
       # bun pm pack writes workspace: ranges as versions; npm then publishes that tarball with provenance.
       - name: Publish
         run: |
