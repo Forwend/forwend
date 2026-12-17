@@ -53,6 +53,7 @@ Read only the sections your change touches. Any new control also needs
   - At the top of the page they take turns every 3.4 s, in a crossfade that only fades and lifts.
   - One CSS animation times the turns. It pauses when the tab is hidden or the hero is off screen.
   - Scrolling snaps the frame into a card behind "move", and the second take holds.
+  - On phones each snapped word fades out as it nears the bar, so none shows through it.
   - Back at the top, the turns start again.
   - Screen readers get one heading, "Money moves. You move forward."; the animated words are hidden from them.
   - With reduced motion, or before scripts run, the second take shows still.
