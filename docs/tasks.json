@@ -3032,7 +3032,7 @@
         "The docs home and both legal pages say Forwend is in development and not launched, so features and text may be unfinished or wrong"
       ],
       "dependsOn": [],
-      "state": "verified",
+      "state": "passing",
       "verification": [
         "a11y-e2e"
       ],
@@ -3129,14 +3129,14 @@
         "taskHash": "abe451f3d717f70e",
         "filesHash": "2e22a0d6a7f0aaee",
         "proof": {
-          "1": "a11y-e2e: /terms and /privacy load signed out and show their h1; docs/runs/F528/v2-*.png show the docs layout under Forwend / Legal, the date, numbered sections, On this page and the Legal list",
-          "2": "a11y-e2e: /terms renders Who can use Forwend (18 or older) and the Copyright complaints, agent and counter-notice sections from legal-terms.ts",
-          "3": "a11y-e2e: /privacy renders What we keep, Who gets it and What we don't do (no analytics, ads or session recording) from legal-privacy.ts",
-          "4": "a11y-e2e: /sign-in passes axe in light and dark with the notice and its two links; docs/runs/F528/sign-in-*.png show the line under the buttons",
-          "5": "web-e2e: the landing renders with Terms and Privacy in the footer (screenshots desktop and 390 px); typecheck covers the sitemap entries, which curl showed in /sitemap.xml",
-          "6": "a11y-e2e: four tests, light and dark per page, 0 serious or critical axe violations and 0 px sideways scroll at 390 px, now in the docs layout",
-          "7": "typecheck: AccountMenu's button keeps only the email span; a throwaway render found no Signed in text, and docs/runs/F528/account-menu-*.png show it",
-          "8": "web-e2e: the docs specs pass with PrelaunchNotice on the docs home; a11y-e2e covers it on both legal pages; docs/runs/F528/v2-*.png show it in light, dark and 390 px"
+          "1": "a11y-e2e",
+          "2": "a11y-e2e",
+          "3": "a11y-e2e",
+          "4": "a11y-e2e",
+          "5": "web-e2e",
+          "6": "a11y-e2e",
+          "7": "typecheck",
+          "8": "web-e2e"
         },
         "review": {
           "result": "pass",
@@ -3144,11 +3144,18 @@
           "summary": "Sixth review: minor points 1-3 fixed. (1) constants/legal-pages.ts holds only LEGAL_LINKS (href and title), so the client LegalNavigation no longer imports the legal text. In the current build, grep finds 'penalty of perjury' in 0 files under apps/web/.next/static. legal-terms.ts and legal-privacy.ts spread their entry, so each title is written once. (2) LegalDocument extends Pick<DocsArticle, 'title' | 'description' | 'sections'> and adds href, updated and intro. (3) legal-privacy.ts: the IP sentence is now in the lead-in, before 'We keep these kinds of personal data:', and the Technical point is gone. No other claim changed. Point 4 (the other legal page is linked only in the JS sheet on phones) matches docs and stays. check-docs and check-structure 0 errors; verify passed 14:06:21Z. Follow-ups from earlier reviews stand.",
           "at": "2026-12-17T14:07:46Z",
           "filesHash": "2e22a0d6a7f0aaee"
-        }
+        },
+        "commit": "a9984977",
+        "doneAt": "2026-12-17T14:10:19Z"
       },
       "branch": "feat/f528-anyone-can-read",
       "baseCommit": "12ef9c86182efaee6a8e6a3a85fa008306167f52",
-      "failedVerifies": 0
+      "failedVerifies": 0,
+      "delivery": {
+        "mode": "pr",
+        "branch": "feat/f528-anyone-can-read",
+        "base": "main"
+      }
     }
   ],
   "lastWrapup": {
