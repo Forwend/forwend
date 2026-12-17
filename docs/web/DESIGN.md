@@ -66,7 +66,8 @@ Read only the sections your change touches. Any new control also needs
   - The lanes start at ETH on Arbitrum, USDT on Tron and SOL on Solana, as token marks with network badges.
   - A soft light runs each lane into NEAR Intents in turn, then on to USDC on Base, which pulses on arrival.
   - The lanes are SVG and CSS. Under 520 px they stack top to bottom; reduced motion shows them still.
-  - Use cases switch between four profiles. Each shows three facts, a link at the card's foot and a real preview.
+  - Use cases switch between four profiles with the kit's `Tabs`.
+    - Each shows three facts, a link at the card's foot and a real preview.
   - Freelancers see an invoice, merchants a checkout, developers code with webhook events, personal a receive screen.
   - The overview is the real merchant overview in a browser frame, with a Sample data tag.
   - The frame sits centered, with one padding on top, on both sides and above the caption strip.

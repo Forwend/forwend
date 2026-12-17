@@ -1544,10 +1544,6 @@ html:has(.ss .sheet-open) {
 }
 
 /* ---------- use cases ---------- */
-.ss .use-cases {
-  display: grid;
-  gap: 16px;
-}
 /* One panel: the words on the left, with the link at their foot, and the product on the right. */
 .ss .use-panel {
   display: grid;
@@ -1643,61 +1639,6 @@ html:has(.ss .sheet-open) {
   .ss .use-stage.is-freelancers {
     height: 420px;
     padding-bottom: 0;
-  }
-}
-.ss .seg {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  justify-self: start;
-  padding: 3px;
-  border-radius: var(--r-full);
-  background: var(--surface);
-}
-.ss .seg::before {
-  content: "";
-  position: absolute;
-  top: var(--seg-y, 3px);
-  left: var(--seg-x, 3px);
-  z-index: -1;
-  width: var(--seg-w, 0);
-  height: var(--seg-h, 0);
-  border-radius: var(--r-full);
-  background: var(--card);
-  box-shadow: var(--shadow-xs);
-  transition:
-    left 0.3s var(--ease-out),
-    top 0.3s var(--ease-out),
-    width 0.3s var(--ease-out);
-}
-.ss .seg [role="tab"] {
-  flex: 1;
-  min-width: 0;
-  height: 36px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: var(--r-full);
-  background: none;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--muted);
-  transition: color 0.2s;
-}
-.ss .seg [role="tab"][aria-selected="true"] {
-  color: var(--fg);
-}
-@media (max-width: 1024px), (pointer: coarse) {
-  .ss .seg [role="tab"] {
-    height: 44px;
-  }
-}
-/* Four tabs do not fit one row on small phones; they take two rows and the pill follows. */
-@media (max-width: 420px) {
-  .ss .seg {
-    justify-self: stretch;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    border-radius: var(--r-3xl);
   }
 }
 .ss .overlay {

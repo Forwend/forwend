@@ -31,7 +31,6 @@ RAW_CONTROLS = {
     'apps/web/src/screens/landing/faq.tsx',  # experiment: Sandstone landing
     'apps/web/src/screens/landing/feature-list.tsx',  # experiment: Sandstone landing
     'apps/web/src/screens/landing/site-nav.tsx',  # experiment: Sandstone landing
-    'apps/web/src/screens/landing/use-cases.tsx',  # experiment: Sandstone landing
     'apps/web/src/screens/settings/settings-screen.tsx',  # dialog trigger styled as a settings row
     'apps/web/src/screens/wallet/wallet-screen.tsx',  # dialog trigger styled as a settings row
     'apps/web/src/shared/components/list-filters.tsx',  # each chip is a hidden radio inside its label

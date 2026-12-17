@@ -25,7 +25,7 @@ export function Tabs({ items, label }: TabsProps) {
         ref={track}
         aria-label={label}
         className={cx(
-          "grid w-full auto-cols-fr grid-flow-col sm:inline-grid sm:w-auto",
+          "grid w-full auto-cols-[minmax(max-content,1fr)] grid-flow-col sm:inline-grid sm:w-auto",
           SEGMENT_TRACK,
           SEGMENT_SIZES.md.track,
         )}

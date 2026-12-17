@@ -335,3 +335,28 @@ test("the landing works without JavaScript", async ({ browser, baseURL }) => {
   ).toContainText("1,250.00 USDC");
   await context.close();
 });
+
+test("on a small phone the use-case tabs keep their whole labels and never overlap", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/#use-cases");
+  const boxes = await page
+    .getByRole("tablist", { name: "Who it is for" })
+    .getByRole("tab")
+    .evaluateAll((tabs: HTMLElement[]) =>
+      tabs.map((tab) => ({
+        left: tab.offsetLeft,
+        right: tab.offsetLeft + tab.offsetWidth,
+        whole: tab.scrollWidth <= tab.clientWidth,
+      })),
+    );
+  expect(boxes).toHaveLength(4);
+  let end = Number.NEGATIVE_INFINITY;
+  for (const box of boxes) {
+    expect(box.whole).toBe(true);
+    expect(box.left).toBeGreaterThanOrEqual(end);
+    end = box.right;
+  }
+  expect(await sidewaysScroll(page)).toBe(0);
+});
