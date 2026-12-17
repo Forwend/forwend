@@ -11,11 +11,10 @@ import styles from "./docs.module.css";
 import { DocsNavigation } from "./docs-navigation";
 import { DocsSearch } from "./docs-search";
 import { LegalNavigation } from "./legal-navigation";
-import type { DocsSearchEntry } from "./types/docs";
 
 // The Terms and the Privacy Policy share the docs layout with their own navigation and no search.
 export type DocsHeaderProps =
-  | { area: "docs"; currentSlug?: string; index: readonly DocsSearchEntry[] }
+  | { area: "docs"; currentSlug?: string }
   | { area: "legal"; currentHref: string };
 
 export function DocsHeader(props: DocsHeaderProps) {
@@ -39,7 +38,7 @@ export function DocsHeader(props: DocsHeaderProps) {
           </Link>
         </div>
         <div className={styles.headerActions}>
-          {legal ? null : <DocsSearch index={props.index} />}
+          {legal ? null : <DocsSearch />}
           <ThemeSwitch />
           <Link
             href={APP_ROUTES.signIn}

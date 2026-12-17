@@ -23,6 +23,7 @@ RAW_CONTROLS = {
     'apps/web/src/screens/app-shell/app-header.tsx',  # search triggers that look like a field
     'apps/web/src/screens/app-shell/command-menu.tsx',  # ARIA combobox inside its own dialog
     'apps/web/src/screens/app-shell/phone-tab-bar.tsx',  # More tab and the More sheet's profile card
+    'apps/web/src/screens/docs/docs-search.tsx',  # ARIA combobox inside its own dialog
     'apps/web/src/screens/kit-directions/dawn-path-comp.tsx',
     'apps/web/src/screens/kit-directions/dusk-ledger-comp.tsx',
     'apps/web/src/screens/kit-directions/halftone-horizon-comp.tsx',
