@@ -3,9 +3,7 @@
 // The beam follows magicui/animated-beam (MIT License, Copyright (c) Magic UI): a faint path with a light
 // traveling along it. Here the light is a dash moved by CSS, so no animation library loads.
 
-import { BrandIcon } from "@forwend/ui-web";
-import { type CSSProperties, useEffect, useRef, useState } from "react";
-import { MarkIcon } from "@/shared/components/chains/token-mark";
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { CROSS_CHAIN_SOURCES, CROSS_CHAIN_TARGET } from "./constants/landing";
 
 const NODE = 52;
@@ -52,11 +50,18 @@ function layout(width: number) {
 
 const at = ({ x, y }: Point): CSSProperties => ({ left: x, top: y });
 
+/** The nodes' marks, drawn on the server so the brand art stays out of this island's code. */
+export interface FlowMarks {
+  sources: readonly ReactNode[];
+  hub: ReactNode;
+  target: ReactNode;
+}
+
 /**
  * Lanes from other chains into NEAR Intents, then one lane to USDC on Base.
  * A light runs down each lane in turn, and the USDC node pulses when it arrives. Drawn at the box's real width.
  */
-export function FlowLanes() {
+export function FlowLanes({ marks }: { marks: FlowMarks }) {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(480);
 
@@ -90,9 +95,7 @@ export function FlowLanes() {
       </svg>
       {CROSS_CHAIN_SOURCES.map((source, i) => (
         <span key={source.token} className="flow-node" style={at(sources[i] ?? hub)}>
-          <span className="flow-dot">
-            <MarkIcon token={source.icon} chain={source.chain} letter={source.token} />
-          </span>
+          <span className="flow-dot">{marks.sources[i]}</span>
           <span className="flow-label">
             <b>{source.token}</b>
             {source.network}
@@ -100,21 +103,13 @@ export function FlowLanes() {
         </span>
       ))}
       <span className="flow-node flow-hub" style={at(hub)}>
-        <span className="flow-dot">
-          <BrandIcon name="near" className="flow-hub-mark" />
-        </span>
+        <span className="flow-dot">{marks.hub}</span>
         <span className="flow-label">
           <b>NEAR Intents</b>
         </span>
       </span>
       <span className="flow-node flow-target" style={at(target)}>
-        <span className="flow-dot">
-          <MarkIcon
-            token={CROSS_CHAIN_TARGET.icon}
-            chain={CROSS_CHAIN_TARGET.chain}
-            letter={CROSS_CHAIN_TARGET.token}
-          />
-        </span>
+        <span className="flow-dot">{marks.target}</span>
         <span className="flow-label">
           <b>{CROSS_CHAIN_TARGET.token}</b>
           {CROSS_CHAIN_TARGET.network}

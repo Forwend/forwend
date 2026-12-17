@@ -1,27 +1,20 @@
-"use client";
-
 import {
   ACTIVITY_DIRECTIONS,
   ActivityRow,
   Button,
-  CodeBlock,
   cx,
   PAYMENT_STATUS,
   QrCode,
-  TruncatedAddress,
 } from "@forwend/ui-web";
-import { type ReactNode, useSyncExternalStore } from "react";
+import type { ReactNode } from "react";
 import { AGENTS_COPY } from "@/features/agents/constants/agents-copy";
 import { InvoiceDocument } from "@/features/invoices/components/invoice-document";
 import { NEW_INVOICE_COPY } from "@/features/invoices/constants/invoices-copy";
 import { documentDate } from "@/features/invoices/lib/invoice-document";
 import { LinkPreview } from "@/features/links/components/link-preview";
 import { AMOUNT_KINDS } from "@/features/links/constants/links";
-import { OptionPicker } from "@/features/pay/components/option-picker";
 import { PaySummary } from "@/features/pay/components/pay-summary";
 import { PAY_COPY } from "@/features/pay/constants/pay-copy";
-import { PaymentJourney } from "@/features/payments/components/payment-journey";
-import { paymentJourney, paymentMoney } from "@/features/payments/lib/payment-journey";
 import { RECEIVE_COPY } from "@/features/receive/constants/receive-copy";
 import { DeliveryStatusBadge } from "@/features/webhooks/components/delivery-status-badge";
 import { DELIVERY_STATUSES } from "@/features/webhooks/constants/webhooks";
@@ -33,11 +26,11 @@ import {
   SAMPLE_AGENT_PAYMENTS,
   SAMPLE_CHECKOUT,
   SAMPLE_DOCUMENT,
-  SAMPLE_JOURNEY,
   SAMPLE_LINK,
   SAMPLE_RECEIVE,
   SAMPLE_WEBHOOK,
 } from "./constants/samples";
+import { SampleAddress, SampleCode, SampleJourney, SamplePicker } from "./preview-islands";
 
 const USDC = { symbol: "USDC", decimals: 6 } as const;
 const usdc = (units: bigint) => amountText(units, USDC);
@@ -139,7 +132,7 @@ export function CheckoutExample() {
     <Example label="Example hosted checkout for an 89.00 USDC order, with sample data">
       <div className="fw-panel pay-box">
         <PaySummary invoice={invoice} token={token} pay={pay} picking={false} />
-        <OptionPicker options={invoice.options} picked={picked} onPick={() => undefined} />
+        <SamplePicker options={invoice.options} picked={picked} />
         <Button size="lg" className="w-full">
           {PAY_COPY.showAddress}
         </Button>
@@ -154,7 +147,7 @@ export function AgentExample() {
       label="Example route priced at 0.01 USDC and two agent payments, with sample data"
       className="stacked"
     >
-      <CodeBlock code={AGENTS_COPY.routeCode.next} language="ts" />
+      <SampleCode code={AGENTS_COPY.routeCode.next} language="ts" />
       <div className="fw-panel rows">
         {SAMPLE_AGENT_PAYMENTS.map((payment) => (
           <ActivityRow
@@ -177,7 +170,7 @@ export function WebhookExample() {
       label="Example server code that creates a checkout, and three delivered webhook events, with sample data"
       className="stacked"
     >
-      <CodeBlock code={SAMPLE_WEBHOOK.code} language="ts" />
+      <SampleCode code={SAMPLE_WEBHOOK.code} language="ts" />
       <div className="fw-panel rows">
         {SAMPLE_WEBHOOK.events.map((event) => (
           <div key={event} className="event-row">
@@ -206,7 +199,7 @@ export function ReceiveExample() {
         />
         <span className="grid justify-items-center gap-0.5 text-sm">
           <span className="text-muted">{RECEIVE_COPY.yourAddress(chainName(chainId))}</span>
-          <TruncatedAddress address={address} />
+          <SampleAddress address={address} />
         </span>
       </div>
       <div className="fw-panel rows">
@@ -222,26 +215,13 @@ export function ReceiveExample() {
   );
 }
 
-const subscribe = () => () => {};
-
-/** Its times are in the reader's time zone, so it renders after hydration, never on the server. */
 export function JourneyExample() {
-  const mounted = useSyncExternalStore(
-    subscribe,
-    () => true,
-    () => false,
-  );
   return (
     <Example
       label="Example payment: sent as ETH on Arbitrum, converted by NEAR Intents, paid as USDC on Base and moved to the wallet, with sample data"
       className="journey"
     >
-      {mounted ? (
-        <PaymentJourney
-          payment={SAMPLE_JOURNEY}
-          steps={paymentJourney(SAMPLE_JOURNEY, paymentMoney(SAMPLE_JOURNEY))}
-        />
-      ) : null}
+      <SampleJourney />
     </Example>
   );
 }

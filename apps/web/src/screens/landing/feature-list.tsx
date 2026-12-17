@@ -5,17 +5,9 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { docsPath } from "@/shared/config/docs-routes";
 import { GET_PAID, type GetPaidId } from "./constants/landing";
 import { useInView } from "./hooks/use-in-view";
-import { AgentExample, CheckoutExample, InvoiceExample, LinkExample } from "./previews";
-
-const FIGURES: Record<GetPaidId, ReactNode> = {
-  invoices: <InvoiceExample />,
-  links: <LinkExample />,
-  checkout: <CheckoutExample />,
-  agents: <AgentExample />,
-};
 
 /** The open item draws a progress line, then the next opens; hover, focus or leaving the view pauses it. */
-export function FeatureList() {
+export function FeatureList({ figures }: { figures: Record<GetPaidId, ReactNode> }) {
   const [open, setOpen] = useState(0);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -107,7 +99,7 @@ export function FeatureList() {
               className={i === open ? "is-on" : undefined}
               aria-hidden={i === open ? undefined : "true"}
             >
-              {FIGURES[item.id]}
+              {figures[item.id]}
             </div>
           ))}
         </div>

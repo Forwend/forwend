@@ -1,9 +1,8 @@
 "use client";
 
-import { BrandIcon } from "@forwend/ui-web";
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { ArtCanvas } from "./art-canvas";
-import { HERO, HERO_STATS, HERO_TAKES, NETWORKS } from "./constants/landing";
+import { HERO, HERO_STATS, HERO_TAKES } from "./constants/landing";
 import { Roll } from "./roll";
 
 // Four copies keep the strip wider than any screen; it moves by two, so the seam never shows.
@@ -13,9 +12,10 @@ const COPIES = ["a", "b", "c", "d"] as const;
  * The signature move: on the full frame the two takes trade places in a loop, and after the first scroll
  * the frame snaps into a card under the middle word, holding the second take until the visitor is back at the top.
  * A CSS animation is the loop's clock: each iteration swaps the take, so the timing never drifts and pausing it
- * (off screen, hidden tab, snapped) pauses the loop.
+ * (off screen, hidden tab, snapped) pauses the loop. The strip's logos come drawn from the server, so the brand
+ * art stays out of this island's code.
  */
-export function Hero() {
+export function Hero({ logos }: { logos: ReactNode }) {
   const [second, setSecond] = useState(false);
   const [card, setCard] = useState(false);
   const [inView, setInView] = useState(true);
@@ -118,12 +118,7 @@ export function Hero() {
                 aria-label={copy === "a" ? "Live tokens and networks" : undefined}
                 aria-hidden={copy === "a" ? undefined : "true"}
               >
-                {NETWORKS.map((network) => (
-                  <li key={network.name} className="logo-text">
-                    <BrandIcon name={network.icon} className="logo-mark" />
-                    {network.name}
-                  </li>
-                ))}
+                {logos}
               </ul>
             ))}
           </div>

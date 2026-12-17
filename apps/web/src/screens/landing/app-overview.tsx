@@ -29,7 +29,7 @@ import { TOKEN_ICONS } from "@/shared/constants/chains";
 import { formatUsd } from "@/shared/lib/money";
 import styles from "./app-overview.module.css";
 import { DASHBOARD } from "./constants/samples";
-import { OverviewChart } from "./overview-chart";
+import { SampleChart } from "./preview-islands";
 
 const RECEIVED_TOTAL = formatUsd(
   DASHBOARD.received.days.reduce<bigint>((sum, day) => sum + day, 0n),
@@ -158,7 +158,7 @@ export function AppOverview() {
                 {RECEIVED_TOTAL} <span className="text-sm text-muted">USD</span>
               </span>
               <span className={styles.sent}>Sent {DASHBOARD.received.sent} USD</span>
-              <OverviewChart className={styles.chart} />
+              <SampleChart className={styles.chart} />
             </Card>
             <Card title="My assets" className={styles.assets}>
               <span className={styles.bar}>
