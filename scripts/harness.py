@@ -101,7 +101,7 @@ def debug_leftovers(root):
     return [f'{name}:{line_number}: {shorten(text.strip(), 70)}' for name, line_number, text in lines
             if not name.startswith(BOOKKEEPING) and not name.endswith(('.md', '.txt'))
             and (root / name).resolve() != runner and DEBUG_LEFTOVER.search(text)
-            and not (name.startswith(('scripts/', 'tests/')) and 'console.log(' in text)]
+            and not (name.startswith('scripts/') and 'console.log(' in text)]
 
 
 def uncommitted(root):

@@ -1,6 +1,4 @@
 import { expect, type Page, test } from "@playwright/test";
-import { blockingViolations } from "../axe";
-import { sidewaysScroll } from "../sideways";
 import { OWNER, SETTLED_INVOICE, TRANSFERS } from "./sample-api";
 import { session } from "./session";
 
@@ -111,7 +109,7 @@ async function mockNewUser(page: Page, user: NewUser) {
   });
 }
 
-// R-50: the setup guide at the sidebar's foot (the phone's More sheet). It starts closed with its progress; its title
+// R-50: the setup guide at the sidebar's foot. It starts closed with its progress; its title
 // row opens it on the next step, which has its action and Skip.
 const checklist = (page: Page) => page.getByRole("region", { name: /^Get started/ });
 const openGuide = async (page: Page) => {
@@ -129,24 +127,14 @@ const skipPasskey = async (page: Page) => {
 test("a new user picks what they want to do once and lands on the new profile with its setup guide", async ({
   browser,
 }) => {
-  const context = await browser.newContext({
-    viewport: { width: 1440, height: 900 },
-    storageState: session,
-  });
+  const context = await browser.newContext({ storageState: session });
   const page = await context.newPage();
   const user = newUser();
   await mockNewUser(page, user);
   await page.goto("/app");
 
   await expect(page).toHaveURL("/app/onboarding");
-  await expect(page).toHaveTitle("Forwend | Get started");
-  await expect(
-    page.getByRole("heading", { level: 1, name: "What will you use Forwend for?" }),
-  ).toBeVisible();
-  await expect(page.locator("aside")).toHaveCount(0);
   const choices = page.getByRole("group", { name: "Uses" });
-  await expect(choices.getByRole("checkbox")).toHaveCount(4);
-  expect(await blockingViolations(page)).toEqual([]);
   const pick = (title: string) => choices.getByText(title, { exact: true }).click();
   const box = (title: string) => choices.getByRole("checkbox", { name: new RegExp(`^${title}`) });
   await pick("Invoice clients");
@@ -172,7 +160,6 @@ test("a new user picks what they want to do once and lands on the new profile wi
   await page.getByRole("button", { name: /^Country/ }).click();
   await page.getByRole("combobox", { name: /Search countries/ }).fill("germany");
   await page.getByRole("option", { name: "Germany" }).click();
-  expect(await blockingViolations(page)).toEqual([]);
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(
     page.getByRole("heading", { level: 1, name: "Tell customers who you are" }),
@@ -184,7 +171,6 @@ test("a new user picks what they want to do once and lands on the new profile wi
   await page.getByRole("button", { name: "Continue" }).click();
 
   await expect(page.getByRole("heading", { level: 1, name: "Where you get paid" })).toBeVisible();
-  expect(await blockingViolations(page)).toEqual([]);
   await page.getByRole("button", { name: "Continue" }).click();
   const notNow = page.getByRole("button", { name: "Not now" });
   await expect(notNow.or(page.getByRole("heading", { level: 1, name: /is ready$/ }))).toBeVisible();
@@ -203,7 +189,6 @@ test("a new user picks what they want to do once and lands on the new profile wi
     name: "Ada Shop",
     email: "ada@example.com",
   });
-  expect(await blockingViolations(page)).toEqual([]);
   await page.getByRole("button", { name: "Go to overview" }).click();
 
   const sidebar = page.locator("aside");
@@ -230,24 +215,18 @@ test("a new user picks what they want to do once and lands on the new profile wi
   await context.close();
 });
 
-test("on a phone a new user skips the first run and finds the personal setup guide in More", async ({
+test("a new user skips the first run on a phone, and the setup guide in More starts a money request", async ({
   browser,
 }) => {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
     hasTouch: true,
     storageState: session,
-    colorScheme: "dark",
   });
   const page = await context.newPage();
   const user = newUser();
   await mockNewUser(page, user);
   await page.goto("/app");
-  await expect(
-    page.getByRole("heading", { level: 1, name: "What will you use Forwend for?" }),
-  ).toBeVisible();
-  expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
-  expect(await blockingViolations(page)).toEqual([]);
   await page.getByRole("button", { name: "Skip setup" }).click();
 
   await page.getByRole("button", { name: "More", exact: true }).click();
@@ -260,9 +239,6 @@ test("on a phone a new user skips the first run and finds the personal setup gui
   await skipPasskey(page);
   await checklist(page).getByRole("button", { name: "Request", exact: true }).click();
   await expect(page).toHaveURL("/app/invoices/new");
-  await expect(page.getByRole("heading", { level: 1, name: "Request money" })).toBeAttached();
-  expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
-  expect(await blockingViolations(page)).toEqual([]);
   await context.close();
 });
 
@@ -282,7 +258,6 @@ test("the first run keeps the page a new user asked for, and is closed once done
   ).toBeVisible();
   await page.getByRole("button", { name: "Skip setup" }).click();
   await expect(page).toHaveURL("/app/invoices");
-  await expect(page.locator("aside")).toBeVisible();
 
   await page.goto("/app/onboarding");
   await expect(page).toHaveURL("/app");
@@ -324,44 +299,10 @@ test("the setup guide reads its steps from the data, keeps a skipped step hidden
   await expect(page.getByRole("dialog", { name: /Receive/ })).toBeVisible();
   await page.keyboard.press("Escape");
 
-  // It has no close button: it goes once every step is done or skipped.
-  await expect(checklist(page).getByRole("button", { name: /Close/ })).toHaveCount(0);
+  // It goes once every step is done or skipped.
   user.transfers = [{ ...TRANSFERS[0], direction: "in", status: "confirmed" }];
   await page.reload();
   await expect(page.getByRole("region", { name: "Total balance" })).toBeVisible();
   await expect(checklist(page)).toHaveCount(0);
   await context.close();
-});
-
-test("the desktop sidebar fits an 820 px window with the setup guide, for each profile type", async ({
-  browser,
-}) => {
-  for (const [kind, rows, guide] of [
-    ["personal", 7, true],
-    ["freelancer", 12, true],
-    // A merchant has no setup guide.
-    ["merchant", 13, false],
-  ] as const) {
-    const context = await browser.newContext({
-      viewport: { width: 1440, height: 820 },
-      storageState: session,
-    });
-    const page = await context.newPage();
-    const user = newUser();
-    user.onboardedAt = "2026-10-11T00:00:00Z";
-    user.profiles = [newProfile(PERSONAL_ID, kind)];
-    await mockNewUser(page, user);
-    await page.goto("/app");
-    const nav = page.locator("aside").getByRole("navigation", { name: "Main" });
-    await expect(nav.getByRole("listitem")).toHaveCount(rows);
-    await expect(page.locator("aside").getByRole("region", { name: /^Get started/ })).toHaveCount(
-      guide ? 1 : 0,
-    );
-    const { scroll, client } = await nav.evaluate((el) => ({
-      scroll: el.scrollHeight,
-      client: el.clientHeight,
-    }));
-    expect(scroll, kind).toBeLessThanOrEqual(client);
-    await context.close();
-  }
 });

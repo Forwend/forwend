@@ -1,11 +1,6 @@
 import type { z } from "zod";
 import type { HISTORY_FIELDS, HISTORY_RANGES } from "@/features/balances/constants/balance-history";
-import type {
-  balanceHistorySchema,
-  tokenHistorySchema,
-} from "@/features/balances/schemas/balances";
-
-export type TokenHistory = z.infer<typeof tokenHistorySchema>;
+import type { balanceHistorySchema } from "@/features/balances/schemas/balances";
 
 export type BalanceHistory = z.infer<typeof balanceHistorySchema>;
 

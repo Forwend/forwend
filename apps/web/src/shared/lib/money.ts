@@ -33,7 +33,7 @@ export function shortDigits(baseUnits: bigint, decimals: number): number {
 }
 
 /** An amount for a glance: "2.12B", "8.28M", "1,250.50", "0.0012", "<0.0001". */
-export function shortAmount(baseUnits: bigint, decimals: number): string {
+function shortAmount(baseUnits: bigint, decimals: number): string {
   const sign = baseUnits < 0n ? "-" : "";
   const units = baseUnits < 0n ? -baseUnits : baseUnits;
   const one = 10n ** BigInt(decimals);

@@ -17,7 +17,7 @@ export const tokenBalanceSchema = z.object({
 
 export const balancesSchema = z.object({ tokens: z.array(tokenBalanceSchema) });
 
-export const tokenHistorySchema = z.object({
+const tokenHistorySchema = z.object({
   chainId: count,
   token: evmAddress,
   decimals: count,

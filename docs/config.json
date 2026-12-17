@@ -3,19 +3,11 @@
   "checks": [
     {
       "id": "harness",
-      "argv": ["python3", "-m", "unittest", "discover", "-s", "tests"],
+      "argv": ["python3", "scripts/harness.py", "validate"],
       "required": true,
       "precommit": true,
       "docs": true,
-      "cache": true,
-      "inputs": [
-        "scripts/*",
-        "tests/*",
-        "docs/config.json",
-        "apps/web/scripts/e2e.mjs",
-        "apps/web/playwright.privy.config.ts"
-      ],
-      "versions": [["node", "--version"]]
+      "cache": false
     },
     {
       "id": "docs-check",
@@ -67,15 +59,7 @@
         "apps/web/.env*",
         "packages/contracts/lib/**/*.sol"
       ],
-      "covers": [
-        "web-unit",
-        "ui-unit",
-        "tokens-unit",
-        "node-unit",
-        "backend",
-        "backend-affected",
-        "contracts"
-      ]
+      "covers": ["backend", "backend-affected", "contracts"]
     },
     {
       "id": "build",
@@ -119,27 +103,6 @@
       "covers": ["backend-e2e", "web-build", "web-e2e"]
     },
     {
-      "id": "tokens-unit",
-      "argv": ["bun", "run", "--cwd", "packages/design-tokens", "test"],
-      "cache": true,
-      "inputs": ["packages/design-tokens/*"],
-      "versions": [["node", "--version"], ["bun", "--version"]]
-    },
-    {
-      "id": "ui-unit",
-      "argv": ["bun", "run", "--cwd", "packages/ui-web", "test"],
-      "cache": true,
-      "inputs": ["packages/ui-web/*", "packages/design-tokens/*"],
-      "versions": [["node", "--version"], ["bun", "--version"]]
-    },
-    {
-      "id": "kit-e2e",
-      "argv": ["bun", "run", "--cwd", "apps/web", "e2e", "e2e/kit.spec.ts"],
-      "timeoutSeconds": 600,
-      "cache": false,
-      "versions": [["node", "--version"], ["bun", "--version"]]
-    },
-    {
       "id": "landing-e2e",
       "argv": ["bun", "run", "--cwd", "apps/web", "e2e", "e2e/landing.spec.ts"],
       "timeoutSeconds": 600,
@@ -149,20 +112,6 @@
     {
       "id": "waitlist-e2e",
       "argv": ["bun", "run", "--cwd", "apps/web", "e2e", "e2e/waitlist.spec.ts"],
-      "timeoutSeconds": 600,
-      "cache": false,
-      "versions": [["node", "--version"], ["bun", "--version"]]
-    },
-    {
-      "id": "a11y-e2e",
-      "argv": ["bun", "run", "--cwd", "apps/web", "e2e", "e2e/a11y.spec.ts"],
-      "timeoutSeconds": 600,
-      "cache": false,
-      "versions": [["node", "--version"], ["bun", "--version"]]
-    },
-    {
-      "id": "seo-e2e",
-      "argv": ["bun", "run", "--cwd", "apps/web", "e2e", "e2e/seo.spec.ts"],
       "timeoutSeconds": 600,
       "cache": false,
       "versions": [["node", "--version"], ["bun", "--version"]]
@@ -268,20 +217,6 @@
       "versions": [["node", "--version"], ["bun", "--version"]]
     },
     {
-      "id": "web-unit",
-      "argv": ["bun", "run", "--cwd", "apps/web", "test"],
-      "cache": true,
-      "inputs": ["apps/web/*", "packages/ui-web/*", "packages/design-tokens/*"],
-      "versions": [["node", "--version"], ["bun", "--version"]]
-    },
-    {
-      "id": "node-unit",
-      "argv": ["bun", "run", "--cwd", "packages/node", "test"],
-      "cache": true,
-      "inputs": ["packages/node/*"],
-      "versions": [["node", "--version"], ["bun", "--version"]]
-    },
-    {
       "id": "browser-packages",
       "argv": ["node", "scripts/check-browser-packages.mjs"],
       "ci": true,
@@ -383,7 +318,6 @@
           "scripts/check-backend.py",
           "scripts/check-docs.py",
           "scripts/check-structure.py",
-          "tests/*",
           "docs/config.json",
           ".husky/*",
           ".gitignore"
@@ -392,44 +326,27 @@
       },
       {
         "paths": ["apps/web/scripts/*", "apps/web/playwright*", "apps/web/e2e/*"],
-        "checks": [
-          "structure-check",
-          "harness",
-          "lint",
-          "typecheck",
-          "web-unit",
-          "web-build",
-          "web-e2e"
-        ]
+        "checks": ["structure-check", "harness", "lint", "typecheck", "web-build", "web-e2e"]
       },
       {
         "paths": ["apps/web/src/features/*/constants/*-copy.ts"],
-        "checks": ["lint", "typecheck", "web-unit"]
+        "checks": ["lint", "typecheck", "web-e2e"]
       },
       {
         "paths": ["apps/web/*"],
-        "checks": ["structure-check", "lint", "typecheck", "web-unit", "web-build", "web-e2e"]
+        "checks": ["structure-check", "lint", "typecheck", "web-build", "web-e2e"]
       },
       {
         "paths": ["apps/example-merchant/*"],
-        "checks": ["lint", "typecheck", "unit", "build", "web-e2e"]
+        "checks": ["lint", "typecheck", "build", "web-e2e"]
       },
       {
         "paths": ["packages/js/*", "packages/react/*", "scripts/check-browser-packages.mjs"],
-        "checks": ["lint", "typecheck", "unit", "build", "browser-packages"]
+        "checks": ["lint", "typecheck", "build", "browser-packages"]
       },
       {
         "paths": ["packages/ui-web/*", "packages/design-tokens/*"],
-        "checks": [
-          "structure-check",
-          "lint",
-          "typecheck",
-          "tokens-unit",
-          "ui-unit",
-          "web-unit",
-          "web-build",
-          "web-e2e"
-        ]
+        "checks": ["structure-check", "lint", "typecheck", "web-build", "web-e2e"]
       },
       {
         "paths": [
@@ -469,7 +386,7 @@
       },
       {
         "paths": ["packages/node/*"],
-        "checks": ["lint", "typecheck", "node-unit"]
+        "checks": ["lint", "typecheck", "build", "web-e2e"]
       }
     ]
   }

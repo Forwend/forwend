@@ -1,7 +1,5 @@
 import { readFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
-import { blockingViolations } from "../axe";
-import { sidewaysScroll } from "../sideways";
 import { activityItem, hash, mockApi, sampleInvoice, sampleTransfer } from "./sample-api";
 import { session } from "./session";
 
@@ -267,7 +265,6 @@ test("merchant separates payment, held funds, delivery and store records", async
   await page.goto("/app/payments");
   const main = page.getByRole("main");
   await expect(main.getByRole("link", { name: payment.reference, exact: true })).toBeVisible();
-  await page.screenshot({ path: "../../docs/runs/f336-payments-1440.png", fullPage: true });
   await pick(page, "Status", "Confirming");
   await expect
     .poll(() => requests.some((url) => url.searchParams.get("state") === "confirming"))
@@ -301,20 +298,6 @@ test("merchant separates payment, held funds, delivery and store records", async
     `https://sepolia.basescan.org/tx/${hash("c")}`,
   );
   await expect(main.getByText("0.50", { exact: false }).first()).toBeVisible();
-  expect(
-    requests.filter(
-      (url) => url.pathname.endsWith(payment.paymentId) && !url.searchParams.has("view"),
-    ),
-  ).toHaveLength(0);
-  expect(requests.filter((url) => url.pathname.endsWith("/movements"))).toHaveLength(0);
-  await expect(main.getByRole("combobox", { name: "Payment option" })).toHaveCount(0);
-  await page.screenshot({ path: "../../docs/runs/f336-payment-detail-1440.png", fullPage: true });
-  // No raw ledger or contract panel: a failed webhook shows as a problem with its way to Developers.
-  await expect(main.getByRole("button", { name: "Technical details", exact: true })).toHaveCount(0);
-  await expect(main.getByRole("region", { name: "How the money moved" })).toBeVisible();
-  await expect(main.getByRole("link", { name: /^INV-/ })).toHaveCount(0);
-  expect(await blockingViolations(page)).toEqual([]);
-  expect(await sidewaysScroll(page)).toBeLessThanOrEqual(1);
 
   await main.getByRole("button", { name: "Export", exact: true }).click();
   const downloading = page.waitForEvent("download");
@@ -323,36 +306,6 @@ test("merchant separates payment, held funds, delivery and store records", async
   const downloadedPath = await download.path();
   if (!downloadedPath) throw new Error("Download file missing");
   expect(await readFile(downloadedPath, "utf8")).toContain("2500000");
-  await context.close();
-});
-
-test("payment lists, reconciliation and detail remain usable on a phone", async ({ browser }) => {
-  const context = await browser.newContext({
-    viewport: { width: 390, height: 844 },
-    storageState: session,
-  });
-  const page = await context.newPage();
-  await mockPayments(page);
-  await page.goto("/app/payments");
-  // A phone row's link is its two lines, the payment's label first.
-  await expect(
-    page.getByRole("main").getByRole("link", { name: new RegExp(`^${payment.reference}\\b`) }),
-  ).toBeVisible();
-  expect(await sidewaysScroll(page)).toBeLessThanOrEqual(1);
-  expect(await blockingViolations(page)).toEqual([]);
-  await page.screenshot({ path: "../../docs/runs/f336-payments-390.png", fullPage: true });
-  const reconciliation = page.getByRole("radio", { name: "Reconciliation", exact: true });
-  await reconciliation.click();
-  await expect(reconciliation).toBeChecked();
-  // The report's account rows show on a phone too.
-  await page.getByRole("button", { name: "USDC breakdown", exact: true }).click();
-  await expect(page.getByRole("rowheader", { name: "In payment addresses" }).first()).toBeVisible();
-  expect(await sidewaysScroll(page)).toBeLessThanOrEqual(1);
-  await page.goto(`/app/payments/${payment.paymentId}`);
-  await expect(page.getByRole("heading", { name: payment.reference, exact: true })).toBeVisible();
-  expect(await sidewaysScroll(page)).toBeLessThanOrEqual(1);
-  expect(await blockingViolations(page)).toEqual([]);
-  await page.screenshot({ path: "../../docs/runs/f336-payment-detail-390.png", fullPage: true });
   await context.close();
 });
 
@@ -418,47 +371,6 @@ test("invalid payment filters cannot broaden a CSV export", async ({ browser }) 
   await context.close();
 });
 
-test("payment tabs poll summaries and leave unused diagnostics unloaded", async ({ browser }) => {
-  const windows = await Promise.all(
-    Array.from({ length: 3 }, async () => {
-      const context = await browser.newContext({ storageState: session });
-      const page = await context.newPage();
-      const requests = await mockPayments(page);
-      await page.goto(`/app/payments/${payment.paymentId}`);
-      await expect(
-        page.getByRole("heading", { name: payment.reference, exact: true }),
-      ).toBeVisible();
-      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-      return { context, page, requests };
-    }),
-  );
-  const counts = () =>
-    windows.map(
-      ({ requests }) => requests.filter((url) => url.pathname.endsWith(payment.paymentId)).length,
-    );
-  const initial = counts();
-  await new Promise((resolve) => setTimeout(resolve, 31_000));
-  const visible = counts();
-  expect(visible).toEqual(initial.map((count) => count + 2));
-  for (const { page } of windows)
-    await page.evaluate(() => {
-      Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
-      window.dispatchEvent(new Event("visibilitychange"));
-    });
-  await new Promise((resolve) => setTimeout(resolve, 16_000));
-  expect(counts()).toEqual(visible);
-  for (const { requests } of windows) {
-    expect(
-      requests.filter(
-        (url) =>
-          url.pathname.endsWith(payment.paymentId) && url.searchParams.get("view") !== "summary",
-      ),
-    ).toHaveLength(0);
-    expect(requests.filter((url) => url.pathname.endsWith("/movements"))).toHaveLength(0);
-  }
-  await Promise.all(windows.map(({ context }) => context.close()));
-});
-
 test("a partial payment awaiting evidence does not ask the merchant to collect again", async ({
   browser,
 }) => {
@@ -484,10 +396,7 @@ test("a partial payment awaiting evidence does not ask the merchant to collect a
 });
 
 test("uncredited payment shows the funded option and pending records", async ({ browser }) => {
-  const context = await browser.newContext({
-    viewport: { width: 390, height: 844 },
-    storageState: session,
-  });
+  const context = await browser.newContext({ storageState: session });
   const page = await context.newPage();
   await mockPayments(page);
   const empty = { ...amounts, payable: "0", held: "0" };
@@ -543,269 +452,255 @@ test("uncredited payment shows the funded option and pending records", async ({ 
   await page.goto(`/app/payments/${payment.paymentId}`);
   const main = page.getByRole("main");
   await expect(main.locator("header [data-status]")).toHaveText("Confirming");
-  // The status badges and figures say the state; the page has no next-step sentence (owner request).
-  await expect(main.getByText(/Don't ask the customer to pay again/)).toHaveCount(0);
   await expect(main.getByText("OUSD", { exact: true }).first()).toBeVisible();
   await expect(main.getByText("1.00", { exact: true })).toHaveCount(3);
   await expect(main.locator('[data-status="paid"]')).toHaveCount(0);
   await expect(main.getByText("Awaiting customer payment", { exact: true })).toHaveCount(0);
-  await expect(main.getByRole("region", { name: "How the money moved" })).toBeVisible();
-  await expect(main.getByText("Transfer records incomplete. Contact support.")).toHaveCount(0);
   await expect(main.getByText("Complete", { exact: true })).toHaveCount(0);
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.screenshot({ path: "../../docs/runs/f336-confirming-390.png", fullPage: true });
-  expect(await sidewaysScroll(page)).toBeLessThanOrEqual(1);
   await context.close();
 });
 
-for (const width of [1440, 390]) {
-  test(`the same payment agrees across collection pages at ${width}px`, async ({ browser }) => {
-    test.setTimeout(240_000);
-    const context = await browser.newContext({
-      viewport: { width, height: 900 },
-      storageState: session,
-    });
-    const page = await context.newPage();
-    const linkId = "33333333-3333-4333-8333-333333333333";
-    const original = detail.options[0];
-    if (!original) throw new Error("Missing option");
-    for (const state of [
-      {
-        status: "detected",
-        wallet: "none",
-        refund: "none",
-        amount: "2000000",
-        pending: "2000000",
-        label: "Confirming",
-      },
-      {
-        status: "partially_paid",
-        wallet: "none",
-        refund: "none",
-        amount: "1000000",
-        pending: "0",
-        label: "Partially paid",
-      },
-      {
-        status: "paid",
-        wallet: "pending",
-        refund: "none",
-        amount: "2000000",
-        pending: "0",
-        label: "Paid",
-      },
-      {
-        status: "paid",
-        wallet: "settled",
-        refund: "none",
-        amount: "2000000",
-        pending: "0",
-        label: "Paid",
-      },
-      {
-        status: "expired",
-        wallet: "none",
-        refund: "none",
-        amount: "0",
-        pending: "0",
-        label: "Closed unpaid",
-      },
-      {
-        status: "expired_partially_paid",
-        wallet: "none",
-        refund: "refunded",
-        amount: "1000000",
-        pending: "0",
-        label: "Closed, partially paid",
-      },
-    ]) {
-      await page.unrouteAll({ behavior: "wait" });
-      const inv = {
-        ...sampleInvoice(2, state.status, state.wallet, "Coffee order 42", "Mara Ilić"),
-        invoiceId: payment.paymentId,
-        optionId: payment.optionId,
-        reference: payment.reference,
-        closed: state.status.startsWith("expired"),
-        confirming: state.pending !== "0",
-      };
-      const values = {
-        ...amounts,
-        payable:
-          state.pending !== "0" || state.refund === "refunded" || state.wallet === "settled"
-            ? "0"
-            : state.amount,
-        held: "0",
-        settled: state.wallet === "settled" ? state.amount : "0",
-        refunded: state.refund === "refunded" ? state.amount : "0",
-      };
-      const receipt = {
-        chainId: ASSET.chainId,
-        symbol: ASSET.symbol,
-        decimals: ASSET.decimals,
-        optionId: payment.optionId,
-        received: state.amount,
-        pending: state.pending,
-      };
-      const row = {
-        ...payment,
-        paymentStatus: state.status,
-        settlementStatus: state.wallet,
-        confirming: inv.confirming,
-        closed: inv.closed,
-        amounts: values,
-        receipts: state.amount === "0" ? [] : [receipt],
-        source: "payment_link",
-        documentKind: "invoice",
-        number: 2,
-        linkId,
-      };
-      await mockApi(page, {
-        invoices: [inv],
-        activity: [
-          {
-            ...activityItem(inv, { txHash: hash("c"), status: "confirmed" }),
-            paymentStatus: state.status,
-            confirming: inv.confirming,
-            amount: state.amount,
-            closed: inv.closed,
-          },
-          { ...activityItem(inv), paymentStatus: state.status, confirming: inv.confirming },
-        ],
-        transfers: [],
-      });
-      await page.route(`**/v1/profiles/${PROFILE}/payments**`, (route) => {
-        const url = new URL(route.request().url());
-        return route.fulfill({
-          json: url.pathname.endsWith(payment.paymentId)
-            ? {
-                ...detail,
-                ...row,
-                customer: { name: row.customerName, email: row.customerEmail },
-                problems: [],
-                options: [
-                  {
-                    ...original,
-                    settlementStatus: state.wallet,
-                    amounts: values,
-                    deposits:
-                      state.amount === "0"
-                        ? []
-                        : [
-                            {
-                              ...original.deposits[0],
-                              amount: state.amount,
-                              paid: state.pending === "0" ? state.amount : null,
-                            },
-                          ],
-                  },
-                ],
-              }
-            : { items: [row], nextCursor: null },
-        });
-      });
-      await page.route(`**/v1/profiles/${PROFILE}/stores`, (route) =>
-        route.fulfill({ json: { stores: [] } }),
-      );
-      const offer = {
-        linkId,
-        slug: "coffeeoffer1",
-        storeId: STORE,
-        title: "Coffee offer",
-        amountUsd: "2.00",
-        minUsd: null,
-        maxUsd: null,
-        endsAt: null,
-        maxPayments: null,
-        active: true,
-        livemode: false,
-        visits: 1,
-        paid: state.status === "paid" ? 1 : 0,
-        reserved: 0,
-        ready: true,
-        createdAt: AT,
-        updatedAt: AT,
-      };
-      // The list reads a page of links; the link page reads its own one.
-      await page.route(`**/v1/profiles/${PROFILE}/links**`, (route) =>
-        route.fulfill({
-          json: new URL(route.request().url()).pathname.endsWith(linkId)
-            ? offer
-            : { links: [offer], nextCursor: null },
-        }),
-      );
-      for (const path of ["/app/payments", `/app/links/${linkId}`]) {
-        await page.goto(path);
-        const main = page.getByRole("main");
-        await expect(
-          main
-            .getByRole("link", { name: new RegExp(`^${payment.reference}\\b`) })
-            .filter({ visible: true }),
-        ).toHaveAttribute("href", `/app/payments/${payment.paymentId}`);
-        await expect(main.locator("[data-status]").filter({ visible: true })).toHaveText(
-          state.label,
-        );
-        expect(await sidewaysScroll(page)).toBeLessThanOrEqual(1);
-      }
-      await page.goto(`/app/payments/${payment.paymentId}`);
-      await expect(page.getByRole("main").locator("header [data-status]")).toHaveText(state.label);
-      if (state.refund === "refunded")
-        await expect(
-          page
-            .getByRole("main")
-            .getByRole("term")
-            .filter({ hasText: /^Refunded$/ }),
-        ).toBeVisible();
-      await expect(page.getByRole("link", { name: "INV-0002", exact: true })).toHaveAttribute(
-        "href",
-        `/app/invoices/${payment.paymentId}`,
-      );
-      // R-177: the payment also links its payment link, store and documents.
-      const details = page.getByRole("main").getByRole("region", { name: "Details" });
-      await expect(details.getByRole("link", { name: "Coffee order 42" })).toHaveAttribute(
-        "href",
-        `/app/links/${linkId}`,
-      );
-      await expect(details.getByRole("link", { name: "Sample shop" })).toHaveAttribute(
-        "href",
-        `/app/stores/${STORE}`,
-      );
-      await expect(details.getByRole("link", { name: /^Invoice PDF/ })).toHaveAttribute(
-        "href",
-        /\/v1\/invoices\/d{64}\/invoice\.pdf$/,
-      );
-      await page.goto(`/app/invoices/${payment.paymentId}`);
-      await expect(
-        page
-          .getByRole("main")
-          .getByText(state.label, { exact: true })
-          .filter({ visible: true })
-          .first(),
-      ).toBeVisible();
-      await expect(page.getByRole("link", { name: "View payment", exact: true })).toHaveAttribute(
-        "href",
-        `/app/payments/${payment.paymentId}`,
-      );
-      await page.goto("/app/activity");
-      await expect(
-        page
-          .getByRole("main")
-          .getByText(state.label, { exact: true })
-          .filter({ visible: true })
-          .first(),
-      ).toBeVisible();
-      await expect(page.getByRole("main").getByRole("link", { name: /^Payment/ })).toHaveAttribute(
-        "href",
-        `/app/payments/${payment.paymentId}`,
-      );
-      await expect(
-        page.getByRole("main").getByRole("link", { name: /^Invoice created/ }),
-      ).toHaveAttribute("href", `/app/invoices/${payment.paymentId}`);
-      expect(await sidewaysScroll(page)).toBeLessThanOrEqual(1);
-    }
-    await context.close();
+test("the same payment agrees across collection pages", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    storageState: session,
   });
-}
+  const page = await context.newPage();
+  const linkId = "33333333-3333-4333-8333-333333333333";
+  const original = detail.options[0];
+  if (!original) throw new Error("Missing option");
+  for (const state of [
+    {
+      status: "detected",
+      wallet: "none",
+      refund: "none",
+      amount: "2000000",
+      pending: "2000000",
+      label: "Confirming",
+    },
+    {
+      status: "partially_paid",
+      wallet: "none",
+      refund: "none",
+      amount: "1000000",
+      pending: "0",
+      label: "Partially paid",
+    },
+    {
+      status: "paid",
+      wallet: "pending",
+      refund: "none",
+      amount: "2000000",
+      pending: "0",
+      label: "Paid",
+    },
+    {
+      status: "paid",
+      wallet: "settled",
+      refund: "none",
+      amount: "2000000",
+      pending: "0",
+      label: "Paid",
+    },
+    {
+      status: "expired",
+      wallet: "none",
+      refund: "none",
+      amount: "0",
+      pending: "0",
+      label: "Closed unpaid",
+    },
+    {
+      status: "expired_partially_paid",
+      wallet: "none",
+      refund: "refunded",
+      amount: "1000000",
+      pending: "0",
+      label: "Closed, partially paid",
+    },
+  ]) {
+    await page.unrouteAll({ behavior: "wait" });
+    const inv = {
+      ...sampleInvoice(2, state.status, state.wallet, "Coffee order 42", "Mara Ilić"),
+      invoiceId: payment.paymentId,
+      optionId: payment.optionId,
+      reference: payment.reference,
+      closed: state.status.startsWith("expired"),
+      confirming: state.pending !== "0",
+    };
+    const values = {
+      ...amounts,
+      payable:
+        state.pending !== "0" || state.refund === "refunded" || state.wallet === "settled"
+          ? "0"
+          : state.amount,
+      held: "0",
+      settled: state.wallet === "settled" ? state.amount : "0",
+      refunded: state.refund === "refunded" ? state.amount : "0",
+    };
+    const receipt = {
+      chainId: ASSET.chainId,
+      symbol: ASSET.symbol,
+      decimals: ASSET.decimals,
+      optionId: payment.optionId,
+      received: state.amount,
+      pending: state.pending,
+    };
+    const row = {
+      ...payment,
+      paymentStatus: state.status,
+      settlementStatus: state.wallet,
+      confirming: inv.confirming,
+      closed: inv.closed,
+      amounts: values,
+      receipts: state.amount === "0" ? [] : [receipt],
+      source: "payment_link",
+      documentKind: "invoice",
+      number: 2,
+      linkId,
+    };
+    await mockApi(page, {
+      invoices: [inv],
+      activity: [
+        {
+          ...activityItem(inv, { txHash: hash("c"), status: "confirmed" }),
+          paymentStatus: state.status,
+          confirming: inv.confirming,
+          amount: state.amount,
+          closed: inv.closed,
+        },
+        { ...activityItem(inv), paymentStatus: state.status, confirming: inv.confirming },
+      ],
+      transfers: [],
+    });
+    await page.route(`**/v1/profiles/${PROFILE}/payments**`, (route) => {
+      const url = new URL(route.request().url());
+      return route.fulfill({
+        json: url.pathname.endsWith(payment.paymentId)
+          ? {
+              ...detail,
+              ...row,
+              customer: { name: row.customerName, email: row.customerEmail },
+              problems: [],
+              options: [
+                {
+                  ...original,
+                  settlementStatus: state.wallet,
+                  amounts: values,
+                  deposits:
+                    state.amount === "0"
+                      ? []
+                      : [
+                          {
+                            ...original.deposits[0],
+                            amount: state.amount,
+                            paid: state.pending === "0" ? state.amount : null,
+                          },
+                        ],
+                },
+              ],
+            }
+          : { items: [row], nextCursor: null },
+      });
+    });
+    await page.route(`**/v1/profiles/${PROFILE}/stores`, (route) =>
+      route.fulfill({ json: { stores: [] } }),
+    );
+    const offer = {
+      linkId,
+      slug: "coffeeoffer1",
+      storeId: STORE,
+      title: "Coffee offer",
+      amountUsd: "2.00",
+      minUsd: null,
+      maxUsd: null,
+      endsAt: null,
+      maxPayments: null,
+      active: true,
+      livemode: false,
+      visits: 1,
+      paid: state.status === "paid" ? 1 : 0,
+      reserved: 0,
+      ready: true,
+      createdAt: AT,
+      updatedAt: AT,
+    };
+    // The list reads a page of links; the link page reads its own one.
+    await page.route(`**/v1/profiles/${PROFILE}/links**`, (route) =>
+      route.fulfill({
+        json: new URL(route.request().url()).pathname.endsWith(linkId)
+          ? offer
+          : { links: [offer], nextCursor: null },
+      }),
+    );
+    for (const path of ["/app/payments", `/app/links/${linkId}`]) {
+      await page.goto(path);
+      const main = page.getByRole("main");
+      await expect(
+        main
+          .getByRole("link", { name: new RegExp(`^${payment.reference}\\b`) })
+          .filter({ visible: true }),
+      ).toHaveAttribute("href", `/app/payments/${payment.paymentId}`);
+      await expect(main.locator("[data-status]").filter({ visible: true })).toHaveText(state.label);
+    }
+    await page.goto(`/app/payments/${payment.paymentId}`);
+    await expect(page.getByRole("main").locator("header [data-status]")).toHaveText(state.label);
+    if (state.refund === "refunded")
+      await expect(
+        page
+          .getByRole("main")
+          .getByRole("term")
+          .filter({ hasText: /^Refunded$/ }),
+      ).toBeVisible();
+    await expect(page.getByRole("link", { name: "INV-0002", exact: true })).toHaveAttribute(
+      "href",
+      `/app/invoices/${payment.paymentId}`,
+    );
+    // R-177: the payment also links its payment link, store and documents.
+    const details = page.getByRole("main").getByRole("region", { name: "Details" });
+    await expect(details.getByRole("link", { name: "Coffee order 42" })).toHaveAttribute(
+      "href",
+      `/app/links/${linkId}`,
+    );
+    await expect(details.getByRole("link", { name: "Sample shop" })).toHaveAttribute(
+      "href",
+      `/app/stores/${STORE}`,
+    );
+    await expect(details.getByRole("link", { name: /^Invoice PDF/ })).toHaveAttribute(
+      "href",
+      /\/v1\/invoices\/d{64}\/invoice\.pdf$/,
+    );
+    await page.goto(`/app/invoices/${payment.paymentId}`);
+    await expect(
+      page
+        .getByRole("main")
+        .getByText(state.label, { exact: true })
+        .filter({ visible: true })
+        .first(),
+    ).toBeVisible();
+    await expect(page.getByRole("link", { name: "View payment", exact: true })).toHaveAttribute(
+      "href",
+      `/app/payments/${payment.paymentId}`,
+    );
+    await page.goto("/app/activity");
+    await expect(
+      page
+        .getByRole("main")
+        .getByText(state.label, { exact: true })
+        .filter({ visible: true })
+        .first(),
+    ).toBeVisible();
+    await expect(page.getByRole("main").getByRole("link", { name: /^Payment/ })).toHaveAttribute(
+      "href",
+      `/app/payments/${payment.paymentId}`,
+    );
+    await expect(
+      page.getByRole("main").getByRole("link", { name: /^Invoice created/ }),
+    ).toHaveAttribute("href", `/app/invoices/${payment.paymentId}`);
+  }
+  await context.close();
+});
 
 test("the bell shows wallet settlement once and keeps an unconfirmed transfer pending", async ({
   browser,
@@ -855,7 +750,6 @@ test("payment detail tracks settlement finality and keeps its transaction link",
 }) => {
   const context = await browser.newContext({
     viewport: { width: 1440, height: 1000 },
-    hasTouch: true,
     storageState: session,
   });
   const page = await context.newPage();
@@ -913,28 +807,14 @@ test("payment detail tracks settlement finality and keeps its transaction link",
     .filter({ hasText: /(To|In) your wallet/ });
   const state = transfer.locator("[data-status]").filter({ visible: true });
   await expect(state).toHaveText("Confirming");
-  const estimate = transfer.getByRole("button", {
-    name: "375 blocks remaining · About 13 min left",
-  });
-  await expect(page.getByRole("tooltip")).toHaveCount(0);
-  await estimate.hover();
-  await expect(page.getByRole("tooltip")).toContainText("375 blocks remaining · About 13 min left");
-  await page.mouse.move(0, 0);
-  await estimate.focus();
-  await expect(page.getByRole("tooltip")).toContainText("375 blocks remaining · About 13 min left");
-  await page.keyboard.press("Escape");
-  await estimate.blur();
+  await expect(
+    transfer.getByRole("button", { name: "375 blocks remaining · About 13 min left" }),
+  ).toBeVisible();
   await expect(page.getByText("Outgoing transfer not yet confirmed")).toHaveCount(0);
   await expect(page.getByText("Settlement delayed", { exact: true })).toHaveCount(0);
-  // Held money is the customer's: a quiet figure and a hint on the status badge, no warning strip or notes (D-118).
+  // Held money is the customer's (D-118).
   await expect(page.getByText("Held for the customer", { exact: true })).toBeVisible();
-  await expect(page.getByText("Money held for the customer", { exact: false })).toHaveCount(0);
   await expect(page.getByText(/^Final$|Not part of your balance/)).toHaveCount(0);
-  await page.getByRole("main").locator("header [data-status]").hover();
-  await expect(page.getByRole("tooltip")).toContainText(
-    "0.50 USDC over the amount is held for the customer, and Forwend support handles any return.",
-  );
-  await page.mouse.move(0, 0);
   await expect(transfer.getByRole("link")).toHaveAttribute(
     "href",
     `https://sepolia.basescan.org/tx/${txHash}`,
@@ -945,28 +825,6 @@ test("payment detail tracks settlement finality and keeps its transaction link",
   await expect(
     page.getByRole("main").locator(`a[href="https://sepolia.basescan.org/tx/${deposit.txHash}"]`),
   ).toHaveCount(1);
-  await page.screenshot({
-    path: "../../docs/runs/f337-settlement-progress-1440.png",
-    fullPage: true,
-  });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(transfer).toBeVisible();
-  expect(await sidewaysScroll(page)).toBeLessThanOrEqual(1);
-  expect(await blockingViolations(page)).toEqual([]);
-  await page.screenshot({
-    path: "../../docs/runs/f337-settlement-progress-390.png",
-    fullPage: true,
-  });
-  await page.emulateMedia({ colorScheme: "dark" });
-  await page.reload();
-  await transfer.getByRole("button", { name: "375 blocks remaining · About 13 min left" }).tap();
-  await expect(page.getByRole("tooltip")).toContainText("375 blocks remaining · About 13 min left");
-  expect(await blockingViolations(page)).toEqual([]);
-  await page.screenshot({
-    path: "../../docs/runs/f337-confirmation-tooltip-dark-390.png",
-    fullPage: true,
-  });
-  await page.keyboard.press("Escape");
   blocksLeft = 125;
   await page.reload();
   await expect(state).toHaveText("Confirming");

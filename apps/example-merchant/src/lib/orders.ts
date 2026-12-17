@@ -32,7 +32,7 @@ const toOrder = (row: Row | undefined): Order | undefined =>
   };
 
 /** The shop's orders; fulfil is the one place an order turns paid, once. */
-export function openOrders(path: string) {
+function openOrders(path: string) {
   const db = new DatabaseSync(path);
   db.exec(`CREATE TABLE IF NOT EXISTS orders (id TEXT PRIMARY KEY, lines TEXT NOT NULL, total_cents INTEGER NOT NULL,
     session_id TEXT UNIQUE, pay_token TEXT, fulfilled_at TEXT)`);

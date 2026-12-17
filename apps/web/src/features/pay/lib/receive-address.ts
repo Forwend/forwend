@@ -42,11 +42,11 @@ export function receiveAddress(t: InvoiceTerms, factory: string = FACTORY): stri
   return `0x${keccak(`ff${factory}${keccak(args)}${keccak(code)}`).slice(24)}`;
 }
 
-export function invoiceIdOf(payToken: string): string {
+function invoiceIdOf(payToken: string): string {
   return `0x${keccak(fixedBytes(`0x${payToken}`, 32))}`;
 }
 
-export function optionIdOf(invoiceId: string, chainId: bigint, token: string): string {
+function optionIdOf(invoiceId: string, chainId: bigint, token: string): string {
   return `0x${keccak(fixedBytes(invoiceId, 32) + uint(chainId, UINT256_MAX) + fixedBytes(token, 20))}`;
 }
 

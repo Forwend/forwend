@@ -19,7 +19,7 @@ and state (D-11).
 - Mood images (landscapes, textures) come from Codex `image_gen` via `codex exec` (D-9). Product UI, charts and text
   are code. Store images as WebP in `apps/web/public/images/` and log them in [images.md](images.md).
 - Respect `prefers-reduced-motion`; no scroll hijacking.
-- Tests follow [Which tests to keep](../workflow.md#which-tests-to-keep). Here that means money display, payment
-  logic, `/kit` privacy and accessibility (axe). Width checks (no sideways scroll at the R-7 and R-66 widths) are
-  tested; fonts, colors and section order are judged in screenshots, not tested.
+- Tests follow [Which tests to keep](../workflow.md#which-tests-to-keep).
+  - Widths, accessibility, fonts, colors and section order are judged in review and screenshots, not tested.
+  - The `lighthouse` check also scores the landing page's accessibility (R-11).
 - Visual decisions follow [DESIGN.md](DESIGN.md) (tokens, type, components) and [PRODUCT.md](PRODUCT.md) (brief).

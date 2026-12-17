@@ -50,7 +50,7 @@ RAW_HEX = {
 }
 # Requests go through RTK Query; the /embed frame policy and the docs page's sample code are the exceptions.
 FETCH_OK = {'apps/web/src/proxy.ts', 'apps/web/src/screens/docs/constants/docs-examples.ts'}
-KINDS = {'api', 'schemas', 'types', 'constants', 'lib', 'hooks', 'components', 'tests', 'store'}
+KINDS = {'api', 'schemas', 'types', 'constants', 'lib', 'hooks', 'components', 'store'}
 SHARED_KINDS = KINDS | {'config', 'assets', 'examples'}
 BANNED_PACKAGES = {'util', 'common', 'misc', 'types', 'interfaces', 'api', 'helpers', 'models', 'base'}
 ROOT_DOCS = {'AGENTS.md', 'CLAUDE.md', 'README.md', 'PLAN.md'}
@@ -60,6 +60,8 @@ BACKEND = 'apps/backend/'
 API_MODULE = re.compile(r'internal/httpapi/\w+api')
 KEBAB = re.compile(r'[a-z0-9]+(-[a-z0-9]+)*(\.[a-z0-9-]+)*\.tsx?')
 TS_IMPORT = re.compile(r'^\s*(?:import|export)\s+(type\s+)?(?:[^;]*?\s+from\s+)?["\']([^"\']+)["\']', re.M | re.S)
+TEST_FILE = re.compile(r'(\.(test|spec)\.[cm]?[jt]sx?|_test\.go|\.t\.sol|_test\.py)$|(^|/)test_[^/]*\.py$')
+TEST_PLACES = re.compile(r'apps/web/e2e/.*\.spec\.ts|apps/backend/.*_test\.go|packages/contracts/test/.*\.t\.sol')
 HEX = re.compile(r'#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\b')
 
 
@@ -88,7 +90,10 @@ def check(paths, read):
             check_go(path, read(path), module, fail)
         if path.startswith((WEB, UI)):
             check_web(path, read, fail)
-    owners = [p for p in paths if p.startswith(WEB) and '/tests/' not in p and p.endswith('.ts')
+        if TEST_FILE.search(path) and not TEST_PLACES.fullmatch(path):
+            fail(path, 'tests are e2e only (docs/workflow.md#which-tests-to-keep): browser tests in apps/web/e2e/; '
+                       'only apps/backend and packages/contracts/test keep their own tests')
+    owners = [p for p in paths if p.startswith(WEB) and p.endswith('.ts')
               and 'createApi(' in read(p)]
     for path in owners:
         if path != WEB + 'shared/api/api-slice.ts':
@@ -124,11 +129,8 @@ def check_go(path, text, module, fail):
 def check_web(path, read, fail):
     name = path.rsplit('/', 1)[-1]
     inner = path[len(WEB):] if path.startswith(WEB) else None
-    test = '/tests/' in path
     if name.endswith(('.ts', '.tsx')) and not KEBAB.fullmatch(name):
         fail(path, 'TS and TSX file names are kebab-case')
-    if re.search(r'\.test\.tsx?$', name) and not test:
-        fail(path, "a unit test sits in a tests/ folder inside its owner")
     if inner and inner.startswith(('features/', 'shared/')):
         parts = inner.split('/')
         top = 2 if parts[0] == 'features' else 1
@@ -137,7 +139,7 @@ def check_web(path, read, fail):
             fail(path, 'no files at a feature or shared root, only its kind folders')
         elif parts[top] not in kinds:
             fail(path, f'{parts[top]}/ is not a kind folder: ' + ', '.join(sorted(kinds)))
-        elif name.endswith('.tsx') and parts[top] not in ('components', 'tests'):
+        elif name.endswith('.tsx') and parts[top] != 'components':
             fail(path, 'React components go in components/, and nothing else is .tsx')
         elif parts[top] == 'components' and not name.endswith(('.tsx', '.css')):
             fail(path, 'components/ holds React components only')
@@ -147,24 +149,24 @@ def check_web(path, read, fail):
     # A short all-digit match right after a word ("Invoice #1042") is a number, not a color.
     colors = [m for m in HEX.finditer(text) if len(m[0]) > 5 or re.search('[a-fA-F]', m[0]) or name.endswith('.css')
               or not re.search(r'[A-Za-z] $', text[max(0, m.start() - 2):m.start()])]
-    if colors and path not in RAW_HEX and not test:
+    if colors and path not in RAW_HEX:
         fail(path, 'colors come from design tokens, not raw hex')
     if name.endswith('.css'):
         return
     direct_fetch = re.search(r'(^|[^.\w]|\b(?:window|globalThis|self)\.)fetch\(', text, re.M)
-    if inner and not test and path not in FETCH_OK and direct_fetch:
+    if inner and path not in FETCH_OK and direct_fetch:
         fail(path, 'requests go through RTK Query endpoints, never a direct fetch')
-    if name.endswith('.tsx') and not test and re.search(r'\buppercase\b|tracking-wide|[→←↑↓]', text):
+    if name.endswith('.tsx') and re.search(r'\buppercase\b|tracking-wide|[→←↑↓]', text):
         fail(path, 'no tracked-uppercase eyebrow labels and no arrow glyphs in UI text')
     if re.search(r'\bReact\.FC\b|:\s*FC<', text):
         fail(path, 'a component is a function declaration with typed props, not React.FC')
     if re.search(r'\binterface I[A-Z][a-z]', text):
         fail(path, 'no I prefix on interfaces')
-    if inner and name.endswith('.tsx') and not test and path not in RAW_CONTROLS \
+    if inner and name.endswith('.tsx') and path not in RAW_CONTROLS \
             and re.search(r'<(button|input|select|textarea)\b', text):
         fail(path, 'use the @forwend/ui-web control; a raw one only where the kit has none (RAW_CONTROLS)')
     for type_only, target in TS_IMPORT.findall(text):
-        if type_only or test:
+        if type_only:
             continue
         if (path.startswith(UI) or inner.startswith('shared/')) and target.startswith(('@/features/', '@/screens/')):
             fail(path, f'shared code and UI packages never import features or screens ({target})')

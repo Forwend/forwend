@@ -105,7 +105,7 @@ export function quoteMessage(answer: Answer): string {
   return base58(sha256(new TextEncoder().encode(JSON.stringify(sorted))));
 }
 
-export interface QuoteAsk {
+interface QuoteAsk {
   recipient: string;
   amount: string;
   originAsset: string;
@@ -264,7 +264,7 @@ export function base58(bytes: Uint8Array): string {
   return out;
 }
 
-export function fromBase58(text: string): Uint8Array<ArrayBuffer> {
+function fromBase58(text: string): Uint8Array<ArrayBuffer> {
   const s = text.replace(/^ed25519:/, "");
   let n = 0n;
   for (const c of s) {

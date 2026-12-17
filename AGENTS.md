@@ -29,15 +29,20 @@ Read only the requirement rows the task cites and the `AGENTS.md` of each packag
 
 ## Where code goes
 
-- Application code goes in `apps/` or `packages/`, tooling in `scripts/` and `tests/`, local services in `infra/`.
+- Application code goes in `apps/` or `packages/`, tooling in `scripts/`, local services in `infra/`.
 - Docs go in `docs/`.
 - Before you add a file or folder, find the feature it belongs to.
   - Then follow the layout rules for [web and shared UI](docs/web/structure.md) or the [Go backend](docs/backend/rules.md).
-- Keep code and its tests together. Put unrelated jobs in separate files with concrete names.
+- Put unrelated jobs in separate files with concrete names.
 - Add a layer or folder only for code that exists.
 - Reuse before you create. When a shared component or helper almost fits, extend it.
 - TypeScript types and constants live with the feature, component or shared module that owns them (D-11).
   - Derive unions from domain constants, and write each domain string once.
+
+## Tests
+
+- Tests are e2e only, and each one proves a user task or money.
+  - [Which tests to keep](docs/workflow.md#which-tests-to-keep) owns the rule and its exceptions.
 
 ## Comments
 

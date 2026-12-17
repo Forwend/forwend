@@ -1,4 +1,4 @@
-/* Light by default; data-theme="dark" on any element switches. test/contrast.test.ts reads these colors. */
+/* Light by default; data-theme="dark" on any element switches. */
 
 :root,
 [data-theme="light"] {

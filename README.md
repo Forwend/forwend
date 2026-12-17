@@ -127,7 +127,7 @@ Every test passes.
 - Web: Next.js, React, Redux Toolkit, Zod, Tailwind CSS, Radix UI and Lucide icons.
 - Backend: Go with pgx, goose, go-ethereum, the Privy Go SDK, golang-jwt, gorilla/websocket and fpdf.
 - Contracts: Foundry with forge-std and OpenZeppelin Contracts.
-- Tests and tooling: Vitest, Playwright, Biome, Turborepo and Bun.
+- Tests and tooling: Playwright, Biome, Turborepo and Bun.
 - Services: the NEAR Intents 1Click API, Privy for sign-in and wallets, Chainlink price feeds and Uniswap v3.
 
 ## Packages
@@ -199,7 +199,7 @@ bun run dev
 Fill in the keys in each `.env` first; the backend needs a funded testnet executor key.
 
 ```sh
-bun run test    # unit tests for every package, the backend and the contracts
+bun run test    # backend and contract tests
 bun run e2e     # browser and backend end-to-end tests
 bun run lint && bun run typecheck
 ```

@@ -1,6 +1,6 @@
 // From packages/contracts/deployments.json, built in. Older invoices keep their own factory.
 export const FACTORY = "e917ce63865f8cf91a0038136e496b25ece2a54e"; // v2
-export const IMPLEMENTATION = "81cda02e469083fd14a75583257d9b721ca76132";
+const IMPLEMENTATION = "81cda02e469083fd14a75583257d9b721ca76132";
 export const KNOWN_FACTORIES: Readonly<Record<string, { implementation: string; fees: boolean }>> =
   {
     [FACTORY]: { implementation: IMPLEMENTATION, fees: true },

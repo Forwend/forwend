@@ -1571,7 +1571,8 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
 - Target WCAG 2.2 AA, including text contrast, keyboard access and accessible status announcements.
 - Keyboard focus stays visible. Errors identify the field and explain the correction; loading and success states are
   accessible to screen readers. Copy controls confirm successful copying and handle unavailable clipboard access.
-- Width checks (no sideways scroll at the R-7 and R-66 widths), accessibility and money formatting have tests. Review composition and typography in screenshots.
+- Tests follow [Which tests to keep](../workflow.md#which-tests-to-keep). Review widths, accessibility, composition and
+  typography in screenshots.
 
 Product wording: [PRODUCT.md](PRODUCT.md). Code rules: [rules.md](rules.md). Image prompts: [images.md](images.md).
 

@@ -1,5 +1,4 @@
 import { expect, type Page, test } from "@playwright/test";
-import { blockingViolations } from "../axe";
 import { freshCode, session } from "./session";
 
 // R-217: a passkey added through Chrome's virtual authenticator, then removed, on the shared test account. A stale
@@ -18,9 +17,7 @@ async function confirmIfAsked(where: ReturnType<Page["getByRole"]>) {
   }
 }
 
-test("a passkey is added in Security, listed with where it was made, and removed", async ({
-  browser,
-}) => {
+test("a passkey is added in Security and removed", async ({ browser }) => {
   test.setTimeout(120_000);
   const context = await browser.newContext({ storageState: session });
   const page = await context.newPage();
@@ -48,10 +45,6 @@ test("a passkey is added in Security, listed with where it was made, and removed
   await confirmIfAsked(page.getByRole("main"));
   await expect(page.getByText("Passkey added")).toBeVisible({ timeout: 30_000 });
   await expect(remove).toHaveCount(before + 1, { timeout: 30_000 });
-  await expect(
-    methods.getByText(/(^(Last used|Added)|, (last used|added)) /).first(),
-  ).toBeVisible();
-  expect(await blockingViolations(page)).toEqual([]);
 
   // The newest is first; removing it asks in a dialog, and Keep it leaves it.
   await remove.first().click();

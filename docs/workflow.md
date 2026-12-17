@@ -6,7 +6,7 @@ Staging CI runs every required and CI-only check without cached results, one job
 Open task state lives in `docs/tasks.json`; change it only through the runner.
 Completed records live in the ignored `docs/archive/`.
 Logs of checks that did not pass live in the ignored `docs/runs/`; a passed check leaves none.
-Runner tests live in `tests/test_harness.py` and `tests/test_verification.py`. The runner needs no installed skill.
+The runner needs no installed skill.
 
 - `archive/`, `research/` and `spikes/` are optional local files, excluded from Git.
 - Keep requirements and decisions in tracked docs so a fresh checkout does not depend on those local files.
@@ -53,7 +53,8 @@ growing file mixes independent responsibilities. No empty scaffolding, catch-all
 layers or arbitrary file-size limits. Explain any necessary exception in the task proof or review.
 
 In the touched code the reviewer also checks growing folders (flat files that now form a real group), repeated
-definitions of one domain concept where the owning type should be reused, and where unit and browser tests sit.
+definitions of one domain concept where the owning type should be reused, and that each added test follows
+[Which tests to keep](#which-tests-to-keep).
 For web changes, a new screen or control must start from the closest existing one, or come with the research and the
 DESIGN.md entry that [web/rules.md](web/rules.md) asks for.
 The rules for each are in [web/structure.md](web/structure.md) and [backend/rules.md](backend/rules.md).
@@ -74,8 +75,8 @@ Ownership, names and when to split a file stay a reviewer's call.
 - `check --ci` runs every required and CI-only check fresh, regardless of changed paths.
   - `--lane NAME` runs only that lane's checks. Each staging CI job runs one lane.
 - Explicit task checks always run, even when path rules would select fewer checks. Choose the smallest checks that prove acceptance.
-- Markdown edits run documentation validation. UI wording runs lint, types and web unit tests.
-- Web behavior includes web unit tests, build and deterministic browser tests. Shared UI also checks its consuming web application.
+- Markdown edits run documentation validation. UI wording runs lint, types and browser tests.
+- Web behavior runs the build and deterministic browser tests. Shared UI also checks its consuming web application.
 - Backend Go edits test changed packages and transitive callers, including test imports. Deleted packages and non-Go backend edits use all backend packages.
 - Money, authentication and migration changes also run backend integration tests. Contracts check contracts and backend integration.
 - Unknown paths, dependency manifests and root build configuration select the full suite.
@@ -107,18 +108,26 @@ Ownership, names and when to split a file stay a reviewer's call.
 
 ## Which tests to keep
 
-Write whatever tests help while building. Commit and keep a test only when it guards one of these:
+Tests are end-to-end (e2e) only. Each test proves that a user finishes a task, or that money is right.
 
-- Money: amounts, base units, rounding, the ledger, settlement, held money, what counts as paid.
-- Auth and security: who may read or change what, redirects, escaping, anything a payer, a link or the chain controls.
-- Data integrity: migrations, constraints, idempotency, events sent exactly once.
-- API contracts and parsing at trust boundaries: request and response schemas, addresses, CSV export.
-- A bug a user hit: one regression test, named after what broke.
+- A task is something a user does and finishes: sign in, pay, send, make or cancel an invoice, export, invite.
+  - A user who is refused or sent elsewhere is part of the task.
+- Money means amounts, base units, rounding, fees, held money, what counts as paid and payment states.
+  - It includes the security of pages that show or move money: framing, security headers and third-party scripts.
+- An e2e test drives the product as a user or an API client does.
+  - Browser tests go in `apps/web/e2e/`, backend flow tests in `apps/backend/e2e/`.
+- Assert the outcome the user gets: a status, an amount, the error after bad input.
+- An e2e test doesn't check layout, copy text, titles, headings, colors, screen widths, motion, metadata or axe results.
+  - A reviewer judges those, with screenshots in `docs/runs/`.
+- A bug a user hit gets one e2e test of that task, named after what broke.
+- The web app, the npm packages, the example merchant and the tooling have no unit tests.
+- Two places keep their own tests, because e2e tests can't reach their edge cases:
+  - `packages/contracts`: Foundry unit, fuzz, invariant and symbolic tests guard funds on chain.
+  - `apps/backend`: Go tests prove the ledger, settlement, reorgs, idempotency, auth and webhook signatures.
+  - Add one there only when it guards money, auth, data integrity or a trust boundary.
+- `structure-check` fails on a test file anywhere else.
+- A reviewer fails a task that adds a test this rule forbids.
 
-Don't keep tests that only restate copy text, constants, layout or simple rendering, or that confirm a one-off fix
-an e2e test or a screenshot already covers. When a kept test breaks because wording or layout changed, fix the test
-to check the behavior, not the words.
-
-Checks: `unit` runs every package's tests (backend and contracts included), so a task doesn't also select `backend`
-or `contracts`; that would run them twice. Select `backend-e2e` or a named e2e check only when the change needs
+Checks: `unit` runs the backend and contract tests, so a task doesn't also select `backend` or `contracts`; that
+would run them twice. Select `backend-e2e` or a named e2e check only when the change needs
 them beyond `unit`.
