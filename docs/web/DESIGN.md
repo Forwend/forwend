@@ -1394,7 +1394,25 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
 - A restrained header provides branding, search, theme control and an application entry link.
 - Desktop keeps page navigation left, readable prose center and a local heading outline right when space permits.
 - Mobile uses labeled navigation and a collapsible local outline without squeezing the article.
-- Search indexes titles, headings and article text; results show context and link directly to a page or heading.
+- Search indexes page titles, descriptions, headings, prose and code samples; it opens a command panel.
+  - The header button shows ⌘K or Ctrl K. ⌘K or Ctrl K opens it, and so does / outside a text field.
+  - The panel sits near the top at one fixed height, so it never jumps. Only its results scroll.
+  - The field leads the panel, with no title bar. A footer shows the keys: arrows move, Enter opens, Esc closes.
+  - Under 640px it fills the screen: a 16px field with Cancel beside it, and no key footer.
+  - It opens with a 200ms fade and a small rise. Results change in place, with no motion.
+- Before anything is typed, it suggests four pages from the docs index (`DOCS_SEARCH_SUGGESTIONS`).
+- Results group by page, at most five pages. The page is a group's first row, with its docs group at the end.
+  - Up to three matching sections follow it on a rail.
+  - Each row has one snippet around the match, cut between words. Matched words are marked with the olive tint.
+  - The best match starts active, even when it is a section under its page's row.
+- Every query word must match. A title beats prose, prose beats code, and a word start beats a match inside a word.
+  - camelCase humps and symbols such as `_` start words, so "usd" finds `amountUsd`.
+  - Matches inside words count only when no word starts with the query, and only for 3+ letters.
+  - Code samples match only words of 3+ letters. A snippet comes from code only when the prose has no match.
+  - The whole phrase, or a title that starts with the query, ranks higher.
+- No match says "No results for “…”" with a hint, then the suggestions.
+- Opening a result goes to its page and heading, then focuses the heading's link. Esc returns focus to the button.
+- The search code and its index load when the panel first opens, so a docs page carries no search work.
 - Guides teach complete tasks. API pages state methods, scopes, fields, responses and errors.
 - Field tables align every cell to the start. A table without its own label keeps its caption for screen readers only.
 - Code blocks fade at the side that still has more to scroll, since some systems hide the scrollbar.

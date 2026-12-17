@@ -29,10 +29,36 @@ export interface DocsArticle {
 }
 
 export interface DocsSearchEntry {
+  page: string;
+  group: string;
+  /** The section's title, or the page's for the page itself. */
   title: string;
-  section: string;
   text: string;
+  /** The section's code sample, searched after its prose. */
+  code: string;
   href: string;
+  section: boolean;
+}
+
+/** Text with the `[start, end)` ranges that matched the query. */
+export interface DocsSearchText {
+  text: string;
+  marks: readonly (readonly [number, number])[];
+}
+
+export interface DocsSearchHit {
+  href: string;
+  section: boolean;
+  title: DocsSearchText;
+  snippet?: DocsSearchText;
+}
+
+export interface DocsSearchGroup {
+  href: string;
+  page: DocsSearchText;
+  group: string;
+  /** Best first; a hit that is not a section is the page itself. */
+  hits: readonly DocsSearchHit[];
 }
 
 export interface LegalDocument extends Pick<DocsArticle, "title" | "description" | "sections"> {
