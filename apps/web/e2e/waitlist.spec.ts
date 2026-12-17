@@ -5,8 +5,12 @@ test.describe("landing entry", () => {
     await page.goto("/");
     await expect(page.locator('input[type="email"]')).toHaveCount(0);
 
-    const hero = page.locator('[data-section="hero"]');
-    await hero.getByRole("link", { name: "Get started", exact: true }).click();
+    for (const name of ["Sign in", "Create account"]) {
+      for (const link of await page.getByRole("link", { name, exact: true }).all()) {
+        await expect(link).toHaveAttribute("href", "/sign-in");
+      }
+    }
+    await page.getByRole("main").getByRole("link", { name: "Create account", exact: true }).click();
     await expect(page).toHaveURL(/\/sign-in$/);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   });

@@ -2,6 +2,7 @@
 
 import { BalanceHero } from "@/features/balances/components/balance-hero";
 import { BalanceHistoryCard } from "@/features/balances/components/balance-history-card";
+import { MoneyActions } from "@/features/balances/components/money-actions";
 import { MoneyFlowCard } from "@/features/balances/components/money-flow-card";
 import { usePricedBalances } from "@/features/balances/hooks/use-priced-balances";
 import { useAppSession } from "@/features/profiles/hooks/use-app-session";
@@ -25,10 +26,15 @@ export function PersonalOverview() {
           balances={balances}
           failed={failed}
           onRetry={retry}
-          onReceive={openReceive}
-          onRequest={openRequest}
-          onSend={openSend}
-          onTransfer={openTransfer}
+          className="xl:self-start"
+          actions={
+            <MoneyActions
+              onReceive={openReceive}
+              onRequest={openRequest}
+              onSend={openSend}
+              onTransfer={openTransfer}
+            />
+          }
         />
         <AssetsCard balances={balances} failed={failed} onRetry={retry} prices={prices} />
       </div>

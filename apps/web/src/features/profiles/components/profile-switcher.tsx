@@ -9,6 +9,7 @@ import {
   MenuRadioItem,
   MenuSeparator,
   MenuTrigger,
+  Skeleton,
 } from "@forwend/ui-web";
 import { ChevronsUpDown, Plus } from "lucide-react";
 import Link from "next/link";
@@ -17,7 +18,11 @@ import { PROFILE_KIND_LABELS } from "@/features/profiles/constants/profile";
 import { PROFILES_COPY } from "@/features/profiles/constants/profiles-copy";
 import { profileLabel } from "@/features/profiles/lib/profile";
 import type { Profile } from "@/features/profiles/types/profile";
+import { LineSkeleton } from "@/shared/components/rows-skeleton";
 import { APP_ROUTES } from "@/shared/config/routes";
+
+const TRIGGER = "flex w-full min-w-0 items-center gap-2.5 rounded-md p-1.5 text-left";
+const CHEVRON = "size-[var(--fw-icon-md)] shrink-0 text-muted";
 
 export interface ProfileSwitcherProps {
   profiles: Profile[];
@@ -37,7 +42,7 @@ export function ProfileSwitcher({
     <Menu>
       <MenuTrigger
         aria-label={`${PROFILES_COPY.switchProfile}: ${active.name ? `${active.name} ${kind}` : kind}`}
-        className="flex w-full min-w-0 items-center gap-2.5 rounded-md p-1.5 text-left outline-none transition-colors duration-[var(--fw-duration-fast)] hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-focus data-[state=open]:bg-surface-2"
+        className={`${TRIGGER} outline-none transition-colors duration-[var(--fw-duration-fast)] hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-focus data-[state=open]:bg-surface-2`}
       >
         <ProfileAvatar kind={active.kind} />
         <span className={compact ? "sr-only" : "min-w-0 flex-1"}>
@@ -46,9 +51,7 @@ export function ProfileSwitcher({
           </span>{" "}
           {active.name ? <span className="block truncate text-xs text-muted">{kind}</span> : null}
         </span>
-        {compact ? null : (
-          <ChevronsUpDown aria-hidden className="size-[var(--fw-icon-md)] shrink-0 text-muted" />
-        )}
+        {compact ? null : <ChevronsUpDown aria-hidden className={CHEVRON} />}
       </MenuTrigger>
       <MenuContent side={compact ? "right" : "bottom"} className="w-72">
         <MenuLabel>{PROFILES_COPY.profiles}</MenuLabel>
@@ -73,5 +76,27 @@ export function ProfileSwitcher({
         </MenuItem>
       </MenuContent>
     </Menu>
+  );
+}
+
+export interface ProfileSwitcherSkeletonProps {
+  compact?: boolean;
+}
+
+/** The switcher's place while the profiles load. */
+export function ProfileSwitcherSkeleton({ compact = false }: ProfileSwitcherSkeletonProps) {
+  return (
+    <div aria-hidden className={TRIGGER}>
+      <Skeleton className="size-8 shrink-0 rounded-sm" />
+      {compact ? null : (
+        <>
+          <span className="min-w-0 flex-1">
+            <LineSkeleton size="text-sm" className="w-24" />
+            <LineSkeleton size="text-xs" className="w-16" />
+          </span>
+          <ChevronsUpDown className={CHEVRON} />
+        </>
+      )}
+    </div>
   );
 }

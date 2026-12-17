@@ -6,14 +6,19 @@ Every raster in `apps/web/public/images/` needs one row here; `node scripts/chec
 
 Files are WebP (cwebp -q 82); the original PNGs stay in `$CODEX_HOME/generated_images/`.
 
-The overviews' balance cards use one abstract grain landscape (D-113): the first row below.
+The overviews' balance cards use a mountain range drawn in code, one file per theme: the first two rows below.
+- `drawRange` in `apps/web/src/screens/landing/lib/art.ts` drew them once in a browser canvas, 1400 × 600.
+- The ridges fill the lower 340 px. The sky is transparent, so the card's surface shows through.
+- The canvas saved them as WebP at quality 0.82.
+
 The other rows are the direction candidates that `/kit/directions` shows.
 Dawn Path's style suffix: painterly digital illustration, soft morning light, gentle haze, muted greens and sky blues,
 wide cinematic composition, no text, no people in focus.
 
 | Slot | File | Prompt | Date |
 |---|---|---|---|
-| Balance card artwork on the personal and business overviews (1920x1280, from a 1536x1024 original); one file for both themes, muted by CSS filters in dark mode (D-113) | `images/hero-signal.webp` | Abstract landscape of soft rolling dunes made of light, in a smooth gradient from chartreuse lime through mint to deep teal and near-black at the bottom, covered in fine film grain and stipple noise like a risograph print. Minimal, calm, modern, wide composition, the top 40 percent pale mint sky fading to white. No text, no objects, no people, no logos, no border. | 2026-10-25 |
+| Balance card art, light theme (1400x600) | `images/balance-light.webp` | Generated in code: `drawRange`, seed 3, four ridges from back to front in OKLCH lightness 0.93, 0.89, 0.845 and 0.80, chroma 0.02 to 0.044, hue 125.4 (the olive accent). | 2026-12-17 |
+| Balance card art, dark theme (1400x600) | `images/balance-dark.webp` | Generated in code: `drawRange`, seed 3, four ridges from back to front in OKLCH lightness 0.265, 0.30, 0.335 and 0.37, chroma 0.018 to 0.036, hue 125.4. | 2026-12-17 |
 | Direction A Dawn Path (1672x941) | `images/hero-dawn.webp` | Wide valley at sunrise seen from a low hill. A calm river starts at the bottom center of the frame and winds gently up to a bright horizon in the exact center. Pine forests on the left and right edges, layered blue-grey mountains in the distance, soft morning haze. The upper 45 percent of the image is open pale sky with no objects, reserved for a headline. Painterly digital illustration, soft morning light, gentle haze, muted greens and cool sky blues, no cream or warm beige tones, wide cinematic composition, no text, no people, no buildings, no logos. | 2026-10-08 |
 | Direction B Dusk Ledger (1916x821) | `images/checkout-dusk.webp` | Mountain ridges at dusk seen from a high viewpoint. Layered ridgelines fade from deep violet in the foreground to warm amber near a low setting sun on the right third of the horizon. The lower 40 percent of the image falls into near-black shadow (#0d0c11 tone) so light text and dark product panels can sit on it. The upper sky is a calm gradient from dark indigo to soft peach with no objects. Painterly digital illustration, quiet and cinematic, fine atmospheric haze, no text, no people, no buildings, no logos. | 2026-10-08 |
 | Direction C Halftone Horizon (2043x770) | `images/candidates/hero-c-halftone-horizon.webp` | A mountain ridge that rises from left to right like a gently climbing line chart, rendered entirely in a halftone dot pattern: cobalt blue dots on a cool off-white (#f1f4fa) ground, dots large and dense at the bottom, shrinking to tiny points at the ridge edge. Clean editorial print style, like a risograph halftone. The upper half is empty off-white space for a headline. No other colors, no text, no numbers, no axes, no grid lines, no logos. | 2026-10-08 |
@@ -25,19 +30,11 @@ wide cinematic composition, no text, no people in focus.
 
 ## Open grassland
 
-The landing hero and footer, sign-in and the 404 page use these compositions, each with a light and a dark version.
-Delivery files use WebP quality 82; footer mobile crops keep the central horizon and quiet sky.
+The 404 page uses these compositions, with a light and a dark version.
+Delivery files use WebP quality 82.
 
 | Slot | File | Prompt | Date |
 |---|---|---|---|
-| Hero daylight valley, 1536 × 1024 | `images/landing-hero-day.webp` | Original open grassland valley, irregular olive ridges framing a quiet pale sky, rich foreground grasses and restrained painted texture. No objects or text. | 2026-11-02 |
-| Hero daylight mobile, 780 × 960 | `images/landing-hero-day-mobile.webp` | Slightly left-of-center crop preserving the valley opening, visible side terrain and clear upper reading area. | 2026-11-02 |
-| Hero evening valley, 1536 × 1024 | `images/landing-hero-night.webp` | Relight the open valley in olive-gray twilight, with dark quiet central sky and distinctly separated terrain. Preserve the original landforms. | 2026-11-02 |
-| Hero evening mobile, 780 × 960 | `images/landing-hero-night-mobile.webp` | Match the daylight mobile crop with dark central sky and subdued side terrain. | 2026-11-02 |
-| Landing footer daylight, 1774 × 887 | `images/landing-footer-day.webp` | Original irregular olive grassland, distant horizon, quiet warm-white upper sky, restrained painted texture. No text, logos, buildings or financial symbols. | 2026-11-02 |
-| Landing footer daylight mobile, 780 × 976 | `images/landing-footer-day-mobile.webp` | Central crop of the daylight grassland, preserving the distant horizon, trail and open sky. | 2026-11-02 |
-| Landing footer evening, 1774 × 887 | `images/landing-footer-night.webp` | Relight the grassland in subdued olive twilight with near-black green sky. Preserve terrain separation without a dark filter. | 2026-11-02 |
-| Landing footer evening mobile, 780 × 976 | `images/landing-footer-night-mobile.webp` | Central crop of the evening grassland, preserving the distant horizon, trail and dark open sky. | 2026-11-02 |
 | Sign-in daylight horizon, 1774 × 887 | `images/sign-in-day.webp` | Original low olive terrain along the bottom edge. Keep the upper eighty percent and broad center white, clear and quiet. | 2026-11-02 |
 | Sign-in evening horizon, 1774 × 887 | `images/sign-in-night.webp` | Relight the low horizon with dark olive-gray ridges and near-black green open sky. Keep all detail below the form. | 2026-11-02 |
 

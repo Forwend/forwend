@@ -1,5 +1,5 @@
 "use client";
-import { Button, DateRangePicker, Dialog } from "@forwend/ui-web";
+import { Button, DateRangePicker, Dialog, IconButton } from "@forwend/ui-web";
 import { Download } from "lucide-react";
 import { useRef, useState } from "react";
 import { useLazyExportPaymentsQuery } from "@/features/payments/api/payments-api";
@@ -14,12 +14,14 @@ export interface ExportPaymentsProps {
   profileId: string;
   filters?: PaymentFilters;
   paymentId?: string;
+  compact?: boolean; // an icon, as in the phone's top bar
 }
 export function ExportPayments({
   profileId,
   filters,
   paymentId,
   disabled = false,
+  compact = false,
 }: ExportPaymentsProps) {
   const [download, state] = useLazyExportPaymentsQuery();
   const [from, setFrom] = useState("");
@@ -56,21 +58,28 @@ export function ExportPayments({
     <Dialog
       title={COPY.title}
       triggerLabel={COPY.trigger}
-      trigger={(open) => (
-        <Button
-          disabled={disabled}
-          variant="secondary"
-          aria-label={COPY.short}
-          onClick={() => {
-            setError("");
-            open();
-          }}
-          className="max-sm:w-10 max-sm:px-0 max-sm:pointer-coarse:before:left-1/2 max-sm:pointer-coarse:before:w-11 max-sm:pointer-coarse:before:-translate-x-1/2"
-        >
-          <Download aria-hidden className="size-[var(--fw-icon-sm)]" />
-          <span className="max-sm:sr-only">{COPY.short}</span>
-        </Button>
-      )}
+      trigger={(open) => {
+        const start = () => {
+          setError("");
+          open();
+        };
+        return compact ? (
+          <IconButton label={COPY.short} size="md" onClick={start} disabled={disabled}>
+            <Download aria-hidden className="size-[var(--fw-icon-md)]" />
+          </IconButton>
+        ) : (
+          <Button
+            disabled={disabled}
+            variant="secondary"
+            aria-label={COPY.short}
+            onClick={start}
+            className="max-sm:w-10 max-sm:px-0 max-sm:pointer-coarse:before:left-1/2 max-sm:pointer-coarse:before:w-11 max-sm:pointer-coarse:before:-translate-x-1/2"
+          >
+            <Download aria-hidden className="size-[var(--fw-icon-sm)]" />
+            <span className="max-sm:sr-only">{COPY.short}</span>
+          </Button>
+        );
+      }}
     >
       <p className="text-sm text-muted">{COPY.note}</p>
       <form

@@ -1,5 +1,5 @@
 import { ImageResponse } from "next/og";
-import { HERO } from "@/screens/landing/sections/hero/constants/hero-content";
+import { HERO } from "@/screens/landing/constants/landing";
 import { BRAND_COLORS } from "@/shared/config/brand-colors";
 import { SITE } from "@/shared/config/site";
 import { ART } from "@/shared/constants/art-colors";

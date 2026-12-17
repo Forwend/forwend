@@ -55,6 +55,7 @@ export const INVOICES_COPY = {
     retry: "Try again",
   },
   invoices: "Invoices",
+  detailTitle: "Invoice",
   newInvoice: "New invoice",
   emptyTitle: "No invoices yet",
   emptyText: "Create an invoice, then send its pay link to your client.",
@@ -109,6 +110,7 @@ export const INVOICES_COPY = {
 export const REQUESTS_COPY = {
   ...INVOICES_COPY,
   invoices: "Requests",
+  detailTitle: "Request",
   newInvoice: "New request",
   emptyTitle: "No requests yet",
   emptyText: "Request money, then send the pay link to whoever pays you.",

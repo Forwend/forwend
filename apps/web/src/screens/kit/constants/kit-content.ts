@@ -20,8 +20,12 @@ export const SHADOWS = ["sm", "md", "lg"] as const;
 
 export const DURATIONS = [
   { token: "--fw-duration-fast", ms: 140, use: "Hover, press, small color changes" },
-  { token: "--fw-duration-base", ms: 200, use: "Toggles, tabs, theme change" },
-  { token: "--fw-duration-slow", ms: 400, use: "Panels, payment step changes" },
+  { token: "--fw-duration-base", ms: 200, use: "Toggles, theme change" },
+  {
+    token: "--fw-duration-slow",
+    ms: 400,
+    use: "Panels, payment step changes, the sliding tab pill",
+  },
   { token: "--fw-duration-slower", ms: 900, use: "Spinners, a bar filling once" },
 ] as const;
 

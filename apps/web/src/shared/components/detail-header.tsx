@@ -132,12 +132,12 @@ export function DetailsPanelSkeleton({ title, rows }: { title: string; rows: num
   );
 }
 
-/** A 44px target: on phones this is the only way back. */
+/** A 44px target: tablets have no breadcrumb, and phones go back from the top bar. */
 export function BackLink({ href, label }: { href: string; label: string }) {
   return (
     <Link
       href={href}
-      className="-ml-1 inline-flex h-11 items-center gap-1 self-start rounded-sm px-1 text-sm text-muted hover:text-ink lg:hidden"
+      className="-ml-1 inline-flex h-11 items-center gap-1 self-start rounded-sm px-1 text-sm text-muted hover:text-ink max-sm:hidden lg:hidden"
     >
       <ChevronLeft aria-hidden className="size-[var(--fw-icon-sm)]" />
       {label}

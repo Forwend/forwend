@@ -1,5 +1,5 @@
-export type { ActionButtonProps } from "./components/buttons/action-button";
-export { ActionButton } from "./components/buttons/action-button";
+export type { ActionButtonProps, ActionRowProps } from "./components/buttons/action-button";
+export { ActionButton, ActionRow } from "./components/buttons/action-button";
 export type {
   ButtonProps,
   ButtonSize,

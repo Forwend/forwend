@@ -11,6 +11,7 @@ import type { LinkRow as PaymentLink } from "@/features/links/types/links";
 import { DataTable, DataTableSkeleton } from "@/shared/components/data-table";
 import { LoadError } from "@/shared/components/load-error";
 import { PageTitle } from "@/shared/components/page-title";
+import { PhoneBarCreate } from "@/shared/components/phone-bar";
 import { APP_ROUTES } from "@/shared/config/routes";
 
 const linkHref = (link: PaymentLink) => `${APP_ROUTES.links}/${link.linkId}`;
@@ -51,9 +52,14 @@ export function LinksTable({ profileId, canWrite }: LinksTableProps) {
       aria-busy={!list.currentData && !list.isError}
       className="flex flex-col gap-4"
     >
-      <div className="flex items-center justify-between gap-3 lg:contents">
+      <div className="flex items-center justify-between gap-3 max-sm:contents lg:contents">
         <PageTitle id="links-title">{COPY.title}</PageTitle>
-        {canWrite && !noLinks ? <NewLinkLink size="sm" className="lg:hidden" /> : null}
+        {canWrite && !noLinks ? (
+          <>
+            <NewLinkLink size="sm" className="max-sm:hidden lg:hidden" />
+            <PhoneBarCreate href={APP_ROUTES.newLink} label={COPY.add} />
+          </>
+        ) : null}
       </div>
       {canWrite && !noLinks ? <NewLinkLink className="self-end max-lg:hidden" /> : null}
 

@@ -1,3 +1,4 @@
+import { TooltipProvider } from "@forwend/ui-web";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { AuthProvider } from "@/features/auth/components/auth-provider";
@@ -10,7 +11,9 @@ export const metadata: Metadata = { robots: NO_INDEX };
 export default function SignedInLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <AuthProvider>
-      <StoreProvider>{children}</StoreProvider>
+      <StoreProvider>
+        <TooltipProvider>{children}</TooltipProvider>
+      </StoreProvider>
     </AuthProvider>
   );
 }

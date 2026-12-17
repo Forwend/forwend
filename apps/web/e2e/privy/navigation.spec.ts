@@ -168,7 +168,10 @@ test("app pages navigate from the breadcrumb and rows, filter and search, link t
   await small.goto(`/app/invoices/${CONFIRMING_INVOICE.invoiceId}`);
   // On a phone the client is the large title, under the number and the title.
   await expect(small.getByRole("heading", { level: 1, name: "Brightline Studio" })).toBeVisible();
-  await expect(small.getByRole("main").getByRole("link", { name: "Invoices" })).toBeVisible();
+  await expect(small.getByRole("banner").getByRole("link", { name: "Back" })).toHaveAttribute(
+    "href",
+    "/app/invoices",
+  );
   expect(await sidewaysScroll(small)).toBeLessThanOrEqual(0);
   expect(await blockingViolations(small)).toEqual([]);
   await phone.close();
@@ -1246,5 +1249,95 @@ test("on a phone every panel is a card inside the page's margin, and no page scr
     expect(await panelsOffMargin(page), path).toBe(0);
     expect(await sidewaysScroll(page), path).toBeLessThanOrEqual(0);
   }
+  await phone.close();
+});
+
+test("on a phone the top bar names the page: a list keeps the account, a page under another goes back, and search is one tap", async ({
+  browser,
+}) => {
+  // [address, the bar's title, where Back goes, the record's own heading if the page shows one]
+  const pages = [
+    ["/app/transactions", "Transactions", null, null],
+    ["/app/balances", "My assets", null, null],
+    ["/app/invoices", "Invoices", null, null],
+    [`/app/invoices/${OPEN_INVOICE.invoiceId}`, "Invoice", "/app/invoices", "Mara Ilić"],
+    ["/app/clients/new", "New client", "/app/clients", null],
+    ["/app/settings", "Settings", null, null],
+    ["/app/account", "Security", "/app/settings", null],
+  ] as const;
+  for (const colorScheme of ["light", "dark"] as const) {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      colorScheme,
+      storageState: session,
+    });
+    const page = await context.newPage();
+    await mockApi(page);
+    const bar = page.getByRole("banner");
+    const back = bar.getByRole("link", { name: "Back" });
+    const heading = page.getByRole("heading", { level: 1 });
+
+    // The overview keeps the search field and has no name in the bar: its balance leads.
+    await page.goto("/app");
+    await expect(bar.getByRole("button", { name: /^Account: / })).toBeVisible();
+    await expect(bar.getByRole("button", { name: "Search" })).toHaveText("Search");
+    await expect(back).toHaveCount(0);
+
+    for (const [path, title, parent, record] of pages) {
+      await page.goto(path);
+      // The page starts over once the profiles are in: measure the one that stays.
+      await expect(page.locator("main")).not.toHaveAttribute("aria-busy", "true");
+      await expect(bar.getByText(title, { exact: true }).filter({ visible: true })).toHaveCount(1);
+      // One h1 per page. The page's name shows once, in the bar: no big title block repeats it.
+      await expect(heading).toHaveCount(1);
+      if (record) await expect(heading).toHaveAccessibleName(record);
+      else expect((await heading.boundingBox())?.width, path).toBeLessThanOrEqual(1);
+      expect(await blockingViolations(page), `${path} ${colorScheme}`).toEqual([]);
+      for (const width of [320, 360, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        expect(await sidewaysScroll(page), `${path} at ${width}`).toBeLessThanOrEqual(0);
+      }
+      if (parent) {
+        await expect(bar.getByRole("button", { name: /^Account: / })).toBeHidden();
+        await back.click();
+        await expect(page).toHaveURL(parent);
+      } else {
+        await expect(back).toHaveCount(0);
+        await expect(bar.getByRole("button", { name: /^Account: / })).toBeVisible();
+      }
+    }
+    await context.close();
+  }
+
+  const phone = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    storageState: session,
+  });
+  const page = await phone.newPage();
+  await mockApi(page);
+  const bar = page.getByRole("banner");
+  // The icon opens the same search as the overview's field.
+  await page.goto("/app/transactions");
+  await bar.getByRole("button", { name: "Search" }).click();
+  await expect(page.getByRole("dialog", { name: "Search" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  // A list's own action sits in the bar, before search and the bell.
+  await bar.getByRole("button", { name: "Export", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Export transactions" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.goto("/app/invoices");
+  await bar.getByRole("link", { name: "New invoice" }).click();
+  await expect(page).toHaveURL("/app/invoices/new");
+
+  // Tablets keep the search field and the page's own title and Back.
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.goto(`/app/invoices/${OPEN_INVOICE.invoiceId}`);
+  await expect(bar.getByRole("button", { name: "Search" })).toHaveText("Search");
+  await expect(page.getByRole("main").getByRole("link", { name: "Invoices" })).toBeVisible();
+  await page.goto("/app/invoices");
+  await expect(page.locator("main")).not.toHaveAttribute("aria-busy", "true");
+  expect((await page.getByRole("heading", { level: 1 }).boundingBox())?.width).toBeGreaterThan(1);
   await phone.close();
 });

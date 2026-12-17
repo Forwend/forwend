@@ -3,10 +3,17 @@
 import { IconButton, LogoMark, Tooltip } from "@forwend/ui-web";
 import Link from "next/link";
 import type { ReactElement } from "react";
-import { AccountInitial, AccountMenu } from "@/features/auth/components/account-menu";
+import {
+  AccountInitial,
+  AccountMenu,
+  AccountMenuSkeleton,
+} from "@/features/auth/components/account-menu";
 import { AUTH_COPY } from "@/features/auth/constants/auth-copy";
 import { SetupGuide } from "@/features/onboarding/components/setup-guide";
-import { ProfileSwitcher } from "@/features/profiles/components/profile-switcher";
+import {
+  ProfileSwitcher,
+  ProfileSwitcherSkeleton,
+} from "@/features/profiles/components/profile-switcher";
 import { useAppSession } from "@/features/profiles/hooks/use-app-session";
 import { isCurrentPage, navFor, pageAllowed } from "@/screens/app-shell/lib/app-nav";
 import { APP_ROUTES } from "@/shared/config/routes";
@@ -23,9 +30,11 @@ export interface AppSidebarProps {
   pathname: string;
   email: string;
   collapsed: boolean;
+  pending: boolean; // the profiles are loading: the session is a placeholder
+  menu: boolean; // false while the profile's kind and role are not known yet
 }
 
-export function AppSidebar({ pathname, email, collapsed }: AppSidebarProps) {
+export function AppSidebar({ pathname, email, collapsed, pending, menu }: AppSidebarProps) {
   const { profile: active, profiles, chooseProfile, signOut } = useAppSession();
   const named = (label: string, node: ReactElement) =>
     collapsed ? (
@@ -58,21 +67,25 @@ export function AppSidebar({ pathname, email, collapsed }: AppSidebarProps) {
           </>
         )}
         <div className={collapsed ? "" : "min-w-0 flex-1"}>
-          <ProfileSwitcher
-            profiles={profiles}
-            active={active}
-            onSwitch={chooseProfile}
-            compact={collapsed}
-          />
+          {pending ? (
+            <ProfileSwitcherSkeleton compact={collapsed} />
+          ) : (
+            <ProfileSwitcher
+              profiles={profiles}
+              active={active}
+              onSwitch={chooseProfile}
+              compact={collapsed}
+            />
+          )}
         </div>
       </div>
 
       <nav
         aria-label={SIDEBAR_COPY.nav}
-        className={`flex-1 overflow-y-auto overscroll-contain py-6 ${collapsed ? "px-2" : "px-3"}`}
+        className={`flex flex-1 flex-col overflow-y-auto overscroll-contain py-3 ${collapsed ? "gap-3 px-2" : "gap-4 px-3"}`}
       >
-        {navFor(active).map((group) => (
-          <div key={group.label} className={collapsed ? "mb-3" : "mb-5"}>
+        {(menu ? navFor(active) : []).map((group) => (
+          <div key={group.label}>
             <h2 className={collapsed ? "sr-only" : "px-3 pb-2 text-xs font-medium text-subtle"}>
               {group.label}
             </h2>
@@ -112,12 +125,14 @@ export function AppSidebar({ pathname, email, collapsed }: AppSidebarProps) {
       </nav>
 
       {collapsed ? null : (
-        <div className="px-3 pb-3">
+        <div className="px-3 pb-3 empty:hidden">
           <SetupGuide key={active.profileId} />
         </div>
       )}
       <div className={`border-t border-line ${collapsed ? "grid place-items-center py-3" : "p-3"}`}>
-        {collapsed ? (
+        {pending ? (
+          <AccountMenuSkeleton compact={collapsed} />
+        ) : collapsed ? (
           <AccountMenu
             email={email}
             onSignOut={signOut}

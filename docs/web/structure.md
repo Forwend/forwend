@@ -43,7 +43,7 @@ features/invoices/
 - `shared/` uses the same folders at its top: `shared/components/chains/token-mark.tsx`, `shared/lib/chains.ts`,
   `shared/constants/chains.ts`, plus `api/` (the RTK Query base), `config/`, `assets/`, `examples/` and `hooks/`.
 - A screen folder holds its `.tsx` screen and section components; supporting code goes in the same kind folders
-  beside them (`screens/app-shell/lib/app-nav.ts`, `screens/landing/sections/hero/constants/hero-content.ts`).
+  beside them (`screens/app-shell/lib/app-nav.ts`, `screens/landing/constants/samples.ts`).
 - A feature owns its components, requests, hooks, state, constants and types. Do not use `shared/` for code whose
   owner is unclear: identify the feature first.
 - Put component-only props beside the component, domain types in the feature's `types/`, and shared types in
@@ -71,10 +71,10 @@ So do failed requests, profile API paths, URL parameters, motion classes, list h
 
 ## Landing sections
 
-The landing lives in `screens/landing/`: one folder per section with supporting files, section-only styles beside
-their component. Group the hero's rendering and supporting copy together. A folder is useful when a section has
-supporting files, not merely because it appears on the page. An image also used by sign-in is shared branding, not
-landing-only data: the site bar and the landscape page shared with sign-in live in `shared/components/`.
+The landing lives in `screens/landing/`: one file per section, copy and sample data in `constants/`, the art drawing in `lib/`.
+Its styles sit in one sheet, `landing.css`, scoped under the root's `.ss` class.
+Sign-in imports the landing's root, bar and art from `screens/landing/` and adds `screens/sign-in/sign-in.css`.
+The site bar and the landscape page in `shared/components/` serve the 404 page and onboarding.
 
 ## Requests, services and hooks
 
@@ -97,6 +97,7 @@ The store holds only the RTK Query request cache. What exists:
   singleton.
 - `providers/store-provider.tsx` (the `(app)` group, inside Privy) and `providers/public-store-provider.tsx` (no
   token: the `(checkout)` group with `/pay`, `/embed` and `/l`, plus `/reminders/<token>` and `/w/<token>`).
+- `providers/waiting-store-provider.tsx`: the app shell's store while the profiles load. It never sends a request.
 - `shared/api/api-slice.ts`: the one `apiSlice` with the common request setup. Each feature injects its endpoints in
   `features/<feature>/api/<feature>-api.ts` with `injectEndpoints`; no endpoints in the shared file.
 

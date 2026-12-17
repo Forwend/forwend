@@ -17,8 +17,8 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => navigation.searchParams,
 }));
 vi.mock("@/features/auth/components/sign-in-form", () => ({ SignInForm: () => null }));
-vi.mock("@/shared/components/landscape-page/landscape-page", () => ({
-  LandscapePage: ({ children }: { children: ReactNode }) => children,
+vi.mock("@/screens/sign-in/sign-in-frame", () => ({
+  SignInFrame: ({ children }: { children: ReactNode }) => children,
 }));
 
 beforeEach(() => {
