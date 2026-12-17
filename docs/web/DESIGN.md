@@ -68,9 +68,10 @@ Read only the sections your change touches. Any new control also needs
   - A done step lists what shipped. An item added to a step after it was done, "Pay from other chains", has an
     olive edge.
 - The footer places its final action above original rolling grassland artwork, with distinct light and dark compositions.
-- The footer shows no social buttons until the accounts exist; Questions and Sign in sit in their place.
+- The footer shows no social buttons until the accounts exist; Questions, Sign in, Terms and Privacy sit in their place.
 - Sign-in keeps all authentication behavior. Its form is centered in the space under the site bar, on every screen.
   - The form sits in the middle of the screen: the bottom padding matches the bar.
+  - Under the buttons, one small centered line links the Terms and the Privacy Policy (D-130).
   - Large screens keep quiet terrain below the form; only its faded top may sit behind the last button.
 - On phones, sign-in uses an almost plain token surface. Decorative backgrounds do not receive pointer input.
 - The 404 page uses sign-in's layout (`LandscapePage`): the bar, the landscape strip and one centered column.
@@ -1400,6 +1401,10 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
 - Disclosures use the chevron the FAQ uses, turning when open, instead of the browser's triangle.
 - All examples distinguish test mode, server secrets, base-unit amounts and verified completion.
 - The route helper keeps documentation paths separate from application destinations and API origins.
+- The Terms (`/terms`) and the Privacy Policy (`/privacy`) use this layout under Forwend / Legal.
+  - The side list holds the legal pages, and the header has no search.
+  - Under the title: the last-updated date, then the pre-launch notice, then numbered sections.
+- Until launch, the docs home and both legal pages say Forwend is in development (R-263).
 - A `/docs#anchor` link opens its topic page (`LEGACY_DOCS_ANCHORS`); canonical metadata and sitemap entries follow the routes.
 
 ## Emails

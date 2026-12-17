@@ -42,8 +42,7 @@ export function AccountMenu({
             <AccountInitial email={email} />
             <span className="min-w-0 flex-1">
               <span className="sr-only">{AUTH_COPY.account}: </span>
-              <span className="block truncate text-sm font-medium text-ink">{email}</span>{" "}
-              <span className="block text-xs text-muted">{AUTH_COPY.signedIn}</span>
+              <span className="block truncate text-sm font-medium text-ink">{email}</span>
             </span>
             <ChevronsUpDown aria-hidden className="size-[var(--fw-icon-md)] shrink-0 text-muted" />
           </RowButton>

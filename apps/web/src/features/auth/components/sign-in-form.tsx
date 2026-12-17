@@ -3,11 +3,13 @@
 import { BrandIcon, Button, CodeInput, Form, TextField } from "@forwend/ui-web";
 import { useLoginWithEmail, useLoginWithOAuth, useLoginWithPasskey } from "@privy-io/react-auth";
 import { Fingerprint } from "lucide-react";
+import Link from "next/link";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { SIGN_IN_COPY } from "@/features/auth/constants/auth-copy";
 import { CODE_LENGTH, GOOGLE_PROVIDER, SIGN_IN_STEPS } from "@/features/auth/constants/sign-in";
 import { useFullCode } from "@/features/auth/hooks/use-full-code";
 import type { SignInStep } from "@/features/auth/types/sign-in";
+import { APP_ROUTES } from "@/shared/config/routes";
 import { EMAIL_PATTERN } from "@/shared/constants/email";
 
 export function SignInForm() {
@@ -198,9 +200,24 @@ export function SignInForm() {
         {SIGN_IN_COPY.passkey}
       </Button>
       <Messages error={formError} notice={notice} />
+      {/* D-130: signing in is the agreement, so the notice sits under every way to start signing in. */}
+      <p className="text-center text-sm text-balance text-muted">
+        {SIGN_IN_COPY.agree.before}
+        <Link prefetch={false} href={APP_ROUTES.terms} className={LINK}>
+          {SIGN_IN_COPY.agree.terms}
+        </Link>
+        {SIGN_IN_COPY.agree.and}
+        <Link prefetch={false} href={APP_ROUTES.privacy} className={LINK}>
+          {SIGN_IN_COPY.agree.privacy}
+        </Link>
+        {SIGN_IN_COPY.agree.after}
+      </p>
     </div>
   );
 }
+
+const LINK =
+  "rounded-sm text-ink underline decoration-line-strong underline-offset-4 outline-none hover:decoration-ink focus-visible:outline-2 focus-visible:outline-focus";
 
 // Always rendered, so screen readers announce each change.
 function Messages({ error, notice }: { error: string; notice: string }) {

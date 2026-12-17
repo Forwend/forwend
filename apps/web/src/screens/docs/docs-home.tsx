@@ -5,6 +5,7 @@ import { docsPath } from "@/shared/config/docs-routes";
 import { DOCS, LEGACY_DOCS_ANCHORS } from "./constants/docs-content";
 import styles from "./docs.module.css";
 import { DocsLegacyLinks } from "./docs-legacy-links";
+import { PrelaunchNotice } from "./prelaunch-notice";
 
 export function DocsHome() {
   return (
@@ -12,6 +13,7 @@ export function DocsHome() {
       <header className={styles.intro}>
         <h1>{DOCS.heading}</h1>
       </header>
+      <PrelaunchNotice />
       <div className={styles.testNotice}>
         <p>
           <strong>Try it in Developer mode first.</strong> Turn it on in a profile’s settings to use

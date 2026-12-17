@@ -2,7 +2,8 @@
 
 Next.js app: landing page, private `/kit` and signed-in `/app`.
 Public pages: checkout `/pay/<token>` and its embed `/embed/<token>`, stop reminders `/reminders/<token>`, quotes
-`/w/<token>`, payment links `/l/<slug>` and the API docs `/docs`. Team invites open `/invite/<token>`.
+`/w/<token>`, payment links `/l/<slug>` and the API docs `/docs`.
+The Terms are `/terms` and the Privacy Policy `/privacy`. Team invites open `/invite/<token>`.
 
 ## Commands
 

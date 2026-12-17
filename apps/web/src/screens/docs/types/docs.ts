@@ -34,3 +34,9 @@ export interface DocsSearchEntry {
   text: string;
   href: string;
 }
+
+export interface LegalDocument extends Pick<DocsArticle, "title" | "description" | "sections"> {
+  href: string;
+  updated: string;
+  intro: string;
+}

@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { KIT_URL, PUBLIC_URL } from "./servers";
+import { sidewaysScroll } from "./sideways";
 
 const BLOCKING = new Set(["serious", "critical"]);
 
@@ -67,5 +68,26 @@ test.describe("accessibility", () => {
       expect(await blockingViolations(page)).toEqual([]);
       await context.close();
     });
+  }
+
+  // R-263
+  for (const [path, title] of [
+    ["/terms", "Terms of Service"],
+    ["/privacy", "Privacy Policy"],
+  ] as const) {
+    for (const colorScheme of ["light", "dark"] as const) {
+      test(`${path} has no serious or critical axe violations in the ${colorScheme} theme and fits 390 px`, async ({
+        browser,
+      }) => {
+        const context = await browser.newContext({ colorScheme, reducedMotion: "reduce" });
+        const page = await context.newPage();
+        await page.goto(`${PUBLIC_URL}${path}`);
+        await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+        expect(await blockingViolations(page)).toEqual([]);
+        await page.setViewportSize({ width: 390, height: 844 });
+        expect(await sidewaysScroll(page)).toBe(0);
+        await context.close();
+      });
+    }
   }
 });
