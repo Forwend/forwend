@@ -222,7 +222,7 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
     <ToastProvider className="max-lg:bottom-[calc(5rem+1px+env(safe-area-inset-bottom)+1rem)]">
       <WaitingStoreProvider waiting={!live}>
         <AppSessionContext value={shown}>
-          <div aria-busy={!live || undefined} className="min-h-dvh bg-bg">
+          <div className="min-h-dvh bg-bg">
             <a
               href="#app-content"
               className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[var(--fw-z-toast)] focus:rounded-md focus:bg-primary focus:px-4 focus:py-3 focus:text-on-primary"
@@ -255,13 +255,15 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
                 // Over an open editor, which covers the header, it sits at the foot of the screen.
                 <ServerStrip className="sticky top-[calc(4rem+env(safe-area-inset-top,0px))] z-[var(--fw-z-nav)] rounded-none lg:[body:has([data-editor])_&]:fixed lg:[body:has([data-editor])_&]:inset-x-0 lg:[body:has([data-editor])_&]:top-auto lg:[body:has([data-editor])_&]:bottom-0 lg:[body:has([data-editor])_&]:z-[var(--fw-z-overlay)]" />
               ) : null}
+              {/* Inert until the real profile is in: the page then starts over, so a key or press now would be lost. */}
               <main
                 id="app-content"
                 tabIndex={-1}
+                inert={!live}
+                aria-busy={!live || undefined}
                 // A page that is only an empty or error state fills the screen under the header.
                 className="fw-safe-x pt-6 pb-[calc(7rem+env(safe-area-inset-bottom,0px))] max-sm:[body:has([data-phone-flow])_&]:pt-0 max-sm:[body:has([data-phone-flow])_&]:pb-0 outline-none has-[[data-page-empty]]:flex has-[[data-page-empty]]:min-h-[calc(100dvh-4rem-env(safe-area-inset-top,0px))] has-[[data-page-empty]]:flex-col sm:pt-8 lg:pb-10 [&_*:has([data-page-empty])]:grow"
               >
-                {/* The page drawn on the placeholder starts over once the real profile is in. */}
                 {live ? (
                   <Fragment key="live">{children}</Fragment>
                 ) : outline && pageAllowed(placeholder.profile, pathname) ? (

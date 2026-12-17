@@ -1,4 +1,4 @@
-import { expect, type Page, type Request, test } from "@playwright/test";
+import { expect, type Locator, type Page, type Request, test } from "@playwright/test";
 import { mockApi } from "./sample-api";
 import { session } from "./session";
 
@@ -403,6 +403,72 @@ test("a reload draws the app's own frame and the overview's own cards while the 
     expect(await page.evaluate(() => (window as unknown as { shift: number }).shift)).toBeLessThan(
       0.01,
     );
+    await context.close();
+  }
+});
+
+test("while the profiles load, the page and the header's actions take no key or press, and page links still go", async ({
+  browser,
+}) => {
+  // An inert or disabled element refuses focus(), as it refuses a key or a press.
+  const takesFocus = (locator: Locator) =>
+    locator.evaluate((el: HTMLElement) => {
+      el.focus();
+      return document.activeElement === el;
+    });
+  const opacity = (locator: Locator) =>
+    locator.evaluate((el) => {
+      let shown = 1;
+      for (let at: Element | null = el; at; at = at.parentElement)
+        shown *= Number(getComputedStyle(at).opacity);
+      return shown;
+    });
+
+  for (const [viewport, action, pageLink] of [
+    [{ width: 1440, height: 900 }, "Receive", 'aside a[href="/app/invoices"]'],
+    [{ width: 390, height: 844 }, "Search", 'nav[aria-label="Main"] a[href="/app"]:visible'],
+  ] as const) {
+    const context = await browser.newContext({ viewport, storageState: session });
+    const page = await context.newPage();
+    await mockApi(page);
+    await page.goto("/app/invoices");
+    // A CSS locator: while waiting, the region is inert, so it leaves the accessibility tree.
+    const main = page.locator("main");
+    const field = main.locator("input").first();
+    await expect(field).toBeVisible();
+    await expect(main.locator("[data-skeleton]")).toHaveCount(0);
+
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/api/v1/me", async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.reload();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Loading your profiles" }),
+    ).toBeAttached();
+    await expect(field).toBeVisible();
+    const button = page.locator("header button:visible", { hasText: action });
+    // Typing now would be lost when the page starts over with the real profile, and a press would do nothing.
+    expect(await takesFocus(field)).toBe(false);
+    expect(await takesFocus(button)).toBe(false);
+    await expect(main).toHaveAttribute("aria-busy", "true");
+    expect(await takesFocus(page.locator(pageLink))).toBe(true);
+    // Waiting doesn't dim anything.
+    expect(await opacity(field)).toBe(1);
+    expect(await opacity(button)).toBe(1);
+
+    release();
+    await expect(page.getByRole("status").filter({ hasText: "Loading your profiles" })).toHaveCount(
+      0,
+    );
+    await expect(main).not.toHaveAttribute("aria-busy", "true");
+    await field.fill("Mara");
+    await expect(field).toHaveValue("Mara");
+    expect(await takesFocus(button)).toBe(true);
     await context.close();
   }
 });

@@ -46,7 +46,7 @@ export interface AppHeaderProps {
   onSearch: () => void;
   collapsed: boolean;
   onToggleCollapsed: () => void;
-  pending: boolean; // the profiles are loading: the session is a placeholder
+  pending: boolean; // the profiles are loading: the session is a placeholder, so its actions wait (inert)
 }
 
 export function AppHeader({
@@ -84,6 +84,7 @@ export function AppHeader({
       </div>
       <button
         type="button"
+        inert={pending}
         onClick={onSearch}
         className={`${SEARCH_TRIGGER} flex min-w-0 flex-1 lg:hidden`}
       >
@@ -109,7 +110,12 @@ export function AppHeader({
         <Breadcrumb active={active} pathname={pathname} />
       )}
       <DeveloperModeBadge />
-      <button type="button" onClick={onSearch} className={`${SEARCH_TRIGGER} hidden w-72 lg:flex`}>
+      <button
+        type="button"
+        inert={pending}
+        onClick={onSearch}
+        className={`${SEARCH_TRIGGER} hidden w-72 lg:flex`}
+      >
         <Search aria-hidden className="size-[var(--fw-icon-sm)]" />
         <span className="flex-1 text-left">{HEADER_COPY.searchOrJump}</span>
         <kbd className="rounded-sm border border-line bg-surface px-1.5 font-mono text-2xs text-muted">
@@ -117,9 +123,11 @@ export function AppHeader({
         </kbd>
       </button>
 
-      <NotificationsMenu profileId={active.profileId} transfers={money} viewAllHref={viewAll} />
+      <div inert={pending} className="contents">
+        <NotificationsMenu profileId={active.profileId} transfers={money} viewAllHref={viewAll} />
+      </div>
 
-      <div className="hidden items-center gap-2 lg:flex">
+      <div inert={pending} className="hidden items-center gap-2 lg:flex">
         {openSend ? (
           <Button variant="secondary" onClick={openSend}>
             <Send aria-hidden className="size-[var(--fw-icon-sm)]" />

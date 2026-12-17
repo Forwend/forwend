@@ -194,6 +194,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - Page links and the page follow the profile this browser last opened; with none saved, they wait for the profiles.
   - The page draws its own loading state, so it goes from its placeholders to its content with nothing moving.
   - Its requests wait until the profile is known; then the page starts over with it.
+  - Until then the page, search, bell, Send, Receive and More are inert, with no dimming. Page links still open.
 - On desktop a page does not repeat the breadcrumb's last step as a visible heading; its h1 is for screen readers
   only, except an invoice with no title, whose number is its heading since nothing else names it. Phones have no
   breadcrumb, so they show the h1 (and a back link on an invoice). Page actions, status filters
