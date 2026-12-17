@@ -1,3 +1,4 @@
+import { TooltipProvider } from "@forwend/ui-web";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
@@ -13,5 +14,5 @@ export const metadata: Metadata = {
 
 export default function KitLayout({ children }: Readonly<{ children: ReactNode }>) {
   if (process.env.NODE_ENV !== "development" && process.env.KIT_ENABLED !== "1") notFound();
-  return children;
+  return <TooltipProvider>{children}</TooltipProvider>;
 }

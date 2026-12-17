@@ -1,3 +1,4 @@
+import { TooltipProvider } from "@forwend/ui-web";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { STOP_TOKEN_PATTERN } from "@/features/invoices/constants/invoices";
@@ -17,7 +18,9 @@ export default async function StopRemindersPage({ params }: PageProps<"/reminder
   if (!STOP_TOKEN_PATTERN.test(token)) notFound();
   return (
     <PublicStoreProvider>
-      <StopRemindersScreen token={token} />
+      <TooltipProvider>
+        <StopRemindersScreen token={token} />
+      </TooltipProvider>
     </PublicStoreProvider>
   );
 }
