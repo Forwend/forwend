@@ -1,19 +1,11 @@
 "use client";
 
-import { Bot, FileText, Link as LinkIcon, ShoppingCart } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { docsPath } from "@/shared/config/docs-routes";
 import { GET_PAID, type GetPaidId } from "./constants/landing";
 import { useInView } from "./hooks/use-in-view";
 import { AgentExample, CheckoutExample, InvoiceExample, LinkExample } from "./previews";
-
-const ICONS: Record<GetPaidId, ReactNode> = {
-  invoices: <FileText aria-hidden="true" />,
-  links: <LinkIcon aria-hidden="true" />,
-  checkout: <ShoppingCart aria-hidden="true" />,
-  agents: <Bot aria-hidden="true" />,
-};
 
 const FIGURES: Record<GetPaidId, ReactNode> = {
   invoices: <InvoiceExample />,
@@ -85,7 +77,9 @@ export function FeatureList() {
                     aria-controls={`feature-${item.id}-panel`}
                     onClick={() => setOpen(i)}
                   >
-                    <span className="ibox">{ICONS[item.id]}</span>
+                    <span className="ibox">
+                      <item.icon aria-hidden="true" />
+                    </span>
                     {item.title}
                   </button>
                 </h3>

@@ -37,10 +37,11 @@ Read only the sections your change touches. Any new control also needs
   - Sign-in renders the same bar (`NavBar`) with only the logo, in the same place to the pixel.
 - Navigation: Get paid (a menu of the four ways), Use cases, Docs, Sign in and Create account.
   - The Get paid menu opens on hover or click in one fade and lift, with no blur behind it.
+  - Each way carries the app sidebar's icon, 16 px in a quiet tone, on its title's line.
   - Where the menu button shows (820 px and narrower), the bar keeps only the logo and that button.
   - The button's two bars turn into a cross while the menu is open.
 - The phone menu is a full-height panel under the bar, on the page ground.
-  - Large DM Sans links come first: the Get paid ways, then Use cases and Docs. No arrows.
+  - Large DM Sans links come first: the Get paid ways with their icons, then Use cases and Docs. No arrows.
   - Create account (primary) and Sign in sit full width at its foot.
   - Its rows rise in one after another; reduced motion shows them at once.
   - Focus stays between the menu button and the panel's links while it is open.
@@ -65,7 +66,8 @@ Read only the sections your change touches. Any new control also needs
   - Use cases switch between four profiles. Each shows three facts, a link at the card's foot and a real preview.
   - Freelancers see an invoice, merchants a checkout, developers code with webhook events, personal a receive screen.
   - The overview is the real merchant overview in a browser frame, with a Sample data tag.
-  - The frame keeps space above the caption strip, and the strip is clipped to the card's corners.
+  - The frame sits centered, with one padding on top, on both sides and above the caption strip.
+  - The overview fades out at the frame's foot, and the strip is clipped to the card's corners.
   - A dark card with Create account closes the page.
 - Product previews are real components with sample data, and never call the API or need a signed-in user.
   - Each is inert and one image to assistive technology, named "Example …, with sample data".

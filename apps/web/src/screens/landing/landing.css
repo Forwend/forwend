@@ -415,7 +415,7 @@ html:has(.ss .sheet-open) {
   top: calc(100% + 8px);
   left: 0;
   z-index: 70;
-  min-width: 300px;
+  min-width: 340px;
   padding: 6px;
   border: 1px solid var(--line-soft);
   border-radius: var(--r-2xl);
@@ -446,9 +446,11 @@ html:has(.ss .sheet-open) {
     transform 0.2s var(--ease-out),
     visibility 0s;
 }
+/* The icon sits in its own column, centered on the title's 20px line. */
 .ss .menu-item {
   display: grid;
-  gap: 2px;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 2px 12px;
   padding: 10px 12px;
   border-radius: 12px;
   font-size: 14px;
@@ -457,10 +459,19 @@ html:has(.ss .sheet-open) {
 }
 .ss .menu-item:hover,
 .ss .menu-item:focus-visible {
+  --icon-tone: var(--fg);
   background: var(--surface);
+}
+.ss .menu-item .lucide {
+  margin-top: 2px;
+  color: var(--icon-tone, var(--subtle));
+  transition: color 0.15s;
 }
 .ss .menu-item b {
   font-weight: 500;
+}
+.ss .menu-item span {
+  grid-column: 2;
 }
 .ss .menu-item span {
   color: var(--muted);
@@ -535,9 +546,15 @@ html:has(.ss .sheet-open) {
 .ss .sheet-links a {
   display: flex;
   align-items: center;
+  gap: var(--s-4);
   min-height: 52px;
   font: 500 26px / 32px var(--font-heading);
   letter-spacing: -0.01em;
+}
+.ss .sheet-links .lucide {
+  width: 20px;
+  height: 20px;
+  color: var(--subtle);
 }
 .ss .sheet-more {
   margin-top: 16px;
@@ -1704,12 +1721,27 @@ html:has(.ss .sheet-open) {
     radial-gradient(90% 70% at 85% 100%, var(--a-600), transparent 65%),
     linear-gradient(160deg, var(--a-400), var(--a-300) 45%, var(--a-500));
 }
-/* The frame rises 90px above the art; the clip keeps that and rounds the foot, strip included. */
+/* The frame sits centered with one padding on top, on both sides and above the strip. */
 .ss .showcase {
+  --frame-pad: var(--s-16);
   position: relative;
-  margin-top: calc(48px + 90px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: var(--s-12);
+  overflow: hidden;
+  padding-top: var(--frame-pad);
   border-radius: var(--r-3xl);
-  clip-path: inset(-90px 0 0 round var(--r-3xl));
+}
+@media (max-width: 1024px) {
+  .ss .showcase {
+    --frame-pad: var(--s-10);
+  }
+}
+@media (max-width: 640px) {
+  .ss .showcase {
+    --frame-pad: var(--s-4);
+  }
 }
 .ss .browser {
   position: relative;
@@ -1724,7 +1756,17 @@ html:has(.ss .sheet-open) {
     var(--shadow-lg);
 }
 .ss .showcase > .browser {
-  margin: -90px clamp(12px, 7vw, 120px) var(--s-12);
+  display: flex;
+  flex-direction: column;
+  width: calc(100% - 2 * var(--frame-pad));
+  margin-bottom: var(--frame-pad);
+}
+/* The overview runs past the frame, so it fades into the frame's surface instead of ending mid-row. */
+.ss .showcase > .browser > .example {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  mask-image: linear-gradient(black calc(100% - 96px), transparent);
 }
 .ss .browser-bar {
   display: flex;
@@ -1762,11 +1804,6 @@ html:has(.ss .sheet-open) {
   background: var(--surface);
   font-size: 12px;
 }
-@media (max-width: 640px) {
-  .ss .showcase > .browser {
-    margin-bottom: var(--s-6);
-  }
-}
 /* Small phones keep the sample-data mark and drop the address. */
 @media (max-width: 480px) {
   .ss .url {
@@ -1779,6 +1816,7 @@ html:has(.ss .sheet-open) {
 /* A dark strip: white text stays readable over the light and the dark ends of the silk. */
 .ss .showcase-bar {
   position: relative;
+  align-self: stretch;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

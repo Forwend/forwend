@@ -143,6 +143,7 @@ export function SiteNav() {
                   className="menu-item rich"
                   onClick={() => setMenuOpen(false)}
                 >
+                  <item.icon aria-hidden="true" />
                   <b>{item.title}</b>
                   <span>{item.menu}</span>
                 </Link>
@@ -188,6 +189,7 @@ export function SiteNav() {
                   href={docsPath(item.link.slug)}
                   onClick={() => setSheetOpen(false)}
                 >
+                  <item.icon aria-hidden="true" />
                   {item.title}
                 </Link>
               </li>

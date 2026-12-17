@@ -1,4 +1,5 @@
 import type { BrandIconName } from "@forwend/ui-web";
+import { Bot, FileText, Link2, ShoppingBag } from "lucide-react";
 import { docsPath } from "@/shared/config/docs-routes";
 import { APP_ROUTES } from "@/shared/config/routes";
 
@@ -17,9 +18,12 @@ export const HERO = {
   body: "Send an invoice, share a payment link or add checkout to your site. Follow each payment until it reaches your wallet.",
 } as const;
 
+/** Each way keeps the app sidebar's icon (`NAV` in app-nav.ts). They are imported here directly, so the
+ * landing's client code skips the app's navigation and copy modules. */
 export const GET_PAID = [
   {
     id: "invoices",
+    icon: FileText,
     title: "Invoices",
     menu: "Bill a client, with a PDF and reminders.",
     body: "Add the items, a due date and your billing details. Your client gets a link and a PDF.",
@@ -27,6 +31,7 @@ export const GET_PAID = [
   },
   {
     id: "links",
+    icon: Link2,
     title: "Payment links",
     menu: "One link, paid many times.",
     body: "Set a fixed price or let people choose the amount. Every buyer gets their own checkout.",
@@ -34,6 +39,7 @@ export const GET_PAID = [
   },
   {
     id: "checkout",
+    icon: ShoppingBag,
     title: "Checkout",
     menu: "Hosted, or embedded in your site.",
     body: "Create a checkout on your server with one request. Send buyers to the hosted page or embed it in yours.",
@@ -41,6 +47,7 @@ export const GET_PAID = [
   },
   {
     id: "agents",
+    icon: Bot,
     title: "Charge AI agents",
     menu: "A price per request, paid in USDC.",
     body: "Put a price on an API route. An agent pays per request in USDC, straight to your wallet.",
