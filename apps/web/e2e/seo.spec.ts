@@ -9,6 +9,11 @@ test.describe("search metadata", () => {
       /stablecoins.*Base, Arbitrum, Arc and Tempo/i,
     );
     await expect(page.locator('meta[property="og:image"]')).toHaveCount(1);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+      "href",
+      /^https?:\/\/[^/]+\/?$/,
+    );
+    await expect(page.locator('meta[name="robots"][content*="noindex"]')).toHaveCount(0);
   });
 
   test("the kit stays out of search: not in the sitemap, disallowed in robots.txt", async ({

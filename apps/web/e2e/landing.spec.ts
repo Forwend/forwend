@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { type Browser, expect, type Page, test } from "@playwright/test";
 import { sidewaysScroll } from "./sideways";
 
 test.describe("theme", () => {
@@ -18,40 +18,81 @@ test.describe("theme", () => {
     });
   }
 
-  test("the nav toggle switches the theme and the choice survives a reload", async ({
+  test("the theme switch changes the theme and the choice survives a reload", async ({
     browser,
   }) => {
     const context = await browser.newContext({ colorScheme: "light" });
     const page = await context.newPage();
-    await page.goto("/");
-    const nav = page.locator('[data-section="nav"]');
-    await nav.getByRole("button", { name: "Switch to dark theme" }).click();
+    await page.goto("/docs");
+    await page.getByRole("button", { name: "Switch to dark theme" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await context.close();
   });
+
+  for (const [path, link] of [
+    ["/", "Terms"],
+    ["/sign-in", "Terms of Service"],
+  ] as const) {
+    test(`${path} stays light for a saved dark theme and hands it back on the next page`, async ({
+      browser,
+    }) => {
+      const light = await openWithTheme(browser, "light", path);
+      const lightLook = await pageLook(light);
+      await light.context().close();
+
+      const dark = await openWithTheme(browser, "dark", "/terms");
+      const darkTerms = await pageLook(dark);
+      expect(darkTerms).not.toEqual(lightLook);
+      await dark.goto(path);
+      expect(await pageLook(dark)).toEqual(lightLook);
+      await expect(dark.locator("html")).toHaveAttribute("data-theme", "dark");
+      expect(await dark.evaluate(() => localStorage.getItem("fw-theme"))).toBe("dark");
+
+      await dark.getByRole("link", { name: link, exact: true }).first().click();
+      await expect(dark).toHaveURL(/\/terms$/);
+      await expect.poll(() => pageLook(dark)).toEqual(darkTerms);
+      await dark.context().close();
+    });
+  }
 });
+
+async function openWithTheme(browser: Browser, theme: "light" | "dark", path: string) {
+  const context = await browser.newContext({ colorScheme: theme });
+  await context.addInitScript((saved) => localStorage.setItem("fw-theme", saved), theme);
+  const page = await context.newPage();
+  await page.goto(path);
+  return page;
+}
+
+/** The page canvas, its color scheme and the text color of the main content. */
+function pageLook(page: Page) {
+  return page.evaluate(() => {
+    const root = getComputedStyle(document.documentElement);
+    const main = document.querySelector("main");
+    return [root.backgroundColor, root.colorScheme, main && getComputedStyle(main).color];
+  });
+}
 
 test("the phone menu works by keyboard and closes after a destination is chosen", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/");
-  const nav = page.locator('[data-section="nav"]');
-  const toggle = nav.getByRole("button", { name: /^(Open|Close) menu$/ });
+  const toggle = page.getByRole("button", { name: "Menu", exact: true });
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await toggle.focus();
   await page.keyboard.press("Enter");
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
 
+  const menu = page.getByRole("navigation", { name: "Mobile" });
   for (const [name, href] of [
-    ["Product", "#product"],
-    ["Roadmap", "#roadmap"],
+    ["Use cases", "#use-cases"],
     ["Docs", "/docs"],
     ["Sign in", "/sign-in"],
   ] as const) {
-    const link = nav.getByRole("link", { name, exact: true });
+    const link = menu.getByRole("link", { name, exact: true });
     await expect(link).toBeVisible();
     await expect(link).toHaveAttribute("href", href);
   }
@@ -61,90 +102,91 @@ test("the phone menu works by keyboard and closes after a destination is chosen"
   await expect(toggle).toBeFocused();
   await page.keyboard.press("Space");
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  await nav.getByRole("link", { name: "Roadmap", exact: true }).click();
-  await expect(page).toHaveURL(/\/#roadmap$/);
+  await menu.getByRole("link", { name: "Use cases", exact: true }).click();
+  await expect(page).toHaveURL(/\/#use-cases$/);
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await expect(page.locator("#roadmap")).toBeInViewport();
+  await expect(page.locator("#use-cases")).toBeInViewport();
 });
 
-test("the phone menu expands below the header and dismisses on an outside click", async ({
+test("the phone menu dismisses on an outside click and stays out of reach when closed", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/");
-  const hero = page.locator('[data-section="hero"]');
-  const heroTop = await hero.evaluate((element) => element.getBoundingClientRect().top);
-  const toggle = page.getByRole("button", { name: /^(Open|Close) menu$/ });
+  const toggle = page.getByRole("button", { name: "Menu", exact: true });
+  await expect(page.getByRole("navigation", { name: "Mobile" })).toHaveCount(0);
   await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  const menu = page.getByRole("navigation", { name: "Mobile navigation" });
-  await expect(menu).toBeVisible();
-  await expect(menu.getByRole("link", { name: "Docs", exact: true })).toBeVisible();
-  await expect
-    .poll(() => hero.evaluate((element) => element.getBoundingClientRect().top))
-    .toBeGreaterThan(heroTop);
-  const headerBounds = await page.locator('[data-section="nav"]').boundingBox();
-  const menuBounds = await menu.boundingBox();
-  // The menu fills the floating bar inside its 1px border.
-  expect(Math.abs((menuBounds?.x ?? 0) - (headerBounds?.x ?? 0))).toBeLessThanOrEqual(1);
-  expect((headerBounds?.width ?? 0) - (menuBounds?.width ?? 0)).toBeLessThanOrEqual(2);
+  await expect(page.getByRole("navigation", { name: "Mobile" })).toBeVisible();
 
-  await hero.getByRole("heading", { level: 1 }).click();
+  await page.mouse.click(180, 780);
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await expect(page.getByRole("navigation", { name: "Mobile navigation" })).toHaveCount(0);
-  await expect
-    .poll(() => hero.evaluate((element) => element.getBoundingClientRect().top))
-    .toBe(heroTop);
-});
+  await expect(page.getByRole("navigation", { name: "Mobile" })).toHaveCount(0);
 
-test("closed phone navigation stays out of keyboard and screen reader navigation", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 360, height: 800 });
-  await page.goto("/");
-  const header = page.locator('[data-section="nav"]');
-  const toggle = header.getByRole("button", { name: /^(Open|Close) menu$/ });
-  await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  await page.keyboard.press("Escape");
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await expect(page.getByRole("navigation", { name: "Mobile navigation" })).toHaveCount(0);
-  await expect(header.getByRole("link", { name: "Product", exact: true })).toHaveCount(0);
-
+  await toggle.focus();
   await page
-    .locator("#landing-mobile-menu a")
+    .locator("#site-sheet a")
     .first()
     .evaluate((link: HTMLAnchorElement) => link.focus());
   await expect(toggle).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(
-    page.locator('[data-section="hero"]').getByRole("link", { name: "Get started", exact: true }),
-  ).toBeFocused();
+  await expect(page.locator("#site-sheet :focus")).toHaveCount(0);
 });
 
-// The R-7 widths, common phones, and both sides of the 40rem and 60rem layout switches.
-for (const width of [320, 360, 390, 640, 768, 960, 1024, 1280, 1440, 1536]) {
+// The R-7 widths, common phones, and both sides of the 640, 820 and 900 px layout switches.
+for (const width of [320, 360, 390, 640, 768, 820, 900, 1024, 1280, 1440, 1920]) {
   test(`the landing page fits a ${width}px viewport`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
     await page.evaluate(() => document.fonts.ready);
     expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
-    await page.locator("#product").scrollIntoViewIfNeeded();
-    expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
-    await page.locator("#cross-chain").scrollIntoViewIfNeeded();
-    expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
-    const roadmap = page.locator("#roadmap");
-    await roadmap.scrollIntoViewIfNeeded();
-    expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
+    for (const section of ["#get-paid", "#use-cases", "#questions"]) {
+      await page.locator(section).scrollIntoViewIfNeeded();
+      expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
+    }
     await page.getByRole("contentinfo").scrollIntoViewIfNeeded();
     expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
   });
 }
 
-test("reduced motion leaves content visible without animated movement", async ({ page }) => {
+/** Whether the first and the second take of the hero show, once their motion ends. */
+function takes(page: Page) {
+  return page.evaluate(() =>
+    [...document.querySelectorAll("h1 > [aria-hidden='true']")].map((take) => {
+      if (take.getAnimations({ subtree: true }).length) return "moving";
+      const shown =
+        getComputedStyle(take).visibility === "visible" &&
+        [take, ...take.children].every((part) => getComputedStyle(part).opacity === "1");
+      return shown ? "shown" : "hidden";
+    }),
+  );
+}
+
+test("the hero swaps its first take for the second without moving the page", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const title = page.getByRole("heading", { level: 1 });
+  await expect(title).toHaveAccessibleName("Money moves. You move forward.");
+  const before = await title.boundingBox();
+  await expect.poll(() => takes(page)).toEqual(["shown", "hidden"]);
+  await expect.poll(() => takes(page), { timeout: 5_000 }).toEqual(["hidden", "shown"]);
+  expect(await title.boundingBox()).toEqual(before);
+});
+
+test("scrolling before the hold ends swaps the hero at once", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await expect.poll(() => takes(page)).toEqual(["shown", "hidden"]);
+  await page.mouse.wheel(0, 40);
+  // Well inside the 2 s hold, the first take is already on its way out.
+  await expect.poll(async () => (await takes(page))[0], { timeout: 600 }).not.toBe("shown");
+  await expect.poll(() => takes(page)).toEqual(["hidden", "shown"]);
+});
+
+test("reduced motion shows the second take and every section still", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect.poll(() => takes(page)).toEqual(["hidden", "shown"]);
   await page.getByRole("contentinfo").scrollIntoViewIfNeeded();
   const motion = await page.evaluate(() => {
     function isLong(duration: string) {
@@ -162,63 +204,53 @@ test("reduced motion leaves content visible without animated movement", async ({
       .map((element) => `${element.tagName.toLowerCase()}.${element.getAttribute("class") ?? ""}`);
   });
   expect(motion).toEqual([]);
-  await expect(page.locator("#roadmap")).toBeVisible();
+  await expect(page.locator("#questions")).toBeVisible();
 });
 
-test("the hero dashboard and product sections show live payments on named networks", async ({
-  page,
-}) => {
+test("product previews are real screens with sample data that take no focus", async ({ page }) => {
   await page.goto("/");
-  const dashboard = page.getByRole("img", { name: /^Example Forwend overview/ });
-  await expect(dashboard).toBeVisible();
+  const overview = page.getByRole("img", { name: /^Example Forwend overview/ });
+  await expect(overview).toBeVisible();
   for (const text of ["Total balance", "18,734.20", "Pending payments", "Received", "My assets"]) {
-    await expect(dashboard).toContainText(text);
+    await expect(overview).toContainText(text);
   }
-  // A picture, not controls: nothing inside it takes focus.
-  await expect(dashboard.locator("[inert]")).toHaveCount(1);
+  await expect(page.getByText("Sample data", { exact: true })).toBeVisible();
 
-  const product = page.locator("#product");
-  for (const title of [
-    "Invoice a client for the work",
-    "Share one link, get paid many times",
-    "Add checkout to your store",
-    "See every step until it is in your wallet",
-  ]) {
-    await expect(product.getByRole("heading", { level: 2, name: title })).toBeVisible();
+  const features = page.locator("#get-paid");
+  for (const [name, example] of [
+    ["Invoices", /^Example invoice PDF/],
+    ["Payment links", /^Example payment link page/],
+    ["Checkout", /^Example hosted checkout/],
+    ["Charge AI agents", /^Example route priced/],
+  ] as const) {
+    await features.getByRole("button", { name, exact: true }).click();
+    const preview = features.getByRole("img", { name: example });
+    await expect(preview).toBeVisible();
+    await expect(preview).toHaveAccessibleName(/with sample data$/);
   }
-  const invoice = product.getByRole("article").filter({ hasText: "Invoice a client" });
-  await expect(invoice).toContainText("1,250.00 USDC");
-  await expect(invoice).toContainText("Base");
-  await expect(invoice).not.toContainText(/Sepolia|Testnet/);
-  const status = product.getByRole("article").filter({ hasText: "See every step" });
-  for (const step of ["Detected", "Confirmed", "In wallet"])
-    await expect(status).toContainText(step);
-  await expect(status.getByRole("link", { name: "Networks and tokens" })).toHaveAttribute(
-    "href",
-    "/docs/reference/networks",
-  );
+
+  const examples = await page.locator("[role='img'][aria-label*='sample data' i]").all();
+  expect(examples.length).toBeGreaterThan(5);
+  for (const example of examples) {
+    await expect(example.locator(":scope > [inert]")).toHaveCount(1);
+  }
 });
 
-test("the hero dashboard and product sections work without JavaScript", async ({
-  browser,
-  baseURL,
-}) => {
+test("the landing works without JavaScript", async ({ browser, baseURL }) => {
   const context = await browser.newContext({ javaScriptEnabled: false, baseURL });
   const page = await context.newPage();
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  const hero = page.locator('[data-section="hero"]');
-  await expect(hero).toContainText("share a payment link or add checkout");
-  await expect(hero.getByRole("link", { name: "Get started", exact: true })).toHaveAttribute(
-    "href",
-    "/sign-in",
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(
+    "Money moves. You move forward.",
   );
+  expect(await takes(page)).toEqual(["hidden", "shown"]);
+  await expect(page.getByRole("main")).toContainText("share a payment link or add checkout");
+  await expect(
+    page.getByRole("main").getByRole("link", { name: "Create account", exact: true }),
+  ).toHaveAttribute("href", "/sign-in");
   await expect(page.getByRole("img", { name: /^Example Forwend overview/ })).toBeVisible();
-  const invoice = page.locator("#product").getByRole("article").first();
-  await expect(invoice.getByRole("heading", { level: 2 })).toHaveText(
-    "Invoice a client for the work",
+  await expect(page.getByRole("img", { name: /^Example invoice PDF/ })).toContainText(
+    "1,250.00 USDC",
   );
-  await expect(invoice.locator("[data-money]").last()).toHaveText("1,250.00 USDC");
-  await expect(invoice).toContainText("Base");
   await context.close();
 });

@@ -22,59 +22,42 @@ Read only the sections your change touches. Any new control also needs
 
 ## Composition
 
-- Landing navigation, content and footer share page gutters and the app theme.
 - The app icon and favicons retain the brand mark on an ink tile.
-- Navigation exposes Product, Roadmap, Docs, Sign in, Create account and the theme switch.
-- Mobile keeps Create account visible; secondary destinations open below the header and dismiss with Escape or an outside click.
-- The header is a floating glass bar with rounded corners, inset from the window edge, over the art and the page alike.
-  - Landing and sign-in share it (`SiteBar`). Sign-in shows only the logo, without the glass, in the same place and size.
-  - Its offset and height, the page gutter and the content width are the `--fw-page-*` and `--fw-site-bar-*` tokens.
-  - The theme switch sits in it as a plain icon. The phone menu opens inside the bar.
-- The header's action says Create account; the hero's says Get started. Both open sign-in.
-  - Create account is ink, so Get started is the first view's one lime action.
-- An original valley landscape frames the centered headline, with a clear sky behind text.
-  - The hero holds the headline, one sentence and two actions, then a still picture of the merchant overview.
-  - It is built from the app's own parts: the merchant sidebar groups, the header controls, `Card`, `ActionButton`
-    and the overview's Received chart, drawn from a sample month that ends today.
-  - Desktops show the overview's first two rows: Total balance with its actions, Pending payments, Received and My assets.
-  - It is shrunk as one picture with CSS zoom, inert, and one image to assistive technology.
-  - Tablets drop the sidebar.
-  - Phones show only Total balance and Latest payments, at 90% size, so the text stays readable.
-- A logo strip under the hero names the enabled tokens and networks, then NEAR Intents, without a heading.
-  - It loops slowly and pauses on hover. With reduced motion it is a still, wrapped row.
-- Five sections follow, with no numbers: invoices, payment links, checkout, cross-chain payments, payment status.
-  - The ways to ask for money come first; cross-chain payments says how a customer can pay any of them.
-  - Each other section has a heading, one paragraph, three checked points, a docs link and a drawn product fragment.
-  - Drawings sit on a flat panel with the landscape's ridge at its foot; no lime glow.
-  - On phones the floating cards stay inside the panel.
-  - Text and drawing alternate sides on desktop and stack on phones, text first.
-  - The status section links to exact token and network pairings.
-- Cross-chain payments is a full-width band with a centered heading and "Powered by NEAR Intents" once under it.
-  - A sample route shows a token leaving the customer, NEAR Intents converting it and USDC on Base arriving.
-  - It carries an Example badge. Its three numbered steps light up in order; the received amount counts up once.
-  - It loops over ETH on Arbitrum, USDT on Tron and SOL on Solana, and its token buttons pick one.
-  - It pauses under the pointer or keyboard focus, and runs only while on screen.
-  - With reduced motion, and before scripts run, it shows its last frame: paid, the whole amount in.
-  - Below 60rem the route turns down the page.
-  - Three one-line facts and a link to the cross-chain docs page follow it.
-  - Its steps are titles only; the docs page holds the details.
-- The roadmap is a vertical timeline beside a sticky heading, as product changelogs show it.
-  - The rail is solid ink from the done step to the current one, then dashed.
-  - The current step has the olive node, which pulses; planned titles are muted.
-- Landing sections share one vertical spacing.
-- Motion runs only without reduced motion: the hero rises in, the dashboard tilts up and draws its chart,
-  sections rise as they scroll in, floating cards settle, and anchor links scroll smoothly.
-- Payments and Agentic payments are Done, Bank withdrawals is Coming next, and Card and wallet payments is Planned.
-  - A done step lists what shipped. An item added to a step after it was done, "Pay from other chains", has an
-    olive edge.
-- The footer places its final action above original rolling grassland artwork, with distinct light and dark compositions.
-- The footer shows no social buttons until the accounts exist; Questions, Sign in, Terms and Privacy sit in their place.
-- Sign-in keeps all authentication behavior. Its form is centered in the space under the site bar, on every screen.
-  - The form sits in the middle of the screen: the bottom padding matches the bar.
+- The landing and sign-in are light only, with no theme switch.
+  - Their root sets `data-theme="light"`. The saved theme and `<html>` stay as the visitor chose.
+  - While one of them is mounted, `html:has(.ss)` makes the canvas light. The rule ends when the page unmounts.
+  - Every style is scoped under the root's `.ss` class, so no other page sees it.
+- Both pages share one look: warm paper, hairline rails, an olive accent ramp and generated terrain and topographic art.
+  - Headings use DM Sans, body text Inter and code DM Mono, through next/font, at weights 400 to 600.
+  - Real product parts inside keep the app's own type: the page's element rules skip `.app-ui`.
+- The header is a plain bar, with the logo at the left edge of the content column.
+  - Sign-in renders the same bar (`NavBar`) with only the logo, in the same place to the pixel.
+- Navigation: Get paid (a menu of the four ways), Use cases, Docs, Sign in and Create account.
+  - Phones keep Create account in the bar. The rest opens in a sheet below it.
+  - Escape or an outside click closes the sheet.
+- The hero has two takes on a terrain frame.
+  - "Money moves." shows first, then blurs out while "You move forward." blurs in.
+  - The swap comes about 2 s after load, or at once when the visitor scrolls first.
+  - Then the frame snaps into a card behind "move", between the other two words.
+  - Screen readers get one heading, "Money moves. You move forward."; the animated words are hidden from them.
+  - With reduced motion, or before scripts run, the second take shows still.
+  - The swap and the snap move only transforms, so nothing else on the page shifts.
+- A strip at the foot of the frame names the live tokens and networks. One sentence and three figures follow.
+- Sections follow with no numbers: ways to get paid, a statement, cross-chain payments, use cases, the overview, questions.
+  - Ways to get paid is an auto-advancing list beside a real preview of each way.
+  - Cross-chain payments is a bento: flow lanes through NEAR Intents, a real payment journey, a coin and a bar chart.
+  - Use cases switch between four profiles. Each profile shows a real timeline.
+  - The overview is the real merchant overview in a browser frame, with a Sample data tag.
+  - A dark card with Create account closes the page.
+- Product previews are real components with sample data, and never call the API or need a signed-in user.
+  - Each is inert and one image to assistive technology, named "Example …, with sample data".
+- The footer lists Product, Developers, Account and Legal links over an outlined wordmark.
+  - It shows no social buttons until the accounts exist.
+- Sign-in keeps all authentication behavior and its form (`SignInForm`), centered under the bar.
   - Under the buttons, one small centered line links the Terms and the Privacy Policy (D-130).
-  - Large screens keep quiet terrain below the form; only its faded top may sit behind the last button.
-- On phones, sign-in uses an almost plain token surface. Decorative backgrounds do not receive pointer input.
-- The 404 page uses sign-in's layout (`LandscapePage`): the bar, the landscape strip and one centered column.
+  - On larger screens topographic lines frame the form and a terrain band sits at the foot.
+  - Phones show a plain surface. Decorative art does not receive pointer input.
+- The 404 page keeps the older layout (`LandscapePage`): the floating bar, the landscape strip and one centered column.
   - A large 404 in the display face leads, then the heading, one line, and a full-width Back to Forwend.
 
 ## Type and color
@@ -1473,8 +1456,8 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - A row that opens a page keeps its chevron at its end, and an icon-only Back button keeps its arrow.
 
 - Apply the saved theme, otherwise the system choice, before first paint using `data-theme` on `<html>`.
-  A part can force its theme with its own `data-theme`: invoice paper and logo boxes stay light, the landing's code
-  samples dark. Use the theme variant for theme-only differences.
+  A part can force its theme with its own `data-theme`: invoice paper, logo boxes, the landing and sign-in
+  stay light. Use the theme variant for theme-only differences.
 - A loading button shows only a centered spinner, at its own size and colors, and keeps its accessible name.
 - Status changes keep row geometry stable. Labels accompany status colors. Mark all demonstration data as Sample.
 - Use motion tokens; respect reduced motion. No scroll hijacking or layout jumps during state changes. Loading

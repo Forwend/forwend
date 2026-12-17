@@ -27,11 +27,10 @@ RAW_CONTROLS = {
     'apps/web/src/screens/kit-directions/dusk-ledger-comp.tsx',
     'apps/web/src/screens/kit-directions/halftone-horizon-comp.tsx',
     'apps/web/src/screens/kit-directions/image-comp.tsx',
-    'apps/web/src/screens/landing/sections/cross-chain/cross-chain-route.tsx',  # the sample route's token picks
-    'apps/web/src/screens/sandstone/faq.tsx',  # experiment: Sandstone landing controls
-    'apps/web/src/screens/sandstone/feature-list.tsx',  # experiment: Sandstone landing controls
-    'apps/web/src/screens/sandstone/site-nav.tsx',  # experiment: Sandstone landing controls
-    'apps/web/src/screens/sandstone/use-cases.tsx',  # experiment: Sandstone landing controls
+    'apps/web/src/screens/landing/faq.tsx',  # experiment: Sandstone landing
+    'apps/web/src/screens/landing/feature-list.tsx',  # experiment: Sandstone landing
+    'apps/web/src/screens/landing/site-nav.tsx',  # experiment: Sandstone landing
+    'apps/web/src/screens/landing/use-cases.tsx',  # experiment: Sandstone landing
     'apps/web/src/screens/settings/settings-screen.tsx',  # dialog trigger styled as a settings row
     'apps/web/src/screens/wallet/wallet-screen.tsx',  # dialog trigger styled as a settings row
     'apps/web/src/shared/components/list-filters.tsx',  # each chip is a hidden radio inside its label
@@ -43,9 +42,6 @@ RAW_HEX = {
     'apps/web/src/features/stores/components/store-form.tsx',
     'apps/web/src/shared/config/brand-colors.ts',
     'apps/web/src/shared/constants/art-colors.ts',
-    'apps/web/src/screens/landing/landing.module.css',
-    'apps/web/src/screens/landing/sections/supported-networks.module.css',
-    'apps/web/src/screens/landing/sections/hero/hero-dashboard.module.css',
     'apps/web/src/screens/kit-directions/constants/comp.ts',
     'apps/web/src/screens/kit-directions/constants/image-directions.ts',
     'apps/web/src/screens/kit-directions/halftone-ridge.tsx',

@@ -25,7 +25,7 @@ test.describe("accessibility", () => {
       await page.goto(`${PUBLIC_URL}/`);
       expect(await blockingViolations(page)).toEqual([]);
       await page.setViewportSize({ width: 390, height: 844 });
-      await page.getByRole("button", { name: "Open menu", exact: true }).click();
+      await page.getByRole("button", { name: "Menu", exact: true }).click();
       expect(await blockingViolations(page)).toEqual([]);
       await context.close();
     });

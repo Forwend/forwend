@@ -6,14 +6,14 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect } from "react";
 import { SignInForm } from "@/features/auth/components/sign-in-form";
 import { AUTH_COPY } from "@/features/auth/constants/auth-copy";
-import { LandscapePage } from "@/shared/components/landscape-page/landscape-page";
+import { SignInFrame } from "@/screens/sign-in/sign-in-frame";
 import { APP_ROUTES } from "@/shared/config/routes";
 
 export function SignInScreen() {
   const { ready, authenticated } = usePrivy();
 
   return (
-    <LandscapePage>
+    <SignInFrame>
       <Suspense fallback={null}>{ready && authenticated ? <SignedInRedirect /> : null}</Suspense>
       {ready && !authenticated ? (
         <SignInForm />
@@ -22,7 +22,7 @@ export function SignInScreen() {
           <Spinner label={AUTH_COPY.checkingSignIn} />
         </div>
       )}
-    </LandscapePage>
+    </SignInFrame>
   );
 }
 

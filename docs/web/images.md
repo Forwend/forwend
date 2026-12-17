@@ -25,19 +25,11 @@ wide cinematic composition, no text, no people in focus.
 
 ## Open grassland
 
-The landing hero and footer, sign-in and the 404 page use these compositions, each with a light and a dark version.
-Delivery files use WebP quality 82; footer mobile crops keep the central horizon and quiet sky.
+The 404 page uses these compositions, with a light and a dark version.
+Delivery files use WebP quality 82.
 
 | Slot | File | Prompt | Date |
 |---|---|---|---|
-| Hero daylight valley, 1536 × 1024 | `images/landing-hero-day.webp` | Original open grassland valley, irregular olive ridges framing a quiet pale sky, rich foreground grasses and restrained painted texture. No objects or text. | 2026-11-02 |
-| Hero daylight mobile, 780 × 960 | `images/landing-hero-day-mobile.webp` | Slightly left-of-center crop preserving the valley opening, visible side terrain and clear upper reading area. | 2026-11-02 |
-| Hero evening valley, 1536 × 1024 | `images/landing-hero-night.webp` | Relight the open valley in olive-gray twilight, with dark quiet central sky and distinctly separated terrain. Preserve the original landforms. | 2026-11-02 |
-| Hero evening mobile, 780 × 960 | `images/landing-hero-night-mobile.webp` | Match the daylight mobile crop with dark central sky and subdued side terrain. | 2026-11-02 |
-| Landing footer daylight, 1774 × 887 | `images/landing-footer-day.webp` | Original irregular olive grassland, distant horizon, quiet warm-white upper sky, restrained painted texture. No text, logos, buildings or financial symbols. | 2026-11-02 |
-| Landing footer daylight mobile, 780 × 976 | `images/landing-footer-day-mobile.webp` | Central crop of the daylight grassland, preserving the distant horizon, trail and open sky. | 2026-11-02 |
-| Landing footer evening, 1774 × 887 | `images/landing-footer-night.webp` | Relight the grassland in subdued olive twilight with near-black green sky. Preserve terrain separation without a dark filter. | 2026-11-02 |
-| Landing footer evening mobile, 780 × 976 | `images/landing-footer-night-mobile.webp` | Central crop of the evening grassland, preserving the distant horizon, trail and dark open sky. | 2026-11-02 |
 | Sign-in daylight horizon, 1774 × 887 | `images/sign-in-day.webp` | Original low olive terrain along the bottom edge. Keep the upper eighty percent and broad center white, clear and quiet. | 2026-11-02 |
 | Sign-in evening horizon, 1774 × 887 | `images/sign-in-night.webp` | Relight the low horizon with dark olive-gray ridges and near-black green open sky. Keep all detail below the form. | 2026-11-02 |
 

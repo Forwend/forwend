@@ -1,0 +1,326 @@
+/* The app's own sizes, shrunk as one picture: the cards and controls keep their real proportions.
+   The showcase's frame is the container; container widths pick the layout, as the app's own breakpoints do. */
+.app {
+  zoom: 0.78;
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  height: 50rem;
+  font-size: 0.875rem;
+  text-align: start;
+  mask-image: linear-gradient(to bottom, black 82%, transparent);
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1rem 0.75rem;
+  border-right: 1px solid var(--fw-line);
+  background: var(--fw-surface);
+}
+.profile {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding-inline: 0.5rem;
+}
+.slash {
+  color: var(--fw-line-strong);
+}
+.profileName {
+  flex: 1;
+  font-weight: 500;
+}
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+.groupLabel {
+  padding: 0 0.625rem 0.375rem;
+  font-size: 0.75rem;
+  color: var(--fw-subtle);
+}
+.navItem {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.25rem;
+  padding-inline: 0.625rem;
+  border-radius: var(--fw-radius-md);
+  color: var(--fw-muted);
+}
+.navItem[data-current] {
+  background: var(--fw-surface-2);
+  color: var(--fw-ink);
+  font-weight: 500;
+}
+.navItem[data-soon] {
+  color: var(--fw-subtle);
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 4rem;
+  padding-inline: 1.5rem;
+  border-bottom: 1px solid var(--fw-line);
+}
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-right: auto;
+  color: var(--fw-muted);
+}
+.crumbs strong {
+  font-weight: 500;
+  color: var(--fw-ink);
+}
+.search {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 17rem;
+  min-height: 2.5rem;
+  padding-inline: 0.75rem;
+  border-radius: var(--fw-radius-md);
+  background: var(--fw-surface-2);
+  color: var(--fw-muted);
+}
+.search kbd {
+  margin-left: auto;
+  font-family: var(--fw-font-mono);
+  font-size: 0.75rem;
+}
+.bell {
+  position: relative;
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  color: var(--fw-muted);
+}
+.bell::after {
+  position: absolute;
+  content: "";
+  top: 0.625rem;
+  right: 0.625rem;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: var(--fw-radius-pill);
+  background: var(--fw-accent);
+}
+.headerButton {
+  pointer-events: none;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.5rem;
+}
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: 1rem;
+}
+.balance {
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-height: 17rem;
+  overflow: hidden;
+}
+.balanceArt {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background-image: var(--balance-art);
+  background-size: cover;
+  background-position: 50% 75%;
+  filter: saturate(0.65);
+  mask-image: linear-gradient(90deg, transparent 30%, black 85%);
+}
+.label {
+  color: var(--fw-muted);
+}
+.balanceFigure {
+  font-size: 3.5rem;
+  line-height: 1;
+}
+.change {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+.actions {
+  display: flex;
+  gap: 1.25rem;
+  margin-top: auto;
+  padding-top: 1.5rem;
+}
+.figure {
+  display: block;
+  font-size: 1.5rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.bar {
+  display: flex;
+  gap: 2px;
+  height: 0.5rem;
+  margin-top: 0.75rem;
+  overflow: hidden;
+  border-radius: var(--fw-radius-sm);
+}
+.parts {
+  margin-top: 0.75rem;
+}
+.parts li {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding-block: 0.625rem;
+  border-top: 1px solid var(--fw-line);
+}
+.parts li:first-child {
+  border-top: 0;
+}
+.dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--fw-radius-pill);
+}
+.share {
+  margin-left: 0.5rem;
+  color: var(--fw-muted);
+}
+.ranges {
+  display: inline-flex;
+  gap: 0.125rem;
+  padding: 0.1875rem;
+  border-radius: var(--fw-radius-md);
+  background: var(--fw-surface-2);
+  font-size: 0.8125rem;
+}
+.ranges span {
+  padding: 0.25rem 0.625rem;
+  border-radius: calc(var(--fw-radius-md) - 0.1875rem);
+  color: var(--fw-muted);
+}
+.ranges span[data-current] {
+  background: var(--fw-surface);
+  color: var(--fw-ink);
+  box-shadow: var(--fw-shadow-sm);
+}
+.sent {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--fw-muted);
+}
+.received {
+  display: flex;
+  flex-direction: column;
+}
+.chart {
+  flex: 1;
+  min-height: 12rem;
+  margin-top: 0.75rem;
+}
+.list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.75rem;
+  border-top: 1px solid var(--fw-line);
+}
+.listText,
+.listAmount {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+.listText strong {
+  font-weight: 500;
+}
+.listText > span,
+.listAmount > span:not([data-status]) {
+  font-size: 0.75rem;
+  color: var(--fw-muted);
+}
+.listAmount {
+  align-items: flex-end;
+  font-variant-numeric: tabular-nums;
+}
+
+@container (max-width: 52rem) {
+  .app {
+    zoom: 0.72;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sidebar,
+  .search {
+    display: none;
+  }
+}
+@container (max-width: 34rem) {
+  .app {
+    zoom: 0.9;
+    height: auto;
+    mask-image: none;
+  }
+  .pending,
+  .chartRow,
+  .unpaid {
+    display: none;
+  }
+  .balance {
+    min-height: 0;
+  }
+  /* The figures sit centered over the art here, so soft ridges replace the painting. */
+  .balanceArt {
+    background-image:
+      radial-gradient(60% 46% at 86% 104%, var(--fw-art-ridge-near) 0 99.5%, transparent 100%),
+      radial-gradient(70% 62% at 58% 110%, var(--fw-art-ridge-mid) 0 99.5%, transparent 100%),
+      radial-gradient(90% 80% at 96% 100%, var(--fw-art-ridge-far) 0 99.5%, transparent 100%);
+    filter: none;
+  }
+  .balanceFigure {
+    font-size: 2.75rem;
+  }
+  .actions {
+    gap: 0.75rem;
+  }
+  .header {
+    padding-inline: 1rem;
+  }
+  .headerButton:first-of-type,
+  .crumbs > span {
+    display: none;
+  }
+  .rows {
+    padding: 1rem;
+  }
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .balance {
+    align-items: center;
+    text-align: center;
+  }
+  .actions {
+    justify-content: center;
+  }
+}
