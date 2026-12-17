@@ -26,10 +26,9 @@
   --success: var(--fw-success);
   --warning: var(--fw-warning);
   --danger: var(--fw-danger);
-  --backdrop: color-mix(in oklab, var(--a-200) 55%, var(--a-300));
   --cta-bg: var(--a-800);
-  --topo: var(--a-400);
-  --glow-c: var(--a-300);
+  --topo: var(--fw-line-strong);
+  --glow-c: var(--surface);
 
   --shadow-xs: var(--fw-shadow-sm);
   --shadow-sm: var(--fw-shadow-sm);
@@ -161,12 +160,13 @@ html:has(.ss .sheet-open) {
   padding: 12px 16px;
   border-radius: var(--r-full);
   background: var(--card);
-  box-shadow: var(--shadow-lg);
   font-size: 14px;
   translate: 0 -200%;
 }
+/* Its shadow comes with it, so the hidden link casts none on the white bar. */
 .ss .skip:focus-visible {
   translate: 0;
+  box-shadow: var(--shadow-lg);
 }
 .ss main:focus {
   outline: none;
@@ -330,8 +330,8 @@ html:has(.ss .sheet-open) {
   height: var(--header-h);
   border-bottom: 1px solid var(--hair);
   background: color-mix(in srgb, var(--bg) 78%, transparent);
-  backdrop-filter: saturate(1.4) blur(14px);
-  -webkit-backdrop-filter: saturate(1.4) blur(14px);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   transition: background-color 0.3s;
 }
 /* Sign-in: the same bar in the same place, without the sticky glass. */
@@ -672,6 +672,12 @@ html:has(.ss .sheet-open) {
   border-radius: var(--r-3xl);
   background: var(--surface);
 }
+/* The heavy blocks below the fold skip style, layout and paint until they near the screen, so the first view
+   paints sooner and their fonts load later. Each already clips its content, so paint containment changes nothing. */
+.ss :is(.feature-art, .bento > .card, .use-panel, .showcase) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 480px;
+}
 .ss .card-title {
   font: 500 16px / 24px var(--font-body);
   letter-spacing: 0.01em;
@@ -718,6 +724,7 @@ html:has(.ss .sheet-open) {
   position: relative;
   isolation: isolate;
 }
+/* Covers the rails behind the hero, so the frame and the snapped card sit on a clear ground. */
 .ss .backdrop {
   position: absolute;
   top: calc(-1 * var(--header-h));
@@ -726,7 +733,7 @@ html:has(.ss .sheet-open) {
   width: 100vw;
   height: 940px;
   translate: -50% 0;
-  background: linear-gradient(var(--backdrop), var(--bg) 95%);
+  background: var(--bg);
   pointer-events: none;
 }
 .ss .hero-stage {
@@ -1191,6 +1198,13 @@ html:has(.ss .sheet-open) {
   letter-spacing: normal;
   color: var(--fw-ink);
   text-align: start;
+}
+/* Until its block is revealed, the invoice preview sets in the app face, so the document face loads after the
+   first view, not with it. The block is still blurred when the face swaps in. */
+@media (scripting: enabled) {
+  .ss [data-reveal]:not(.is-in) .example {
+    --fw-font-document-loaded: initial;
+  }
 }
 .ss .feature-art .example {
   width: min(100%, 400px);
@@ -1952,7 +1966,6 @@ html:has(.ss .sheet-open) {
   position: relative;
   isolation: isolate;
   padding: 64px calc(var(--frame-inset) + 1px + var(--pad)) 40px;
-  background: linear-gradient(to bottom, var(--bg), var(--backdrop));
 }
 .ss .footer-top {
   display: flex;
@@ -2013,7 +2026,7 @@ html:has(.ss .sheet-open) {
 .ss .footer-mark text {
   font: 600 200px / 1 var(--fw-font-sans);
   fill: none;
-  stroke: var(--a-400);
+  stroke: var(--topo);
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
 }
@@ -2131,6 +2144,11 @@ html:has(.ss .sheet-open) {
     transform: rotateY(28deg) rotateX(-6deg);
   }
 }
+@keyframes ss-under-bar {
+  to {
+    opacity: 0;
+  }
+}
 @keyframes ss-swap {
   from {
     opacity: 0;
@@ -2230,6 +2248,24 @@ html:has(.ss .sheet-open) {
   .ss .is-live :is(.beam > path, .flow-target .flow-dot),
   .ss .is-live .flow-dot::after {
     animation-play-state: running;
+  }
+}
+/* Phones, snapped: each word fades out as it reaches the bar, so none shows through it. The timeline reads the
+   layout box, so the outer words' insets add back their snap offset. */
+@supports (animation-timeline: view()) {
+  @media (max-width: 640px) and (prefers-reduced-motion: no-preference) {
+    .ss .hero.is-card .take-second > * {
+      --under-bar: calc(var(--header-h) + 1em);
+      animation: ss-under-bar linear both;
+      animation-timeline: view(block var(--under-bar) 0px);
+      animation-range: exit 0% exit 100%;
+    }
+    .ss .hero.is-card .take-second > :first-child {
+      --under-bar: calc(var(--header-h) + 1em + var(--apart));
+    }
+    .ss .hero.is-card .take-second > :last-child {
+      --under-bar: calc(var(--header-h) + 1em - var(--apart));
+    }
   }
 }
 @media (prefers-reduced-motion: reduce) {

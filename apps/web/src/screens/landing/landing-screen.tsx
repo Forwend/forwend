@@ -1,18 +1,32 @@
-import { Logo } from "@forwend/ui-web";
+import { BrandIcon, Logo } from "@forwend/ui-web";
 import { FlaskConical, UserCheck, Webhook } from "lucide-react";
 import { DM_Sans, Inter } from "next/font/google";
 import Link from "next/link";
 import type { CSSProperties } from "react";
+import { MarkIcon } from "@/shared/components/chains/token-mark";
 import { docsPath } from "@/shared/config/docs-routes";
 import { APP_ROUTES } from "@/shared/config/routes";
 import { ArtCanvas } from "./art-canvas";
-import { FOOTER_COLUMNS } from "./constants/landing";
+import {
+  CROSS_CHAIN_SOURCES,
+  CROSS_CHAIN_TARGET,
+  FOOTER_COLUMNS,
+  NETWORKS,
+} from "./constants/landing";
 import { Faq } from "./faq";
 import { FeatureList } from "./feature-list";
 import { Coin, DayBars } from "./figures";
 import { FlowLanes } from "./flow-lanes";
 import { Hero } from "./hero";
-import { JourneyExample } from "./previews";
+import {
+  AgentExample,
+  CheckoutExample,
+  InvoiceExample,
+  JourneyExample,
+  LinkExample,
+  ReceiveExample,
+  WebhookExample,
+} from "./previews";
 import { Reveal } from "./reveal";
 import { Showcase } from "./showcase";
 import { SiteNav } from "./site-nav";
@@ -28,6 +42,9 @@ const body = Inter({ subsets: ["latin"], variable: "--ss-font-body", preload: fa
 const ROOT_ID = "landing";
 
 export function LandingScreen() {
+  // One element each where two sections show the same preview, so the page data carries it once.
+  const invoice = <InvoiceExample />;
+  const checkout = <CheckoutExample />;
   return (
     <SiteRoot id={ROOT_ID} className={`${heading.variable} ${body.variable}`}>
       <a href="#main" className="skip">
@@ -35,11 +52,25 @@ export function LandingScreen() {
       </a>
       <SiteNav />
       <main id="main" className="frame" tabIndex={-1}>
-        <Hero />
+        <Hero
+          logos={NETWORKS.map((network) => (
+            <li key={network.name} className="logo-text">
+              <BrandIcon name={network.icon} className="logo-mark" />
+              {network.name}
+            </li>
+          ))}
+        />
 
         <section id="get-paid" className="section line-top" aria-label="Ways to get paid">
           <div className="wrap">
-            <FeatureList />
+            <FeatureList
+              figures={{
+                invoices: invoice,
+                links: <LinkExample />,
+                checkout,
+                agents: <AgentExample />,
+              }}
+            />
           </div>
         </section>
 
@@ -60,7 +91,26 @@ export function LandingScreen() {
               <article className="card span-5" data-reveal>
                 <h3 className="card-title">Customers pay from other chains</h3>
                 <div className="art" aria-hidden="true">
-                  <FlowLanes />
+                  <FlowLanes
+                    marks={{
+                      sources: CROSS_CHAIN_SOURCES.map((source) => (
+                        <MarkIcon
+                          key={source.token}
+                          token={source.icon}
+                          chain={source.chain}
+                          letter={source.token}
+                        />
+                      )),
+                      hub: <BrandIcon name="near" className="flow-hub-mark" />,
+                      target: (
+                        <MarkIcon
+                          token={CROSS_CHAIN_TARGET.icon}
+                          chain={CROSS_CHAIN_TARGET.chain}
+                          letter={CROSS_CHAIN_TARGET.token}
+                        />
+                      ),
+                    }}
+                  />
                 </div>
               </article>
               <article className="card span-7" data-reveal style={{ "--i": 1 } as CSSProperties}>
@@ -122,7 +172,14 @@ export function LandingScreen() {
               <span className="line">A profile for each job.</span>
             </h2>
             <div data-reveal>
-              <UseCases />
+              <UseCases
+                previews={{
+                  freelancers: invoice,
+                  merchants: checkout,
+                  developers: <WebhookExample />,
+                  personal: <ReceiveExample />,
+                }}
+              />
             </div>
           </div>
         </section>

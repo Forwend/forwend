@@ -244,6 +244,25 @@ test("the snapped hero holds the second take, and the loop resumes at the top", 
   await expect.poll(() => takes(page), { timeout: 6_000 }).toEqual(["shown", "hidden"]);
 });
 
+test("on a phone no word of the snapped title shows through the bar", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.goto("/");
+  await page.mouse.wheel(0, 40);
+  await expect(page.locator(".hero.is-card")).toBeAttached();
+  for (let top = 40; top <= 320; top += 20) {
+    const shown = await page.evaluate(async (y) => {
+      window.scrollTo(0, y);
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      const bar = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
+      return [...document.querySelectorAll("h1 > [aria-hidden='true']:last-child > *")]
+        .filter((word) => word.getBoundingClientRect().top < bar)
+        .filter((word) => getComputedStyle(word).opacity !== "0")
+        .map((word) => `${word.textContent} at ${y}px`);
+    }, top);
+    expect(shown).toEqual([]);
+  }
+});
+
 test("reduced motion shows the second take and every section still", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");

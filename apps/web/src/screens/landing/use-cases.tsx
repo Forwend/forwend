@@ -11,17 +11,9 @@ import {
   useState,
 } from "react";
 import { USE_CASES, type UseCaseId } from "./constants/landing";
-import { CheckoutExample, InvoiceExample, ReceiveExample, WebhookExample } from "./previews";
-
-const PREVIEWS: Record<UseCaseId, () => ReactNode> = {
-  freelancers: InvoiceExample,
-  merchants: CheckoutExample,
-  developers: WebhookExample,
-  personal: ReceiveExample,
-};
 
 /** Segmented tabs by audience over one panel: the words on the left, the app as that person sees it on the right. */
-export function UseCases() {
+export function UseCases({ previews }: { previews: Record<UseCaseId, ReactNode> }) {
   const [selected, setSelected] = useState(0);
   const [pill, setPill] = useState({ x: 3, y: 3, w: 0, h: 0 });
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -89,7 +81,6 @@ export function UseCases() {
         ))}
       </div>
       {USE_CASES.map((useCase, i) => {
-        const Preview = PREVIEWS[useCase.id];
         return (
           <div
             key={useCase.id}
@@ -115,7 +106,7 @@ export function UseCases() {
               </Link>
             </div>
             <div className={`use-stage dots-bg is-${useCase.id}`}>
-              {i === selected ? <Preview /> : null}
+              {i === selected ? previews[useCase.id] : null}
             </div>
           </div>
         );
