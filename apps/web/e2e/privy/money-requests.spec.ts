@@ -183,7 +183,10 @@ test("on a phone a personal profile requests money from the round actions withou
     await fits();
     expect(await blockingViolations(page)).toEqual([]);
     await expect(page.getByRole("heading", { level: 1, name: request.number })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Requests" })).toBeVisible();
+    await expect(page.getByRole("banner").getByRole("link", { name: "Back" })).toHaveAttribute(
+      "href",
+      "/app/invoices",
+    );
     await fits();
 
     await page.goto(`/pay/${request.payToken}`);

@@ -243,7 +243,8 @@ test("a freelancer writes a quote, opens the job with the client's link, and del
     .click();
   await expect(page.getByRole("heading", { level: 1, name: "Jobs" })).toBeVisible();
   await expect.poll(() => sidewaysScroll(page)).toBeLessThanOrEqual(0);
-  await page.getByRole("main").getByRole("link", { name: "New job" }).first().click();
+  // The top bar's plus, or the empty list's button when no job is left.
+  await page.getByRole("link", { name: "New job" }).first().click();
   await expect(page.getByRole("button", { name: "Continue" })).toBeVisible();
   await expect.poll(() => sidewaysScroll(page)).toBeLessThanOrEqual(0);
   expect(await blockingViolations(page)).toEqual([]);

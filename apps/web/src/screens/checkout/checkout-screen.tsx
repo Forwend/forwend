@@ -37,7 +37,7 @@ export function CheckoutScreen() {
   const list = stores.currentData;
   return (
     <div className="flex flex-col gap-6">
-      <PageTitle className="max-sm:sr-only">{COPY.title}</PageTitle>
+      <PageTitle>{COPY.title}</PageTitle>
       {readsBilling && billing.currentData === null ? (
         <BillingNeeded why={COPY.billingNeeded} then={BILLING_THEN.checkout} />
       ) : sale || list?.length || (!list && !stores.isError) ? (

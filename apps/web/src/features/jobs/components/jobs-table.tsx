@@ -11,6 +11,7 @@ import { ListToolbar } from "@/shared/components/list-toolbar";
 import { LoadError } from "@/shared/components/load-error";
 import { NoMatch } from "@/shared/components/no-match";
 import { PageTitle } from "@/shared/components/page-title";
+import { PhoneBarCreate } from "@/shared/components/phone-bar";
 import { SKELETON_ROWS } from "@/shared/components/rows-skeleton";
 import { APP_ROUTES } from "@/shared/config/routes";
 import { useListSearch } from "@/shared/hooks/use-list-search";
@@ -48,9 +49,14 @@ export function JobsTable({ profileId }: JobsTableProps) {
       aria-busy={(!list.currentData && !list.isError) || undefined}
       className="flex flex-col gap-4"
     >
-      <div className="flex items-center justify-between gap-3 lg:contents">
+      <div className="flex items-center justify-between gap-3 max-sm:contents lg:contents">
         <PageTitle id="jobs-title">{COPY.title}</PageTitle>
-        {noJobs ? null : <NewJobLink size="sm" className="lg:hidden" />}
+        {noJobs ? null : (
+          <>
+            <NewJobLink size="sm" className="max-sm:hidden lg:hidden" />
+            <PhoneBarCreate href={APP_ROUTES.newJob} label={COPY.add} />
+          </>
+        )}
       </div>
       {!noJobs ? (
         <ListToolbar

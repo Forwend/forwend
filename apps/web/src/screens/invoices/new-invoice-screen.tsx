@@ -80,7 +80,7 @@ export function NewInvoiceScreen() {
   const COPY = request ? NEW_REQUEST_COPY : NEW_INVOICE_COPY;
   return (
     <div className="flex flex-col gap-6">
-      <PageTitle className="max-sm:[body:has([data-phone-flow])_&]:sr-only">{COPY.title}</PageTitle>
+      <PageTitle>{COPY.title}</PageTitle>
       {!tokens && switches.isError ? (
         <div role="alert" className="flex flex-wrap items-center gap-4 text-sm text-muted">
           {COPY.tokensFailed}

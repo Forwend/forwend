@@ -1,6 +1,11 @@
 import { AUTH_COPY } from "@/features/auth/constants/auth-copy";
 import { CLIENTS_COPY } from "@/features/clients/constants/clients-copy";
-import { NEW_INVOICE_COPY, NEW_REQUEST_COPY } from "@/features/invoices/constants/invoices-copy";
+import {
+  INVOICES_COPY,
+  NEW_INVOICE_COPY,
+  NEW_REQUEST_COPY,
+  REQUESTS_COPY,
+} from "@/features/invoices/constants/invoices-copy";
 import { JOBS_COPY } from "@/features/jobs/constants/jobs-copy";
 import { LINKS_COPY } from "@/features/links/constants/links-copy";
 import { PROFILE_KINDS } from "@/features/profiles/constants/profile";
@@ -8,7 +13,13 @@ import { can, profileLabel } from "@/features/profiles/lib/profile";
 import type { Profile, ProfileKind } from "@/features/profiles/types/profile";
 import { STORES_COPY } from "@/features/stores/constants/stores-copy";
 import { APP_NAV, MENU_PAGES, NAV, SETTINGS_PAGES } from "@/screens/app-shell/constants/app-nav";
-import type { Crumb, NavGroup, NavItem, SettingsPage } from "@/screens/app-shell/types/app-nav";
+import type {
+  Crumb,
+  NavGroup,
+  NavItem,
+  PhoneTitle,
+  SettingsPage,
+} from "@/screens/app-shell/types/app-nav";
 import { SETTINGS_COPY } from "@/screens/settings/constants/settings-copy";
 import { APP_ROUTES } from "@/shared/config/routes";
 
@@ -147,4 +158,23 @@ export function breadcrumb(
   const under =
     page.href === APP_ROUTES.invoices ? pathname.slice(`${APP_ROUTES.invoices}/`.length) : "";
   return { trail: [crumb], invoiceId: under && !under.includes("/") ? under : null };
+}
+
+/** Phones name the page in the top bar; the overview has no name there, its balance leads it. */
+export function phoneTitle(pathname: string, kind: ProfileKind): PhoneTitle | null {
+  if (pathname === APP_ROUTES.home) return null;
+  const section = SETTINGS_PAGES.find((page) => page.href === pathname);
+  if (section) return { title: section.label, back: APP_ROUTES.settings };
+  const { trail, invoiceId } = breadcrumb(pathname, kind);
+  const [page, under] = trail;
+  if (!page) return null;
+  if (pathname === APP_ROUTES.newProfile) return { title: page.label, back: APP_ROUTES.home };
+  if (invoiceId) {
+    const copy = kind === PROFILE_KINDS.personal ? REQUESTS_COPY : INVOICES_COPY;
+    return { title: copy.detailTitle, back: page.href };
+  }
+  if (!under) return { title: page.label, back: null };
+  // An edit form returns to the record it was opened from.
+  const edit = pathname.endsWith("/edit") ? pathname.slice(0, -"/edit".length) : null;
+  return { title: under.label, back: edit ?? page.href };
 }

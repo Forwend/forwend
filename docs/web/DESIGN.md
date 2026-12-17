@@ -197,6 +197,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - Its tooltip says test networks only and that tokens have no value; for owners and Admins it opens Developer mode.
     - Phones show it in the header beside search, and in the bar of a full-screen phone flow. No strip runs under
       the header.
+    - Beside a page's name in the phone's top bar only the flask shows; its name stays for screen readers.
   - Send is a secondary button with a send icon, only for the profile's owner; Receive is the lime button with a QR
     icon.
 - While the profiles load, on a reload or the first open, the shell is the real one, never a separate placeholder.
@@ -207,9 +208,9 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - Its requests wait until the profile is known; then the page starts over with it.
   - Until then the page, search, bell, Send, Receive and More are inert, with no dimming. Page links still open.
 - On desktop a page does not repeat the breadcrumb's last step as a visible heading; its h1 is for screen readers
-  only, except an invoice with no title, whose number is its heading since nothing else names it. Phones have no
-  breadcrumb, so they show the h1 (and a back link on an invoice). Page actions, status filters
-  and search sit in one slim toolbar row at the top.
+  only, except an invoice with no title, whose number is its heading since nothing else names it. Tablets have no
+  breadcrumb, so they show the h1 (and a back link on a record). Phones name the page in the top bar (see Phones
+  below). Page actions, status filters and search sit in one slim toolbar row at the top.
 - ⌘K (or the search field) opens one command dialog: pages, actions, other profiles and recent transactions,
   filtered as you type. Arrow keys move, Enter opens, Escape closes.
   - Pages are the role's sidebar pages, then Settings.
@@ -231,11 +232,13 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
 - Settings (R-255) is one area. From large screens a section column (13rem) sits beside the page.
   - `/app/settings` opens the first section there, Security (`/app/account`).
   - Phones open `/app/settings` as a list of the sections, like a phone's settings app: grouped rows with an icon
-    and a chevron. Each section page starts with a back link to that list. No row of tabs scrolls sideways.
+    and a chevron. Each section page goes back to that list: from the top bar on phones, a back link on tablets.
+  - No row of tabs scrolls sideways.
   - Your account: Security, Notifications. This profile (its name): Billing details, Accepted assets,
     Developer mode, Team (merchants), Wallet.
-  - A section page is its title (large on phones), then groups (`SettingsGroup`): a small title, one panel of rows,
-    and at most one short note under it. No intro line and no description column.
+  - A section page is its title (large on tablets, in the top bar on phones), then groups (`SettingsGroup`).
+    - A group is a small title, one panel of rows, and at most one short note under it.
+    - No intro line and no description column.
   - A row (`SETTINGS_ROW`) has its label on the left and its value or control on the right, on phones too.
   - A destructive action, such as Sign out of all devices, is a row in the danger color that confirms first.
   - The page column is at most 48rem wide.
@@ -303,7 +306,9 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - A wrong or expired code reads "That code is wrong or expired.", and the step stays open.
   - A user with no email login reads that they need one.
   - A request no form claimed asks in a dialog of its own.
-- Phones: the header becomes a top bar with the account initial, a search field and notifications. A bottom tab bar has Home, Transactions, My assets and More;
+- Phones: the header becomes a top bar with the account initial, a search field and notifications.
+  - On every page but the overview the bar names the page instead of the search field (see [Phone page titles](#interaction-and-device-rules)).
+- A bottom tab bar has Home, Transactions, My assets and More;
   large icons over labels, with the whole current tab on the second surface. More opens a sheet: first the setup guide
   while steps remain, then one card with the profile row (avatar, name, Switch profile and an up/down selector icon)
   and Settings, then the remaining
@@ -1567,9 +1572,26 @@ Product wording: [PRODUCT.md](PRODUCT.md). Code rules: [rules.md](rules.md). Ima
 
 ## Interaction and device rules
 
-- Keep the overview landscape and breadcrumb-only desktop page headers. Phone page titles use one size on every
-  page; the new invoice or request action sits beside its title.
+- Keep the overview landscape and breadcrumb-only desktop page headers.
   - The overview shows no page title at any width: the balance leads it. Its h1 is for screen readers only.
+- Phone page titles (below 640px): the top bar names the page, as a phone app does. No big title sits under the bar.
+  - The name is one line, semibold, in the base size. It truncates before any icon moves.
+  - A page from the tab bar or More: the account, the name, then a search icon and the bell.
+  - The search icon opens the same search as the overview's field.
+  - A page under another (a record, a form, a settings section): Back, the name, then search and the bell.
+  - Back is a link to the parent page; an edit form goes back to its record.
+  - A record page's bar names its kind (Invoice, Client, Payment details); its content leads with the record.
+  - The overview keeps the account, the search field and the bell, with no name.
+  - Full-screen phone flows, such as New invoice, keep their own bar.
+- Each page has one h1. Where the bar names the page, the h1 is for screen readers only.
+  - The bar's name is hidden from screen readers, so the name is read once.
+  - A record page keeps its own visible h1, the record's name.
+- A list's action goes in the bar before search: a plus for New invoice, New link, Add client, Add store and New job.
+  - Transactions and Payments put Export there.
+  - A record's actions stay with the record, under its name.
+  - Tablets and desktop keep these actions in the page.
+- While the profiles load, the bar already shows the page's name and its action.
+  - With no saved outline, the name waits as a placeholder of its size.
 - Filters stay one row, never a grid (see Controls); a segmented control keeps native radio keyboard behavior, a
   select menu the menu's arrow keys.
 - Receive walks token, then network: one step at a time, each fading in place, with Back.

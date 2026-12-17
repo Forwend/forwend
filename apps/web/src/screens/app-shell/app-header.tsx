@@ -1,8 +1,16 @@
 "use client";
 
-import { Button, IconButton, Skeleton } from "@forwend/ui-web";
+import { Button, IconButton, iconButtonClasses, Skeleton } from "@forwend/ui-web";
 import { skipToken } from "@reduxjs/toolkit/query";
-import { ChevronRight, PanelLeftClose, PanelLeftOpen, QrCode, Search, Send } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  PanelLeftClose,
+  PanelLeftOpen,
+  QrCode,
+  Search,
+  Send,
+} from "lucide-react";
 import Link from "next/link";
 import { Fragment } from "react";
 import {
@@ -20,8 +28,9 @@ import { useAppSession } from "@/features/profiles/hooks/use-app-session";
 import { can, profileLabel } from "@/features/profiles/lib/profile";
 import type { Profile } from "@/features/profiles/types/profile";
 import { NotificationsMenu } from "@/features/transactions/components/notifications-menu";
-import { breadcrumb, pageAllowed } from "@/screens/app-shell/lib/app-nav";
+import { breadcrumb, pageAllowed, phoneTitle } from "@/screens/app-shell/lib/app-nav";
 import type { Crumb } from "@/screens/app-shell/types/app-nav";
+import { PhoneBarSlot } from "@/shared/components/phone-bar";
 import { LineSkeleton } from "@/shared/components/rows-skeleton";
 import { APP_ROUTES } from "@/shared/config/routes";
 
@@ -32,6 +41,7 @@ const CRUMB =
   "block truncate rounded-sm text-muted outline-none hover:text-ink focus-visible:outline-2 focus-visible:outline-focus aria-[current=page]:font-medium aria-[current=page]:text-ink";
 
 const HEADER_COPY = {
+  back: "Back",
   breadcrumb: "Breadcrumb",
   search: "Search",
   searchOrJump: "Search or jump to",
@@ -47,6 +57,7 @@ export interface AppHeaderProps {
   collapsed: boolean;
   onToggleCollapsed: () => void;
   pending: boolean; // the profiles are loading: the session is a placeholder, so its actions wait (inert)
+  named: boolean; // false while the profiles load with no saved outline: the page's name waits too
 }
 
 export function AppHeader({
@@ -56,6 +67,7 @@ export function AppHeader({
   collapsed,
   onToggleCollapsed,
   pending,
+  named,
 }: AppHeaderProps) {
   const { profile: active, signOut, openReceive, openSend } = useAppSession();
   const CollapseIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
@@ -64,29 +76,48 @@ export function AppHeader({
     active.kind !== PROFILE_KINDS.personal && pageAllowed(active, APP_ROUTES.payments)
       ? APP_ROUTES.payments
       : APP_ROUTES.transactions;
+  // Phones only: the page's name replaces the search field, and a page under another swaps the account for Back.
+  const bar = phoneTitle(pathname, active.kind);
+  const account = pending ? (
+    <AccountMenuSkeleton compact />
+  ) : (
+    <AccountMenu
+      email={email}
+      onSignOut={signOut}
+      side="bottom"
+      trigger={
+        <IconButton label={`${AUTH_COPY.account}: ${email}`} size="md">
+          <AccountInitial email={email} />
+        </IconButton>
+      }
+    />
+  );
   return (
     <header className="max-sm:[body:has([data-phone-flow])_&]:hidden lg:[body:has([data-editor])_&]:hidden sticky top-0 z-[var(--fw-z-nav)] flex min-h-16 items-center gap-2 border-b border-line bg-[color-mix(in_oklab,var(--fw-bg)_88%,transparent)] fw-safe-x pt-[env(safe-area-inset-top)] backdrop-blur-md sm:gap-3">
-      <div className="lg:hidden">
-        {pending ? (
-          <AccountMenuSkeleton compact />
-        ) : (
-          <AccountMenu
-            email={email}
-            onSignOut={signOut}
-            side="bottom"
-            trigger={
-              <IconButton label={`${AUTH_COPY.account}: ${email}`} size="md">
-                <AccountInitial email={email} />
-              </IconButton>
-            }
-          />
-        )}
-      </div>
+      {bar?.back ? (
+        <Link
+          href={bar.back}
+          aria-label={HEADER_COPY.back}
+          className={`${iconButtonClasses("md")} -ml-2 sm:hidden`}
+        >
+          <ChevronLeft aria-hidden className="size-[var(--fw-icon-md)]" />
+        </Link>
+      ) : null}
+      <div className={bar?.back ? "max-sm:hidden lg:hidden" : "lg:hidden"}>{account}</div>
+      {bar ? (
+        <div aria-hidden className="min-w-0 flex-1 sm:hidden">
+          {named ? (
+            <p className="truncate text-base font-semibold tracking-tight text-ink">{bar.title}</p>
+          ) : (
+            <LineSkeleton size="text-base" className="w-28" />
+          )}
+        </div>
+      ) : null}
       <button
         type="button"
         inert={pending}
         onClick={onSearch}
-        className={`${SEARCH_TRIGGER} flex min-w-0 flex-1 lg:hidden`}
+        className={`${SEARCH_TRIGGER} flex min-w-0 flex-1 lg:hidden ${bar ? "max-sm:hidden" : ""}`}
       >
         <Search aria-hidden className="size-[var(--fw-icon-sm)]" />
         {HEADER_COPY.search}
@@ -109,7 +140,19 @@ export function AppHeader({
       ) : (
         <Breadcrumb active={active} pathname={pathname} />
       )}
-      <DeveloperModeBadge />
+      <DeveloperModeBadge short={Boolean(bar)} />
+      <PhoneBarSlot inert={pending} />
+      {bar ? (
+        <IconButton
+          label={HEADER_COPY.search}
+          size="md"
+          inert={pending}
+          onClick={onSearch}
+          className="sm:hidden"
+        >
+          <Search aria-hidden className="size-[var(--fw-icon-md)]" />
+        </IconButton>
+      ) : null}
       <button
         type="button"
         inert={pending}

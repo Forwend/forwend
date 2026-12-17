@@ -12,14 +12,19 @@ import { APP_ROUTES } from "@/shared/config/routes";
 const TRIGGER =
   "inline-flex shrink-0 rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
+export interface DeveloperModeBadgeProps {
+  className?: string;
+  short?: boolean; // phones show only the flask, so the page's name beside it fits; its name stays for screen readers
+}
+
 /** Shown while the profile is in Developer mode, so testnet money never passes for real money. */
-export function DeveloperModeBadge({ className }: { className?: string }) {
+export function DeveloperModeBadge({ className, short = false }: DeveloperModeBadgeProps) {
   const { profile } = useAppSession();
   if (profile.livemode) return null;
   const badge = (
     <Badge tone={TONES.warning}>
       <FlaskConical aria-hidden className="size-3.5" />
-      {COPY.badge}
+      <span className={short ? "max-sm:sr-only" : undefined}>{COPY.badge}</span>
     </Badge>
   );
   return (

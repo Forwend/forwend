@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { Profile } from "@/features/profiles/types/profile";
-import { firstPage, navFor, pageAllowed, settingsGroups } from "@/screens/app-shell/lib/app-nav";
+import {
+  firstPage,
+  navFor,
+  pageAllowed,
+  phoneTitle,
+  settingsGroups,
+} from "@/screens/app-shell/lib/app-nav";
 import { APP_ROUTES } from "@/shared/config/routes";
 
 const developer: Profile = {
@@ -91,5 +97,50 @@ describe("AI agents", () => {
     expect(pages({ ...developer, role: "finance", permissions: ["stores.read"] })).not.toContain(
       APP_ROUTES.agents,
     );
+  });
+});
+
+describe("the phone bar's page name", () => {
+  it("names a list with no Back, and the overview not at all", () => {
+    expect(phoneTitle(APP_ROUTES.home, "merchant")).toBeNull();
+    expect(phoneTitle(APP_ROUTES.transactions, "merchant")).toEqual({
+      title: "Transactions",
+      back: null,
+    });
+    expect(phoneTitle(APP_ROUTES.invoices, "personal")).toEqual({ title: "Requests", back: null });
+    expect(phoneTitle(APP_ROUTES.settings, "merchant")).toEqual({ title: "Settings", back: null });
+  });
+
+  it("names a page under another by its kind, and goes back to its parent", () => {
+    const invoice = `${APP_ROUTES.invoices}/0x${"a".repeat(64)}`;
+    expect(phoneTitle(invoice, "merchant")).toEqual({
+      title: "Invoice",
+      back: APP_ROUTES.invoices,
+    });
+    expect(phoneTitle(invoice, "personal")).toEqual({
+      title: "Request",
+      back: APP_ROUTES.invoices,
+    });
+    expect(phoneTitle(APP_ROUTES.newClient, "merchant")).toEqual({
+      title: "New client",
+      back: APP_ROUTES.clients,
+    });
+    expect(phoneTitle(`${APP_ROUTES.payments}/abc`, "merchant")).toEqual({
+      title: "Payment details",
+      back: APP_ROUTES.payments,
+    });
+    expect(phoneTitle(APP_ROUTES.account, "merchant")).toEqual({
+      title: "Security",
+      back: APP_ROUTES.settings,
+    });
+    expect(phoneTitle(APP_ROUTES.newProfile, "merchant")).toEqual({
+      title: "New profile",
+      back: APP_ROUTES.home,
+    });
+  });
+
+  it("sends an edit form back to its record, as its Cancel does", () => {
+    const store = `${APP_ROUTES.stores}/${developer.profileId}`;
+    expect(phoneTitle(`${store}/edit`, "merchant")).toEqual({ title: "Edit store", back: store });
   });
 });
