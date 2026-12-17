@@ -424,9 +424,18 @@ test("while the profiles load, the page and the header's actions take no key or 
       return shown;
     });
 
+  // On a phone the list's top bar has its name, so Search is an icon there.
   for (const [viewport, action, pageLink] of [
-    [{ width: 1440, height: 900 }, "Receive", 'aside a[href="/app/invoices"]'],
-    [{ width: 390, height: 844 }, "Search", 'nav[aria-label="Main"] a[href="/app"]:visible'],
+    [
+      { width: 1440, height: 900 },
+      'header button:visible:has-text("Receive")',
+      'aside a[href="/app/invoices"]',
+    ],
+    [
+      { width: 390, height: 844 },
+      'header button[aria-label="Search"]:visible',
+      'nav[aria-label="Main"] a[href="/app"]:visible',
+    ],
   ] as const) {
     const context = await browser.newContext({ viewport, storageState: session });
     const page = await context.newPage();
@@ -451,7 +460,7 @@ test("while the profiles load, the page and the header's actions take no key or 
       page.getByRole("status").filter({ hasText: "Loading your profiles" }),
     ).toBeAttached();
     await expect(field).toBeVisible();
-    const button = page.locator("header button:visible", { hasText: action });
+    const button = page.locator(action);
     // Typing now would be lost when the page starts over with the real profile, and a press would do nothing.
     expect(await takesFocus(field)).toBe(false);
     expect(await takesFocus(button)).toBe(false);

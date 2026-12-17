@@ -250,6 +250,7 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
                 collapsed={collapsed}
                 onToggleCollapsed={toggleCollapsed}
                 pending={!live}
+                named={Boolean(live || outline)}
               />
               {down ? (
                 // Over an open editor, which covers the header, it sits at the foot of the screen.

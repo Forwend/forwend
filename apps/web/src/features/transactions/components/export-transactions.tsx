@@ -1,6 +1,6 @@
 "use client";
 
-import { BUTTON_VARIANTS, Button, DateRangePicker, Dialog } from "@forwend/ui-web";
+import { BUTTON_VARIANTS, Button, DateRangePicker, Dialog, IconButton } from "@forwend/ui-web";
 import { Download } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
@@ -24,9 +24,14 @@ const tooMany = (failure: unknown) => apiError(failure).code === TOO_MANY_TRANSA
 export interface ExportTransactionsProps {
   profileId: string;
   disabled: boolean;
+  compact?: boolean; // an icon, as in the phone's top bar
 }
 
-export function ExportTransactions({ profileId, disabled }: ExportTransactionsProps) {
+export function ExportTransactions({
+  profileId,
+  disabled,
+  compact = false,
+}: ExportTransactionsProps) {
   const [exportCsv, { isFetching }] = useLazyExportTransactionsQuery();
   const [statement, statementState] = useDownloadStatementMutation();
   const currency = useGetRecordsCurrencyQuery(profileId);
@@ -98,24 +103,25 @@ export function ExportTransactions({ profileId, disabled }: ExportTransactionsPr
     <Dialog
       triggerLabel={COPY.export}
       title={COPY.exportTitle}
-      trigger={(open) => (
-        <Button
-          variant={BUTTON_VARIANTS.secondary}
-          aria-label={COPY.export}
-          onClick={() => {
-            setError("");
-            setDayError("");
-            if (savingCurrency.isError) savingCurrency.reset();
-            setOpened((n) => n + 1);
-            open();
-          }}
-          disabled={disabled}
-          className="max-sm:w-10 max-sm:px-0 max-sm:pointer-coarse:before:left-1/2 max-sm:pointer-coarse:before:w-11 max-sm:pointer-coarse:before:-translate-x-1/2"
-        >
-          <Download aria-hidden className="size-[var(--fw-icon-sm)]" />
-          <span className="max-sm:sr-only">{COPY.export}</span>
-        </Button>
-      )}
+      trigger={(open) => {
+        const start = () => {
+          setError("");
+          setDayError("");
+          if (savingCurrency.isError) savingCurrency.reset();
+          setOpened((n) => n + 1);
+          open();
+        };
+        return compact ? (
+          <IconButton label={COPY.export} size="md" onClick={start} disabled={disabled}>
+            <Download aria-hidden className="size-[var(--fw-icon-md)]" />
+          </IconButton>
+        ) : (
+          <Button variant={BUTTON_VARIANTS.secondary} onClick={start} disabled={disabled}>
+            <Download aria-hidden className="size-[var(--fw-icon-sm)]" />
+            {COPY.export}
+          </Button>
+        );
+      }}
     >
       <p>{COPY.exportText}</p>
       <div className="mt-4">

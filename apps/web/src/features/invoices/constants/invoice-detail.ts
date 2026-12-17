@@ -2,12 +2,13 @@
 
 export const ICON = "size-[var(--fw-icon-sm)]";
 
-// Phones: Back and More, then a large title. Desktop: the number, then Edit and More.
+// Phones: a large title beside More, as the top bar holds Back. Tablets: Back and More, then the title. Desktop: the
+// number, then Edit and More.
 export const HEADER =
   "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 lg:items-start lg:gap-y-5";
 export const HEADER_MORE = "col-start-2 row-start-1";
 export const HEADER_TITLE =
-  "col-span-2 flex min-w-0 items-start gap-3 lg:col-span-1 lg:row-start-1";
+  "col-span-2 flex min-w-0 items-start gap-3 max-sm:col-span-1 max-sm:row-start-1 lg:col-span-1 lg:row-start-1";
 export const TITLE = "break-words text-2xl font-semibold tracking-tight text-ink";
 export const TILE =
   "grid size-11 shrink-0 place-items-center rounded-md border border-line bg-surface-2 text-muted max-lg:hidden [&_svg]:size-[var(--fw-icon-md)]";

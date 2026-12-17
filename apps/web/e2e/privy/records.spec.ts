@@ -78,7 +78,8 @@ test("transactions show their type, take a label, and export the days chosen; it
   await expect(dialog).toBeHidden();
 
   // R-113
-  await main.getByRole("button", { name: "Export", exact: true }).click();
+  // On a phone Export is in the top bar.
+  await page.getByRole("banner").getByRole("button", { name: "Export", exact: true }).click();
   await pickRange(dialog, FIRST, TODAY);
   const statement = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Download statement (PDF)" }).click();
@@ -162,7 +163,7 @@ test("transactions show their type, take a label, and export the days chosen; it
   const phone = await touch.newPage();
   await mockApi(phone);
   await phone.goto("/app/transactions");
-  await phone.getByRole("main").getByRole("button", { name: "Export", exact: true }).click();
+  await phone.getByRole("banner").getByRole("button", { name: "Export", exact: true }).click();
   await phone.getByRole("combobox", { name: "Records currency" }).click();
   await phone.getByRole("option", { name: "Euro (EUR)" }).click();
   await phone.getByRole("button", { name: "Cancel" }).click();

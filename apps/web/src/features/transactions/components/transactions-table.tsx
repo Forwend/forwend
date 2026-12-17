@@ -17,6 +17,7 @@ import type { Transaction } from "@/features/transactions/types/transactions";
 import { ListToolbar } from "@/shared/components/list-toolbar";
 import { LoadError } from "@/shared/components/load-error";
 import { NoMatch } from "@/shared/components/no-match";
+import { PhoneBarAction } from "@/shared/components/phone-bar";
 import { SKELETON_ROWS } from "@/shared/components/rows-skeleton";
 import { APP_ROUTES } from "@/shared/config/routes";
 import { dayName } from "@/shared/lib/dates";
@@ -65,22 +66,26 @@ function ProfileTransactions({ profileId, title, preview, emptyAction }: Transac
       className={page ? "flex flex-col gap-4" : "fw-panel flex flex-col"}
     >
       <div
-        className={`flex flex-wrap items-center justify-between gap-3 ${page ? "lg:contents" : "fw-panel-head"}`}
+        className={`flex flex-wrap items-center justify-between gap-3 ${page ? "max-sm:contents lg:contents" : "fw-panel-head"}`}
       >
         <Heading
           id={`${profileId}-transactions`}
           className={
             page
-              ? "text-2xl font-semibold tracking-tight text-ink lg:sr-only"
+              ? "text-2xl font-semibold tracking-tight text-ink max-sm:sr-only lg:sr-only"
               : "text-base font-semibold text-ink"
           }
         >
           {title}
         </Heading>
         {page && !none ? (
-          <div className="sm:hidden">
-            <ExportTransactions profileId={profileId} disabled={!filtered && rows.length === 0} />
-          </div>
+          <PhoneBarAction>
+            <ExportTransactions
+              profileId={profileId}
+              disabled={!filtered && rows.length === 0}
+              compact
+            />
+          </PhoneBarAction>
         ) : null}
         {preview && rows.length > 0 ? (
           <Link

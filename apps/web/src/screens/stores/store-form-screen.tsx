@@ -38,7 +38,7 @@ export function StoreFormScreen({ storeId }: StoreFormScreenProps) {
   };
   return (
     <div className="flex max-w-6xl flex-col gap-6">
-      <div className="flex min-w-0 flex-col gap-2">
+      <div className="flex min-w-0 flex-col gap-2 max-sm:contents">
         <PageTitle className="break-words">
           {storeId ? (store?.name ?? COPY.editTitle) : COPY.newTitle}
         </PageTitle>

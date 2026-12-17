@@ -32,7 +32,7 @@ export function LinkFormScreen({ linkId }: LinkFormScreenProps) {
     (merchant && stores.isError && !stores.currentData);
   return (
     <div className="flex max-w-6xl flex-col gap-6">
-      <header className="flex min-w-0 flex-col gap-2">
+      <header className="flex min-w-0 flex-col gap-2 max-sm:contents">
         <PageTitle className="break-words">
           {linkId ? (link?.title ?? COPY.editTitle) : COPY.newTitle}
         </PageTitle>
