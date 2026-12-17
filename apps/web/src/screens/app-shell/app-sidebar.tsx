@@ -82,10 +82,10 @@ export function AppSidebar({ pathname, email, collapsed, pending, menu }: AppSid
 
       <nav
         aria-label={SIDEBAR_COPY.nav}
-        className={`flex-1 overflow-y-auto overscroll-contain py-6 ${collapsed ? "px-2" : "px-3"}`}
+        className={`flex flex-1 flex-col overflow-y-auto overscroll-contain py-3 ${collapsed ? "gap-3 px-2" : "gap-4 px-3"}`}
       >
         {(menu ? navFor(active) : []).map((group) => (
-          <div key={group.label} className={collapsed ? "mb-3" : "mb-5"}>
+          <div key={group.label}>
             <h2 className={collapsed ? "sr-only" : "px-3 pb-2 text-xs font-medium text-subtle"}>
               {group.label}
             </h2>
@@ -125,7 +125,7 @@ export function AppSidebar({ pathname, email, collapsed, pending, menu }: AppSid
       </nav>
 
       {collapsed ? null : (
-        <div className="px-3 pb-3">
+        <div className="px-3 pb-3 empty:hidden">
           <SetupGuide key={active.profileId} />
         </div>
       )}
