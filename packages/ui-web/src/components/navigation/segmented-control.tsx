@@ -2,6 +2,7 @@
 
 import { useId } from "react";
 import { cx } from "../../lib/cx";
+import { SEGMENT_SIZES, SEGMENT_TRACK, useSegmentIndicator } from "./segment-indicator";
 
 export interface SegmentedControlProps<T extends string> {
   label: string;
@@ -12,7 +13,6 @@ export interface SegmentedControlProps<T extends string> {
   className?: string;
 }
 
-// The track clips its overflow, so on touch it grows to 44px and each segment's hit area fills the gaps.
 export function SegmentedControl<T extends string>({
   label,
   options,
@@ -22,23 +22,24 @@ export function SegmentedControl<T extends string>({
   className,
 }: SegmentedControlProps<T>) {
   const name = useId();
+  const { track, indicator, item } = useSegmentIndicator<HTMLFieldSetElement>(value);
   return (
     <fieldset
+      ref={track}
       className={cx(
-        "fw-scroll-fade m-0 inline-grid min-w-0 max-w-full auto-cols-[minmax(max-content,1fr)] grid-flow-col items-center gap-0.5 overflow-x-auto overscroll-x-contain rounded-md bg-surface-2 [scrollbar-width:none] pointer-coarse:h-11 pointer-coarse:p-0.5",
-        size === "sm" ? "h-8 p-0.5" : "h-10 p-1",
+        "inline-grid auto-cols-[minmax(max-content,1fr)] grid-flow-col items-center gap-0.5",
+        SEGMENT_TRACK,
+        SEGMENT_SIZES[size].track,
         className,
       )}
     >
       <legend className="sr-only">{label}</legend>
+      <span aria-hidden {...indicator} />
       {options.map((option) => (
         <label
           key={option.value}
-          className={cx(
-            "relative grid cursor-pointer place-items-center whitespace-nowrap rounded-sm text-sm font-medium text-muted transition-[background-color,color,box-shadow] duration-[var(--fw-duration-fast)] hover:text-ink has-checked:bg-surface has-checked:text-ink has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-focus dark:has-checked:bg-[color-mix(in_oklab,var(--fw-ink)_12%,var(--fw-surface-2))]",
-            size === "sm" ? "h-7 px-2.5" : "h-8 px-2 sm:px-3",
-            "pointer-coarse:h-10 pointer-coarse:before:absolute pointer-coarse:before:-inset-x-px pointer-coarse:before:-inset-y-0.5",
-          )}
+          data-selected={option.value === value || undefined}
+          className={cx(item, SEGMENT_SIZES[size].item, size === "sm" ? "px-2.5" : "px-2 sm:px-3")}
         >
           <input
             type="radio"

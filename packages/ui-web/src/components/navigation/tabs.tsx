@@ -1,7 +1,9 @@
 "use client";
 
 import * as RadixTabs from "@radix-ui/react-tabs";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
+import { cx } from "../../lib/cx";
+import { SEGMENT_SIZES, SEGMENT_TRACK, useSegmentIndicator } from "./segment-indicator";
 
 export interface TabItem {
   value: string;
@@ -15,25 +17,34 @@ export interface TabsProps {
 }
 
 export function Tabs({ items, label }: TabsProps) {
+  const [value, setValue] = useState(items[0]?.value ?? "");
+  const { track, indicator, item } = useSegmentIndicator<HTMLDivElement>(value);
   return (
-    <RadixTabs.Root defaultValue={items[0]?.value}>
+    <RadixTabs.Root value={value} onValueChange={setValue}>
       <RadixTabs.List
+        ref={track}
         aria-label={label}
-        className="grid w-full auto-cols-fr grid-flow-col gap-1 rounded-lg bg-surface-2 p-1 sm:inline-flex sm:w-auto sm:rounded-md"
+        className={cx(
+          "grid w-full auto-cols-fr grid-flow-col sm:inline-grid sm:w-auto",
+          SEGMENT_TRACK,
+          SEGMENT_SIZES.md.track,
+        )}
       >
-        {items.map((item) => (
+        <span aria-hidden {...indicator} />
+        {items.map((tab) => (
           <RadixTabs.Trigger
-            key={item.value}
-            value={item.value}
-            className="relative inline-flex shrink-0 items-center justify-center gap-2 rounded-sm px-4 py-2 text-sm font-medium text-muted transition-[background-color,color,box-shadow] duration-[var(--fw-duration-fast)] ease-out before:absolute before:inset-x-0 before:-inset-y-1 hover:text-ink data-[state=active]:bg-surface data-[state=active]:text-ink data-[state=active]:shadow-sm dark:data-[state=active]:bg-[color-mix(in_oklab,var(--fw-ink)_12%,var(--fw-surface-2))]"
+            key={tab.value}
+            value={tab.value}
+            data-selected={tab.value === value || undefined}
+            className={cx(item, SEGMENT_SIZES.md.item, "px-4")}
           >
-            {item.label}
+            {tab.label}
           </RadixTabs.Trigger>
         ))}
       </RadixTabs.List>
-      {items.map((item) => (
-        <RadixTabs.Content key={item.value} value={item.value} className="mt-6">
-          {item.content}
+      {items.map((tab) => (
+        <RadixTabs.Content key={tab.value} value={tab.value} className="mt-6">
+          {tab.content}
         </RadixTabs.Content>
       ))}
     </RadixTabs.Root>

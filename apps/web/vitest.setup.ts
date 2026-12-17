@@ -28,3 +28,13 @@ if (typeof window !== "undefined" && !window.matchMedia) {
       removeEventListener() {},
     }) as unknown as MediaQueryList;
 }
+
+// jsdom has no ResizeObserver or Web Animations; the segmented controls measure and slide their indicator.
+if (typeof window !== "undefined") {
+  window.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+  Element.prototype.animate ??= () => ({}) as Animation;
+}
