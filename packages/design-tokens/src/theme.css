@@ -1,6 +1,16 @@
 /* Tailwind's default color palette is removed, so only token colors exist as utilities. */
-/* `dark:` follows data-theme (on <html> or any section), not only the system preference. */
-@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+/* `dark:` follows the nearest data-theme (on <html> or any section), not only the system preference.
+   A light section inside a dark page opts out, and a dark one inside that light section opts back in. */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *):not(
+    :where([data-theme="dark"] [data-theme="light"], [data-theme="dark"] [data-theme="light"] *)
+  ) {
+    @slot;
+  }
+  &:where([data-theme="light"] [data-theme="dark"], [data-theme="light"] [data-theme="dark"] *) {
+    @slot;
+  }
+}
 
 @theme inline {
   --color-*: initial;

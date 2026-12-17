@@ -1460,6 +1460,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
 - Apply the saved theme, otherwise the system choice, before first paint using `data-theme` on `<html>`.
   A part can force its theme with its own `data-theme`: invoice paper, logo boxes, the landing and sign-in
   stay light. Use the theme variant for theme-only differences.
+  - The `dark:` variant follows the nearest `data-theme`, so it stays off inside a part forced light.
 - A loading button shows only a centered spinner, at its own size and colors, and keeps its accessible name.
 - Status changes keep row geometry stable. Labels accompany status colors. Mark all demonstration data as Sample.
 - Use motion tokens; respect reduced motion. No scroll hijacking or layout jumps during state changes. Loading

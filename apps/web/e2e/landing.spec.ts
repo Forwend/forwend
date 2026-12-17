@@ -58,6 +58,31 @@ test.describe("theme", () => {
   }
 });
 
+test("app parts inside the light landing look the same under a saved dark theme", async ({
+  browser,
+}) => {
+  const looks: string[][] = [];
+  for (const theme of ["light", "dark"] as const) {
+    const page = await openWithTheme(browser, theme, "/");
+    looks.push(
+      await page.evaluate(() =>
+        [...document.querySelectorAll("main [class*='dark:']")].map((element) => {
+          const style = getComputedStyle(element);
+          return [
+            style.color,
+            style.backgroundColor,
+            style.backgroundImage,
+            style.borderColor,
+          ].join();
+        }),
+      ),
+    );
+    await page.context().close();
+  }
+  expect(looks[0]?.length).toBeGreaterThan(0);
+  expect(looks[1]).toEqual(looks[0]);
+});
+
 async function openWithTheme(browser: Browser, theme: "light" | "dark", path: string) {
   const context = await browser.newContext({ colorScheme: theme });
   await context.addInitScript((saved) => localStorage.setItem("fw-theme", saved), theme);
