@@ -33,6 +33,8 @@ test("⌘K and / open the docs search, and a search finds the page", async ({ pa
   await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).not.toBeVisible();
+  // "/" opens search only once focus is back on the page.
+  await expect(page.getByRole("button", { name: "Search docs", exact: true })).toBeFocused();
   await page.keyboard.press("/");
   await expect(dialog).toBeVisible();
   await input.fill("webhook sign");
