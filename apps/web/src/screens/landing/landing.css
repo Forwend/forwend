@@ -1,16 +1,10 @@
-/* The landing and sign-in, in the Sandstone kit's style.
+/* Landing-only styles in the Sandstone kit's style.
+   Shared root tokens, base ground and the top bar live in site-root.css so sign-in ships without this sheet.
    Every rule sits under .ss, so nothing reaches other pages after a client-side navigation.
-   Colors come from Forwend's light tokens (--fw-*) and an accent ramp built on the olive accent's OKLCH hue.
-   The app's own UI inside (.app-ui: product examples, the sign-in form) keeps its type: element rules stop there.
    Start states of motion live in one block at the end, so reduced motion and no-script readers see the end state. */
 
 /* ---------- tokens ---------- */
 .ss {
-  --font-heading: var(--ss-font-heading), ui-sans-serif, system-ui, sans-serif;
-  --font-body: var(--ss-font-body), ui-sans-serif, system-ui, sans-serif;
-
-  --bg: var(--fw-bg);
-  --fg: var(--fw-ink);
   --fg-2: color-mix(in oklab, var(--fw-ink) 75%, var(--fw-muted));
   --subtle: var(--fw-muted);
   --muted: var(--fw-subtle);
@@ -18,7 +12,6 @@
   --card: var(--fw-surface);
   --line: var(--fw-line);
   --line-soft: color-mix(in oklab, var(--fw-line) 75%, transparent);
-  --hair: color-mix(in oklab, var(--fw-line) 75%, transparent);
   --primary: var(--fw-brand);
   --primary-hover: var(--fw-brand-hover);
   --primary-edge: var(--fw-brand-edge);
@@ -27,7 +20,6 @@
   --warning: var(--fw-warning);
   --danger: var(--fw-danger);
   --cta-bg: var(--a-800);
-  --topo: var(--fw-line-strong);
   --glow-c: var(--surface);
 
   --shadow-xs: var(--fw-shadow-sm);
@@ -74,52 +66,11 @@
   --dur-snap: 0.85s;
 
   --site-max: 1280px;
-  --content-max: 1160px;
-  --pad: clamp(16px, 4vw, 48px);
-  --header-h: 60px;
-  --frame-inset: 8px;
-}
-
-/* Any hue kept quiet: --hue and --chroma come from the root element. */
-.ss[data-accent="custom"] {
-  --a-25: oklch(0.992 calc(var(--chroma) * 0.12) var(--hue));
-  --a-50: oklch(0.984 calc(var(--chroma) * 0.18) var(--hue));
-  --a-100: oklch(0.965 calc(var(--chroma) * 0.25) var(--hue));
-  --a-200: oklch(0.93 calc(var(--chroma) * 0.4) var(--hue));
-  --a-300: oklch(0.875 calc(var(--chroma) * 0.55) var(--hue));
-  --a-400: oklch(0.77 calc(var(--chroma) * 0.75) var(--hue));
-  --a-450: oklch(0.67 calc(var(--chroma) * 0.9) var(--hue));
-  --a-500: oklch(0.56 var(--chroma) var(--hue));
-  --a-600: oklch(0.48 var(--chroma) var(--hue));
-  --a-700: oklch(0.4 calc(var(--chroma) * 0.95) var(--hue));
-  --a-800: oklch(0.29 calc(var(--chroma) * 0.85) var(--hue));
-  --a-900: oklch(0.22 calc(var(--chroma) * 0.7) var(--hue));
-  --a-950: oklch(0.15 calc(var(--chroma) * 0.5) var(--hue));
 }
 
 /* ---------- base ---------- */
-.ss {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  min-height: 100svh;
-  overflow-x: clip;
-  background: var(--bg);
-  color: var(--fg);
-  font: 400 16px / 24px var(--font-body);
-  letter-spacing: 0.01em;
-  -webkit-font-smoothing: antialiased;
-}
-/* While a light page is open, the canvas around it (overscroll, scrollbar) is light too; it ends when the page does. */
-html:has(body .ss) {
-  color-scheme: light;
-  background: Canvas;
-}
 html:has(.ss .sheet-open) {
   overflow: hidden;
-}
-.ss main {
-  flex: 1;
 }
 /* Tailwind's preflight already resets margins, lists, links and buttons. */
 .ss :is(h1, h2, h3):not(.app-ui *) {
@@ -127,10 +78,6 @@ html:has(.ss .sheet-open) {
   font-weight: 500;
   letter-spacing: -0.01em;
   text-wrap: balance;
-}
-.ss ::selection {
-  background: var(--a-300);
-  color: var(--fg);
 }
 .ss .lucide:not(.app-ui *) {
   flex: none;
@@ -167,9 +114,6 @@ html:has(.ss .sheet-open) {
 .ss .skip:focus-visible {
   translate: 0;
   box-shadow: var(--shadow-lg);
-}
-.ss main:focus {
-  outline: none;
 }
 
 /* ---------- layout ---------- */
@@ -322,44 +266,6 @@ html:has(.ss .sheet-open) {
 /* ---------- nav ---------- */
 .ss .nav-wrap {
   display: contents;
-}
-.ss .nav {
-  position: sticky;
-  top: 0;
-  z-index: 60;
-  height: var(--header-h);
-  border-bottom: 1px solid var(--hair);
-  background: color-mix(in srgb, var(--bg) 78%, transparent);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  transition: background-color 0.3s;
-}
-/* Sign-in: the same bar in the same place, without the sticky glass. */
-.ss .nav.plain {
-  position: relative;
-}
-.ss .nav.at-top {
-  border-bottom-color: transparent;
-  background: transparent;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-/* The logo and the last action line up with the content column under the rails. */
-.ss .nav-in {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  width: min(100% - 2 * (var(--frame-inset) + 1px + var(--pad)), var(--content-max));
-  height: 100%;
-  margin-inline: auto;
-}
-/* The brand logo keeps Forwend's own typeface. */
-.ss .brand {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  font: 600 20px / 1 var(--fw-font-sans);
 }
 .ss .nav-links {
   display: flex;
@@ -1144,16 +1050,13 @@ html:has(.ss .sheet-open) {
   place-items: center;
   width: 100%;
   opacity: 0;
-  filter: blur(8px);
   scale: 0.98;
   transition:
     opacity 0.5s var(--ease-out),
-    filter 0.5s,
     scale 0.6s var(--ease-out);
 }
 .ss .media-stack > .is-on {
   opacity: 1;
-  filter: none;
   scale: 1;
 }
 .ss .feature-art {
@@ -1193,14 +1096,8 @@ html:has(.ss .sheet-open) {
 .ss .example * {
   animation: none;
 }
-.ss .app-ui {
-  font: 400 1rem / 1.5 var(--fw-font-sans);
-  letter-spacing: normal;
-  color: var(--fw-ink);
-  text-align: start;
-}
 /* Until its block is revealed, the invoice preview sets in the app face, so the document face loads after the
-   first view, not with it. The block is still blurred when the face swaps in. */
+   first view, not with it. The block is still hidden when the face swaps in. */
 @media (scripting: enabled) {
   .ss [data-reveal]:not(.is-in) .example {
     --fw-font-document-loaded: initial;
@@ -1350,9 +1247,8 @@ html:has(.ss .sheet-open) {
 .ss .beam-glow {
   --dash: 0.22;
   --dash-end: -1.28;
-  stroke: var(--fw-brand);
-  stroke-width: 10;
-  filter: blur(5px);
+  stroke: color-mix(in srgb, var(--fw-brand) 38%, transparent);
+  stroke-width: 8;
 }
 .ss .beam-tail {
   --dash: 0.5;
@@ -2093,7 +1989,6 @@ html:has(.ss .sheet-open) {
 @keyframes ss-swap {
   from {
     opacity: 0;
-    filter: blur(4px);
     translate: 0 6px;
   }
 }
@@ -2105,13 +2000,11 @@ html:has(.ss .sheet-open) {
 @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
   .ss [data-reveal]:not(.is-in) {
     opacity: 0;
-    filter: blur(10px);
     translate: 0 24px;
   }
   .ss [data-reveal] {
     transition:
       opacity var(--dur-reveal) var(--ease-out),
-      filter var(--dur-reveal) var(--ease-out),
       translate var(--dur-reveal) var(--ease-out);
     transition-delay: calc(var(--i, 0) * 80ms);
   }

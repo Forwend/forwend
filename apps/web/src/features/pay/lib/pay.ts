@@ -100,6 +100,7 @@ export function seenInFull(inv: PublicInvoice): boolean {
 
 // A last-moment transfer lands after the close and is held; the browser clock may run behind.
 const CLOSE_EARLY_MS = 5 * 60_000;
+const DELAYED_MS = 5 * 60_000;
 
 export function checkoutClosesAt(inv: Pick<PublicInvoice, "closesAt">): number {
   return Date.parse(inv.closesAt) - CLOSE_EARLY_MS;
@@ -182,7 +183,7 @@ export function payState(inv: PublicInvoice, now: number): PayStatus {
         (deposit) =>
           deposit.status === API_DEPOSIT_STATUSES.confirmed &&
           deposit.paid === null &&
-          now - Date.parse(deposit.blockTime) > 5 * 60_000,
+          now - Date.parse(deposit.blockTime) > DELAYED_MS,
       ),
     closed,
     canSend:
@@ -205,6 +206,32 @@ export function clockRuns(inv: PublicInvoice): boolean {
     state === PAY_STATES.checking ||
     (!closed && state !== PAY_STATES.paid && state !== PAY_STATES.settled)
   );
+}
+
+/** Next upcoming timestamp where a time-driven checkout state can change, or 0 once none remain. */
+export function payClockUntil(
+  answer: PublicInvoice,
+  invoice: PublicInvoice,
+  now = Date.now(),
+): number {
+  if (!clockRuns(invoice)) return 0;
+  let next = Number.POSITIVE_INFINITY;
+  const consider = (ts: number) => {
+    if (ts > now && ts < next) next = ts;
+  };
+  consider(checkoutClosesAt(invoice));
+  for (const option of answer.options) {
+    consider(checkoutClosesAt({ closesAt: option.closesAt ?? answer.closesAt }));
+  }
+  for (const deposit of invoice.deposits) {
+    if (deposit.status === API_DEPOSIT_STATUSES.confirmed && deposit.paid === null) {
+      consider(Date.parse(deposit.blockTime) + DELAYED_MS + 1);
+    }
+  }
+  if (invoice.crossChain?.status === CROSS_CHAIN_STATUSES.incomplete) {
+    consider(Date.parse(invoice.crossChain.deadline));
+  }
+  return Number.isFinite(next) ? next : 0;
 }
 
 const FINAL_STATUSES: readonly string[] = [
@@ -243,11 +270,15 @@ const UNITS = [
 ] as const;
 const PLURAL: ReadonlySet<string> = new Set(["day", "hour"]);
 
+const SHOW_SECONDS_UNDER_S = 120;
+
 export function shortDuration(ms: number): string {
-  let left = Math.max(0, Math.floor(ms / 1000));
+  const total = Math.max(0, Math.floor(ms / 1000));
+  let left = total;
   const parts: string[] = [];
   for (const [unit, size] of UNITS) {
     if (parts.length === 2) break;
+    if (unit === "s" && total >= SHOW_SECONDS_UNDER_S) break;
     const n = Math.floor(left / size);
     left -= n * size;
     if (n > 0 || parts.length > 0)

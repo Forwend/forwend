@@ -18,6 +18,9 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(import.meta.dirname, "../.."),
   poweredByHeader: false,
   transpilePackages: ["@forwend/design-tokens", "@forwend/ui-web"],
+  experimental: {
+    optimizePackageImports: ["@forwend/ui-web"],
+  },
   images: { formats: ["image/avif", "image/webp"] },
   agentRules: false, // the repository root AGENTS.md is the agent guide
   devIndicators: false, // its button covers the phone tab bar's taps

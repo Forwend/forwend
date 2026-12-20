@@ -26,7 +26,10 @@ import { PROFILES_COPY } from "@/features/profiles/constants/profiles-copy";
 import { useAppSession } from "@/features/profiles/hooks/use-app-session";
 import { can, profileLabel } from "@/features/profiles/lib/profile";
 import { useGetTransactionsQuery } from "@/features/transactions/api/transactions-api";
-import { TRANSACTION_DIRECTIONS } from "@/features/transactions/constants/transactions";
+import {
+  TRANSACTION_DIRECTIONS,
+  TRANSACTIONS_PAGE_SIZE,
+} from "@/features/transactions/constants/transactions";
 import { TRANSACTIONS_COPY } from "@/features/transactions/constants/transactions-copy";
 import { transactionKey } from "@/features/transactions/lib/transactions";
 import { COMMAND_COPY as COPY } from "@/screens/app-shell/constants/command-menu-copy";
@@ -46,7 +49,7 @@ export function useCommands(open: boolean, close: () => void) {
     useAppSession();
   const money = can(profile, PERMISSIONS.moneyRead);
   const recent = useGetTransactionsQuery(
-    { profileId: profile.profileId, limit: 20 },
+    { profileId: profile.profileId, limit: TRANSACTIONS_PAGE_SIZE },
     { skip: !open || !money },
   );
   const go = (href: string) => () => router.push(href);

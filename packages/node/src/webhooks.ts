@@ -52,19 +52,27 @@ export function verifyWebhook(options: VerifyWebhookOptions): WebhookEvent | Tes
   ) {
     throw new WebhookVerificationError("webhook-timestamp is too far from now");
   }
-  const payload = Buffer.from(options.payload);
-  const signed = Buffer.concat([Buffer.from(`${id}.${timestamp}.`), payload]);
   const given = signatures
     .split(" ")
     .filter((s) => s.startsWith("v1,"))
     .map((s) => Buffer.from(s.slice(3), "base64"));
+  if (given.length === 0) throw new WebhookVerificationError("no signature matches the secrets");
+  const prefix = `${id}.${timestamp}.`;
   const matches = keys.some((key) => {
-    const expected = createHmac("sha256", key).update(signed).digest();
+    const expected = createHmac("sha256", key).update(prefix).update(options.payload).digest();
     return given.some((sig) => sig.length === expected.length && timingSafeEqual(sig, expected));
   });
   if (!matches) throw new WebhookVerificationError("no signature matches the secrets");
+  const raw =
+    typeof options.payload === "string"
+      ? options.payload
+      : Buffer.from(
+          options.payload.buffer,
+          options.payload.byteOffset,
+          options.payload.byteLength,
+        ).toString("utf8");
   try {
-    return JSON.parse(payload.toString("utf8"));
+    return JSON.parse(raw);
   } catch {
     throw new WebhookVerificationError("the signed body is not JSON");
   }

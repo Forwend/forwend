@@ -14,7 +14,7 @@ import type {
   PaymentPeriod,
   PaymentReconciliation,
 } from "@/features/payments/types/payments";
-import { apiSlice, profilePath } from "@/shared/api/api-slice";
+import { apiSlice, PROFILE_MODE_TAG, profilePath } from "@/shared/api/api-slice";
 
 const path = (profileId: string) => profilePath(profileId, "payments");
 interface Query {
@@ -45,7 +45,11 @@ export const paymentsApi = apiSlice
         }),
         responseSchema: paymentsPageSchema,
         // An invoice is a payment too: canceling, reopening or editing one changes its row here.
-        providesTags: [PAYMENTS_TAG, INVOICES_TAG],
+        providesTags: (_result, _error, { profileId }) => [
+          { type: PAYMENTS_TAG, id: profileId },
+          { type: INVOICES_TAG, id: profileId },
+          { type: PROFILE_MODE_TAG, id: profileId },
+        ],
       }),
       getPaymentAttention: build.infiniteQuery<AttentionPage, Query, string | null>({
         infiniteQueryOptions: {
@@ -61,7 +65,10 @@ export const paymentsApi = apiSlice
           },
         }),
         responseSchema: attentionPageSchema,
-        providesTags: [PAYMENTS_TAG],
+        providesTags: (_result, _error, { profileId }) => [
+          { type: PAYMENTS_TAG, id: profileId },
+          { type: PROFILE_MODE_TAG, id: profileId },
+        ],
       }),
       getPayment: build.query<PaymentDetail, { profileId: string; paymentId: string }>({
         query: ({ profileId, paymentId }) => ({
@@ -69,7 +76,15 @@ export const paymentsApi = apiSlice
           params: { view: "summary" },
         }),
         responseSchema: paymentDetailSchema,
-        providesTags: [PAYMENTS_TAG, INVOICES_TAG],
+        providesTags: (_result, _error, { profileId, paymentId }) => {
+          const id = paymentId.toLowerCase();
+          return [
+            { type: PAYMENTS_TAG, id },
+            { type: PAYMENTS_TAG, id: profileId },
+            { type: INVOICES_TAG, id },
+            { type: PROFILE_MODE_TAG, id: profileId },
+          ];
+        },
       }),
       getPaymentReconciliation: build.query<PaymentReconciliation, Query & PaymentPeriod>({
         query: ({ profileId, filters, ...period }) => ({
@@ -77,7 +92,10 @@ export const paymentsApi = apiSlice
           params: { ...filters, ...period },
         }),
         responseSchema: reconciliationSchema,
-        providesTags: [PAYMENTS_TAG],
+        providesTags: (_result, _error, { profileId }) => [
+          { type: PAYMENTS_TAG, id: profileId },
+          { type: PROFILE_MODE_TAG, id: profileId },
+        ],
       }),
       exportPayments: build.query<string, Query & PaymentPeriod & { paymentId?: string }>({
         query: ({ profileId, filters, paymentId, ...period }) => ({

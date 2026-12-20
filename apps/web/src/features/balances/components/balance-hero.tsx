@@ -1,7 +1,7 @@
 "use client";
 
 import { cx, Skeleton } from "@forwend/ui-web";
-import type { ReactNode } from "react";
+import { type ReactNode, useMemo } from "react";
 import { BalanceArt } from "@/features/balances/components/balance-art";
 import { BalanceChange } from "@/features/balances/components/balance-change";
 import { BalanceFigure } from "@/features/balances/components/balance-figure";
@@ -36,9 +36,13 @@ export function BalanceHero({
   className,
 }: BalanceHeroProps) {
   const history = usePricedHistory(profileId, HISTORY_RANGES[DEFAULT_RANGE]);
-  const series = history.currentData
-    ? historySeries(history.currentData, HISTORY_FIELDS.balances, history.prices)
-    : null;
+  const series = useMemo(
+    () =>
+      history.currentData
+        ? historySeries(history.currentData, HISTORY_FIELDS.balances, history.prices)
+        : null,
+    [history.currentData, history.prices],
+  );
 
   return (
     <section

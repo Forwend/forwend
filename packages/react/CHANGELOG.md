@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Updating `title`, `initialHeight` or `readyTimeout` on `Checkout` or `PaymentElement` no longer reloads the frame; `title` updates in place.
 - The README says a checkout is in live mode on mainnets or test mode on testnets, by its key.
 - The README says an event's `invoiceId` is the checkout session's `payment.paymentId`.
 

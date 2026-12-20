@@ -2,6 +2,7 @@
 
 import { Card, Skeleton } from "@forwend/ui-web";
 import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
+import { useMemo } from "react";
 import { HISTORY_FIELDS } from "@/features/balances/constants/balance-history";
 import { BALANCES_COPY } from "@/features/balances/constants/balances-copy";
 import { usePricedHistory } from "@/features/balances/hooks/use-priced-balances";
@@ -17,20 +18,24 @@ export interface MoneyFlowCardProps {
 
 export function MoneyFlowCard({ profileId }: MoneyFlowCardProps) {
   const history = usePricedHistory(profileId, DAYS);
-  const flows = history.data
-    ? ([
-        [
-          BALANCES_COPY.moneyIn,
-          historySeries(history.data, HISTORY_FIELDS.received, history.prices),
-          ArrowDownLeft,
-        ],
-        [
-          BALANCES_COPY.moneyOut,
-          historySeries(history.data, HISTORY_FIELDS.sent, history.prices),
-          ArrowUpRight,
-        ],
-      ] as const)
-    : null;
+  const flows = useMemo(
+    () =>
+      history.data
+        ? ([
+            [
+              BALANCES_COPY.moneyIn,
+              historySeries(history.data, HISTORY_FIELDS.received, history.prices),
+              ArrowDownLeft,
+            ],
+            [
+              BALANCES_COPY.moneyOut,
+              historySeries(history.data, HISTORY_FIELDS.sent, history.prices),
+              ArrowUpRight,
+            ],
+          ] as const)
+        : null,
+    [history.data, history.prices],
+  );
   return (
     <Card
       id="flow-title"

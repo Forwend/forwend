@@ -1,12 +1,5 @@
-"use client";
-
-import { Check, Copy } from "lucide-react";
-import { useMemo } from "react";
 import { highlight } from "sugar-high";
-import { COPY_STATUS, useCopy } from "../../hooks/use-copy";
-
-const COPIED = "Copied";
-const FAILED = "Copy failed";
+import { CodeBlockCopy } from "./code-block-copy";
 
 export interface CodeBlockProps {
   code: string;
@@ -14,10 +7,7 @@ export interface CodeBlockProps {
 }
 
 export function CodeBlock({ code, language }: CodeBlockProps) {
-  const [status, copy] = useCopy(code);
-  const copied = status === COPY_STATUS.copied;
-  const failed = status === COPY_STATUS.failed;
-  const html = useMemo(() => highlight(code), [code]);
+  const html = highlight(code);
   return (
     <div
       data-theme="dark"
@@ -25,30 +15,7 @@ export function CodeBlock({ code, language }: CodeBlockProps) {
     >
       <div className="flex items-center justify-between border-b border-line px-4 py-2 text-xs text-subtle">
         <span className="font-mono">{language}</span>
-        <button
-          type="button"
-          onClick={copy}
-          className="relative inline-flex items-center gap-1.5 rounded-sm px-1.5 py-1 before:absolute before:-inset-2 hover:text-ink"
-        >
-          {copied ? (
-            <Check aria-hidden className="size-[var(--fw-icon-sm)]" />
-          ) : (
-            <Copy aria-hidden className="size-[var(--fw-icon-sm)]" />
-          )}
-          {copied ? (
-            COPIED
-          ) : failed ? (
-            FAILED
-          ) : (
-            <>
-              <span aria-hidden>Copy</span>
-              <span className="sr-only">Copy code</span>
-            </>
-          )}
-        </button>
-        <span role="status" className="sr-only">
-          {copied ? COPIED : failed ? FAILED : ""}
-        </span>
+        <CodeBlockCopy code={code} />
       </div>
       {/* biome-ignore lint/a11y/useSemanticElements: a fieldset groups form controls; this names a scroll area */}
       <div

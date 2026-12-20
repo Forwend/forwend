@@ -48,6 +48,15 @@ export function SampleAddress(props: ComponentProps<Parts["SampleAddress"]>) {
   );
 }
 
+const Qr = load((parts) => parts.QrCode);
+export function SampleQr(props: ComponentProps<Parts["QrCode"]>) {
+  return (
+    <Suspense>
+      <Qr {...props} />
+    </Suspense>
+  );
+}
+
 const Journey = load((parts) => parts.SampleJourney);
 export function SampleJourney() {
   return (

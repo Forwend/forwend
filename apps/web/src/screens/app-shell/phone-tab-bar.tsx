@@ -108,7 +108,7 @@ export function PhoneTabBar({ pathname, onProfiles, pending }: PhoneTabBarProps)
       </nav>
       <Sheet open={open} onOpenChange={setOpen} title={TAB_COPY.more}>
         <div className="flex flex-col gap-6">
-          <SetupGuide key={active.profileId} />
+          {open && !pending ? <SetupGuide key={active.profileId} /> : null}
           <div className={CARD}>
             <button
               type="button"

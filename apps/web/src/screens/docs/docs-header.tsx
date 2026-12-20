@@ -3,22 +3,21 @@
 import { Button, buttonClasses, Logo, Sheet, ThemeSwitch } from "@forwend/ui-web";
 import { Menu } from "lucide-react";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { docsPath } from "@/shared/config/docs-routes";
 import { APP_ROUTES } from "@/shared/config/routes";
 import { SITE_COPY } from "@/shared/constants/site-copy";
 import styles from "./docs.module.css";
-import { DocsNavigation } from "./docs-navigation";
-import { DocsSearch } from "./docs-search";
-import { LegalNavigation } from "./legal-navigation";
 
-// The Terms and the Privacy Policy share the docs layout with their own navigation and no search.
-export type DocsHeaderProps =
-  | { area: "docs"; currentSlug?: string }
-  | { area: "legal"; currentHref: string };
+// Search and navigation stay server-composed slots so legal pages ship no docs search or corpus code.
+export interface DocsHeaderProps {
+  area: "docs" | "legal";
+  search?: ReactNode;
+  mobileNav: ReactNode;
+}
 
-export function DocsHeader(props: DocsHeaderProps) {
-  const legal = props.area === "legal";
+export function DocsHeader({ area, search, mobileNav }: DocsHeaderProps) {
+  const legal = area === "legal";
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLDivElement>(null);
   function close() {
@@ -38,7 +37,7 @@ export function DocsHeader(props: DocsHeaderProps) {
           </Link>
         </div>
         <div className={styles.headerActions}>
-          {legal ? null : <DocsSearch />}
+          {search ?? null}
           <ThemeSwitch />
           <Link
             href={APP_ROUTES.signIn}
@@ -60,11 +59,15 @@ export function DocsHeader(props: DocsHeaderProps) {
         onOpenChange={(next) => (next ? setOpen(true) : close())}
         title={legal ? "Legal navigation" : "Documentation navigation"}
       >
-        {legal ? (
-          <LegalNavigation currentHref={props.currentHref} onNavigate={close} />
-        ) : (
-          <DocsNavigation currentSlug={props.currentSlug} onNavigate={close} />
-        )}
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: catches link clicks bubbling from server-rendered navigation */}
+        {/* biome-ignore lint/a11y/useKeyWithClickEvents: keyboard activation on links dispatches click */}
+        <div
+          onClick={(event) => {
+            if (event.target instanceof Element && event.target.closest("a")) close();
+          }}
+        >
+          {mobileNav}
+        </div>
       </Sheet>
     </header>
   );

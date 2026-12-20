@@ -50,7 +50,7 @@ export function PayReceived({
     readAt,
     arrived: true,
     counting: pay.state === PAY_STATES.confirming,
-    partial: pay.state === PAY_STATES.partial,
+    partial: pay.state === PAY_STATES.partial || pay.remaining > 0n,
     line: stateLine(invoice, pay, token),
   });
   const steps: TimelineEntry[] = [

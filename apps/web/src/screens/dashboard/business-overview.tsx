@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   DEFAULT_RANGE,
   HISTORY_FIELDS,
@@ -33,15 +33,24 @@ export function BusinessOverview() {
   const history = usePricedHistory(profile.profileId, days);
 
   // data keeps the last range's line while the next loads; figures wait for their own range.
-  const received = history.data
-    ? historySeries(history.data, HISTORY_FIELDS.received, prices)
-    : null;
-  const receivedNow = history.currentData
-    ? historySeries(history.currentData, HISTORY_FIELDS.received, prices)
-    : null;
-  const sentNow = history.currentData
-    ? historySeries(history.currentData, HISTORY_FIELDS.sent, prices)
-    : null;
+  const received = useMemo(
+    () => (history.data ? historySeries(history.data, HISTORY_FIELDS.received, prices) : null),
+    [history.data, prices],
+  );
+  const receivedNow = useMemo(
+    () =>
+      !history.currentData
+        ? null
+        : history.currentData === history.data
+          ? received
+          : historySeries(history.currentData, HISTORY_FIELDS.received, prices),
+    [history.currentData, history.data, received, prices],
+  );
+  const sentNow = useMemo(
+    () =>
+      history.currentData ? historySeries(history.currentData, HISTORY_FIELDS.sent, prices) : null,
+    [history.currentData, prices],
+  );
 
   return (
     <div className="flex flex-col gap-4">

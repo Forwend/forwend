@@ -11,7 +11,7 @@ import type {
   ClientsPage,
   SavedClientBody,
 } from "@/features/clients/types/clients";
-import { apiSlice, profilePath } from "@/shared/api/api-slice";
+import { apiSlice, PROFILE_MODE_TAG, profilePath } from "@/shared/api/api-slice";
 
 const CLIENTS_TAG = "Clients";
 
@@ -42,7 +42,10 @@ export const clientsApi = apiSlice
           },
         }),
         responseSchema: clientsPageSchema,
-        providesTags: [CLIENTS_TAG],
+        providesTags: (_result, _error, { profileId }) => [
+          { type: CLIENTS_TAG, id: profileId },
+          { type: PROFILE_MODE_TAG, id: profileId },
+        ],
       }),
       searchClients: build.query<Client[], { profileId: string; q?: string }>({
         query: ({ profileId, q }) => ({
@@ -51,13 +54,19 @@ export const clientsApi = apiSlice
         }),
         rawResponseSchema: clientsPageSchema,
         transformResponse: (data: ClientsPage) => data.items,
-        providesTags: [CLIENTS_TAG],
+        providesTags: (_result, _error, { profileId }) => [
+          { type: CLIENTS_TAG, id: profileId },
+          { type: PROFILE_MODE_TAG, id: profileId },
+        ],
       }),
       /** 404 for another profile's client or one that was deleted. */
       getClient: build.query<ClientDetail, { profileId: string; clientId: string }>({
         query: ({ profileId, clientId }) => clientUrl(profileId, clientId),
         responseSchema: clientDetailSchema,
-        providesTags: [CLIENTS_TAG],
+        providesTags: (_result, _error, { profileId, clientId }) => [
+          { type: CLIENTS_TAG, id: clientId },
+          { type: PROFILE_MODE_TAG, id: profileId },
+        ],
       }),
       /** PUT to an id the browser picks, so a retried save makes one client. */
       saveClient: build.mutation<
@@ -74,14 +83,20 @@ export const clientsApi = apiSlice
           clientId: z.guid(),
           body: savedClientBodySchema,
         }),
-        invalidatesTags: [CLIENTS_TAG],
+        invalidatesTags: (_result, _error, { profileId, clientId }) => [
+          { type: CLIENTS_TAG, id: profileId },
+          { type: CLIENTS_TAG, id: clientId },
+        ],
       }),
       deleteClient: build.mutation<void, { profileId: string; clientId: string }>({
         query: ({ profileId, clientId }) => ({
           url: clientUrl(profileId, clientId),
           method: "DELETE",
         }),
-        invalidatesTags: [CLIENTS_TAG],
+        invalidatesTags: (_result, _error, { profileId, clientId }) => [
+          { type: CLIENTS_TAG, id: profileId },
+          { type: CLIENTS_TAG, id: clientId },
+        ],
       }),
     }),
   });

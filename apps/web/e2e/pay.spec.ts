@@ -324,12 +324,15 @@ test.describe("pay page", () => {
     const check = page.getByRole("button", { name: "Check status" });
     await check.click();
     // The status line agrees with what the check found: the money is there, so it no longer waits for it.
-    await expect(page.getByRole("status").filter({ hasText: "Payment found" })).toBeVisible();
-    await expect(
-      page
-        .getByRole("status")
-        .filter({ hasText: "Found 1,250.00 USDC. Recording it now. Don't pay again." }),
-    ).toBeVisible();
+    const foundStatus = page
+      .getByRole("status")
+      .filter({ hasText: "Payment found - 1,250.00 USDC" });
+    await expect(foundStatus).toBeVisible();
+    await expect(foundStatus).toContainText("Recording it now. Don't pay again.");
+    await expect(foundStatus.getByRole("link", { name: /View on Basescan/ })).toHaveAttribute(
+      "href",
+      /sepolia\.basescan\.org\/address\//,
+    );
     await expect(page.getByText("Waiting for payment…")).toHaveCount(0);
     // Found money needs no other check.
     await expect(check).toHaveCount(0);

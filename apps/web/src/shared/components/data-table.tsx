@@ -1,3 +1,5 @@
+"use client";
+
 import {
   cx,
   ROW_INTERACTIVE_CLASSES,
@@ -8,7 +10,11 @@ import {
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import { LineSkeleton } from "@/shared/components/rows-skeleton";
+import { useContainerMinWidth } from "@/shared/hooks/use-container-min-width";
 import { dayName } from "@/shared/lib/dates";
+
+/** Tailwind's @3xl container breakpoint (48rem). */
+const TABLE_MIN_REM = 48;
 
 /** Panel width from which a column shows; below it, its fact lives in the phone row or detail page. */
 const COLUMN_FROM = { md: "md", lg: "lg", xl: "xl" } as const;
@@ -77,106 +83,119 @@ export function DataTable<T>({
   day,
   footer,
 }: DataTableProps<T>) {
-  const now = new Date();
+  const { ref, matches: wide } = useContainerMinWidth(TABLE_MIN_REM);
   const days: { name: string | null; rows: T[] }[] = [];
-  for (const row of rows) {
-    const name = day ? dayName(day(row), now) : null;
-    const last = days.at(-1);
-    if (last && last.name === name) last.rows.push(row);
-    else days.push({ name, rows: [row] });
+  if (!wide) {
+    const now = new Date();
+    for (const row of rows) {
+      const name = day ? dayName(day(row), now) : null;
+      const last = days.at(-1);
+      if (last && last.name === name) last.rows.push(row);
+      else days.push({ name, rows: [row] });
+    }
   }
   return (
-    <div className="fw-panel @container overflow-hidden">
-      <table className="hidden w-full text-sm @3xl:table">
-        <caption className="sr-only">{label}</caption>
-        <DataTableHead columns={columns} />
-        <tbody className="divide-y divide-line">
-          {rows.map((row) => (
-            <tr
-              key={rowKey(row)}
-              className={cx(
-                "relative transition-colors duration-[var(--fw-duration-fast)]",
-                TABLE_ROW_CLASSES,
-                ROW_INTERACTIVE_CLASSES,
-              )}
-            >
-              {columns.map((column, i) => (
-                <td
-                  key={column.key}
-                  title={column.title?.(row) ?? undefined}
-                  className={cx(
-                    column.align === "end"
-                      ? "text-right whitespace-nowrap tabular-nums"
-                      : column.fit
-                        ? "w-px whitespace-nowrap"
-                        : "max-w-0 truncate",
-                    column.from && FROM_CLASSES[column.from],
-                    column.className,
-                  )}
-                >
-                  {i === 0 ? (
-                    <Link href={rowHref(row)} aria-label={rowLabel(row)} className={LINK_CLASSES} />
-                  ) : null}
-                  {column.cell(row)}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <div className="@3xl:hidden">
-        {days.map((group) => (
-          <Fragment key={rowKey(group.rows[0] as T)}>
-            {group.name ? (
-              <p aria-hidden className={DAY_HEADING_CLASSES}>
-                {group.name}
-              </p>
-            ) : null}
-            <ul aria-label={group.name ?? undefined} className="divide-y divide-line">
-              {group.rows.map((row) => {
-                const line = phone(row);
-                return (
-                  // The lines are the link and its overlay covers the row, so a tap anywhere opens it while the
-                  // link's name stays its visible text (WCAG 2.5.3).
-                  <li key={rowKey(row)} className={cx(PHONE_ROW_CLASSES, ROW_INTERACTIVE_CLASSES)}>
-                    {line.leading}
-                    <Link
-                      href={rowHref(row)}
-                      className="flex min-w-0 flex-1 flex-col gap-0.5 outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus"
+    <div ref={ref} className="fw-panel @container overflow-hidden">
+      {wide ? (
+        <table className="w-full text-sm">
+          <caption className="sr-only">{label}</caption>
+          <DataTableHead columns={columns} />
+          <tbody className="divide-y divide-line">
+            {rows.map((row) => (
+              <tr
+                key={rowKey(row)}
+                className={cx(
+                  "relative transition-colors duration-[var(--fw-duration-fast)]",
+                  TABLE_ROW_CLASSES,
+                  ROW_INTERACTIVE_CLASSES,
+                )}
+              >
+                {columns.map((column, i) => (
+                  <td
+                    key={column.key}
+                    title={column.title?.(row) ?? undefined}
+                    className={cx(
+                      column.align === "end"
+                        ? "text-right whitespace-nowrap tabular-nums"
+                        : column.fit
+                          ? "w-px whitespace-nowrap"
+                          : "max-w-0 truncate",
+                      column.from && FROM_CLASSES[column.from],
+                      column.className,
+                    )}
+                  >
+                    {i === 0 ? (
+                      <Link
+                        href={rowHref(row)}
+                        aria-label={rowLabel(row)}
+                        className={LINK_CLASSES}
+                      />
+                    ) : null}
+                    {column.cell(row)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <div>
+          {days.map((group) => (
+            <Fragment key={rowKey(group.rows[0] as T)}>
+              {group.name ? (
+                <p aria-hidden className={DAY_HEADING_CLASSES}>
+                  {group.name}
+                </p>
+              ) : null}
+              <ul aria-label={group.name ?? undefined} className="divide-y divide-line">
+                {group.rows.map((row) => {
+                  const line = phone(row);
+                  return (
+                    // The lines are the link and its overlay covers the row, so a tap anywhere opens it while the
+                    // link's name stays its visible text (WCAG 2.5.3).
+                    <li
+                      key={rowKey(row)}
+                      className={cx(PHONE_ROW_CLASSES, ROW_INTERACTIVE_CLASSES)}
                     >
-                      <span className="flex min-h-5.5 min-w-0 items-center gap-2">
-                        <span className="min-w-0 truncate text-sm font-medium text-ink">
-                          {line.title}
-                        </span>
-                        {line.time ? (
-                          <span className="min-w-0 truncate text-xs text-subtle tabular-nums">
-                            {line.time}
+                      {line.leading}
+                      <Link
+                        href={rowHref(row)}
+                        className="flex min-w-0 flex-1 flex-col gap-0.5 outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus"
+                      >
+                        <span className="flex min-h-5.5 min-w-0 items-center gap-2">
+                          <span className="min-w-0 truncate text-sm font-medium text-ink">
+                            {line.title}
                           </span>
-                        ) : null}
-                        {line.value ? (
-                          <span className="ml-auto shrink-0 text-sm text-ink tabular-nums">
-                            {line.value}
-                          </span>
-                        ) : null}
-                      </span>
-                      {line.detail || line.meta ? (
-                        <span className="flex min-h-5 min-w-0 items-center gap-2 text-xs text-muted">
-                          {line.detail ? (
-                            <span className="min-w-0 truncate">{line.detail}</span>
+                          {line.time ? (
+                            <span className="min-w-0 truncate text-xs text-subtle tabular-nums">
+                              {line.time}
+                            </span>
                           ) : null}
-                          {line.meta ? (
-                            <span className="ml-auto flex shrink-0">{line.meta}</span>
+                          {line.value ? (
+                            <span className="ml-auto shrink-0 text-sm text-ink tabular-nums">
+                              {line.value}
+                            </span>
                           ) : null}
                         </span>
-                      ) : null}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </Fragment>
-        ))}
-      </div>
+                        {line.detail || line.meta ? (
+                          <span className="flex min-h-5 min-w-0 items-center gap-2 text-xs text-muted">
+                            {line.detail ? (
+                              <span className="min-w-0 truncate">{line.detail}</span>
+                            ) : null}
+                            {line.meta ? (
+                              <span className="ml-auto flex shrink-0">{line.meta}</span>
+                            ) : null}
+                          </span>
+                        ) : null}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Fragment>
+          ))}
+        </div>
+      )}
       {footer ? <div className="border-t border-line px-4 py-3 sm:px-5">{footer}</div> : null}
     </div>
   );
@@ -222,82 +241,86 @@ export function DataTableSkeleton<T>({
   days,
   status,
 }: DataTableSkeletonProps<T>) {
+  const { ref, matches: wide } = useContainerMinWidth(TABLE_MIN_REM);
   const rows = Array.from({ length: count }, (_, i) => i);
   return (
-    <div aria-hidden className={cx("@container overflow-hidden", className)}>
-      <table className="hidden w-full text-sm @3xl:table">
-        {columns ? (
-          <DataTableHead columns={columns} />
-        ) : (
-          <thead>
-            <tr className={TABLE_HEAD_CLASSES}>
-              <th className="w-2/5">
-                <Skeleton className="h-3 w-16" />
-              </th>
-              <th />
-              <th />
-            </tr>
-          </thead>
-        )}
-        <tbody className="divide-y divide-line">
-          {rows.map((i) => (
-            <tr key={i} className={TABLE_ROW_CLASSES}>
-              {columns ? (
-                columns.map((column) => (
-                  <td
-                    key={column.key}
-                    className={cx(
-                      column.align !== "end" && !column.fit && "max-w-0",
-                      column.from && FROM_CLASSES[column.from],
-                      column.className,
-                    )}
-                  >
-                    {column.headerHidden ? null : (
-                      <CellPlaceholder column={column} odd={i % 2 === 1} />
-                    )}
-                  </td>
-                ))
-              ) : (
-                <>
-                  <td>
-                    <Skeleton className="h-4 w-3/5" />
-                  </td>
-                  <td>
-                    <Skeleton className="h-4 w-2/5" />
-                  </td>
-                  <td>
-                    <Skeleton className="ml-auto h-4 w-16" />
-                  </td>
-                </>
-              )}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <div className="@3xl:hidden">
-        {days ? (
-          <div className={DAY_HEADING_CLASSES}>
-            <LineSkeleton className="w-16" />
-          </div>
-        ) : null}
-        <ul className="divide-y divide-line">
-          {rows.map((i) => (
-            <li key={i} className={PHONE_ROW_CLASSES}>
-              {leading ? <Skeleton className="size-9 shrink-0 rounded-pill" /> : null}
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="flex min-h-5.5 items-center justify-between gap-2">
-                  <Skeleton className={cx("h-3", i % 2 ? "w-28" : "w-33")} />
-                  <Skeleton className="h-3 w-20" />
+    <div ref={ref} aria-hidden className={cx("@container overflow-hidden", className)}>
+      {wide ? (
+        <table className="w-full text-sm">
+          {columns ? (
+            <DataTableHead columns={columns} />
+          ) : (
+            <thead>
+              <tr className={TABLE_HEAD_CLASSES}>
+                <th className="w-2/5">
+                  <Skeleton className="h-3 w-16" />
+                </th>
+                <th />
+                <th />
+              </tr>
+            </thead>
+          )}
+          <tbody className="divide-y divide-line">
+            {rows.map((i) => (
+              <tr key={i} className={TABLE_ROW_CLASSES}>
+                {columns ? (
+                  columns.map((column) => (
+                    <td
+                      key={column.key}
+                      className={cx(
+                        column.align !== "end" && !column.fit && "max-w-0",
+                        column.from && FROM_CLASSES[column.from],
+                        column.className,
+                      )}
+                    >
+                      {column.headerHidden ? null : (
+                        <CellPlaceholder column={column} odd={i % 2 === 1} />
+                      )}
+                    </td>
+                  ))
+                ) : (
+                  <>
+                    <td>
+                      <Skeleton className="h-4 w-3/5" />
+                    </td>
+                    <td>
+                      <Skeleton className="h-4 w-2/5" />
+                    </td>
+                    <td>
+                      <Skeleton className="ml-auto h-4 w-16" />
+                    </td>
+                  </>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <div>
+          {days ? (
+            <div className={DAY_HEADING_CLASSES}>
+              <LineSkeleton className="w-16" />
+            </div>
+          ) : null}
+          <ul className="divide-y divide-line">
+            {rows.map((i) => (
+              <li key={i} className={PHONE_ROW_CLASSES}>
+                {leading ? <Skeleton className="size-9 shrink-0 rounded-pill" /> : null}
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="flex min-h-5.5 items-center justify-between gap-2">
+                    <Skeleton className={cx("h-3", i % 2 ? "w-28" : "w-33")} />
+                    <Skeleton className="h-3 w-20" />
+                  </span>
+                  <span className="flex min-h-5 items-center justify-between gap-2">
+                    <Skeleton className="h-2.5 w-26" />
+                    {status ? <Skeleton className="h-6 w-20" /> : null}
+                  </span>
                 </span>
-                <span className="flex min-h-5 items-center justify-between gap-2">
-                  <Skeleton className="h-2.5 w-26" />
-                  {status ? <Skeleton className="h-6 w-20" /> : null}
-                </span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

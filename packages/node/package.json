@@ -10,6 +10,7 @@
     "directory": "packages/node"
   },
   "type": "module",
+  "sideEffects": false,
   "engines": {
     "node": ">=20"
   },

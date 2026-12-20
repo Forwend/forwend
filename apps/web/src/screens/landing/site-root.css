@@ -1,0 +1,107 @@
+/* Shared root tokens, base ground and top bar for the landing and sign-in.
+   Every rule sits under .ss, so nothing reaches other pages after a client-side navigation. */
+
+.ss {
+  --font-heading: var(--ss-font-heading), ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--ss-font-body), ui-sans-serif, system-ui, sans-serif;
+
+  --bg: var(--fw-bg);
+  --fg: var(--fw-ink);
+  --hair: color-mix(in oklab, var(--fw-line) 75%, transparent);
+  --topo: var(--fw-line-strong);
+
+  --content-max: 1160px;
+  --pad: clamp(16px, 4vw, 48px);
+  --header-h: 60px;
+  --frame-inset: 8px;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  overflow-x: clip;
+  background: var(--bg);
+  color: var(--fg);
+  font: 400 16px / 24px var(--font-body);
+  letter-spacing: 0.01em;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Any hue kept quiet: --hue and --chroma come from the root element. */
+.ss[data-accent="custom"] {
+  --a-25: oklch(0.992 calc(var(--chroma) * 0.12) var(--hue));
+  --a-50: oklch(0.984 calc(var(--chroma) * 0.18) var(--hue));
+  --a-100: oklch(0.965 calc(var(--chroma) * 0.25) var(--hue));
+  --a-200: oklch(0.93 calc(var(--chroma) * 0.4) var(--hue));
+  --a-300: oklch(0.875 calc(var(--chroma) * 0.55) var(--hue));
+  --a-400: oklch(0.77 calc(var(--chroma) * 0.75) var(--hue));
+  --a-450: oklch(0.67 calc(var(--chroma) * 0.9) var(--hue));
+  --a-500: oklch(0.56 var(--chroma) var(--hue));
+  --a-600: oklch(0.48 var(--chroma) var(--hue));
+  --a-700: oklch(0.4 calc(var(--chroma) * 0.95) var(--hue));
+  --a-800: oklch(0.29 calc(var(--chroma) * 0.85) var(--hue));
+  --a-900: oklch(0.22 calc(var(--chroma) * 0.7) var(--hue));
+  --a-950: oklch(0.15 calc(var(--chroma) * 0.5) var(--hue));
+}
+
+/* While a light page is open, the canvas around it (overscroll, scrollbar) is light too; it ends when the page does. */
+html:has(body .ss) {
+  color-scheme: light;
+  background: Canvas;
+}
+.ss main {
+  flex: 1;
+}
+.ss main:focus {
+  outline: none;
+}
+.ss ::selection {
+  background: var(--a-300);
+  color: var(--fg);
+}
+.ss .app-ui {
+  font: 400 1rem / 1.5 var(--fw-font-sans);
+  letter-spacing: normal;
+  color: var(--fw-ink);
+  text-align: start;
+}
+
+/* ---------- shared bar ---------- */
+.ss .nav {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  height: var(--header-h);
+  border-bottom: 1px solid var(--hair);
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  transition: background-color 0.3s;
+}
+/* Sign-in: the same bar in the same place, without the sticky glass. */
+.ss .nav.plain {
+  position: relative;
+}
+.ss .nav.at-top {
+  border-bottom-color: transparent;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+/* The logo and the last action line up with the content column under the rails. */
+.ss .nav-in {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: min(100% - 2 * (var(--frame-inset) + 1px + var(--pad)), var(--content-max));
+  height: 100%;
+  margin-inline: auto;
+}
+/* The brand logo keeps Forwend's own typeface. */
+.ss .brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font: 600 20px / 1 var(--fw-font-sans);
+}

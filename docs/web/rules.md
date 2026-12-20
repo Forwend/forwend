@@ -16,6 +16,7 @@ and state (D-11).
   - Describe the pattern in DESIGN.md.
 - Use tokens from `packages/design-tokens` for every color, size, radius, shadow and duration. No pixel values.
 - Landing copy is honest: no customer logos, funding badges, or claims of being regulated, insured or live.
+- Never use middle dots (`·`) as separators in copy or metadata; use spacing, commas, or slashes.
 - Mood images (landscapes, textures) come from Codex `image_gen` via `codex exec` (D-9). Product UI, charts and text
   are code. Store images as WebP in `apps/web/public/images/` and log them in [images.md](images.md).
 - Respect `prefers-reduced-motion`; no scroll hijacking.

@@ -11,6 +11,8 @@ export interface PaidOptions {
   mimeType?: string;
   /** The client to use; by default one from FORWEND_API_KEY, FORWEND_PROFILE_ID and FORWEND_BASE_URL. */
   forwend?: Forwend;
+  /** Maximum response bytes buffered in Node middleware while waiting to settle; 10 MiB by default. */
+  maxBufferBytes?: number;
 }
 
 /** A fetch-style handler: Next.js route handlers with their context, Hono (c.req.raw), Bun, Deno. */
@@ -40,6 +42,7 @@ const MAX_URL = 2048;
 // is told it didn't settle.
 const SETTLING_ASKS = 2;
 const SETTLING_WAIT_MS = 1000;
+const DEFAULT_MAX_BUFFER_BYTES = 10 * 1024 * 1024;
 
 interface Answer {
   status: number;
@@ -74,6 +77,12 @@ export function paid(
   if ([...(options.description ?? "")].length > 500 || (options.mimeType?.length ?? 0) > 100) {
     throw new TypeError("description is at most 500 characters, and mimeType at most 100");
   }
+  if (
+    options.maxBufferBytes !== undefined &&
+    (!Number.isFinite(options.maxBufferBytes) || options.maxBufferBytes < 0)
+  ) {
+    throw new TypeError("maxBufferBytes must be a non-negative finite number");
+  }
   if (typeof handlerOrOptions === "function") {
     return fetchHandler(new Gate(usd, options), handlerOrOptions);
   }
@@ -83,12 +92,15 @@ export function paid(
 class Gate {
   readonly #price: string;
   readonly #options: PaidOptions;
+  readonly maxBufferBytes: number;
   #client: Forwend | undefined;
   #accepts: { list: X402Requirements[]; until: number } | undefined;
+  #loading: Promise<X402Requirements[]> | undefined;
 
   constructor(price: string, options: PaidOptions) {
     this.#price = price;
     this.#options = options;
+    this.maxBufferBytes = options.maxBufferBytes ?? DEFAULT_MAX_BUFFER_BYTES;
   }
 
   // Read on the first request, so importing the module never needs the environment.
@@ -105,10 +117,12 @@ class Gate {
 
   /** The 402 answer naming the ways to pay; 502 while Forwend can't name them. */
   async required(url: string, error: string): Promise<Answer> {
-    if (!this.#accepts || this.#accepts.until < Date.now()) {
+    let accepts: X402Requirements[];
+    if (this.#accepts && this.#accepts.until >= Date.now()) {
+      accepts = this.#accepts.list;
+    } else {
       try {
-        const { accepts } = await this.#forwend.x402.requirements(this.#price);
-        this.#accepts = { list: accepts, until: Date.now() + CACHE_MS };
+        accepts = await this.#loadAccepts();
       } catch (failure) {
         return unavailable(failure, "facilitator_unavailable");
       }
@@ -117,9 +131,22 @@ class Gate {
       x402Version: 2,
       error,
       resource: this.#resource(url),
-      accepts: this.#accepts.list,
+      accepts,
     };
     return answer(402, { error }, { "PAYMENT-REQUIRED": base64(required) });
+  }
+
+  #loadAccepts(): Promise<X402Requirements[]> {
+    this.#loading ??= this.#forwend.x402
+      .requirements(this.#price)
+      .then(({ accepts }) => {
+        this.#accepts = { list: accepts, until: Date.now() + CACHE_MS };
+        return accepts;
+      })
+      .finally(() => {
+        this.#loading = undefined;
+      });
+    return this.#loading;
   }
 
   /** The payment's id once Forwend verified and reserved it, else the answer to send the agent. */
@@ -235,32 +262,95 @@ function hold(res: ServerResponse, gate: Gate, paymentId: string, next: (error?:
     flushHeaders: res.flushHeaders,
   };
   const before = new Map(res.getHeaderNames().map((name) => [name, res.getHeader(name)]));
+  const maxBytes = gate.maxBufferBytes;
+  let bufferedBytes = 0;
   let ended = false;
+  let overflowed = false;
+
+  const restoreHeaders = () => {
+    for (const name of res.getHeaderNames()) res.removeHeader(name);
+    for (const [name, value] of before) if (value !== undefined) res.setHeader(name, value);
+  };
+
+  const failOverflow = (args: unknown[]) => {
+    overflowed = true;
+    ended = true;
+    const dropped = calls.splice(0);
+    // Release the payment and send the 500 response before running user write callbacks so a throwing callback cannot leak the hold or hang the response.
+    void (async () => {
+      try {
+        await gate.release(paymentId);
+        if (res.destroyed) return;
+        Object.assign(res, original);
+        restoreHeaders();
+        send(res, answer(500, { error: "response_too_large" }));
+        // Keep absorbing stray writes from handlers that don't stop after write() returns false.
+        res.writeHead = (() => res) as typeof res.writeHead;
+        res.write = ((...writeArgs: unknown[]) => {
+          runCallbacks(writeArgs);
+          return false;
+        }) as typeof res.write;
+        res.end = ((...endArgs: unknown[]) => {
+          runCallbacks(endArgs);
+          return res;
+        }) as typeof res.end;
+        res.flushHeaders = () => undefined;
+      } finally {
+        for (const [, callArgs] of dropped) runCallbacks(callArgs);
+        runCallbacks(args);
+      }
+    })().catch(next);
+  };
+
   res.writeHead = ((...args: unknown[]) => {
     if (!ended) calls.push(["writeHead", args]);
     return res;
   }) as typeof res.writeHead;
   res.write = ((...args: unknown[]) => {
-    if (!ended) calls.push(["write", args]);
+    if (ended) {
+      if (overflowed) runCallbacks(args);
+      return false;
+    }
+    const nextBytes = bufferedBytes + chunkBytes(args);
+    if (nextBytes > maxBytes) {
+      failOverflow(args);
+      return false;
+    }
+    bufferedBytes = nextBytes;
+    calls.push(["write", args]);
     return true;
   }) as typeof res.write;
   res.flushHeaders = () => undefined;
   res.end = ((...args: unknown[]) => {
-    if (!ended) {
-      ended = true;
-      calls.push(["end", args]);
-      void decide().catch(next);
+    if (ended) {
+      if (overflowed) runCallbacks(args);
+      return res;
     }
+    const nextBytes = bufferedBytes + chunkBytes(args);
+    if (nextBytes > maxBytes) {
+      failOverflow(args);
+      return res;
+    }
+    bufferedBytes = nextBytes;
+    ended = true;
+    calls.push(["end", args]);
+    void decide().catch(next);
     return res;
   }) as typeof res.end;
   // An agent that leaves, or a handler that never ends, settles nothing.
   res.once("close", () => {
-    if (!ended) void gate.release(paymentId);
+    for (const [, args] of calls.splice(0)) runCallbacks(args);
+    if (!ended) {
+      ended = true;
+      void gate.release(paymentId);
+    }
   });
 
   const replay = () => {
     Object.assign(res, original);
-    for (const [name, args] of calls) (res[name] as (...a: unknown[]) => unknown).apply(res, args);
+    const queued = calls.splice(0);
+    if (res.destroyed) return;
+    for (const [name, args] of queued) (res[name] as (...a: unknown[]) => unknown).apply(res, args);
   };
   const decide = async () => {
     const head = calls.find(([name]) => name === "writeHead");
@@ -271,6 +361,7 @@ function hold(res: ServerResponse, gate: Gate, paymentId: string, next: (error?:
     }
     const settled = await gate.settle(paymentId);
     if ("header" in settled) {
+      if (res.destroyed) return replay();
       res.setHeader("PAYMENT-RESPONSE", settled.header);
       res.setHeader("Cache-Control", privately(headerText(res.getHeader("Cache-Control"))));
       for (const name of res.getHeaderNames()) if (CDN_CACHE.test(name)) res.removeHeader(name);
@@ -278,12 +369,28 @@ function hold(res: ServerResponse, gate: Gate, paymentId: string, next: (error?:
       return replay();
     }
     Object.assign(res, original);
-    for (const name of res.getHeaderNames()) res.removeHeader(name);
-    for (const [name, value] of before) if (value !== undefined) res.setHeader(name, value);
-    send(res, settled.answer);
+    const dropped = calls.splice(0);
+    if (!res.destroyed) {
+      restoreHeaders();
+      send(res, settled.answer);
+    }
     // The dropped calls' callbacks still run, as they would once their data was written.
-    for (const [, args] of calls) for (const arg of args) if (typeof arg === "function") arg();
+    for (const [, args] of dropped) runCallbacks(args);
   };
+}
+
+function chunkBytes(args: unknown[]): number {
+  const chunk = args[0];
+  if (typeof chunk === "string") {
+    const encoding = typeof args[1] === "string" && Buffer.isEncoding(args[1]) ? args[1] : "utf8";
+    return Buffer.byteLength(chunk, encoding);
+  }
+  if (ArrayBuffer.isView(chunk)) return chunk.byteLength;
+  return 0;
+}
+
+function runCallbacks(args: unknown[]): void {
+  for (const arg of args) if (typeof arg === "function") arg();
 }
 
 // privately keeps a paid answer out of shared caches, so a CDN never serves it to an agent that didn't pay.

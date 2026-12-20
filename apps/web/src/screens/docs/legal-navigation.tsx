@@ -4,10 +4,9 @@ import styles from "./docs.module.css";
 
 export interface LegalNavigationProps {
   currentHref: string;
-  onNavigate?: () => void;
 }
 
-export function LegalNavigation({ currentHref, onNavigate }: LegalNavigationProps) {
+export function LegalNavigation({ currentHref }: LegalNavigationProps) {
   return (
     <nav aria-label="Legal" className={styles.navigation}>
       <div className={styles.navGroup}>
@@ -17,7 +16,6 @@ export function LegalNavigation({ currentHref, onNavigate }: LegalNavigationProp
             key={page.href}
             href={page.href}
             aria-current={currentHref === page.href ? "page" : undefined}
-            onClick={onNavigate}
           >
             {page.title}
           </Link>

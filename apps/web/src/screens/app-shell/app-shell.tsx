@@ -3,16 +3,15 @@
 import { Button, ToastProvider } from "@forwend/ui-web";
 import { usePrivy } from "@privy-io/react-auth";
 import { skipToken } from "@reduxjs/toolkit/query";
+import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { Fragment, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { PaymentToasts } from "@/features/activity/components/payment-toasts";
 import { AUTH_COPY } from "@/features/auth/constants/auth-copy";
 import { loginEmail, passkeyIds } from "@/features/auth/lib/privy-user";
 import { useGetBalancesQuery } from "@/features/balances/api/balances-api";
-import { FirstRun } from "@/features/onboarding/components/first-run";
 import { rememberReturnPage, takeReturnPage } from "@/features/onboarding/lib/onboarding";
 import { useSignUpQuery } from "@/features/profiles/api/profiles-api";
-import { ProfileSheet } from "@/features/profiles/components/profile-sheet";
 import { PERMISSIONS, PROFILE_KINDS, ROLES } from "@/features/profiles/constants/profile";
 import { AppSessionContext } from "@/features/profiles/hooks/use-app-session";
 import {
@@ -23,15 +22,12 @@ import {
 import { can } from "@/features/profiles/lib/profile";
 import type { AppSession } from "@/features/profiles/types/app-session";
 import type { Profile } from "@/features/profiles/types/profile";
-import { ReceiveSheet } from "@/features/receive/components/receive-sheet";
-import { SendSheet } from "@/features/send/components/send-sheet";
 import { SEND_MODES } from "@/features/send/constants/send";
 import { transferTargets } from "@/features/send/lib/send";
 import type { SendMode } from "@/features/send/types/send";
 import { WaitingStoreProvider } from "@/providers/waiting-store-provider";
 import { AppHeader } from "@/screens/app-shell/app-header";
 import { AppSidebar } from "@/screens/app-shell/app-sidebar";
-import { CommandMenu } from "@/screens/app-shell/command-menu";
 import { useCollapsedSidebar } from "@/screens/app-shell/hooks/use-collapsed-sidebar";
 import { useShellOutline } from "@/screens/app-shell/hooks/use-shell-outline";
 import { firstPage, pageAllowed } from "@/screens/app-shell/lib/app-nav";
@@ -41,6 +37,27 @@ import { useRetryUnreachable, useServerUnreachable } from "@/shared/api/server-r
 import { ServerStrip } from "@/shared/components/server-strip";
 import { LIVE_QUERY } from "@/shared/config/refresh";
 import { APP_ROUTES } from "@/shared/config/routes";
+
+const FirstRun = dynamic(
+  () => import("@/features/onboarding/components/first-run").then((m) => m.FirstRun),
+  { ssr: false },
+);
+const ProfileSheet = dynamic(
+  () => import("@/features/profiles/components/profile-sheet").then((m) => m.ProfileSheet),
+  { ssr: false },
+);
+const ReceiveSheet = dynamic(
+  () => import("@/features/receive/components/receive-sheet").then((m) => m.ReceiveSheet),
+  { ssr: false },
+);
+const SendSheet = dynamic(
+  () => import("@/features/send/components/send-sheet").then((m) => m.SendSheet),
+  { ssr: false },
+);
+const CommandMenu = dynamic(
+  () => import("@/screens/app-shell/command-menu").then((m) => m.CommandMenu),
+  { ssr: false },
+);
 
 // Before this browser has saved an outline, and on the server: a new account's own profile. Its menu stays hidden.
 const NEW_ACCOUNT: ShellOutline = {
@@ -132,6 +149,12 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
     router.replace(APP_ROUTES.signIn);
   }, [logout, router]);
 
+  const openSearch = useCallback(() => setSearching(true), []);
+  const openProfiles = useCallback(() => setChoosing(true), []);
+  const closeSend = useCallback((next: boolean) => {
+    if (!next) setSending(null);
+  }, []);
+
   const session = useMemo<AppSession | null>(
     () =>
       profiles && active
@@ -151,6 +174,19 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
 
   const live =
     ready && authenticated && firstRun === onOnboarding && allowed && profiles ? session : null;
+  // Keep ⌘K active before CommandMenu loads so the first press opens it immediately.
+  useEffect(() => {
+    if (!live || firstRun) return;
+    const onKey = (event: KeyboardEvent) => {
+      // Browser autofill sends keydown events with no key.
+      if (event.key?.toLowerCase() === "k" && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault();
+        setSearching((open) => !open);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [live, firstRun]);
   const outline = useShellOutline(
     live
       ? {
@@ -246,7 +282,7 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
               <AppHeader
                 pathname={pathname}
                 email={email}
-                onSearch={() => setSearching(true)}
+                onSearch={openSearch}
                 collapsed={collapsed}
                 onToggleCollapsed={toggleCollapsed}
                 pending={!live}
@@ -272,41 +308,43 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
                 ) : null}
               </main>
             </div>
-            <PhoneTabBar pathname={pathname} onProfiles={() => setChoosing(true)} pending={!live} />
-            {live ? (
-              <>
-                <ProfileSheet
-                  profiles={live.profiles}
-                  active={live.profile}
-                  onSwitch={switchProfile}
-                  open={choosing}
-                  onOpenChange={setChoosing}
-                />
-                <ReceiveSheet
-                  open={receiving}
-                  onOpenChange={setReceiving}
-                  address={live.profile.walletAddress}
-                  balances={balances.currentData ?? null}
-                  failed={balances.isError}
-                  onRetry={balances.refetch}
-                />
-                <SendSheet
-                  open={sending !== null}
-                  mode={sending ?? SEND_MODES.send}
-                  onOpenChange={(next) => {
-                    if (!next) setSending(null);
-                  }}
-                  profile={live.profile}
-                  profiles={live.profiles}
-                  balances={balances.currentData ?? null}
-                  failed={balances.isError}
-                  onRetry={balances.refetch}
-                  onSent={() => {
-                    if (!balances.isUninitialized) balances.refetch();
-                  }}
-                />
-                <CommandMenu open={searching} onOpenChange={setSearching} />
-              </>
+            <PhoneTabBar pathname={pathname} onProfiles={openProfiles} pending={!live} />
+            {live && choosing ? (
+              <ProfileSheet
+                profiles={live.profiles}
+                active={live.profile}
+                onSwitch={switchProfile}
+                open={choosing}
+                onOpenChange={setChoosing}
+              />
+            ) : null}
+            {live && receiving ? (
+              <ReceiveSheet
+                open={receiving}
+                onOpenChange={setReceiving}
+                address={live.profile.walletAddress}
+                balances={balances.currentData ?? null}
+                failed={balances.isError}
+                onRetry={balances.refetch}
+              />
+            ) : null}
+            {live && sending !== null ? (
+              <SendSheet
+                open
+                mode={sending}
+                onOpenChange={closeSend}
+                profile={live.profile}
+                profiles={live.profiles}
+                balances={balances.currentData ?? null}
+                failed={balances.isError}
+                onRetry={balances.refetch}
+                onSent={() => {
+                  if (!balances.isUninitialized) balances.refetch();
+                }}
+              />
+            ) : null}
+            {live && searching ? (
+              <CommandMenu open={searching} onOpenChange={setSearching} />
             ) : null}
           </div>
         </AppSessionContext>

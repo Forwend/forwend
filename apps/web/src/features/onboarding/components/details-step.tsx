@@ -106,21 +106,14 @@ export function DetailsPreview({
         number={sample.number}
         reference=""
         testnet={testnet}
-        status={{
-          label: PREVIEW.waiting,
-          detail: "",
-          figure: PREVIEW.amountDue,
-          amount: sample.total,
-        }}
+        amount={sample.total}
+        statusLine={`Due ${day(due)}`}
         from={{
           name: value.name.trim() || COPY[kind].previewName,
           lines: [value.address, country, value.email],
         }}
         to={sample.client}
-        facts={[
-          [PREVIEW.issued, day(today)],
-          [PREVIEW.due, day(due)],
-        ]}
+        facts={[[PREVIEW.issued, day(today)]]}
         title={sample.title}
         lines={sample.lines}
         totals={[[PREVIEW.total, sample.total]]}

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { storeBodySchema, storeSchema, storesSchema } from "@/features/stores/schemas/stores";
 import type { Store, StoreBody } from "@/features/stores/types/stores";
-import { apiSlice, profilePath } from "@/shared/api/api-slice";
+import { apiSlice, PROFILE_MODE_TAG, profilePath } from "@/shared/api/api-slice";
 
 const STORES_TAG = "Stores";
 
@@ -13,12 +13,18 @@ export const storesApi = apiSlice.enhanceEndpoints({ addTagTypes: [STORES_TAG] }
       query: (profileId) => storesUrl(profileId),
       rawResponseSchema: storesSchema,
       transformResponse: (data: { stores: Store[] }) => data.stores,
-      providesTags: [STORES_TAG],
+      providesTags: (_result, _error, profileId) => [
+        { type: STORES_TAG, id: profileId },
+        { type: PROFILE_MODE_TAG, id: profileId },
+      ],
     }),
     getStore: build.query<Store, { profileId: string; storeId: string }>({
       query: ({ profileId, storeId }) => `${storesUrl(profileId)}/${encodeURIComponent(storeId)}`,
       responseSchema: storeSchema,
-      providesTags: [STORES_TAG],
+      providesTags: (_result, _error, { profileId, storeId }) => [
+        { type: STORES_TAG, id: storeId },
+        { type: PROFILE_MODE_TAG, id: profileId },
+      ],
     }),
     /** PUT to an id the browser picks, so a retried save makes one store. */
     saveStore: build.mutation<void, { profileId: string; storeId: string; body: StoreBody }>({
@@ -28,7 +34,10 @@ export const storesApi = apiSlice.enhanceEndpoints({ addTagTypes: [STORES_TAG] }
         body,
       }),
       argSchema: z.object({ profileId: z.guid(), storeId: z.guid(), body: storeBodySchema }),
-      invalidatesTags: [STORES_TAG],
+      invalidatesTags: (_result, _error, { profileId, storeId }) => [
+        { type: STORES_TAG, id: profileId },
+        { type: STORES_TAG, id: storeId },
+      ],
     }),
     saveStoreLogo: build.mutation<void, { profileId: string; storeId: string; logo: File }>({
       query: ({ profileId, storeId, logo }) => ({
@@ -37,14 +46,20 @@ export const storesApi = apiSlice.enhanceEndpoints({ addTagTypes: [STORES_TAG] }
         body: logo,
         headers: { "Content-Type": logo.type },
       }),
-      invalidatesTags: [STORES_TAG],
+      invalidatesTags: (_result, _error, { profileId, storeId }) => [
+        { type: STORES_TAG, id: profileId },
+        { type: STORES_TAG, id: storeId },
+      ],
     }),
     deleteStoreLogo: build.mutation<void, { profileId: string; storeId: string }>({
       query: ({ profileId, storeId }) => ({
         url: `${storesUrl(profileId)}/${encodeURIComponent(storeId)}/logo`,
         method: "DELETE",
       }),
-      invalidatesTags: [STORES_TAG],
+      invalidatesTags: (_result, _error, { profileId, storeId }) => [
+        { type: STORES_TAG, id: profileId },
+        { type: STORES_TAG, id: storeId },
+      ],
     }),
   }),
 });

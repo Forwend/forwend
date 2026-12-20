@@ -7,7 +7,7 @@ import {
   publicJobSchema,
 } from "@/features/jobs/schemas/jobs";
 import type { CreateJobBody, Job, JobsPage, PublicJob } from "@/features/jobs/types/jobs";
-import { apiSlice, profilePath } from "@/shared/api/api-slice";
+import { apiSlice, PROFILE_MODE_TAG, profilePath } from "@/shared/api/api-slice";
 
 const JOBS_TAG = "Jobs";
 const PUBLIC_JOB_TAG = "PublicJob";
@@ -34,12 +34,18 @@ export const jobsApi = apiSlice
           },
         }),
         responseSchema: jobsPageSchema,
-        providesTags: [JOBS_TAG],
+        providesTags: (_result, _error, { profileId }) => [
+          { type: JOBS_TAG, id: profileId },
+          { type: PROFILE_MODE_TAG, id: profileId },
+        ],
       }),
       getJob: build.query<Job, { profileId: string; jobId: string }>({
         query: ({ profileId, jobId }) => jobUrl(profileId, jobId),
         responseSchema: jobSchema,
-        providesTags: [JOBS_TAG],
+        providesTags: (_result, _error, { profileId, jobId }) => [
+          { type: JOBS_TAG, id: jobId },
+          { type: PROFILE_MODE_TAG, id: profileId },
+        ],
       }),
       createJob: build.mutation<
         Job,
@@ -57,12 +63,12 @@ export const jobsApi = apiSlice
           body: createJobBodySchema,
         }),
         responseSchema: jobSchema,
-        invalidatesTags: [JOBS_TAG],
+        invalidatesTags: (_result, _error, { profileId }) => [{ type: JOBS_TAG, id: profileId }],
       }),
       getPublicJob: build.query<PublicJob, string>({
         query: (token) => `/v1/jobs/${encodeURIComponent(token)}`,
         responseSchema: publicJobSchema,
-        providesTags: [PUBLIC_JOB_TAG],
+        providesTags: (_result, _error, token) => [{ type: PUBLIC_JOB_TAG, id: token }],
       }),
       acceptJob: build.mutation<void, { token: string; name: string; email: string }>({
         query: ({ token, name, email }) => ({
@@ -70,7 +76,7 @@ export const jobsApi = apiSlice
           method: "POST",
           body: { name, email },
         }),
-        invalidatesTags: [PUBLIC_JOB_TAG],
+        invalidatesTags: (_result, _error, { token }) => [{ type: PUBLIC_JOB_TAG, id: token }],
       }),
       markPaymentDone: build.mutation<
         Job,
@@ -82,7 +88,21 @@ export const jobsApi = apiSlice
           body: { deliveryLink },
         }),
         responseSchema: jobSchema,
-        invalidatesTags: [JOBS_TAG],
+        async onQueryStarted({ profileId, jobId }, { dispatch, queryFulfilled }) {
+          try {
+            const { data } = await queryFulfilled;
+            dispatch(jobsApi.util.upsertQueryData("getJob", { profileId, jobId }, data));
+          } catch {
+            // Shown by the dialog.
+          }
+        },
+        invalidatesTags: (_result, error, { profileId, jobId }) =>
+          error
+            ? [
+                { type: JOBS_TAG, id: profileId },
+                { type: JOBS_TAG, id: jobId },
+              ]
+            : [{ type: JOBS_TAG, id: profileId }],
       }),
       proposeChange: build.mutation<
         Job,
@@ -100,14 +120,31 @@ export const jobsApi = apiSlice
           body,
         }),
         responseSchema: jobSchema,
-        invalidatesTags: [JOBS_TAG],
+        async onQueryStarted({ profileId, jobId }, { dispatch, queryFulfilled }) {
+          try {
+            const { data } = await queryFulfilled;
+            dispatch(jobsApi.util.upsertQueryData("getJob", { profileId, jobId }, data));
+          } catch {
+            // Shown by the dialog.
+          }
+        },
+        invalidatesTags: (_result, error, { profileId, jobId }) =>
+          error
+            ? [
+                { type: JOBS_TAG, id: profileId },
+                { type: JOBS_TAG, id: jobId },
+              ]
+            : [{ type: JOBS_TAG, id: profileId }],
       }),
       withdrawChange: build.mutation<void, { profileId: string; jobId: string; position: number }>({
         query: ({ profileId, jobId, position }) => ({
           url: `${jobUrl(profileId, jobId)}/payments/${position}`,
           method: "DELETE",
         }),
-        invalidatesTags: [JOBS_TAG],
+        invalidatesTags: (_result, _error, { profileId, jobId }) => [
+          { type: JOBS_TAG, id: profileId },
+          { type: JOBS_TAG, id: jobId },
+        ],
       }),
       acceptChange: build.mutation<
         void,
@@ -118,11 +155,14 @@ export const jobsApi = apiSlice
           method: "POST",
           body: { name, email, proposedAt },
         }),
-        invalidatesTags: [PUBLIC_JOB_TAG],
+        invalidatesTags: (_result, _error, { token }) => [{ type: PUBLIC_JOB_TAG, id: token }],
       }),
       deleteJob: build.mutation<void, { profileId: string; jobId: string }>({
         query: ({ profileId, jobId }) => ({ url: jobUrl(profileId, jobId), method: "DELETE" }),
-        invalidatesTags: [JOBS_TAG],
+        invalidatesTags: (_result, _error, { profileId, jobId }) => [
+          { type: JOBS_TAG, id: profileId },
+          { type: JOBS_TAG, id: jobId },
+        ],
       }),
     }),
   });

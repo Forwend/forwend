@@ -54,8 +54,9 @@ export const PAY_COPY = {
   contract: (symbol: string) => `${symbol} contract`,
   sendTo: (symbol: string, network: string) => `Send ${symbol} on ${network} to`,
   updatesItself: "This page updates on its own.",
-  found: "Payment found",
-  foundNote: (amount: string) => `Found ${amount}. Recording it now. Don't pay again.`,
+  foundLine: (amount: string) => `Payment found - ${amount}`,
+  foundExplorer: (explorer: string) => `View on ${explorer}`,
+  foundNote: "Recording it now. Don't pay again.",
   nothingMore: "Nothing more to do",
   nothingMoreNote: "Don't send again. You can close this page; it keeps updating if you stay.",
   steps: {
@@ -67,6 +68,8 @@ export const PAY_COPY = {
     paid: (payee?: string) => `${payee ?? "The recipient"} is paid`,
   },
   confirmingLine: (done: number, total: number, seconds: number, final: string | null) => {
+    // Every supported network finalizes in minutes; over an hour means scanner lag, not real finality.
+    if (seconds > 3600) return "Confirmation is taking longer than usual.";
     const line = [
       total > 0
         ? `${done.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} blocks`

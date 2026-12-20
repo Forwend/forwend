@@ -35,6 +35,7 @@ import {
   CROSS_CHAIN_TOKEN_ICONS,
 } from "@/shared/constants/chains";
 import { ENTER, FADE_IN } from "@/shared/constants/motion";
+import { useNow } from "@/shared/hooks/use-now";
 import { blockchainName, chainLogo, iconOf, tokenLogo } from "@/shared/lib/chains";
 import { amountText } from "@/shared/lib/money";
 
@@ -56,7 +57,6 @@ export interface CrossChainPayProps {
   linkToken: string;
   receive: string;
   due: bigint; // exactly what the quote must deliver
-  now: number;
   onDirect: () => void;
   viaTabs: boolean;
   onTabsFocused: () => void;
@@ -73,7 +73,6 @@ export function CrossChainPay({
   linkToken,
   receive,
   due,
-  now,
   onDirect,
   viaTabs,
   onTabsFocused,
@@ -177,8 +176,34 @@ export function CrossChainPay({
     });
   };
 
+  // Flip expired once at shownUntil instead of re-rendering the QR code every second.
+  // Re-check on visibilitychange so OS sleep or phone lock never leaves an expired address unblurred.
+  const [expiredShown, setExpiredShown] = useState<Shown | null>(null);
+  useEffect(() => {
+    if (!shown) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const check = () => {
+      clearTimeout(timer);
+      const remaining = shown.shownUntil - Date.now();
+      if (remaining <= 0) {
+        setExpiredShown(shown);
+        return;
+      }
+      timer = setTimeout(() => setExpiredShown(shown), remaining);
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") check();
+    };
+    check();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [shown]);
+
   const chain = token ? blockchainName(token.blockchain) : "";
-  const expired = shown !== null && now >= shown.shownUntil;
+  const expired = shown !== null && (expiredShown === shown || Date.now() >= shown.shownUntil);
   return (
     <section aria-labelledby="pay-cross" className={`flex flex-col gap-4 p-4 sm:p-5 ${ENTER}`}>
       <div className={shown ? "flex min-h-10 items-center gap-3" : "flex flex-col gap-4"}>
@@ -324,11 +349,11 @@ export function CrossChainPay({
           shown={shown}
           deposit={deposit}
           chain={chain}
-          now={now}
           expired={expired}
           renewed={renewed}
           renewing={creating.isLoading}
           onRenew={() => ask(true)}
+          onExpire={() => setExpiredShown(shown)}
         />
       ) : null}
       {problem ? (
@@ -344,20 +369,20 @@ function Send({
   shown,
   deposit,
   chain,
-  now,
   expired,
   renewed,
   renewing,
   onRenew,
+  onExpire,
 }: {
   shown: Shown;
   deposit: Deposit;
   chain: string;
-  now: number;
   expired: boolean;
   renewed: boolean;
   renewing: boolean;
   onRenew: () => void;
+  onExpire: () => void;
 }) {
   return (
     <div className={`flex flex-col gap-4 ${FADE_IN}`}>
@@ -403,7 +428,7 @@ function Send({
                 {
                   term: COPY.priceHeldRow,
                   // A screen reader hears the timer once, not every second.
-                  value: <span aria-live="off">{left(shown.shownUntil - now)}</span>,
+                  value: <PriceHeldTimer until={shown.shownUntil} onExpire={onExpire} />,
                 },
               ]),
           {
@@ -422,6 +447,14 @@ function Send({
       <PoweredByNearIntents />
     </div>
   );
+}
+
+function PriceHeldTimer({ until, onExpire }: { until: number; onExpire: () => void }) {
+  const now = useNow(until, { fast: true });
+  useEffect(() => {
+    if (now >= until) onExpire();
+  }, [now, until, onExpire]);
+  return <span aria-live="off">{left(until - now)}</span>;
 }
 
 function CrossMark({ token }: { token: Shown["token"] }) {

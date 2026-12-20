@@ -20,7 +20,11 @@ import { NoMatch } from "@/shared/components/no-match";
 import { PhoneBarAction } from "@/shared/components/phone-bar";
 import { SKELETON_ROWS } from "@/shared/components/rows-skeleton";
 import { APP_ROUTES } from "@/shared/config/routes";
+import { useContainerMinWidth } from "@/shared/hooks/use-container-min-width";
 import { dayName } from "@/shared/lib/dates";
+
+/** Tailwind's @3xl container breakpoint (48rem). */
+const TABLE_MIN_REM = 48;
 
 interface TransactionsTableProps {
   profileId: string;
@@ -37,7 +41,8 @@ export function TransactionsTable(props: TransactionsTableProps) {
 function ProfileTransactions({ profileId, title, preview, emptyAction }: TransactionsTableProps) {
   const { filters, list, paged, data, rows, stale } = useTransactionRows(profileId, preview);
   const page = !preview;
-  const days = groupByDay(rows);
+  const container = useContainerMinWidth(TABLE_MIN_REM);
+  const days = container.matches ? null : groupByDay(rows);
   const dayId = useId();
   const filtered = page && filters.filtered;
   const none = page && Boolean(data) && rows.length === 0 && !filtered;
@@ -157,41 +162,45 @@ function ProfileTransactions({ profileId, title, preview, emptyAction }: Transac
         />
       ) : (
         <div
+          ref={container.ref}
           className={`@container ${page ? "fw-panel overflow-hidden" : ""} ${stale ? "opacity-60 transition-opacity duration-[var(--fw-duration-fast)]" : ""}`}
         >
-          <TransactionsDesktopTable
-            profileId={profileId}
-            title={title}
-            preview={!page}
-            rows={rows}
-          />
-          <div className="@3xl:hidden">
-            {days.map((group) => (
-              <section key={group.day} aria-labelledby={`${dayId}-${group.day}`}>
-                <DayHeading
-                  id={`${dayId}-${group.day}`}
-                  className="border-b border-line px-4 pt-4 pb-1.5 text-xs font-medium text-muted sm:px-5"
-                >
-                  {dayName(group.at)}
-                </DayHeading>
-                <ul className="divide-y divide-line">
-                  {group.items.map((t) => (
-                    <li key={transactionKey(t)}>
-                      <TransactionPhoneRow
-                        t={t}
-                        typed={page}
-                        onOpen={() => {
-                          setOpenedKey(transactionKey(t));
-                          setSnapshot(t);
-                          setSheetOpen(true);
-                        }}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ))}
-          </div>
+          {container.matches ? (
+            <TransactionsDesktopTable
+              profileId={profileId}
+              title={title}
+              preview={!page}
+              rows={rows}
+            />
+          ) : (
+            <div>
+              {(days ?? []).map((group) => (
+                <section key={group.day} aria-labelledby={`${dayId}-${group.day}`}>
+                  <DayHeading
+                    id={`${dayId}-${group.day}`}
+                    className="border-b border-line px-4 pt-4 pb-1.5 text-xs font-medium text-muted sm:px-5"
+                  >
+                    {dayName(group.at)}
+                  </DayHeading>
+                  <ul className="divide-y divide-line">
+                    {group.items.map((t) => (
+                      <li key={transactionKey(t)}>
+                        <TransactionPhoneRow
+                          t={t}
+                          typed={page}
+                          onOpen={() => {
+                            setOpenedKey(transactionKey(t));
+                            setSnapshot(t);
+                            setSheetOpen(true);
+                          }}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </div>
+          )}
           {page && paged.hasNextPage ? (
             <div className="border-t border-line px-4 py-3 sm:px-5">
               <Button

@@ -1,5 +1,5 @@
 import { EmptyState } from "@forwend/ui-web";
-import { Ban, Clock, LoaderCircle } from "lucide-react";
+import { Ban, Clock, ExternalLink, LoaderCircle } from "lucide-react";
 import { CheckStatus } from "@/features/invoices/components/check-status";
 import type { PublicInvoice } from "@/features/invoices/types/invoices";
 import { GetItBack } from "@/features/pay/components/held-note";
@@ -8,6 +8,7 @@ import { PAY_COPY as COPY } from "@/features/pay/constants/pay-copy";
 import { useFound } from "@/features/pay/hooks/use-found";
 import { stateLine } from "@/features/pay/lib/pay";
 import type { PayStatus, PayToken } from "@/features/pay/types/pay";
+import { addressLink } from "@/shared/lib/chains";
 import { amountText } from "@/shared/lib/money";
 
 const ICON = "size-[var(--fw-icon-md)] shrink-0";
@@ -35,6 +36,8 @@ export function PayStatusLine({
   const money = (units: bigint) => amountText(units, token);
   // Never "Waiting for payment" beside what a check found.
   const found = missing > 0n;
+  // Unrecorded funds have no tx hash yet; link to the receive address on the explorer rather than any older deposit.
+  const foundLink = found ? addressLink(invoice.chainId, invoice.receiveAddress) : null;
   const pending = pay.state === PAY_STATES.waiting && !found;
   const shut =
     !choosable && (pay.state === PAY_STATES.canceled || pay.state === PAY_STATES.closed)
@@ -47,7 +50,7 @@ export function PayStatusLine({
       {/* One live region in every state, so a payer watching hears the payment close. */}
       <div
         role="status"
-        className={shut ? undefined : "flex items-start gap-2.5 text-sm font-medium text-ink"}
+        className={shut ? undefined : "flex items-center gap-2.5 text-sm font-medium text-ink"}
       >
         {shut ? (
           <EmptyState
@@ -63,31 +66,45 @@ export function PayStatusLine({
             className={`${ICON} text-muted animate-[fw-spin_var(--fw-duration-slower)_linear_infinite]`}
           />
         ) : pending ? (
-          <span aria-hidden className="relative mt-1.5 flex size-2 shrink-0">
+          <span aria-hidden className="relative flex size-2 shrink-0">
             <span className="absolute inset-0 rounded-pill bg-accent opacity-60 motion-safe:animate-ping" />
             <span className="relative size-2 rounded-pill bg-accent" />
           </span>
         ) : pay.closed ? (
           <Clock aria-hidden className={`${ICON} text-muted`} />
         ) : null}
-        {shut ? null : <span>{found ? COPY.found : stateLine(invoice, pay, token)}</span>}
+        {shut ? null : found ? (
+          <span className="flex flex-col gap-0.5">
+            <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+              <span>{COPY.foundLine(money(missing))}</span>
+              {foundLink ? (
+                <>
+                  <span aria-hidden className="text-muted">
+                    /
+                  </span>
+                  <a
+                    href={foundLink.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-normal text-muted underline decoration-line-strong underline-offset-4 hover:text-ink"
+                  >
+                    {COPY.foundExplorer(foundLink.name)}
+                    <ExternalLink aria-hidden className="size-3.5" />
+                    <span className="sr-only">{COPY.newTab}</span>
+                  </a>
+                </>
+              ) : null}
+            </span>
+            <span className="text-xs font-normal text-muted">{COPY.foundNote}</span>
+          </span>
+        ) : (
+          <span>{stateLine(invoice, pay, token)}</span>
+        )}
       </div>
-      {/* Always rendered, so the live region exists before a check finds money. */}
-      <p
-        role="status"
-        className={found ? "col-start-1 row-start-2 -mt-1.5 pl-6.5 text-xs text-muted" : "sr-only"}
-      >
-        {found ? COPY.foundNote(money(missing)) : null}
-      </p>
       {pay.state === PAY_STATES.closedPartial ? (
         <div className="col-start-2 row-start-1">
           <GetItBack />
         </div>
-      ) : null}
-      {pending ? (
-        <p className="col-start-1 row-start-2 -mt-1.5 pl-4.5 text-xs text-muted">
-          {COPY.updatesItself}
-        </p>
       ) : null}
       {pending ? (
         <CheckStatus

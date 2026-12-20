@@ -33,6 +33,7 @@ import { useGetTransactionsQuery } from "@/features/transactions/api/transaction
 import {
   TRANSACTION_DIRECTIONS,
   TRANSACTION_STATUSES,
+  TRANSACTIONS_PAGE_SIZE,
 } from "@/features/transactions/constants/transactions";
 import { TRANSACTIONS_COPY } from "@/features/transactions/constants/transactions-copy";
 import { transactionKey } from "@/features/transactions/lib/transactions";
@@ -138,10 +139,10 @@ export function NotificationsMenu({
   className,
 }: NotificationsMenuProps) {
   const list = useGetTransactionsQuery(
-    { profileId, limit: 20 },
-    { ...LIVE_QUERY, skip: !transfers },
+    { profileId, limit: TRANSACTIONS_PAGE_SIZE },
+    { ...LIVE_QUERY, skip: !transfers || !profileId },
   );
-  const events = useGetInvoiceEventsQuery(profileId, LIVE_QUERY);
+  const events = useGetInvoiceEventsQuery(profileId, { ...LIVE_QUERY, skip: !profileId });
   // currentData, not data: after a profile switch, never the last profile's rows.
   const settled = new Set(
     (events.currentData ?? [])

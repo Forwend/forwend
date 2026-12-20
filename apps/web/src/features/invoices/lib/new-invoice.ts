@@ -184,7 +184,8 @@ export function newInvoicePreview(draft: NewInvoiceDraft): NewInvoicePreviewProp
       number: COPY.draft,
       reference: draft.reference,
       testnet: draft.testnet,
-      status: { label: COPY.waiting, detail: "", figure: COPY.amountDue, amount: due },
+      amount: due,
+      statusLine: draft.dueDate ? `Due ${documentDate(draft.dueDate)}` : "Payable on receipt",
       from: request
         ? sender
           ? { name: sender, lines: [] }
@@ -214,7 +215,6 @@ export function newInvoicePreview(draft: NewInvoiceDraft): NewInvoicePreviewProp
       facts: [
         [COPY.issued, documentDate(draft.today)],
         [COPY.supply, draft.supplyDate ? documentDate(draft.supplyDate) : ""],
-        [COPY.due, draft.dueDate ? documentDate(draft.dueDate) : ""],
         [COPY.closes, draft.closes],
       ],
       title: typed.title,

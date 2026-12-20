@@ -13,9 +13,15 @@ export function useChart(points: (width: number) => number[]) {
   useEffect(() => {
     const node = ref.current;
     if (!node) return;
-    const observer = new ResizeObserver(([entry]) =>
-      setSize({ width: entry?.contentRect.width ?? 0, height: entry?.contentRect.height ?? 0 }),
-    );
+    const observer = new ResizeObserver(([entry]) => {
+      const nextWidth = entry?.contentRect.width ?? 0;
+      const nextHeight = entry?.contentRect.height ?? 0;
+      setSize((prev) =>
+        prev.width === nextWidth && prev.height === nextHeight
+          ? prev
+          : { width: nextWidth, height: nextHeight },
+      );
+    });
     observer.observe(node);
     return () => observer.disconnect();
   }, []);

@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useId } from "react";
+import { memo, useId, useMemo } from "react";
 import { BALANCES_COPY } from "@/features/balances/constants/balances-copy";
 import { useChart } from "@/features/balances/hooks/use-chart";
 import { smoothPath, toNumber } from "@/features/balances/lib/chart";
@@ -53,13 +53,25 @@ export function BalanceChart({
   const chart = useChart((width) => series.values.map((_, i) => x(i, width)));
   const { width, height, active } = chart;
 
-  const numbers = series.values.map((v) => toNumber(v, USD_DECIMALS));
-  // From 0, so the line's height is the real amount.
-  const top = Math.max(...numbers, 0) * HEADROOM || 1;
+  const { numbers, top } = useMemo(() => {
+    const nums = series.values.map((v) => toNumber(v, USD_DECIMALS));
+    // From 0, so the line's height is the real amount.
+    return { numbers: nums, top: Math.max(...nums, 0) * HEADROOM || 1 };
+  }, [series]);
   const y = (n: number) => pad.top + (1 - n / top) * (height - pad.top - pad.bottom);
-  const line = smoothPath(numbers.map((n, i) => [x(i, width), y(n)] as const));
-  const base = (height - pad.bottom).toFixed(1);
-  const area = `${line}L${x(count - 1, width).toFixed(1)},${base}L${x(0, width).toFixed(1)},${base}Z`;
+  const { line, area } = useMemo(() => {
+    if (width <= 0 || height <= 0) return { line: "", area: "" };
+    const n = numbers.length;
+    const xAt = (i: number) =>
+      pad.left + (n < 2 ? 0 : (i / (n - 1)) * (width - pad.left - pad.right));
+    const yAt = (v: number) => pad.top + (1 - v / top) * (height - pad.top - pad.bottom);
+    const l = smoothPath(numbers.map((v, i) => [xAt(i), yAt(v)] as const));
+    const base = (height - pad.bottom).toFixed(1);
+    return {
+      line: l,
+      area: `${l}L${xAt(n - 1).toFixed(1)},${base}L${xAt(0).toFixed(1)},${base}Z`,
+    };
+  }, [numbers, top, width, height, pad]);
   const dates =
     count > 2 && !compact ? [0, Math.floor((count - 1) / 2), count - 1] : [0, count - 1];
   const point = active ?? null;

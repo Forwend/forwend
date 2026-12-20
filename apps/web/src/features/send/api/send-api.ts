@@ -1,6 +1,6 @@
 import { pendingSendsSchema, sendFeeSchema, sendSchema } from "@/features/send/schemas/send";
 import type { PendingSend, Send, SendFee, SendRequest } from "@/features/send/types/send";
-import { apiSlice, profilePath } from "@/shared/api/api-slice";
+import { apiSlice, PROFILE_MODE_TAG, profilePath } from "@/shared/api/api-slice";
 
 const sends = (profileId: string) => profilePath(profileId, "sends");
 
@@ -27,7 +27,9 @@ export const sendApi = apiSlice.injectEndpoints({
         body,
       }),
       responseSchema: sendSchema,
-      invalidatesTags: ["PendingSends"],
+      invalidatesTags: (_result, _error, { profileId }) => [
+        { type: "PendingSends", id: profileId },
+      ],
     }),
     cancelSend: build.mutation<void, { profileId: string; sendId: string }>({
       query: ({ profileId, sendId }) => ({
@@ -38,7 +40,10 @@ export const sendApi = apiSlice.injectEndpoints({
     listPendingSends: build.query<{ sends: PendingSend[] }, string>({
       query: (profileId) => sends(profileId),
       responseSchema: pendingSendsSchema,
-      providesTags: ["PendingSends"],
+      providesTags: (_result, _error, profileId) => [
+        { type: "PendingSends", id: profileId },
+        { type: PROFILE_MODE_TAG, id: profileId },
+      ],
     }),
     getSendFee: build.query<
       SendFee,
@@ -49,10 +54,12 @@ export const sendApi = apiSlice.injectEndpoints({
         params: { chainId, token, to },
       }),
       responseSchema: sendFeeSchema,
+      providesTags: (_result, _error, { profileId }) => [{ type: PROFILE_MODE_TAG, id: profileId }],
     }),
     getSend: build.query<Send, { profileId: string; sendId: string }>({
       query: ({ profileId, sendId }) => `${sends(profileId)}/${encodeURIComponent(sendId)}`,
       responseSchema: sendSchema,
+      providesTags: (_result, _error, { profileId }) => [{ type: PROFILE_MODE_TAG, id: profileId }],
     }),
   }),
 });

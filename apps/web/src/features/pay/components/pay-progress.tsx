@@ -125,7 +125,7 @@ export function useLastSteps({
       },
       {
         id: INVOICE_STEPS.paid,
-        title: booked && partial ? INVOICE_COPY.partlyPaid : COPY.steps.paid(payee),
+        title: partial ? INVOICE_COPY.partlyPaid : COPY.steps.paid(payee),
         state: booked ? current : upcoming,
         working: !partial,
         description: booked ? shown : undefined,
