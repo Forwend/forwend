@@ -17,6 +17,10 @@ import (
 var (
 	Factory        = mustHex20("e917cE63865f8Cf91a0038136E496B25eCE2A54e") // v2
 	Implementation = mustHex20("81CdA02E469083fD14A75583257d9b721Ca76132")
+
+	clonePrefix   = [17]byte(mustHex("3d81600a3d39f3363d3d373d3d3d363d73"))
+	cloneSuffix   = [15]byte(mustHex("5af43d82803e903d91602b57fd5bf3"))
+	create2Prefix = [1]byte{0xff}
 )
 
 type Spec struct {
@@ -72,15 +76,17 @@ func ReceiveAt(factory [20]byte, t Terms) ([20]byte, error) {
 	}
 
 	// Clones._cloneCodeWithImmutableArgs: 0x61 <uint16 len(args)+0x2d> <prefix> <implementation> <suffix> <args>.
-	code := []byte{0x61, 0, 0}
-	binary.BigEndian.PutUint16(code[1:3], uint16(len(args)+0x2d))
-	code = append(code, mustHex("3d81600a3d39f3363d3d373d3d3d363d73")...)
-	code = append(code, implementation[:]...)
-	code = append(code, mustHex("5af43d82803e903d91602b57fd5bf3")...)
-	code = append(code, args...)
+	var buf [3 + len(clonePrefix) + 20 + len(cloneSuffix) + 9*32]byte
+	buf[0] = 0x61
+	binary.BigEndian.PutUint16(buf[1:3], uint16(len(args)+0x2d))
+	copy(buf[3:20], clonePrefix[:])
+	copy(buf[20:40], implementation[:])
+	copy(buf[40:55], cloneSuffix[:])
+	copy(buf[55:], args)
+	code := buf[:55+len(args)]
 
 	salt := keccak(args)
-	hash := keccak([]byte{0xff}, factory[:], salt, keccak(code))
+	hash := keccak(create2Prefix[:], factory[:], salt, keccak(code))
 	var out [20]byte
 	copy(out[:], hash[12:])
 	return out, nil

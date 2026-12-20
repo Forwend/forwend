@@ -26,6 +26,27 @@ func TestAmount(t *testing.T) {
 		decimals int
 		want     string
 	}{
+		{"0", 0, "0"},
+		{"0", 6, "0.000000"},
+		{"1", 6, "0.000001"},
+		{"123456", 6, "0.123456"},
+		{"1250000", 6, "1.250000"},
+		{"-1", 6, "-0.000001"},
+		{"-1250000", 6, "-1.250000"},
+		{"-42", 0, "-42"},
+		{"115792089237316195423570985008687907853269984665640564039457584007913129639935", 18,
+			"115792089237316195423570985008687907853269984665640564039457.584007913129639935"},
+	} {
+		n, _ := new(big.Int).SetString(c.units, 10)
+		if got := Decimal(n, c.decimals); got != c.want {
+			t.Errorf("Decimal(%s, %d) = %q, want %q", c.units, c.decimals, got, c.want)
+		}
+	}
+	for _, c := range []struct {
+		units    string
+		decimals int
+		want     string
+	}{
 		{"5000000", 6, "5.00 USDC"},
 		{"1234567", 6, "1.234567 USDC"},
 		{"1", 6, "0.000001 USDC"},
@@ -84,14 +105,14 @@ func TestStatusAsksForMoneyOnlyWhilePayable(t *testing.T) {
 		label, figure, amount string
 		payable               bool
 	}{
-		{"open", with(ledger.Open, nil), "Waiting for payment", "Amount due", "10.00 USDC", true},
+		{"open", with(ledger.Open, nil), "", "Amount due", "10.00 USDC", true},
 		{"before the first scan", with(ledger.Open, func(i *invoice.Invoice) {
 			i.Amounts.Unreconciled, i.Amounts.ReconciliationStatus = true, ledger.ReconciliationPending
-		}), "Waiting for payment", "Amount due", "10.00 USDC", true},
+		}), "", "Amount due", "10.00 USDC", true},
 		{"past its due date", with(ledger.Open, func(i *invoice.Invoice) { i.DueDate = "2026-10-27" }),
 			"Overdue", "Amount due", "10.00 USDC", true},
 		{"due today", with(ledger.Open, func(i *invoice.Invoice) { i.DueDate = "2026-10-28" }),
-			"Waiting for payment", "Amount due", "10.00 USDC", true},
+			"", "Amount due", "10.00 USDC", true},
 		{"partially paid", with(ledger.PartiallyPaid, func(i *invoice.Invoice) { i.Amounts.Payable = big.NewInt(4_000000) }),
 			"Partially paid", "Left to pay", "6.00 USDC", true},
 		{"the rest confirming", with(ledger.PartiallyPaid, func(i *invoice.Invoice) {
@@ -107,19 +128,22 @@ func TestStatusAsksForMoneyOnlyWhilePayable(t *testing.T) {
 		}), "Expired, partially paid", "Received", "4.00 USDC", false},
 		{"records in review", with(ledger.Open, func(i *invoice.Invoice) {
 			i.Amounts.HasPolicyException, i.Amounts.ReconciliationStatus = true, ledger.ReconciliationReview
-		}), "Waiting for payment", "Amount due", "10.00 USDC", false},
+		}), "Under review", "Amount due", "10.00 USDC", false},
 	} {
 		s := statusOf(c.inv, now)
 		if s.label != c.label || s.figure != c.figure || s.amount != c.amount || s.payable != c.payable {
 			t.Errorf("%s: %q %q %q payable %v; want %q %q %q payable %v", c.name, s.label, s.figure, s.amount, s.payable,
 				c.label, c.figure, c.amount, c.payable)
 		}
+		if s.amount == "" {
+			t.Errorf("%s: empty amount", c.name)
+		}
 		if strings.Contains(s.detail, s.amount) || strings.Contains(s.detail, "2026") {
-			t.Errorf("%s: the panel's line %q repeats its figure or a date", c.name, s.detail)
+			t.Errorf("%s: the detail line %q repeats its figure or a date", c.name, s.detail)
 		}
 		for _, row := range s.totals[1:] {
-			if row[1] == s.amount && row[0] != "Left to pay" {
-				t.Errorf("%s: the totals repeat the panel's %s as %s", c.name, s.amount, row[0])
+			if row[1] == s.amount && row[0] != "Left to pay" && row[0] != "Received" {
+				t.Errorf("%s: the totals repeat %s as %s", c.name, s.amount, row[0])
 			}
 		}
 	}
@@ -131,6 +155,30 @@ func TestStatusAsksForMoneyOnlyWhilePayable(t *testing.T) {
 	partial := statusOf(with(ledger.PartiallyPaid, func(i *invoice.Invoice) { i.Amounts.Payable = big.NewInt(4_000000) }), now)
 	if got := fmt.Sprint(partial.totals); got != "[[Total 10.00 USDC] [Received 4.00 USDC] [Left to pay 6.00 USDC]]" {
 		t.Errorf("partially paid totals %s; want Total, Received and Left to pay", got)
+	}
+
+	// Rendered PDFs for expired-partially-paid and under-review must keep the held amount and never ask for payment.
+	heldPDF, err := Invoice(with(ledger.ExpiredPartiallyPaid, func(i *invoice.Invoice) {
+		i.CreatedAt = now
+		i.Amounts.Held = big.NewInt(4_000000)
+	}), "https://example.com/pay/x", nil, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := strings.Join(pages(t, heldPDF), "\n"); !strings.Contains(text, "Expired, partially paid") ||
+		!strings.Contains(text, "Received\n4.00 USDC") {
+		t.Errorf("expired partially paid PDF lost its received amount:\n%s", text)
+	}
+	reviewPDF, err := Invoice(with(ledger.Open, func(i *invoice.Invoice) {
+		i.CreatedAt = now
+		i.Amounts.HasPolicyException, i.Amounts.ReconciliationStatus = true, ledger.ReconciliationReview
+	}), "https://example.com/pay/x", nil, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := strings.Join(pages(t, reviewPDF), "\n"); !strings.Contains(text, "Under review") ||
+		!strings.Contains(text, "Payment under review") || strings.Contains(text, "Pay this invoice") {
+		t.Errorf("under-review PDF should say Under review and not ask for payment:\n%s", text)
 	}
 }
 
@@ -197,8 +245,8 @@ func TestReceiptNamesWhatWasPaidThroughNEARIntents(t *testing.T) {
 		t.Fatalf("receipt doesn't say %q", want)
 	}
 	measure := open("Receipt", "", "", paidAt, nil, false, "")
-	measure.SetFont(font, "", 9.5)
-	if end := x + measure.GetStringWidth(want); end > margin+width {
+	measure.SetFont(font, "", 8.5)
+	if end := x + measure.GetStringWidth("From "+want); end > margin+width+0.5 {
 		t.Errorf("%q ends at %.1f mm, past the right margin at %.0f mm", want, end, margin+width)
 	}
 	if _, ok := drawnAt(t, receipt(intents.Refunded, "o"), "through NEAR Intents"); ok {

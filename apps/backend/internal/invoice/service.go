@@ -33,39 +33,46 @@ func (s *Service) currentTime() time.Time {
 	return time.Now()
 }
 
-// invoiceColumns reads FROM invoicesCurrent: the main row's number and details with the current option's terms.
-var invoiceColumns = `id, option_id, chosen_id IS NOT NULL,
-	(SELECT count(*) FROM invoices o WHERE o.id = invoices.id OR o.main_id = invoices.id), number, coalesce(title, ''), coalesce(note, ''),
-	coalesce(to_char(due_date, 'YYYY-MM-DD'), ''), coalesce(client_name, ''), coalesce(client_email, ''),
-	coalesce(client_address, ''), coalesce(sender_name, ''), issuer_name, coalesce(issuer_address, ''), coalesce(issuer_country, ''),
-	coalesce(issuer_tax_id, ''), coalesce(issuer_email, ''), coalesce(return_url, ''),
-	chain_id, token_contract, amount::text, recipient_address, factory_address, receive_address,
-	expires_at, settle_deadline, payment_status, settlement_status, refund_status,
+// invoiceColumns reads FROM invoicesWithMeta: the main row's number and details with the current option's terms.
+var invoiceColumns = `invoices.id, invoices.option_id, invoices.chosen_id IS NOT NULL,
+	(SELECT count(*) FROM invoices o WHERE o.id = invoices.id OR o.main_id = invoices.id), invoices.number,
+	coalesce(invoices.title, ''), coalesce(invoices.note, ''),
+	coalesce(to_char(invoices.due_date, 'YYYY-MM-DD'), ''), coalesce(invoices.client_name, ''), coalesce(invoices.client_email, ''),
+	coalesce(invoices.client_address, ''), coalesce(invoices.sender_name, ''), invoices.issuer_name,
+	coalesce(invoices.issuer_address, ''), coalesce(invoices.issuer_country, ''),
+	coalesce(invoices.issuer_tax_id, ''), coalesce(invoices.issuer_email, ''), coalesce(invoices.return_url, ''),
+	invoices.chain_id, invoices.token_contract, invoices.amount::text, invoices.recipient_address,
+	invoices.factory_address, invoices.receive_address,
+	invoices.expires_at, invoices.settle_deadline, invoices.payment_status, invoices.settlement_status, invoices.refund_status,
 	coalesce((SELECT tx_hash FROM receiver_outflows o WHERE o.invoice_id = invoices.option_id AND o.kind = 'settlement'
            AND o.ledger_transaction_id IS NOT NULL),
   (SELECT tx_hash FROM settlement_intents s WHERE s.invoice_id = invoices.option_id AND s.status = 'confirmed'), ''),
-	created_at, coalesce(client_country, ''), coalesce(client_tax_id, ''),
-` + ConfirmingSQL + `, ` + ClosedSQL + `, canceled_at,
-	coalesce(to_char(supply_date, 'YYYY-MM-DD'), ''), coalesce(reference, ''), agreed_currency, agreed_amount,
-	agreed_decimals, to_char(agreed_date, 'YYYY-MM-DD'), coalesce(pay_token, ''), CASE WHEN chosen_id IS NULL THEN
+	invoices.created_at, coalesce(invoices.client_country, ''), coalesce(invoices.client_tax_id, ''),
+` + ConfirmingSQL + `, ` + ClosedSQL + `, invoices.canceled_at,
+	coalesce(to_char(invoices.supply_date, 'YYYY-MM-DD'), ''), coalesce(invoices.reference, ''),
+	invoices.agreed_currency, invoices.agreed_amount,
+	invoices.agreed_decimals, to_char(invoices.agreed_date, 'YYYY-MM-DD'), coalesce(invoices.pay_token, ''),
+	CASE WHEN invoices.chosen_id IS NULL THEN
         (SELECT max(o.closes_at) FROM invoices o WHERE o.id = invoices.id OR o.main_id = invoices.id)
-        ELSE closes_at END, receiver_deployed_at,
-	coalesce(store_id::text, ''), coalesce((SELECT name FROM stores s WHERE s.id = invoices.store_id), ''),
-	coalesce((SELECT brand_color FROM stores s WHERE s.id = invoices.store_id), ''),
-	(SELECT logo_at FROM stores s WHERE s.id = invoices.store_id),
-	(SELECT livemode FROM chains c WHERE c.chain_id = invoices.chain_id),
-	coalesce((SELECT metadata FROM invoices m WHERE m.id = invoices.id), '{}'), purpose, document_kind,
-	coalesce(link_id::text, ''),
- (SELECT symbol FROM tokens t WHERE t.chain_id = invoices.chain_id AND t.contract = invoices.token_contract),
- (SELECT decimals FROM tokens t WHERE t.chain_id = invoices.chain_id AND t.contract = invoices.token_contract),
+        ELSE invoices.closes_at END, invoices.receiver_deployed_at,
+	coalesce(invoices.store_id::text, ''), coalesce(invoice_store.name, ''),
+	coalesce(invoice_store.brand_color, ''), invoice_store.logo_at,
+	invoice_chain.livemode, invoice_chain.name,
+	coalesce(invoices.metadata, '{}'), invoices.purpose, invoices.document_kind,
+	coalesce(invoices.link_id::text, ''),
+	invoice_token.symbol, invoice_token.decimals,
  ` + PaymentStateSQL + `, ` + WalletSQL + `,
- coalesce((SELECT picked_id FROM invoices m WHERE m.id = invoices.id), ''),
- (SELECT o.network_fee::text FROM invoices o WHERE o.id = invoices.option_id),
- (SELECT o.platform_fee::text FROM invoices o WHERE o.id = invoices.option_id),
- (SELECT o.fees_paid_by FROM invoices o WHERE o.id = invoices.option_id)`
+	coalesce(invoices.picked_id, ''),
+	invoices.network_fee::text, invoices.platform_fee::text, invoices.fees_paid_by`
 
 // Aliased as invoices, so filters written for the table work on the view.
 const invoicesCurrent = "invoices_current invoices"
+
+// invoicesWithMeta joins store, chain and token metadata once per row instead of running correlated subqueries.
+const invoicesWithMeta = `invoices_current invoices
+	LEFT JOIN stores invoice_store ON invoice_store.id = invoices.store_id
+	JOIN chains invoice_chain ON invoice_chain.chain_id = invoices.chain_id
+	JOIN tokens invoice_token ON invoice_token.chain_id = invoices.chain_id AND invoice_token.contract = invoices.token_contract`
 
 func scanInvoice(row pgx.Row) (Invoice, error) {
 	var inv Invoice
@@ -84,7 +91,7 @@ func scanInvoice(row pgx.Row) (Invoice, error) {
 		&inv.SettlementTxHash, &inv.CreatedAt, &inv.ClientCountry, &inv.ClientTaxID, &inv.Confirming, &inv.Closed, &canceledAt,
 		&inv.SupplyDate, &inv.Reference, &agreedCurrency, &agreedAmount, &agreedDecimals, &agreedDate, &inv.PayToken,
 		&closesAt, &inv.receiverDeployedAt, &inv.StoreID, &inv.StoreName, &inv.BrandColor, &inv.LogoAt,
-		&inv.Livemode, &inv.Metadata, &inv.Purpose, &inv.DocumentKind, &inv.LinkID, &inv.Symbol, &inv.Decimals,
+		&inv.Livemode, &inv.Network, &inv.Metadata, &inv.Purpose, &inv.DocumentKind, &inv.LinkID, &inv.Symbol, &inv.Decimals,
 		&inv.State, &inv.Wallet, &inv.PickedOptionID, &networkFee, &platformFee, &feesPaidBy}
 	if err := row.Scan(dest...); errors.Is(err, pgx.ErrNoRows) {
 		return Invoice{}, ErrNotFound

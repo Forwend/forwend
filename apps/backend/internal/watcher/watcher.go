@@ -35,19 +35,27 @@ const (
 	// and reads at the dropped hash fail, so nothing settles; the ledger still books rows recorded before when it needs
 	// no chain read, and option choice, Reopen and ops return still run: they look only at halted_at.
 	HaltAfter = 20
+	// addressCapTTL retries addressless eth_getLogs and resets learned address caps once a primary RPC recovers.
+	addressCapTTL = 10 * time.Minute
 )
 
 // Run one Chain per chain: two at once would race on the cursor.
 type Chain struct {
-	pool          *pgxpool.Pool
-	chainID       uint64
-	rpc           *rpc.Client
-	eth           *ethclient.Client
-	span          uint64
-	accepted      int
-	batchSize     int
-	batchAccepted int
-	rollbacks     int // scans in a row that saw a rollback; a restart counts again
+	pool              *pgxpool.Pool
+	chainID           uint64
+	rpc               *rpc.Client
+	eth               *ethclient.Client
+	span              uint64
+	accepted          int
+	batchSize         int
+	batchAccepted     int
+	addressLimit      int
+	addressLimitAt    time.Time
+	addressRequired   bool
+	addressRequiredAt time.Time
+	prunedAt          time.Time
+	prunedBlock       uint64
+	rollbacks         int // scans in a row that saw a rollback; a restart counts again
 }
 
 func NewChain(pool *pgxpool.Pool, chainID uint64, client *rpc.Client) *Chain {
@@ -143,6 +151,11 @@ func (c *Chain) scanRange(ctx context.Context, from, latest uint64, recovery *re
 		logs, walletLogs = append(logs, found...), append(walletLogs, foundWallet...)
 		outflowLogs = append(outflowLogs, foundOutflows...)
 		heights = heights[used:]
+	}
+
+	logs, walletLogs, outflowLogs, err = c.filterConfirmed(ctx, logs, walletLogs, outflowLogs, wallets)
+	if err != nil {
+		return errors.Join(readErr, err)
 	}
 
 	// The confirmed head and every block we judge come from one batch, so usually from one node.
@@ -425,6 +438,120 @@ func (c *Chain) pending(ctx context.Context, table string) ([]pending, error) {
 		out = append(out, p)
 	}
 	return out, rows.Err()
+}
+
+type walletLogKey struct {
+	blockHash string
+	index     uint64
+	wallet    string
+	direction string
+}
+
+// filterConfirmed drops logs already confirmed in Postgres at the exact same (block_hash, log_index) so their block
+// headers are not re-read; detected rows and re-mined copies under another block hash are never skipped.
+func (c *Chain) filterConfirmed(ctx context.Context, logs, walletLogs, outflowLogs []types.Log,
+	w wallets) ([]types.Log, []types.Log, []types.Log, error) {
+	if len(logs) == 0 && len(walletLogs) == 0 && len(outflowLogs) == 0 {
+		return logs, walletLogs, outflowLogs, nil
+	}
+	blockHashes := func(ls []types.Log) []string {
+		if len(ls) == 0 {
+			return []string{}
+		}
+		seen := make(map[string]bool, len(ls))
+		out := make([]string, 0, len(ls))
+		for _, l := range ls {
+			h := hexutil.Encode(l.BlockHash[:])
+			if !seen[h] {
+				seen[h] = true
+				out = append(out, h)
+			}
+		}
+		return out
+	}
+	rows, err := c.pool.Query(ctx, `
+		SELECT 'd', block_hash, log_index, '', '' FROM chain_transfers
+		WHERE chain_id = $1 AND status = 'confirmed' AND block_hash = ANY($2::text[])
+		UNION ALL
+		SELECT 'w', block_hash, log_index, wallet_address, direction FROM wallet_transfers
+		WHERE chain_id = $1 AND status = 'confirmed' AND block_hash = ANY($3::text[])
+		UNION ALL
+		SELECT 'o', block_hash, log_index, '', '' FROM receiver_outflows
+		WHERE chain_id = $1 AND block_hash = ANY($4::text[])
+		GROUP BY block_hash, log_index
+		HAVING bool_and(transfer_log_index IS NOT NULL OR kind = 'recovery' OR ledger_transaction_id IS NOT NULL)`,
+		c.chainID, blockHashes(logs), blockHashes(walletLogs), blockHashes(outflowLogs))
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("read chain %d confirmed logs: %w", c.chainID, err)
+	}
+	defer rows.Close()
+	confirmedDeposits := map[logKey]bool{}
+	confirmedWallet := map[walletLogKey]bool{}
+	confirmedOutflows := map[logKey]bool{}
+	for rows.Next() {
+		var kind, bh, wallet, dir string
+		var idx uint64
+		if err := rows.Scan(&kind, &bh, &idx, &wallet, &dir); err != nil {
+			return nil, nil, nil, fmt.Errorf("read chain %d confirmed logs: %w", c.chainID, err)
+		}
+		switch kind {
+		case "d":
+			confirmedDeposits[logKey{bh, idx}] = true
+		case "w":
+			confirmedWallet[walletLogKey{bh, idx, wallet, dir}] = true
+		case "o":
+			confirmedOutflows[logKey{bh, idx}] = true
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, nil, nil, fmt.Errorf("read chain %d confirmed logs: %w", c.chainID, err)
+	}
+	if len(confirmedDeposits) > 0 {
+		kept := make([]types.Log, 0, len(logs))
+		for _, l := range logs {
+			if !confirmedDeposits[logKey{hexutil.Encode(l.BlockHash[:]), uint64(l.Index)}] {
+				kept = append(kept, l)
+			}
+		}
+		logs = kept
+	}
+	if len(confirmedWallet) > 0 {
+		kept := make([]types.Log, 0, len(walletLogs))
+		for _, l := range walletLogs {
+			if len(l.Topics) == 3 {
+				bh, idx := hexutil.Encode(l.BlockHash[:]), uint64(l.Index)
+				from, to := common.BytesToAddress(l.Topics[1].Bytes()), common.BytesToAddress(l.Topics[2].Bytes())
+				hasSide, allConfirmed := false, true
+				if w.addresses[from] {
+					hasSide = true
+					if !confirmedWallet[walletLogKey{bh, idx, hexutil.Encode(from[:]), "out"}] {
+						allConfirmed = false
+					}
+				}
+				if w.addresses[to] {
+					hasSide = true
+					if !confirmedWallet[walletLogKey{bh, idx, hexutil.Encode(to[:]), "in"}] {
+						allConfirmed = false
+					}
+				}
+				if hasSide && allConfirmed {
+					continue
+				}
+			}
+			kept = append(kept, l)
+		}
+		walletLogs = kept
+	}
+	if len(confirmedOutflows) > 0 {
+		kept := make([]types.Log, 0, len(outflowLogs))
+		for _, l := range outflowLogs {
+			if !confirmedOutflows[logKey{hexutil.Encode(l.BlockHash[:]), uint64(l.Index)}] {
+				kept = append(kept, l)
+			}
+		}
+		outflowLogs = kept
+	}
+	return logs, walletLogs, outflowLogs, nil
 }
 
 // record marks reorged rows first, so a re-mined copy of one can be live.

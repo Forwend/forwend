@@ -2,6 +2,7 @@ package mid
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -19,8 +20,8 @@ import (
 
 type tokenKey struct{}
 
-// RequireUser also refuses a token issued before the user signed out everywhere.
-func RequireUser(v *auth.Verifier, sessions *auth.Service, next http.Handler) http.Handler {
+// verifyUser checks the bearer token without touching the database.
+func verifyUser(v *auth.Verifier, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		bearer, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		if !ok || bearer == "" {
@@ -32,12 +33,19 @@ func RequireUser(v *auth.Verifier, sessions *auth.Service, next http.Handler) ht
 			httpio.WriteError(w, r, err)
 			return
 		}
-		if err := sessions.CheckSession(r.Context(), token); err != nil {
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), tokenKey{}, token)))
+	})
+}
+
+// RequireUser also refuses a token issued before the user signed out everywhere.
+func RequireUser(v *auth.Verifier, sessions *auth.Service, next http.Handler) http.Handler {
+	return verifyUser(v, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := sessions.CheckSession(r.Context(), SignedInToken(r)); err != nil {
 			httpio.WriteError(w, r, err)
 			return
 		}
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), tokenKey{}, token)))
-	})
+		next.ServeHTTP(w, r)
+	}))
 }
 
 type accessKey struct{}
@@ -79,18 +87,44 @@ func RequireAccess(s *auth.Service, p auth.Permission, next http.Handler) http.H
 		} else {
 			access, err = s.CheckAccess(r.Context(), user, r.PathValue("profileId"))
 		}
-		if err == nil && !access.Can(p) {
-			err = auth.ErrForbidden
+		enforceAccess(w, r, s, p, access, err, next)
+	})
+}
+
+// requireUserAccess checks session revocation and profile access in one database call,
+// refusing revoked sessions before spending the caller's rate limit.
+func requireUserAccess(v *auth.Verifier, s *auth.Service, buckets *Buckets, p auth.Permission, next http.Handler) http.Handler {
+	return verifyUser(v, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		token, ok := r.Context().Value(tokenKey{}).(auth.Token)
+		if !ok || token.User == "" {
+			httpio.WriteError(w, r, auth.ErrUnauthorized)
+			return
 		}
-		if err == nil && (access.Stores != nil || access.Livemode != nil) && auth.StoreScoped(p) {
-			err = inStores(r, s, access)
-		}
-		if err != nil {
+		access, err := s.CheckUserAccess(r.Context(), token, r.PathValue("profileId"))
+		if err != nil && !errors.Is(err, auth.ErrForbidden) {
 			httpio.WriteError(w, r, err)
 			return
 		}
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), accessKey{}, access)))
-	})
+		if !buckets.allow(w, r, token.User) {
+			return
+		}
+		enforceAccess(w, r, s, p, access, err, next)
+	}))
+}
+
+func enforceAccess(w http.ResponseWriter, r *http.Request, s *auth.Service, p auth.Permission, access auth.Access,
+	err error, next http.Handler) {
+	if err == nil && !access.Can(p) {
+		err = auth.ErrForbidden
+	}
+	if err == nil && (access.Stores != nil || access.Livemode != nil) && auth.StoreScoped(p) {
+		err = inStores(r, s, access)
+	}
+	if err != nil {
+		httpio.WriteError(w, r, err)
+		return
+	}
+	next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), accessKey{}, access)))
 }
 
 func inStores(r *http.Request, s *auth.Service, access auth.Access) error {
@@ -149,7 +183,7 @@ func RequireFreshSignIn(users *privy.Client, codes *reauth.Service, mfaEnough bo
 			httpio.WriteError(w, r, err)
 			return
 		}
-		if !fresh {
+		if !fresh && ((mfaEnough && len(stored.TwoStep) > 0) || time.Since(token.IssuedAt) <= auth.FreshWindow) {
 			signIns, twoStep, err := users.SignInTimes(r.Context(), token.User, stored.LoginEmail)
 			if err != nil {
 				httpio.WriteError(w, r, err)

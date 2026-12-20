@@ -53,9 +53,9 @@ func setup(t *testing.T, token string) (pool *pgxpool.Pool, profile, walletless 
 	err = pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO invoices (id, profile_id, chain_id, chain_family, token_contract, amount, expires_at, settle_deadline,
-			    recipient_address, receive_method, factory_address, receive_address, idempotency_key, request_hash)
+			    recipient_address, receive_method, factory_address, receive_address, refund_status, idempotency_key, request_hash)
 			VALUES ($1, $2, $3, 'evm', $4, 2000000, 1800000000, 1800086400, $5, 'evm_create2',
-			    '0x4444444444444444444444444444444444444444', $6, 'key-1', decode(repeat('00', 32), 'hex'))`,
+			    '0x4444444444444444444444444444444444444444', $6, 'held', 'key-1', decode(repeat('00', 32), 'hex'))`,
 			invoice, profile, chaintest.ChainID, token, wallet, receive); err != nil {
 			return err
 		}
@@ -178,7 +178,8 @@ func TestPendingParts(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			_, err = tx.Exec(ctx, "UPDATE invoices SET payment_status = $2 WHERE id = $1", id, o.status)
+			_, err = tx.Exec(ctx, `UPDATE invoices SET payment_status = $2,
+				refund_status = CASE WHEN $3 > 0 THEN 'held' ELSE 'none' END WHERE id = $1`, id, o.status, o.held)
 			return err
 		}); err != nil {
 			t.Fatal(err)

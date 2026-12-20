@@ -116,23 +116,29 @@ func (s *Service) List(ctx context.Context, profileID, cursor string, limit int,
 	if limit < 1 || limit > MaxLimit {
 		return Page{}, fmt.Errorf("%w: limit must be 1 to %d", ErrInvalid, MaxLimit)
 	}
-	args := []any{profileID, limit + 1, q.Like}
-	after := ""
+	args := []any{profileID, limit + 1}
+	arg := func(v any) string {
+		args = append(args, v)
+		return fmt.Sprintf("$%d", len(args))
+	}
+	where := "profile_id = $1 AND livemode = (SELECT livemode FROM profiles WHERE id = $1)"
+	if q.Like != nil {
+		like := arg(*q.Like)
+		where += " AND (title ILIKE " + like + " OR client_name ILIKE " + like + ")"
+	}
 	if cursor != "" {
 		at, id, err := decodeCursor(cursor)
 		if err != nil {
 			return Page{}, err
 		}
-		args = append(args, at, id)
-		after = " AND (created_at < $4 OR created_at = $4 AND id > $5)"
+		atArg, idArg := arg(at), arg(id)
+		where += " AND created_at <= " + atArg + " AND (created_at < " + atArg + " OR id > " + idArg + ")"
 	}
 	// The page is cut before the join, so the sums read only this page's payments.
 	rows, err := s.pool.Query(ctx, `SELECT j.id::text, j.title, j.client_name, sum(p.amount_cents)::bigint, count(*),
 		    count(*) FILTER (WHERE invoices.id IS NOT NULL AND `+invoice.StatusFilterSQL+` IN ('paid', 'settled')),
 		    j.accepted_at, j.created_at
-		FROM (SELECT * FROM jobs WHERE profile_id = $1 AND livemode = (SELECT livemode FROM profiles WHERE id = $1)
-		      AND ($3::text IS NULL OR title ILIKE $3 OR client_name ILIKE $3)`+
-		after+` ORDER BY created_at DESC, id LIMIT $2) j
+		FROM (SELECT * FROM jobs WHERE `+where+` ORDER BY created_at DESC, id LIMIT $2) j
 		JOIN job_payments p ON p.job_id = j.id AND (p.proposed_at IS NULL OR p.accepted_at IS NOT NULL)
 		LEFT JOIN invoices_current invoices ON invoices.id = p.invoice_id
 		GROUP BY j.id, j.title, j.client_name, j.accepted_at, j.created_at ORDER BY j.created_at DESC, j.id`, args...)

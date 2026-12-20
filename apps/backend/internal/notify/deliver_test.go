@@ -775,7 +775,7 @@ func TestDeliverSendsTheTurnedOffEndpoint(t *testing.T) {
 	}
 }
 
-// during runs fn inside Send, while the worker holds the event's row.
+// during runs fn inside Send, while the worker holds a lease on the event's row without an open transaction.
 type during func()
 
 func (fn during) Send(context.Context, email.Message) error { fn(); return nil }
@@ -785,29 +785,22 @@ func TestPayerEmailChangeWaitsForTheReceiptBeingSent(t *testing.T) {
 	pool, id := setup(t, "owner@example.com")
 	exec(t, pool, "UPDATE invoices SET payer_email = 'payer@example.com' WHERE id = $1", id)
 	queue(t, pool, outbox.Receipt, id, nil)
-	changed := make(chan error, 1)
+	var changeErr error
 	send := during(func() {
-		go func() {
-			_, err := invoice.NewService(pool).SetPayerEmail(ctx, payToken, "new@example.com",
-				func() time.Duration { return 0 })
-			changed <- err
-		}()
-		for waiting, start := 0, time.Now(); waiting == 0 && time.Since(start) < 10*time.Second; {
-			if err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'
-				AND datname = current_database()`).Scan(&waiting); err != nil {
-				t.Error(err)
-				return
-			}
+		if count(t, pool, "kind = 'invoice.receipt' AND leased_until > now()") != 1 {
+			t.Error("the receipt is not leased during Send")
 		}
+		_, changeErr = invoice.NewService(pool).SetPayerEmail(ctx, payToken, "new@example.com",
+			func() time.Duration { return 0 })
 	})
 	if err := Deliver(ctx, pool, send, site); err != nil {
 		t.Fatal(err)
 	}
-	if err := <-changed; !errors.Is(err, invoice.ErrReceiptSent) {
-		t.Fatalf("change: %v, want ErrReceiptSent", err)
+	if !errors.Is(changeErr, invoice.ErrReceiptSent) {
+		t.Fatalf("change: %v, want ErrReceiptSent", changeErr)
 	}
-	if count(t, pool, "kind = 'invoice.receipt' AND published_at IS NOT NULL") != 1 {
-		t.Fatalf("the receipt is not marked sent")
+	if count(t, pool, "kind = 'invoice.receipt' AND published_at IS NOT NULL AND leased_until IS NULL") != 1 {
+		t.Fatalf("the receipt is not marked sent with its lease cleared")
 	}
 }
 
@@ -842,5 +835,74 @@ func TestPaidEmailsNameWhatWasPaidWith(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+type sendFn func(context.Context, email.Message) error
+
+func (fn sendFn) Send(ctx context.Context, m email.Message) error { return fn(ctx, m) }
+
+func TestDeliverRecordsSentAndReleasesUnattemptedOnShutdown(t *testing.T) {
+	t.Run("sent before shutdown still records published_at and releases remaining leases", func(t *testing.T) {
+		pool, id := setup(t, "owner@example.com")
+		queue(t, pool, outbox.Paid, id, nil)
+		queue(t, pool, outbox.Paid, id, nil)
+		ctx, cancel := context.WithCancel(context.Background())
+		var calls int
+		sender := sendFn(func(sendCtx context.Context, _ email.Message) error {
+			calls++
+			if _, ok := sendCtx.Deadline(); !ok {
+				t.Error("Send context has no lease deadline")
+			}
+			cancel()
+			return nil
+		})
+		if err := Deliver(ctx, pool, sender, site); err != nil {
+			t.Fatal(err)
+		}
+		if calls != 1 {
+			t.Fatalf("calls = %d, want 1", calls)
+		}
+		if got := count(t, pool, "published_at IS NOT NULL AND leased_until IS NULL"); got != 1 {
+			t.Fatalf("published = %d, want 1", got)
+		}
+		if got := count(t, pool, "published_at IS NULL AND leased_until IS NULL AND attempts = 0"); got != 1 {
+			t.Fatalf("released unattempted = %d, want 1", got)
+		}
+	})
+
+	t.Run("aborted send on shutdown releases lease without incrementing attempts", func(t *testing.T) {
+		pool, id := setup(t, "owner@example.com")
+		queue(t, pool, outbox.Paid, id, nil)
+		ctx, cancel := context.WithCancel(context.Background())
+		sender := sendFn(func(_ context.Context, _ email.Message) error {
+			cancel()
+			return context.Canceled
+		})
+		if err := Deliver(ctx, pool, sender, site); err != nil {
+			t.Fatal(err)
+		}
+		if got := count(t, pool, "published_at IS NULL AND leased_until IS NULL AND attempts = 0"); got != 1 {
+			t.Fatalf("released after shutdown = %d, want 1", got)
+		}
+	})
+}
+
+func TestDeliverSkipsSendWhenLeaseMarginIsExhausted(t *testing.T) {
+	pool, id := setup(t, "owner@example.com")
+	queue(t, pool, outbox.Paid, id, nil)
+	claimed, err := claimBatch(context.Background(), pool)
+	if err != nil || len(claimed) != 1 {
+		t.Fatalf("claimBatch: %d (%v)", len(claimed), err)
+	}
+	claimed[0].leasedUntil = time.Now().Add(sendLeaseMargin - time.Second)
+	var called bool
+	sender := sendFn(func(context.Context, email.Message) error {
+		called = true
+		return nil
+	})
+	outcome, err := deliverClaimed(context.Background(), pool, sender, site, claimed[0])
+	if err != nil || outcome != outcomeUnattempted || called {
+		t.Fatalf("outcome=%v err=%v called=%v; want outcomeUnattempted without calling Send", outcome, err, called)
 	}
 }

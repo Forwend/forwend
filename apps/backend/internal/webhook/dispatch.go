@@ -73,6 +73,32 @@ func (s *Service) claim(ctx context.Context) (*delivery, error) {
 	return d, nil
 }
 
+// claimable counts due deliveries workers can claim now, capped at Batch, excluding leased endpoints
+// and profiles already at ProfileConcurrency.
+func (s *Service) claimable(ctx context.Context) (int, error) {
+	var n int
+	err := s.pool.QueryRow(ctx, `SELECT coalesce(least(sum(least($1 - q.active, q.ready)), $2), 0)::int
+ FROM (
+     SELECT a.active, r.ready
+     FROM webhook_delivery_profiles p
+     CROSS JOIN LATERAL (
+         SELECT count(*) AS active FROM webhook_deliveries d JOIN webhook_endpoints e ON e.id = d.endpoint_id
+         WHERE e.profile_id = p.profile_id AND d.leased_until > now()
+     ) a
+     CROSS JOIN LATERAL (
+         SELECT count(*) AS ready FROM (
+             SELECT 1 FROM `+endpointDue+` AND e.profile_id = p.profile_id AND a.active < $1 LIMIT $1
+         ) due
+     ) r
+     WHERE EXISTS (SELECT 1 FROM webhook_deliveries WHERE status = 'pending' AND next_attempt_at <= now()
+                   AND (leased_until IS NULL OR leased_until <= now()))
+       AND a.active < $1
+       AND r.ready > 0
+     LIMIT $2
+ ) q`, ProfileConcurrency, Batch).Scan(&n)
+	return n, err
+}
+
 // Run's idle senders wait on one shared poll, so an empty queue costs one query a second.
 func (s *Service) Run(ctx context.Context, client *http.Client, body Body) {
 	if s.key == nil {
@@ -89,15 +115,16 @@ func (s *Service) Run(ctx context.Context, client *http.Client, body Body) {
 				return
 			case <-time.After(time.Second):
 			}
-			var due bool
-			if err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM webhook_deliveries d
- JOIN webhook_endpoints e ON e.id=d.endpoint_id WHERE d.status='pending' AND d.next_attempt_at<=now() AND e.enabled
-   AND (d.leased_until IS NULL OR d.leased_until<=now()))`).Scan(&due); err != nil && ctx.Err() == nil {
+			due, err := s.claimable(ctx)
+			if err != nil && ctx.Err() == nil {
 				slog.Error("poll webhook deliveries", "err", err)
-				due = true // the senders' own claims report what is wrong
+				due = 1 // a sender's own claim reports what is wrong
 			}
-			for due && len(wake) < cap(wake) {
-				wake <- struct{}{}
+			for range min(due, Batch) - len(wake) {
+				select {
+				case wake <- struct{}{}:
+				default:
+				}
 			}
 			heart.Beat(ctx)
 		}

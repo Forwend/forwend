@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"math/big"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -50,9 +51,18 @@ const DeliveredSQL = `EXISTS (SELECT 1 FROM chain_transfers t WHERE t.invoice_id
 
 type trackedQuote struct {
 	id, invoiceID, optionID, origin, address, status string
+	deposited, delivered, refundedText, refundReason string
+	originTxs, destinationTxs                        []intents.Tx
 	shownUntil, deadline, addressDeadline            time.Time
 	depositSeenAt, convertedAt                       *time.Time
 	refunded, amountOut                              *big.Int
+}
+
+type trackDelay struct {
+	needed      bool
+	id          string
+	next        *time.Time
+	guardStatus string
 }
 
 // TrackCrossChain keeps 1Click's quote statuses; it decides nothing about money: paid comes only from Base.
@@ -61,8 +71,10 @@ func (s *Service) TrackCrossChain(ctx context.Context, now time.Time) error {
 		return nil
 	}
 	rows, err := s.pool.Query(ctx, `SELECT id, invoice_id, option_id, origin_asset, deposit_address, status, shown_until,
-		    deadline, coalesce(address_deadline, deadline), deposit_seen_at, converted_at, coalesce(refunded_amount, 0)::text,
-		    amount_out::text
+		    deadline, coalesce(address_deadline, deadline), deposit_seen_at, converted_at,
+		    coalesce(deposited_amount::text, ''), coalesce(delivered_amount::text, ''),
+		    coalesce(refunded_amount::text, ''), coalesce(refund_reason, ''),
+		    origin_txs, destination_txs, amount_out::text
 		FROM crosschain_quotes WHERE next_check_at <= $1
 		ORDER BY status = 'PENDING_DEPOSIT', next_check_at LIMIT $2`, now, trackBatch)
 	if err != nil {
@@ -70,36 +82,77 @@ func (s *Service) TrackCrossChain(ctx context.Context, now time.Time) error {
 	}
 	quotes, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (trackedQuote, error) {
 		var q trackedQuote
-		var refunded, amountOut string
+		var amountOut string
+		var originRaw, destRaw []byte
 		err := row.Scan(&q.id, &q.invoiceID, &q.optionID, &q.origin, &q.address, &q.status, &q.shownUntil, &q.deadline,
-			&q.addressDeadline, &q.depositSeenAt, &q.convertedAt, &refunded, &amountOut)
-		q.refunded, _ = new(big.Int).SetString(refunded, 10)
+			&q.addressDeadline, &q.depositSeenAt, &q.convertedAt, &q.deposited, &q.delivered, &q.refundedText,
+			&q.refundReason, &originRaw, &destRaw, &amountOut)
+		if err != nil {
+			return q, err
+		}
+		if q.refundedText != "" {
+			q.refunded, _ = new(big.Int).SetString(q.refundedText, 10)
+		} else {
+			q.refunded = new(big.Int)
+		}
 		q.amountOut, _ = new(big.Int).SetString(amountOut, 10)
-		return q, err
+		_ = json.Unmarshal(originRaw, &q.originTxs)
+		_ = json.Unmarshal(destRaw, &q.destinationTxs)
+		return q, nil
 	})
 	if err != nil {
 		return fmt.Errorf("read cross-chain quotes to check: %w", err)
 	}
 	errs := make([]error, len(quotes))
+	delays := make([]trackDelay, len(quotes))
 	readers := make(chan struct{}, trackReaders)
 	var wg sync.WaitGroup
 	for i, q := range quotes {
 		readers <- struct{}{}
 		wg.Go(func() {
 			defer func() { <-readers }()
-			errs[i] = s.track(ctx, q, now)
+			delays[i], errs[i] = s.track(ctx, q, now)
 		})
 	}
 	wg.Wait()
+
+	var ids []string
+	var nexts []*time.Time
+	var guards []string
+	for _, d := range delays {
+		if !d.needed {
+			continue
+		}
+		ids = append(ids, d.id)
+		nexts = append(nexts, d.next)
+		guards = append(guards, d.guardStatus)
+	}
+	if len(ids) > 0 {
+		if _, err := s.pool.Exec(ctx, `UPDATE crosschain_quotes AS q
+			SET next_check_at = v.next_at
+			FROM unnest($1::uuid[], $2::timestamptz[], $3::text[]) AS v(id, next_at, guard_status)
+			WHERE q.id = v.id AND (v.guard_status = '' OR q.status = v.guard_status)`,
+			ids, nexts, guards); err != nil {
+			errs = append(errs, fmt.Errorf("update unchanged cross-chain quotes: %w", err))
+		}
+	}
 	return errors.Join(errs...)
 }
 
-func (s *Service) track(ctx context.Context, q trackedQuote, now time.Time) error {
+func (s *Service) track(ctx context.Context, q trackedQuote, now time.Time) (trackDelay, error) {
 	read, cancel := context.WithTimeout(ctx, trackTimeout)
 	status, err := s.crossChain.Status(read, q.address)
 	cancel()
 	if err == nil {
-		return s.keepStatus(ctx, q, status, now)
+		if quoteUnchanged(q, status) {
+			return trackDelay{
+				needed:      true,
+				id:          q.id,
+				next:        nextCheck(q, status.Status, q.convertedAt, now),
+				guardStatus: q.status,
+			}, nil
+		}
+		return trackDelay{}, s.keepStatus(ctx, q, status, now)
 	}
 	if errors.Is(err, intents.ErrUnknownStatus) {
 		slog.Error("ALERT cross-chain status unknown: what happened to a deposit can't be told", "quote", q.id,
@@ -123,11 +176,38 @@ func (s *Service) track(ctx context.Context, q trackedQuote, now time.Time) erro
 		later := now.Add(trackAfter)
 		next = &later
 	}
-	if _, err := s.pool.Exec(ctx, "UPDATE crosschain_quotes SET next_check_at = $2 WHERE id = $1", q.id,
-		next); err != nil {
-		return fmt.Errorf("delay cross-chain quote %s: %w", q.id, err)
+	return trackDelay{needed: true, id: q.id, next: next}, nil
+}
+
+func quoteUnchanged(q trackedQuote, st intents.Status) bool {
+	if st.Status != q.status {
+		return false
 	}
-	return nil
+	if st.Status != intents.PendingDeposit && q.depositSeenAt == nil {
+		return false
+	}
+	if st.Status == intents.Success && q.convertedAt == nil {
+		return false
+	}
+	if st.Deposited != "" && st.Deposited != q.deposited {
+		return false
+	}
+	if st.Delivered != "" && st.Delivered != q.delivered {
+		return false
+	}
+	if st.Refunded != "" && st.Refunded != q.refundedText {
+		return false
+	}
+	if st.RefundReason != "" && st.RefundReason != q.refundReason {
+		return false
+	}
+	if len(st.OriginTxs) > 0 && !slices.Equal(st.OriginTxs, q.originTxs) {
+		return false
+	}
+	if len(st.DestinationTxs) > 0 && !slices.Equal(st.DestinationTxs, q.destinationTxs) {
+		return false
+	}
+	return true
 }
 
 func (s *Service) keepStatus(ctx context.Context, q trackedQuote, st intents.Status, now time.Time) error {

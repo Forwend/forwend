@@ -1,13 +1,11 @@
 x-backend: &backend
+  image: forwend-backend:local
   build:
     context: ..
     dockerfile: infra/backend.Dockerfile
   restart: unless-stopped
 
-x-database-url: &database-url postgres://${POSTGRES_USER:?set POSTGRES_USER}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:?set POSTGRES_DB}?sslmode=disable&pool_max_conns=20
-
 x-chain-environment: &chain-environment
-  DATABASE_URL: *database-url
   RPC_ENDPOINT_SECRETS: ${RPC_ENDPOINT_SECRETS:-}
   RPC_ALLOW_LOOPBACK: "0"
   RPC_RATE_PER_SECOND: ${RPC_RATE_PER_SECOND:-10}
@@ -16,6 +14,25 @@ services:
   postgres:
     image: postgres:17
     restart: unless-stopped
+    shm_size: 256m
+    command:
+      - postgres
+      - -c
+      - max_connections=200
+      - -c
+      - shared_buffers=512MB
+      - -c
+      - effective_cache_size=1536MB
+      - -c
+      - work_mem=16MB
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - effective_io_concurrency=200
+      - -c
+      - checkpoint_completion_target=0.9
+      - -c
+      - jit=off
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
@@ -33,6 +50,7 @@ services:
     command: ["api"]
     environment:
       <<: *chain-environment
+      DATABASE_URL: postgres://${POSTGRES_USER:?set POSTGRES_USER}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:?set POSTGRES_DB}?sslmode=disable&pool_max_conns=20
       API_ADDR: :8080
       ENABLE_TESTNET_USDC: ${ENABLE_TESTNET_USDC:-1}
       ENABLE_MAINNETS: ${ENABLE_MAINNETS:-}
@@ -71,6 +89,7 @@ services:
     command: ["worker"]
     environment:
       <<: *chain-environment
+      DATABASE_URL: postgres://${POSTGRES_USER:?set POSTGRES_USER}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:?set POSTGRES_DB}?sslmode=disable&pool_max_conns=10
       POLL_INTERVAL: ${POLL_INTERVAL:-5s}
       PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:?set PUBLIC_WEB_URL}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
@@ -88,6 +107,7 @@ services:
     command: ["signer"]
     environment:
       <<: *chain-environment
+      DATABASE_URL: postgres://${POSTGRES_USER:?set POSTGRES_USER}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:?set POSTGRES_DB}?sslmode=disable&pool_max_conns=6
       POLL_INTERVAL: ${POLL_INTERVAL:-5s}
       EXECUTOR_PRIVATE_KEY: ${EXECUTOR_PRIVATE_KEY:?set EXECUTOR_PRIVATE_KEY}
     depends_on:
@@ -98,7 +118,7 @@ services:
     <<: *backend
     command: ["webhooks"]
     environment:
-      DATABASE_URL: *database-url
+      DATABASE_URL: postgres://${POSTGRES_USER:?set POSTGRES_USER}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:?set POSTGRES_DB}?sslmode=disable&pool_max_conns=8
       WEBHOOK_SECRET_KEY: ${WEBHOOK_SECRET_KEY:?set WEBHOOK_SECRET_KEY}
     depends_on:
       api:

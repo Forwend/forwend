@@ -43,7 +43,7 @@ type rates struct {
 	usd, cur *big.Rat
 }
 
-var transferSQL = `
+var transferBaseSQL = `
 	SELECT t.id, t.chain_id, t.token_contract, tk.symbol, tk.decimals, t.direction, t.amount::text, t.counterparty,
 	       t.tx_hash, t.log_index, t.block_time, t.status, inv.id, inv.number, inv.client_name,
         inv.document_kind, inv.policy_exception, inv.unreconciled, inv.fees,
@@ -81,11 +81,34 @@ var transferSQL = `
 	                     -- The ECB closes at most 4 days in a row (Easter): an older rate is a missed read, so none.
 	                     AND u.day > (to_timestamp(t.block_time) AT TIME ZONE 'UTC')::date - 7
 	                   ORDER BY u.day DESC LIMIT 1) fx ON true
-	WHERE w.profile_id = $1 AND t.status <> 'reorged' AND ` + inMode("t.chain_id") + " AND " + notFee
+	WHERE w.profile_id = $1 AND t.status <> 'reorged' AND ` + inMode("t.chain_id")
 
-// notFee leaves out a send's network fee (Tempo fee manager, paymaster): the send's row shows it as fee paid.
-var notFee = `NOT EXISTS (SELECT 1 FROM sends fs WHERE (` + chain.TempoFee("t", "fs") + `) OR (` +
-	chain.PaymasterFee("t", "fs") + `))`
+var transferSQL = transferBaseSQL + " AND " + notFee
+
+// notFee leaves out a send's network fee (paymaster, Tempo fee manager): the send's row shows it as fee paid.
+// Split by send lookup so Postgres uses sends_tx and sends_unsigned_approved instead of scanning sends_wallet.
+var notFee = `NOT EXISTS (SELECT 1 FROM sends fs WHERE ` + chain.PaymasterFee("t", "fs") + `) AND ` + tempoNotFee("t", "fs")
+
+// tempoNotFee splits chain.TempoFee's tx_hash OR unsigned-approved check into separate EXISTS subqueries.
+func tempoNotFee(t, s string) string {
+	feeManager := "'" + strings.ToLower(chain.TempoFeeManager.Hex()) + "'"
+	same := `tm.chain_id = ` + t + `.chain_id AND tm.tx_hash = ` + t + `.tx_hash AND tm.wallet_address = ` + t +
+		`.wallet_address AND tm.token_contract = ` + t + `.token_contract AND tm.direction = 'out' AND ` +
+		`tm.status <> 'reorged'`
+	common := s + `.gas_limit IS NOT NULL AND ` + s + `.chain_id = ` + t + `.chain_id AND ` + s + `.from_address = ` +
+		t + `.wallet_address AND ` + s + `.token_contract = ` + t + `.token_contract`
+	feeCap := `(SELECT coalesce(sum(tm.amount), 0) FROM wallet_transfers tm WHERE ` + same + ` AND tm.counterparty = ` +
+		feeManager + `) <= ` + s + `.network_fee`
+	signed := `EXISTS (SELECT 1 FROM sends ` + s + ` WHERE ` + common + ` AND ` + s + `.tx_hash = ` + t + `.tx_hash AND ` +
+		feeCap + `)`
+	unsigned := `EXISTS (SELECT 1 FROM sends ` + s + ` WHERE ` + common + ` AND ` + s + `.tx_hash IS NULL AND ` + s +
+		`.approved_at IS NOT NULL AND ` + t + `.created_at >= ` + s + `.approved_at AND (` + s +
+		`.status = 'approved' OR ` + s + `.status = 'expired' AND ` + t + `.created_at < ` + s +
+		`.finished_at + interval '1 hour') AND EXISTS (SELECT 1 FROM wallet_transfers tm WHERE ` + same +
+		` AND tm.counterparty = ` + s + `.to_address AND tm.amount = ` + s + `.amount) AND ` + feeCap + `)`
+	return `NOT (` + t + `.direction = 'out' AND ` + t + `.counterparty = ` + feeManager + ` AND (` + signed + ` OR ` +
+		unsigned + `))`
+}
 
 // inMode keeps rows on chains of profile $1's current mode.
 func inMode(chainID string) string {
@@ -202,35 +225,52 @@ func (s *Service) Transfers(ctx context.Context, profileID, cursor string, limit
 	if limit < 1 || limit > MaxLimit {
 		return TransferPage{}, fmt.Errorf("%w: limit must be 1 to %d", ErrInvalid, MaxLimit)
 	}
-	var only *string
-	if direction != "" {
-		if direction != "in" && direction != "out" {
-			return TransferPage{}, fmt.Errorf("%w: direction must be in or out", ErrInvalid)
-		}
-		only = &direction
+	if direction != "" && direction != "in" && direction != "out" {
+		return TransferPage{}, fmt.Errorf("%w: direction must be in or out", ErrInvalid)
 	}
-	var afterTime, afterID *int64
+	// Each condition is added only when used so Postgres walks wallet_transfers_wallet_order.
+	args := []any{profileID, limit + 1}
+	arg := func(v any) string {
+		args = append(args, v)
+		return fmt.Sprintf("$%d", len(args))
+	}
+	where := `t.chain_family = w.chain_family AND t.wallet_address = w.address AND t.status <> 'reorged' AND ` +
+		ListedSQL + ` AND ` + inMode("t.chain_id") + ` AND ` + notFee
 	if cursor != "" {
 		at, id, err := decodeTransfer(cursor)
 		if err != nil {
 			return TransferPage{}, err
 		}
-		afterTime, afterID = &at, &id
+		where += " AND (t.block_time, t.id) < (" + arg(at) + ", " + arg(id) + ")"
 	}
-	// The row id breaks ties so pages never skip or repeat. The page is picked first, along wallet_transfers_wallet;
-	// the joins then run for those rows alone.
+	if direction != "" {
+		where += " AND t.direction = " + arg(direction)
+	}
+	if q.Like != nil {
+		if hex, hexLen := exactHexSearch(*q.Like); hexLen == 40 {
+			where += " AND t.counterparty = " + arg(hex)
+		} else if hexLen == 64 {
+			where += " AND t.tx_hash = " + arg(hex)
+		} else {
+			like := arg(*q.Like)
+			match := "t.counterparty ILIKE " + like + " OR t.tx_hash ILIKE " + like + " OR tk.symbol ILIKE " + like
+			if q.Amount != nil {
+				match += " OR t.amount = " + arg(*q.Amount) + "::numeric * 10::numeric ^ tk.decimals"
+			}
+			where += " AND (" + match + ")"
+		}
+	}
+	// The row id breaks ties so pages never skip or repeat. The page is picked first along
+	// wallet_transfers_wallet_order; the joins then run for those rows alone without re-running notFee.
 	rows, err := s.pool.Query(ctx, `WITH page AS (
 		SELECT p.id, p.block_time FROM profile_wallets w CROSS JOIN LATERAL (
 		    SELECT t.id, t.block_time FROM wallet_transfers t
 		    JOIN tokens tk ON tk.chain_id = t.chain_id AND tk.contract = t.token_contract
-		    WHERE t.chain_family = w.chain_family AND t.wallet_address = w.address AND t.status <> 'reorged' AND `+ListedSQL+`
-		      AND `+inMode("t.chain_id")+` AND `+notFee+`
-		      AND ($2::bigint IS NULL OR (t.block_time, t.id) < ($2, $3)) AND ($5::text IS NULL OR t.direction = $5)
-		      AND ($6::text IS NULL OR t.counterparty ILIKE $6 OR t.tx_hash ILIKE $6 OR tk.symbol ILIKE $6
-		           OR t.amount = $7::numeric * 10::numeric ^ tk.decimals)
-		    ORDER BY t.block_time DESC, t.id DESC LIMIT $4) p
-		WHERE w.profile_id = $1 ORDER BY p.block_time DESC, p.id DESC LIMIT $4)`+transferSQL+`
-		  AND t.id = ANY(ARRAY(SELECT id FROM page)) ORDER BY t.block_time DESC, t.id DESC`, profileID, afterTime, afterID, limit+1, only, q.Like, q.Amount)
+		    WHERE `+where+`
+		    ORDER BY t.block_time DESC, t.id DESC LIMIT $2) p
+		WHERE w.profile_id = $1 ORDER BY p.block_time DESC, p.id DESC LIMIT $2)`+transferBaseSQL+`
+		  AND t.id = ANY(ARRAY(SELECT id FROM page)) ORDER BY t.block_time DESC, t.id DESC`,
+		append([]any{pgx.QueryExecModeCacheDescribe}, args...)...)
 	if err != nil {
 		return TransferPage{}, fmt.Errorf("read wallet transfers: %w", err)
 	}
@@ -245,6 +285,24 @@ func (s *Service) Transfers(ctx context.Context, profileID, cursor string, limit
 		page.NextCursor = base64.RawURLEncoding.EncodeToString([]byte(fmt.Sprintf("%d|%d", last.At.Unix(), last.id)))
 	}
 	return page, nil
+}
+
+// exactHexSearch returns a lowercased 0x-prefixed 40-hex address or 64-hex hash from a search ILIKE pattern.
+func exactHexSearch(like string) (string, int) {
+	if !strings.HasPrefix(like, "%") || !strings.HasSuffix(like, "%") || len(like) < 4 {
+		return "", 0
+	}
+	raw := like[1 : len(like)-1]
+	if (len(raw) != 42 && len(raw) != 66) || (!strings.HasPrefix(raw, "0x") && !strings.HasPrefix(raw, "0X")) {
+		return "", 0
+	}
+	for i := 2; i < len(raw); i++ {
+		c := raw[i]
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') && (c < 'A' || c > 'F') {
+			return "", 0
+		}
+	}
+	return strings.ToLower(raw), len(raw) - 2
 }
 
 func decodeTransfer(cursor string) (at, id int64, err error) {

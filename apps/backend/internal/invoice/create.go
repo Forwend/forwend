@@ -34,6 +34,7 @@ type accepted struct {
 	amount                  *big.Int
 	scale                   int // 0 for a fixed invoice, the token's decimals for USD
 	decimals                int
+	createdBlock            *int64
 	networkFee, platformFee *big.Int // amount includes them when the client pays
 }
 
@@ -70,6 +71,7 @@ func (s *Service) Create(ctx context.Context, profileID, idempotencyKey string, 
 	if inv, err := s.replay(ctx, profileID, idempotencyKey, hash, r.Caller.Livemode); !errors.Is(err, ErrNotFound) {
 		return inv, false, err
 	}
+	prefetchedFees := s.prefetchFeeQuotes(ctx, profileID, r, usd)
 
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
 	if err != nil {
@@ -185,7 +187,7 @@ func (s *Service) Create(ctx context.Context, profileID, idempotencyKey string, 
 			ErrInvalid, modeName(live))
 	}
 	r.FeesPaidBy = cmp.Or(r.FeesPaidBy, feesPaidBy)
-	if options, err = s.withFees(ctx, options, usd != nil, r.FeesPaidBy == FeesPaidByClient); err != nil {
+	if options, err = s.withFeesFrom(ctx, options, usd != nil, r.FeesPaidBy == FeesPaidByClient, prefetchedFees); err != nil {
 		return Invoice{}, false, err
 	}
 	// Link payers and checkout shoppers have their own quotas, so strangers can't use up the owner's.
@@ -273,17 +275,17 @@ func (s *Service) Create(ctx context.Context, profileID, idempotencyKey string, 
 			    request_hash, title, note, due_date, client_name, client_email, client_address, sender_name, return_url,
 			    client_country, client_tax_id, supply_date, reference, agreed_currency, agreed_amount, agreed_decimals,
 			    agreed_date, pay_token, store_id, link_id, metadata, purpose, document_kind, network_fee, platform_fee,
-			    fees_paid_by)
+			    fees_paid_by, created_block)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'evm_create2', $11, $12, $13, $14, NULLIF($15, ''),
 			    NULLIF($16, ''), NULLIF($17, '')::date, NULLIF($18, ''), NULLIF($19, ''), NULLIF($20, ''), NULLIF($21, ''),
 			    NULLIF($22, ''), NULLIF($23, ''), NULLIF($24, ''), NULLIF($25, '')::date, NULLIF($26, ''), $27, $28, $29, $30::date,
-			    NULLIF($31, ''), $32, NULLIF($33, '')::uuid, $34, $35, $36, $37, $38, $39)`,
+			    NULLIF($31, ''), $32, NULLIF($33, '')::uuid, $34, $35, $36, $37, $38, $39, $40)`,
 			hexID(id), mainID, profileID, o.chainID, o.family, o.token, o.amount.String(), expiresAt.Unix(),
 			settleDeadline.Unix(), recipient, hexAddress(address.Factory), receive, idempotencyKey, hash, details.Title,
 			details.Note, details.DueDate, details.ClientName, details.ClientEmail, details.ClientAddress, details.SenderName,
 			details.ReturnURL, details.ClientCountry, details.ClientTaxID, details.SupplyDate, details.Reference,
 			agreedCurrency, agreedAmount, agreedDecimals, agreedDate, pay, storeID, r.Caller.LinkID, metadataJSON(details.Metadata),
-			purpose, documentKind, o.networkFee.String(), o.platformFee.String(), r.FeesPaidBy)
+			purpose, documentKind, o.networkFee.String(), o.platformFee.String(), r.FeesPaidBy, o.createdBlock)
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.ConstraintName == "invoices_profile_idempotency_key" {
 			// A concurrent request with the same key won the insert.
@@ -300,16 +302,30 @@ func (s *Service) Create(ctx context.Context, profileID, idempotencyKey string, 
 		}
 	}
 	// Lines are in the main option's base units; the database checks at commit that they add up to its amount.
-	for i, l := range lines {
-		unitPrice := usdUnits(l.price, options[0].scale)
-		amount := usdUnits(new(big.Rat).Mul(l.quantity, l.price), options[0].scale)
-		if unitPrice == nil || amount == nil {
-			return Invoice{}, false, fmt.Errorf("%w: lines need prices the token's decimals can hold", ErrInvalid)
+	if len(lines) > 0 {
+		positions := make([]int, len(lines))
+		descriptions := make([]string, len(lines))
+		quantities := make([]string, len(lines))
+		unitPrices := make([]string, len(lines))
+		amounts := make([]string, len(lines))
+		for i, l := range lines {
+			unitPrice := usdUnits(l.price, options[0].scale)
+			amount := usdUnits(new(big.Rat).Mul(l.quantity, l.price), options[0].scale)
+			if unitPrice == nil || amount == nil {
+				return Invoice{}, false, fmt.Errorf("%w: lines need prices the token's decimals can hold", ErrInvalid)
+			}
+			positions[i] = i + 1
+			descriptions[i] = l.description
+			quantities[i] = l.quantity.FloatString(2)
+			unitPrices[i] = unitPrice.String()
+			amounts[i] = amount.String()
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO invoice_lines (invoice_id, position, description, quantity, unit_price,
-			amount) VALUES ($1, $2, $3, $4, $5, $6)`, *mainID, i+1, l.description, l.quantity.FloatString(2),
-			unitPrice.String(), amount.String()); err != nil {
-			return Invoice{}, false, fmt.Errorf("insert invoice line: %w", err)
+		if _, err := tx.Exec(ctx, `INSERT INTO invoice_lines (invoice_id, position, description, quantity, unit_price, amount)
+			SELECT $1, l.position, l.description, l.quantity::numeric, l.unit_price::numeric, l.amount::numeric
+			FROM unnest($2::int[], $3::text[], $4::text[], $5::text[], $6::text[])
+			AS l(position, description, quantity, unit_price, amount)`,
+			*mainID, positions, descriptions, quantities, unitPrices, amounts); err != nil {
+			return Invoice{}, false, fmt.Errorf("insert invoice lines: %w", err)
 		}
 	}
 	if r.Reminders {
@@ -361,34 +377,40 @@ func (s *Service) accepted(ctx context.Context, tx pgx.Tx, chainID uint64, token
 	if usd == nil {
 		var family, symbol string
 		var decimals int
-		var live, watched bool
+		var live bool
+		var scannedBlock, freshBlock *int64
 		err := tx.QueryRow(ctx, `
-			SELECT c.chain_family, c.livemode, t.symbol, t.decimals,
-			    EXISTS (SELECT 1 FROM chain_cursors cur WHERE cur.chain_id = c.chain_id)
+			SELECT c.chain_family, c.livemode, t.symbol, t.decimals, cur.last_scanned_block,
+			       CASE WHEN cur.last_scanned_time >= floor(extract(epoch FROM now()))::bigint - 300
+			            THEN cur.last_scanned_block END
 			FROM chains c JOIN tokens t ON t.chain_id = c.chain_id
+			LEFT JOIN chain_cursors cur ON cur.chain_id = c.chain_id
 			WHERE c.chain_id = $1 AND c.enabled AND t.contract = $2 AND t.enabled`, chainID, token).Scan(&family, &live,
-			&symbol, &decimals, &watched)
+			&symbol, &decimals, &scannedBlock, &freshBlock)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, fmt.Errorf("%w: token is not enabled on this chain", ErrInvalid)
 		}
 		if err != nil {
 			return nil, fmt.Errorf("read chain and token: %w", err)
 		}
-		if !watched {
+		if scannedBlock == nil {
 			return nil, ErrNotWatched
 		}
 		// Every enabled token is a stablecoin worth 1 USD, so 1.00 USD is one whole token.
 		if least := usdUnits(minUSD, decimals); least == nil || amount.Cmp(least) < 0 {
 			return nil, fmt.Errorf("%w: amount must be at least 1.00 %s", ErrInvalid, symbol)
 		}
-		return []accepted{{chainID: chainID, family: family, token: token, live: live, amount: amount, decimals: decimals}}, nil
+		return []accepted{{chainID: chainID, family: family, token: token, live: live, amount: amount, decimals: decimals,
+			createdBlock: freshBlock}}, nil
 	}
 	// An unscanned chain is left out: a payment before its first scan would never be seen.
 	rows, err := tx.Query(ctx, `
-		SELECT c.chain_id, c.chain_family, c.livemode, t.contract, t.symbol, t.decimals
+		SELECT c.chain_id, c.chain_family, c.livemode, t.contract, t.symbol, t.decimals,
+		       CASE WHEN cur.last_scanned_time >= floor(extract(epoch FROM now()))::bigint - 300
+		            THEN cur.last_scanned_block END
 		FROM chains c JOIN tokens t ON t.chain_id = c.chain_id
+		JOIN chain_cursors cur ON cur.chain_id = c.chain_id
 		WHERE c.enabled AND t.enabled AND c.chain_family = 'evm'
-		  AND EXISTS (SELECT 1 FROM chain_cursors cur WHERE cur.chain_id = c.chain_id)
 		ORDER BY c.chain_id, t.symbol, t.contract`)
 	if err != nil {
 		return nil, fmt.Errorf("read enabled tokens: %w", err)
@@ -399,7 +421,7 @@ func (s *Service) accepted(ctx context.Context, tx pgx.Tx, chainID uint64, token
 		var a accepted
 		var symbol string
 		var decimals int
-		if err := rows.Scan(&a.chainID, &a.family, &a.live, &a.token, &symbol, &decimals); err != nil {
+		if err := rows.Scan(&a.chainID, &a.family, &a.live, &a.token, &symbol, &decimals, &a.createdBlock); err != nil {
 			return nil, fmt.Errorf("read enabled tokens: %w", err)
 		}
 		a.scale, a.decimals = decimals, decimals
@@ -477,16 +499,20 @@ func metadataJSON(m map[string]string) []byte {
 	return b
 }
 
-func followedMode(ctx context.Context, tx pgx.Tx, profileID string, r Request) (*bool, error) {
+type rowQuerier interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+func followedMode(ctx context.Context, q rowQuerier, profileID string, r Request) (*bool, error) {
 	var live bool
 	var err error
 	switch {
 	case r.cycle != nil:
-		err = tx.QueryRow(ctx, `SELECT c.livemode FROM retainer_invoices x JOIN invoices i ON i.id = x.invoice_id
+		err = q.QueryRow(ctx, `SELECT c.livemode FROM retainer_invoices x JOIN invoices i ON i.id = x.invoice_id
 			JOIN chains c ON c.chain_id = i.chain_id WHERE x.retainer_id = $1 ORDER BY x.cycle LIMIT 1`,
 			r.cycle.retainer).Scan(&live)
 	case r.Replaces != "":
-		err = tx.QueryRow(ctx, `SELECT c.livemode FROM invoices i JOIN chains c ON c.chain_id = i.chain_id
+		err = q.QueryRow(ctx, `SELECT c.livemode FROM invoices i JOIN chains c ON c.chain_id = i.chain_id
 			WHERE i.id = $1 AND i.profile_id = $2`, r.Replaces, profileID).Scan(&live)
 	default:
 		return nil, nil

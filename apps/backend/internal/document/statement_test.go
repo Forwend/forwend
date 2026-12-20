@@ -82,6 +82,10 @@ func TestStatementIsTheSameEachTime(t *testing.T) {
 	if err != nil || !bytes.Equal(first, again) {
 		t.Fatalf("two renders differ: %v", err)
 	}
+	var streamed bytes.Buffer
+	if err := WriteStatementPDF(&streamed, statement(3)); err != nil || !bytes.Equal(first, streamed.Bytes()) {
+		t.Fatalf("streamed render differs: %v", err)
+	}
 }
 
 func TestStatementPagesKeepTheTableTogether(t *testing.T) {

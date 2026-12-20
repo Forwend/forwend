@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/mail"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -111,19 +110,26 @@ func (s *Service) Clients(ctx context.Context, profileID, cursor string, limit i
 	if limit < 1 || limit > MaxClientLimit {
 		return ClientPage{}, fmt.Errorf("%w: limit must be 1 to %d", ErrInvalid, MaxClientLimit)
 	}
-	args := []any{profileID, q.Like}
-	where := "profile_id = $1 AND ($2::text IS NULL OR name ILIKE $2 OR email ILIKE $2 OR tax_id ILIKE $2)"
+	args := []any{profileID}
+	arg := func(v any) string {
+		args = append(args, v)
+		return fmt.Sprintf("$%d", len(args))
+	}
+	where := "profile_id = $1"
+	if q.Like != nil {
+		like := arg(*q.Like)
+		where += " AND (name ILIKE " + like + " OR email ILIKE " + like + " OR tax_id ILIKE " + like + ")"
+	}
 	if cursor != "" {
 		name, id, err := decodeClientCursor(cursor)
 		if err != nil {
 			return ClientPage{}, err
 		}
-		args = append(args, name, id)
-		where += " AND (lower(name), id) > (lower($3), $4::uuid)"
+		where += " AND (lower(name), id) > (lower(" + arg(name) + "), " + arg(id) + "::uuid)"
 	}
-	args = append(args, limit+1)
+	limitArg := arg(limit + 1)
 	rows, err := s.pool.Query(ctx, `SELECT `+clientColumns+` FROM clients WHERE `+where+`
-		ORDER BY lower(name), id LIMIT $`+strconv.Itoa(len(args)), args...)
+		ORDER BY lower(name), id LIMIT `+limitArg, args...)
 	if err != nil {
 		return ClientPage{}, fmt.Errorf("list clients: %w", err)
 	}

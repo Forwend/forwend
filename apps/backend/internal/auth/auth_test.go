@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -213,5 +214,40 @@ func TestOnlyAccessTokensAreAccepted(t *testing.T) {
 		if _, err := v.Verify(context.Background(), authtest.Sign(t, p.Key("key-1"), "key-1", c)); !errors.Is(err, ErrUnauthorized) {
 			t.Errorf("%s: got %v, want 401", name, err)
 		}
+	}
+}
+
+func TestVerifyConcurrentReads(t *testing.T) {
+	ctx := context.Background()
+	p := authtest.NewPrivy(t)
+	p.AddKey(t, "key-2")
+	v := newVerifier(t, p)
+	tok1 := authtest.Sign(t, p.Key("key-1"), "key-1", claims())
+	tok2 := authtest.Sign(t, p.Key("key-2"), "", claims())
+	var wg sync.WaitGroup
+	for range 16 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for range 50 {
+				if _, err := v.Verify(ctx, tok1); err != nil {
+					t.Error(err)
+				}
+				if _, err := v.Verify(ctx, tok2); err != nil {
+					t.Error(err)
+				}
+			}
+		}()
+	}
+	wg.Wait()
+}
+
+func TestKeysForHandlesNilSnapshotWithoutPanicking(t *testing.T) {
+	p := authtest.NewPrivy(t)
+	v := newVerifier(t, p)
+	v.snap.Store(nil)
+	v.triedAt = time.Now()
+	if _, err := v.keysFor(context.Background(), "key-1"); err == nil {
+		t.Fatal("nil snapshot within refetch interval returned keys")
 	}
 }

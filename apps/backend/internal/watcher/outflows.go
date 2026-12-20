@@ -16,6 +16,7 @@ import (
 	"github.com/ethereum/go-ethereum/common/hexutil"
 	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/ethereum/go-ethereum/crypto"
+	"github.com/ethereum/go-ethereum/rpc"
 	"github.com/forwend/forwend/apps/backend/internal/address"
 	"github.com/forwend/forwend/apps/backend/internal/chain"
 	"github.com/forwend/forwend/apps/backend/internal/history"
@@ -23,10 +24,11 @@ import (
 )
 
 var (
-	SettledTopic   = crypto.Keccak256Hash([]byte("Settled(bytes32,address,uint256)"))
-	refundedTopic  = crypto.Keccak256Hash([]byte("Refunded(bytes32,address,uint256)"))
-	RecoveredTopic = crypto.Keccak256Hash([]byte("Recovered(bytes32,address,address,uint256)"))
-	feesPaidTopic  = crypto.Keccak256Hash([]byte("FeesPaid(bytes32,address,uint256,uint256)"))
+	SettledTopic       = crypto.Keccak256Hash([]byte("Settled(bytes32,address,uint256)"))
+	refundedTopic      = crypto.Keccak256Hash([]byte("Refunded(bytes32,address,uint256)"))
+	RecoveredTopic     = crypto.Keccak256Hash([]byte("Recovered(bytes32,address,address,uint256)"))
+	feesPaidTopic      = crypto.Keccak256Hash([]byte("FeesPaid(bytes32,address,uint256,uint256)"))
+	deployedAtSelector = crypto.Keccak256([]byte("deployedAt(address)"))[:4]
 )
 
 // Outflow is one receiver event at or below the confirmed head, with its transaction's token Transfer logs.
@@ -40,19 +42,77 @@ type Outflow struct {
 
 // outflowLogs reads the settle, fees, refund and recover events the watched receivers emitted in [lo, hi].
 func (c *Chain) outflowLogs(ctx context.Context, lo, hi uint64, invoices map[common.Address]receiver) ([]types.Log, error) {
-	var addresses []common.Address
+	if len(invoices) == 0 {
+		return nil, nil
+	}
+	from, to := new(big.Int).SetUint64(lo), new(big.Int).SetUint64(hi)
+	sigs := []common.Hash{SettledTopic, feesPaidTopic, refundedTopic, RecoveredTopic}
+
+	// Re-probe addressless queries and uncapped address lists after addressCapTTL so a brief primary outage never sticks.
+	now := time.Now()
+	if c.addressRequired && now.Sub(c.addressRequiredAt) >= addressCapTTL {
+		c.addressRequired, c.addressRequiredAt = false, time.Time{}
+	}
+	if c.addressLimit > 0 && now.Sub(c.addressLimitAt) >= addressCapTTL {
+		c.addressLimit, c.addressLimitAt = 0, time.Time{}
+	}
+
+	// Try one addressless query first; spoofed contracts are dropped by watchedLogs and again in outflows.
+	if !c.addressRequired {
+		found, err := c.filterLogs(ctx, ethereum.FilterQuery{FromBlock: from, ToBlock: to, Topics: [][]common.Hash{sigs}})
+		if err == nil {
+			return watchedLogs(found, invoices), nil
+		}
+		if chain.AddressRequired(err) {
+			c.addressRequired, c.addressRequiredAt = true, time.Now()
+		} else {
+			if !canFallbackOutflow(err) {
+				return nil, fmt.Errorf("read chain %d receiver events %d-%d: %w", c.chainID, lo, hi, err)
+			}
+			// Every receiver event indexes invoiceId as Topic[1]: chunking by invoiceId avoids provider address caps.
+			ids := make([]common.Hash, 0, len(invoices))
+			for _, inv := range invoices {
+				ids = append(ids, common.HexToHash(inv.invoiceID))
+			}
+			var out []types.Log
+			var topicErr error
+			for _, idPart := range parts(ids) {
+				part, err := c.filterLogs(ctx, ethereum.FilterQuery{FromBlock: from, ToBlock: to,
+					Topics: [][]common.Hash{sigs, idPart}})
+				if err != nil {
+					topicErr = err
+					break
+				}
+				out = append(out, part...)
+			}
+			if topicErr == nil {
+				return watchedLogs(out, invoices), nil
+			}
+			if chain.AddressRequired(topicErr) {
+				c.addressRequired, c.addressRequiredAt = true, time.Now()
+			} else if !canFallbackOutflow(topicErr) {
+				return nil, fmt.Errorf("read chain %d receiver events %d-%d: %w", c.chainID, lo, hi, topicErr)
+			}
+		}
+	}
+
+	// Fall back to address chunking for endpoints that require addresses, keeping any learned cap on Chain.
+	addresses := make([]common.Address, 0, len(invoices))
 	for addr := range invoices {
 		addresses = append(addresses, addr)
 	}
 	var out []types.Log
-	// Endpoints limit how many contracts one query names (PublicNode: 10); smaller parts are read when none takes it.
 	size := topicLimit
+	if c.addressLimit > 0 && c.addressLimit < size {
+		size = c.addressLimit
+	}
 	for len(addresses) > 0 {
 		part := addresses[:min(size, len(addresses))]
-		found, err := c.filterLogs(ctx, ethereum.FilterQuery{FromBlock: new(big.Int).SetUint64(lo), ToBlock: new(big.Int).SetUint64(hi),
-			Addresses: part, Topics: [][]common.Hash{{SettledTopic, feesPaidTopic, refundedTopic, RecoveredTopic}}})
+		found, err := c.filterLogs(ctx, ethereum.FilterQuery{FromBlock: from, ToBlock: to,
+			Addresses: part, Topics: [][]common.Hash{sigs}})
 		if len(part) > 1 && chain.AddressesTooMany(err) {
 			size = len(part) / 2
+			c.addressLimit, c.addressLimitAt = size, time.Now()
 			continue
 		}
 		if err != nil {
@@ -61,7 +121,32 @@ func (c *Chain) outflowLogs(ctx context.Context, lo, hi uint64, invoices map[com
 		out = append(out, found...)
 		addresses = addresses[len(part):]
 	}
-	return out, nil
+	return watchedLogs(out, invoices), nil
+}
+
+func watchedLogs(logs []types.Log, invoices map[common.Address]receiver) []types.Log {
+	var out []types.Log
+	for _, l := range logs {
+		if _, watched := invoices[l.Address]; watched {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+func canFallbackOutflow(err error) bool {
+	if err == nil || chain.Missing(err) {
+		return false
+	}
+	if chain.TooLarge(err) || chain.AddressesTooMany(err) || chain.AddressRequired(err) {
+		return true
+	}
+	var rpcErr rpc.Error
+	if errors.As(err, &rpcErr) {
+		code := rpcErr.ErrorCode()
+		return code == -32602 || code == -32600 || code == -32000
+	}
+	return false
 }
 
 // outflows keeps new events of canonical confirmed blocks with their transfers; one recorded without it is read again.
@@ -338,9 +423,12 @@ func insertOutflow(ctx context.Context, tx pgx.Tx, chainID uint64, o Outflow, re
 
 // deployTimes reads factory.deployedAt for receivers with events: an early deploy settles only until MaxHold after it.
 func (c *Chain) deployTimes(ctx context.Context, outflows []Outflow, finalized uint64) (map[string]uint64, error) {
-	var ids []string
-	for _, o := range outflows {
-		ids = append(ids, o.InvoiceID)
+	if len(outflows) == 0 {
+		return nil, nil
+	}
+	ids := make([]string, len(outflows))
+	for i, o := range outflows {
+		ids[i] = o.InvoiceID
 	}
 	rows, err := c.pool.Query(ctx, `SELECT id, factory_address, receive_address FROM invoices
 		WHERE id = ANY($1::text[]) AND coalesce(receiver_deployed_at, 0) = 0`, ids)
@@ -352,13 +440,69 @@ func (c *Chain) deployTimes(ctx context.Context, outflows []Outflow, finalized u
 	if err != nil {
 		return nil, err
 	}
-	times := map[string]uint64{}
-	for _, r := range missing {
-		at, err := c.receiverDeployedAt(ctx, r.Factory, r.Receive, finalized)
-		if err != nil {
+	if len(missing) == 0 {
+		return nil, nil
+	}
+	blockTag := hexutil.EncodeUint64(finalized)
+	results := make([]hexutil.Bytes, len(missing))
+	batch := make([]rpc.BatchElem, len(missing))
+	for i, r := range missing {
+		to := common.HexToAddress(r.Factory)
+		data := append(slices.Clone(deployedAtSelector), common.LeftPadBytes(common.HexToAddress(r.Receive).Bytes(), 32)...)
+		batch[i] = rpc.BatchElem{
+			Method: "eth_call",
+			Args:   []any{map[string]any{"to": to, "data": hexutil.Bytes(data)}, blockTag},
+			Result: &results[i],
+		}
+	}
+	if err := c.batchCall(ctx, batch); err != nil {
+		return nil, err
+	}
+	emptyFactories := map[common.Address]bool{}
+	for i := range batch {
+		if batch[i].Error != nil {
+			return nil, batch[i].Error
+		}
+		if len(results[i]) == 0 {
+			emptyFactories[common.HexToAddress(missing[i].Factory)] = true
+		}
+	}
+	factoryHasCode := map[common.Address]bool{}
+	if len(emptyFactories) > 0 {
+		codeBatch := make([]rpc.BatchElem, 0, len(emptyFactories))
+		codes := make(map[common.Address]*hexutil.Bytes, len(emptyFactories))
+		for factory := range emptyFactories {
+			var code hexutil.Bytes
+			codes[factory] = &code
+			codeBatch = append(codeBatch, rpc.BatchElem{
+				Method: "eth_getCode",
+				Args:   []any{factory, blockTag},
+				Result: &code,
+			})
+		}
+		if err := c.batchCall(ctx, codeBatch); err != nil {
 			return nil, err
 		}
-		if at > 0 {
+		for _, elem := range codeBatch {
+			if elem.Error != nil {
+				return nil, elem.Error
+			}
+		}
+		for factory, code := range codes {
+			factoryHasCode[factory] = len(*code) > 0
+		}
+	}
+	times := map[string]uint64{}
+	for i, r := range missing {
+		out := results[i]
+		if len(out) == 0 && !factoryHasCode[common.HexToAddress(r.Factory)] {
+			continue
+		}
+		val := new(big.Int).SetBytes(out)
+		if len(out) != 32 || !val.IsUint64() {
+			return nil, fmt.Errorf("receiver %s returned invalid deploy time", r.Receive)
+		}
+		if at := val.Uint64(); at > 0 {
 			times[r.ID] = at
 		}
 	}
@@ -383,27 +527,4 @@ func recordDeployTimes(ctx context.Context, tx pgx.Tx, times map[string]uint64) 
 		}
 	}
 	return nil
-}
-
-func (c *Chain) receiverDeployedAt(ctx context.Context, factory, receive string, block uint64) (uint64, error) {
-	to := common.HexToAddress(factory)
-	data := append(crypto.Keccak256([]byte("deployedAt(address)"))[:4], common.LeftPadBytes(common.HexToAddress(receive).Bytes(), 32)...)
-	at := new(big.Int).SetUint64(block)
-	out, err := c.eth.CallContract(ctx, ethereum.CallMsg{To: &to, Data: data}, at)
-	if err != nil {
-		return 0, err
-	}
-	if len(out) == 0 {
-		code, err := c.eth.CodeAt(ctx, to, at)
-		if err != nil {
-			return 0, err
-		}
-		if len(code) == 0 {
-			return 0, nil
-		}
-	}
-	if len(out) != 32 || !new(big.Int).SetBytes(out).IsUint64() {
-		return 0, fmt.Errorf("receiver %s returned invalid deploy time", receive)
-	}
-	return new(big.Int).SetBytes(out).Uint64(), nil
 }

@@ -35,8 +35,8 @@ func NewGuards(verifier *auth.Verifier, owners *auth.Service, keys *apikey.Servi
 	}
 	can := func(p auth.Permission) func(http.Handler) http.Handler {
 		return func(h http.Handler) http.Handler {
-			access := RequireAccess(owners, p, h)
-			key, user := byKey(access), signedIn(access)
+			key := byKey(RequireAccess(owners, p, h))
+			user := requireUserAccess(verifier, owners, buckets, p, h)
 			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if bearer, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok && apikey.IsKey(bearer) {
 					key.ServeHTTP(w, r)

@@ -48,7 +48,7 @@ func TestReceiptListsEveryDepositAndOnlyPaidMoneyAsApplied(t *testing.T) {
 		t.Fatalf("receipt: %d %s", r.status, r.body)
 	}
 	text := pdfText(t, r.body)
-	mustContain(t, text, "Amount paid\n2.00 USDC", "1.50 USDC\n1.50 USDC\n"+first, "1.50 USDC\n0.50 USDC\n"+second,
+	mustContain(t, text, "Paid\n", "2.00 USDC\nPaid on Base Sepolia", "1.50 USDC\n1.50 USDC\n"+first, "1.50 USDC\n0.50 USDC\n"+second,
 		"2.50 USDC\n0.00 USDC\n"+third, "Received\n5.50 USDC\nApplied to this invoice\n2.00 USDC\nHeld for payer\n3.50 USDC")
 	paid := map[string]any{}
 	for _, d := range e.get(t, id).body["deposits"].([]any) {

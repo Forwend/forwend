@@ -10,6 +10,7 @@ import (
 	"math/big"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/ethereum/go-ethereum"
 	"github.com/ethereum/go-ethereum/common"
@@ -24,6 +25,9 @@ type recoveryProgress struct {
 
 // recoveryChunks log ranges at most per recovery round.
 const recoveryChunks = 5
+
+// prunedCacheTTL keeps the discovered oldest kept block across consecutive pruned invoices or sweeps.
+const prunedCacheTTL = 5 * time.Minute
 
 // ScanNew follows new wallet blocks and rechecks detected transfers. Invoice overlap stays frequent for payment ordering.
 func (c *Chain) ScanNew(ctx context.Context) error {
@@ -144,6 +148,9 @@ func (c *Chain) Recover(ctx context.Context) error {
 
 // pruned finds the first block from from on some RPC serves logs for; ok is false if from is served or finalized isn't.
 func (c *Chain) pruned(ctx context.Context, from uint64) (kept uint64, ok bool, err error) {
+	if !c.prunedAt.IsZero() && time.Since(c.prunedAt) < prunedCacheTTL && from < c.prunedBlock {
+		return c.prunedBlock, true, nil
+	}
 	var finalized uint64
 	if err := c.pool.QueryRow(ctx, "SELECT last_finalized_block FROM chain_cursors WHERE chain_id = $1", c.chainID).
 		Scan(&finalized); err != nil {
@@ -179,5 +186,6 @@ func (c *Chain) pruned(ctx context.Context, from uint64) (kept uint64, ok bool, 
 			lo = mid + 1
 		}
 	}
+	c.prunedBlock, c.prunedAt = lo, time.Now()
 	return lo, true, nil
 }

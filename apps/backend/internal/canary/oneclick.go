@@ -15,7 +15,6 @@ import (
 	"strings"
 
 	"github.com/forwend/forwend/apps/backend/internal/config"
-	"github.com/forwend/forwend/apps/backend/internal/outbound"
 )
 
 // quote is one "quote <option id> <deposit address> <amount out>" line: a 1Click quote the pay page may show.
@@ -36,12 +35,10 @@ func parseQuote(line string) (quote, error) {
 }
 
 // checkQuote requires 1Click's signed quote to pay exactly AmountOut of the option's token into receive.
-func checkQuote(ctx context.Context, c config.Canary, t terms, receive string, q quote) error {
+func checkQuote(ctx context.Context, client *http.Client, c config.Canary, t terms, receive string, q quote) error {
 	if t.ChainID != 8453 {
 		return fmt.Errorf("quote on chain %d: only Base takes cross-chain payments", t.ChainID)
 	}
-	client := outbound.Client(c.AllowLoopback)
-	defer client.CloseIdleConnections()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
 		c.OneClickURL+"/v0/status?depositAddress="+url.QueryEscape(q.DepositAddress), nil)
 	if err != nil {

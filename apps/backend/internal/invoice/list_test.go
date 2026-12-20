@@ -33,8 +33,8 @@ func TestSearchCanUseItsIndex(t *testing.T) {
 	if _, err := tx.Exec(ctx, "SET LOCAL enable_seqscan = off"); err != nil {
 		t.Fatal(err)
 	}
-	for text, index := range map[string]string{searchText: "invoices_search", paymentSearchText: "invoices_payment_search"} {
-		rows, err := tx.Query(ctx, "EXPLAIN SELECT id FROM "+invoicesCurrent+" WHERE "+text+" ILIKE '%po-4500%'")
+	for _, text := range []string{searchText, paymentSearchText} {
+		rows, err := tx.Query(ctx, "EXPLAIN SELECT id FROM "+invoicesCurrent+" WHERE "+mainSearchText+" ILIKE '%po-4500%' AND "+text+" ILIKE '%po-4500%'")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -42,8 +42,8 @@ func TestSearchCanUseItsIndex(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(strings.Join(plan, "\n"), index+" ") {
-			t.Fatalf("the search does not use %s:\n%s", index, strings.Join(plan, "\n"))
+		if !strings.Contains(strings.Join(plan, "\n"), "invoices_main_search ") {
+			t.Fatalf("the search does not use invoices_main_search:\n%s", strings.Join(plan, "\n"))
 		}
 	}
 }

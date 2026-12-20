@@ -273,3 +273,77 @@ func TestRecheckLeavesInvoicesPastTheWatchWindow(t *testing.T) {
 			transfers, pending, status())
 	}
 }
+
+func TestWorkerDisabledChainsAndActiveBorrows(t *testing.T) {
+	ctx := t.Context()
+	a := chaintest.Start(t)
+	url := databasetest.Migrated(t, database.Migrate)
+	pool, err := database.Open(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	const offChain = uint64(31338)
+	if _, err := pool.Exec(ctx, `INSERT INTO chains (chain_id, chain_family, name, enabled)
+		VALUES ($1, 'evm', 'anvil', true), ($2, 'evm', 'off', false)`, chaintest.ChainID, offChain); err != nil {
+		t.Fatal(err)
+	}
+	specFor := func(id uint64) chain.Spec {
+		return chain.Spec{ChainID: id, AllowLoopback: true, Endpoints: []chain.Endpoint{{
+			ID: "rpc-0", Provider: "provider-0", Role: chain.Primary, Tier: chain.Public, URL: a.URL, BudgetGroup: "budget-0",
+		}}}
+	}
+	w := New(pool, map[uint64]chain.Spec{chaintest.ChainID: specFor(chaintest.ChainID), offChain: specFor(offChain)}, 1000, nil)
+	t.Cleanup(w.Close)
+
+	// SyncEnabled populates disabled across all specs before any borrow occurs.
+	if err := w.SyncEnabled(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := w.BorrowClient(offChain); err == nil {
+		t.Fatal("BorrowClient succeeded for a disabled chain")
+	}
+	w.mu.Lock()
+	_, createdDisabled := w.rpcs[offChain]
+	w.mu.Unlock()
+	if createdDisabled {
+		t.Fatal("BorrowClient created an RPC pool for a disabled chain")
+	}
+
+	// Borrow an enabled chain, then disable it in Postgres while the borrow is held.
+	client, release, err := w.BorrowClient(chaintest.ChainID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, "UPDATE chains SET enabled = false WHERE chain_id = $1", chaintest.ChainID); err != nil {
+		t.Fatal(err)
+	}
+	w.Tick(ctx)
+	w.jobs.Wait()
+	w.historical.Wait()
+	w.Tick(ctx)
+
+	// New borrows must be rejected while the existing borrowed client stays open.
+	if _, _, err := w.BorrowClient(chaintest.ChainID); err == nil {
+		t.Fatal("BorrowClient succeeded after chain was disabled")
+	}
+	if _, err := client.BlockNumber(ctx); err != nil {
+		t.Fatalf("borrowed client failed before release: %v", err)
+	}
+	w.mu.Lock()
+	_, stillOpen := w.rpcs[chaintest.ChainID]
+	w.mu.Unlock()
+	if !stillOpen {
+		t.Fatal("Tick closed RPC pool while a borrow was still active")
+	}
+
+	// After release, the next Tick closes and removes the disabled chain's pool.
+	release()
+	w.Tick(ctx)
+	w.mu.Lock()
+	_, afterRelease := w.rpcs[chaintest.ChainID]
+	w.mu.Unlock()
+	if afterRelease {
+		t.Fatal("Tick did not close disabled chain's RPC pool after borrow released")
+	}
+}

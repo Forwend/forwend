@@ -75,9 +75,6 @@ const heldSQL = `CASE WHEN t.booked THEN NOT EXISTS (SELECT 1 FROM ledger_transa
   ELSE t.block_time > i.closes_at OR i.payment_status IN ('paid', 'expired', 'expired_partially_paid', 'canceled')
     OR coalesce((SELECT m.chosen_id <> i.id FROM invoices m WHERE m.id = coalesce(i.main_id, i.id)), false) END`
 
-// depositAtSQL is transfer t's block time, never before its option row i was made (whole seconds).
-const depositAtSQL = `greatest(to_timestamp(t.block_time), i.created_at)`
-
 // settleTxSQL reads invoice row "invoices"; "" before it settles.
 const settleTxSQL = `coalesce((SELECT s.tx_hash FROM settlement_intents s WHERE s.invoice_id = invoices.option_id
   AND s.status = 'confirmed'), '')`
@@ -104,21 +101,21 @@ func (s *Service) List(ctx context.Context, profileID, cursor string, limit int,
 		return fmt.Sprintf("$%d", len(args))
 	}
 	invoices := "invoices.profile_id = $1 AND invoices.number IS NOT NULL AND " + inMode("invoices.chain_id")
-	deposits := "i.profile_id = $1 AND t.status <> 'reorged' AND " + inMode("t.chain_id")
-	depositsFrom := "chain_transfers t JOIN invoices i ON i.id = t.invoice_id"
+	deposits := "t.profile_id = $1 AND t.chain_id = mc.chain_id AND t.status <> 'reorged'"
+	depositsFrom := "chain_transfers t"
 	// The key breaks ties, so pages never skip or repeat an item.
 	if cursor != "" {
-		after, kind, afterKey, err := decode(cursor)
+		after, kind, afterKey, afterID, err := decode(cursor)
 		if err != nil {
 			return Page{}, err
 		}
-		at, key := arg(after), arg(afterKey)
+		at := arg(after)
 		if kind == Invoice {
-			invoices += " AND (invoices.created_at, invoices.id) < (" + at + ", " + key + ")"
-			deposits += " AND " + depositAtSQL + " < " + at
+			invoices += " AND (invoices.created_at, invoices.id) < (" + at + ", " + arg(afterKey) + ")"
+			deposits += " AND t.deposit_at < " + at
 		} else {
 			invoices += " AND invoices.created_at <= " + at
-			deposits += " AND (" + depositAtSQL + ", t.id::text) < (" + at + ", " + key + ")"
+			deposits += " AND (t.deposit_at, t.id) < (" + at + ", " + arg(afterID) + ")"
 		}
 	}
 	if status != "" {
@@ -134,7 +131,7 @@ func (s *Service) List(ctx context.Context, profileID, cursor string, limit int,
 		deposits += " AND NOT " + heldSQL + " AND " + match
 	}
 	if status != "" || state != "" {
-		depositsFrom += " JOIN invoices_current invoices ON invoices.id = coalesce(i.main_id, i.id)"
+		depositsFrom += " JOIN invoices i ON i.id = t.invoice_id JOIN invoices_current invoices ON invoices.id = coalesce(i.main_id, i.id)"
 	}
 	if q.Like != nil {
 		like := arg(*q.Like)
@@ -152,7 +149,7 @@ func (s *Service) List(ctx context.Context, profileID, cursor string, limit int,
 	}
 	// Planned for this profile on every call: a cached generic plan reads a big profile's invoices one by one.
 	rows, err := s.pool.Query(ctx, `
-		SELECT a.kind, a.at, a.key, a.invoice_id, a.chain_id, a.token, tk.symbol, tk.decimals, a.amount::text, a.status,
+		SELECT a.kind, a.at, a.key, invoices.id, a.chain_id, a.token, tk.symbol, tk.decimals, a.amount::text, a.status,
 		    CASE a.kind WHEN 'invoice' THEN `+settleTxSQL+` ELSE t.tx_hash END,
 		    CASE a.kind WHEN 'invoice' THEN (SELECT count(*) FROM invoices o WHERE o.id = invoices.id OR o.main_id = invoices.id)
 		        ELSE 1 END,
@@ -167,14 +164,19 @@ func (s *Service) List(ctx context.Context, profileID, cursor string, limit int,
 		     FROM invoices_current invoices WHERE `+invoices+`
 		     ORDER BY invoices.created_at DESC, invoices.id DESC LIMIT $2)
 		    UNION ALL
-		    (SELECT 'deposit', `+depositAtSQL+`, t.id::text, coalesce(i.main_id, i.id), t.id, t.chain_id, t.token_contract,
-		         t.amount, t.status
-		     FROM `+depositsFrom+` WHERE `+deposits+`
-		     ORDER BY `+depositAtSQL+` DESC, t.id::text DESC LIMIT $2)
+		    (SELECT 'deposit', d.at, d.key, d.invoice_id, d.transfer_id, d.chain_id, d.token, d.amount, d.status
+		     FROM chains mc JOIN profiles mp ON mp.id = $1 AND mc.livemode = mp.livemode
+		     CROSS JOIN LATERAL (
+		         SELECT t.deposit_at AS at, t.id::text AS key, t.invoice_id, t.id AS transfer_id,
+		                t.chain_id, t.token_contract AS token, t.amount, t.status
+		         FROM `+depositsFrom+` WHERE `+deposits+`
+		         ORDER BY t.deposit_at DESC, t.id DESC LIMIT $2
+		     ) d
+		     ORDER BY d.at DESC, d.transfer_id DESC LIMIT $2)
 		) a JOIN tokens tk ON tk.chain_id = a.chain_id AND tk.contract = a.token
-		JOIN invoices_current invoices ON invoices.id = a.invoice_id
 		LEFT JOIN chain_transfers t ON t.id = a.transfer_id LEFT JOIN invoices i ON i.id = t.invoice_id
-		ORDER BY a.at DESC, a.kind, a.key DESC LIMIT $2`, append([]any{pgx.QueryExecModeCacheDescribe}, args...)...)
+		JOIN invoices_current invoices ON invoices.id = coalesce(i.main_id, a.invoice_id)
+		ORDER BY a.at DESC, a.kind, a.transfer_id DESC, a.key DESC LIMIT $2`, append([]any{pgx.QueryExecModeCacheDescribe}, args...)...)
 	if err != nil {
 		return Page{}, fmt.Errorf("read activity: %w", err)
 	}
@@ -209,16 +211,23 @@ func encode(at time.Time, kind, key string) string {
 	return base64.RawURLEncoding.EncodeToString([]byte(fmt.Sprintf("%d|%s|%s", at.UnixMicro(), kind, key)))
 }
 
-func decode(cursor string) (time.Time, string, string, error) {
+func decode(cursor string) (time.Time, string, string, int64, error) {
 	raw, err := base64.RawURLEncoding.DecodeString(cursor)
 	parts := strings.SplitN(string(raw), "|", 3)
 	if err != nil || len(parts) != 3 || (parts[1] != Invoice && parts[1] != Deposit) ||
 		!utf8.ValidString(parts[2]) || strings.ContainsRune(parts[2], 0) {
-		return time.Time{}, "", "", fmt.Errorf("%w: cursor is not one this API returned", ErrInvalid)
+		return time.Time{}, "", "", 0, fmt.Errorf("%w: cursor is not one this API returned", ErrInvalid)
 	}
 	micros, err := strconv.ParseInt(parts[0], 10, 64)
 	if err != nil {
-		return time.Time{}, "", "", fmt.Errorf("%w: cursor is not one this API returned", ErrInvalid)
+		return time.Time{}, "", "", 0, fmt.Errorf("%w: cursor is not one this API returned", ErrInvalid)
 	}
-	return time.UnixMicro(micros), parts[1], parts[2], nil
+	var id int64
+	if parts[1] == Deposit {
+		id, err = strconv.ParseInt(parts[2], 10, 64)
+		if err != nil {
+			return time.Time{}, "", "", 0, fmt.Errorf("%w: cursor is not one this API returned", ErrInvalid)
+		}
+	}
+	return time.UnixMicro(micros), parts[1], parts[2], id, nil
 }

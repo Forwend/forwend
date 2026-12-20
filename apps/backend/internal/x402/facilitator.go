@@ -34,6 +34,13 @@ type Facilitator struct {
 	mu        sync.Mutex
 	networks  map[string]bool
 	readUntil time.Time
+	loading   *supportedCall
+}
+
+type supportedCall struct {
+	done     chan struct{}
+	networks map[string]bool
+	err      error
 }
 
 // NewFacilitator refuses non-public addresses, as every client to a third party does; allowLoopback is for a test's
@@ -52,16 +59,46 @@ func NewFacilitator(rawURL, keyID, secret string, allowLoopback bool) (*Facilita
 	return f, nil
 }
 
-// Supported is the networks the facilitator settles scheme exact on in x402 v2. Requests that find the list stale
-// each read it; none waits for another's read.
+// Supported is the networks the facilitator settles scheme exact on in x402 v2. Concurrent stale callers share one
+// refresh while still honoring their own context cancellation.
 func (f *Facilitator) Supported(ctx context.Context) (map[string]bool, error) {
 	f.mu.Lock()
-	networks, fresh := f.networks, time.Now().Before(f.readUntil)
-	f.mu.Unlock()
-	if fresh {
+	if time.Now().Before(f.readUntil) {
+		networks := f.networks
+		f.mu.Unlock()
 		return networks, nil
 	}
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	inFlight := f.loading
+	if inFlight == nil {
+		inFlight = &supportedCall{done: make(chan struct{})}
+		f.loading = inFlight
+		go f.refreshSupported(ctx, inFlight)
+	}
+	f.mu.Unlock()
+	select {
+	case <-inFlight.done:
+		return inFlight.networks, inFlight.err
+	case <-ctx.Done():
+		return nil, fmt.Errorf("%w: %v", ErrUnavailable, ctx.Err())
+	}
+}
+
+func (f *Facilitator) refreshSupported(ctx context.Context, call *supportedCall) {
+	var networks map[string]bool
+	err := fmt.Errorf("%w: supported refresh did not complete", ErrUnavailable)
+	defer func() {
+		f.mu.Lock()
+		call.networks, call.err = networks, err
+		if err == nil {
+			f.networks, f.readUntil = networks, time.Now().Add(supportedFor)
+		}
+		if f.loading == call {
+			f.loading = nil
+		}
+		f.mu.Unlock()
+		close(call.done)
+	}()
+	callCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
 	var answer struct {
 		Kinds []struct {
@@ -70,19 +107,17 @@ func (f *Facilitator) Supported(ctx context.Context) (map[string]bool, error) {
 			Network     string `json:"network"`
 		} `json:"kinds"`
 	}
-	if err := f.call(ctx, http.MethodGet, "/supported", nil, &answer); err != nil {
-		return nil, err
+	if callErr := f.call(callCtx, http.MethodGet, "/supported", nil, &answer); callErr != nil {
+		err = callErr
+		return
 	}
-	networks = map[string]bool{}
+	found := map[string]bool{}
 	for _, k := range answer.Kinds {
 		if k.X402Version == Version && k.Scheme == Scheme {
-			networks[k.Network] = true
+			found[k.Network] = true
 		}
 	}
-	f.mu.Lock()
-	f.networks, f.readUntil = networks, time.Now().Add(supportedFor)
-	f.mu.Unlock()
-	return networks, nil
+	networks, err = found, nil
 }
 
 type request struct {

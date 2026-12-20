@@ -6,6 +6,9 @@ import (
 	"fmt"
 	"log/slog"
 	"math/big"
+	"reflect"
+	"runtime"
+	"sync"
 	"time"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -15,38 +18,191 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-const BalanceTimeout = 10 * time.Second
+const (
+	BalanceTimeout       = 10 * time.Second
+	balancePrefetchChunk = 50
+)
+
+type roundSnapshotKey struct{}
+type roundPrefetchKey struct{}
+
+type roundSnapshot struct {
+	chainID  uint64
+	head     chain.Block
+	balances map[chain.BalanceCall]*big.Int
+}
+
+type roundPrefetch struct {
+	calls    []chain.BalanceCall
+	snapshot *roundSnapshot
+}
 
 // BalanceOf reads from an RPC other than the watcher's, at the head the watcher recorded, so one bad provider can't
 // mark paid.
 type BalanceOf func(ctx context.Context, chainID uint64, token, holder string) (balance *big.Int, block uint64, err error)
 
+type balanceRouter struct {
+	db      rowQuerier
+	clients map[uint64]*ethclient.Client
+}
+
 // BalanceFrom reads with one client per chain: give it RPCs other than the watcher's.
 func BalanceFrom(db rowQuerier, clients map[uint64]*ethclient.Client) BalanceOf {
 	// Every RPC in the chain list serves eth_call at a canonical block hash.
-	return func(ctx context.Context, chainID uint64, token, holder string) (*big.Int, uint64, error) {
-		client, ok := clients[chainID]
-		if !ok {
-			return nil, 0, fmt.Errorf("no balance RPC for chain %d", chainID)
+	return (&balanceRouter{db: db, clients: clients}).read
+}
+
+func (b *balanceRouter) read(ctx context.Context, chainID uint64, token, holder string) (*big.Int, uint64, error) {
+	client, ok := b.clients[chainID]
+	if !ok {
+		if _, prefetch := ctx.Value(roundPrefetchKey{}).(*roundPrefetch); prefetch {
+			return nil, 0, nil
 		}
-		return BalanceSnapshot(db, client)(ctx, chainID, token, holder)
+		return nil, 0, fmt.Errorf("no balance RPC for chain %d", chainID)
 	}
+	if req, ok := ctx.Value(roundPrefetchKey{}).(*roundPrefetch); ok {
+		req.snapshot = prefetchAtHead(ctx, chainID, client, req.calls, func(ctx context.Context, id uint64) (chain.Block, error) {
+			return Head(ctx, b.db, id)
+		})
+		return nil, 0, nil
+	}
+	if val, block, ok := prefetchedBalance(ctx, chainID, token, holder); ok {
+		return val, block, nil
+	}
+	head, err := Head(ctx, b.db, chainID)
+	if err != nil {
+		return nil, 0, err
+	}
+	value, err := chain.TokenBalanceAtHash(ctx, client, chainID, token, holder, head.Hash)
+	return value, head.Number, err
+}
+
+type balanceSnapshot struct {
+	db     rowQuerier
+	client *ethclient.Client
+	mu     sync.Mutex
+	block  *chain.Block
 }
 
 // BalanceSnapshot shares one recorded head per ledger round; a failed head read is never kept.
 func BalanceSnapshot(db rowQuerier, client *ethclient.Client) BalanceOf {
-	var block *chain.Block
-	return func(ctx context.Context, chainID uint64, token, holder string) (*big.Int, uint64, error) {
-		if block == nil {
-			head, err := Head(ctx, db, chainID)
-			if err != nil {
-				return nil, 0, err
-			}
-			block = &head
-		}
-		value, err := chain.TokenBalanceAtHash(ctx, client, chainID, token, holder, block.Hash)
-		return value, block.Number, err
+	return (&balanceSnapshot{db: db, client: client}).read
+}
+
+func (b *balanceSnapshot) head(ctx context.Context, chainID uint64) (chain.Block, error) {
+	b.mu.Lock()
+	if b.block != nil {
+		head := *b.block
+		b.mu.Unlock()
+		return head, nil
 	}
+	b.mu.Unlock()
+	head, err := Head(ctx, b.db, chainID)
+	if err != nil {
+		return chain.Block{}, err
+	}
+	b.mu.Lock()
+	if b.block == nil {
+		b.block = &head
+	}
+	head = *b.block
+	b.mu.Unlock()
+	return head, nil
+}
+
+func (b *balanceSnapshot) read(ctx context.Context, chainID uint64, token, holder string) (*big.Int, uint64, error) {
+	if req, ok := ctx.Value(roundPrefetchKey{}).(*roundPrefetch); ok {
+		req.snapshot = prefetchAtHead(ctx, chainID, b.client, req.calls, b.head)
+		return nil, 0, nil
+	}
+	if val, block, ok := prefetchedBalance(ctx, chainID, token, holder); ok {
+		return val, block, nil
+	}
+	head, err := b.head(ctx, chainID)
+	if err != nil {
+		return nil, 0, err
+	}
+	value, err := chain.TokenBalanceAtHash(ctx, b.client, chainID, token, holder, head.Hash)
+	return value, head.Number, err
+}
+
+func prefetchedBalance(ctx context.Context, chainID uint64, token, holder string) (*big.Int, uint64, bool) {
+	snap, ok := ctx.Value(roundSnapshotKey{}).(*roundSnapshot)
+	if !ok || snap.chainID != chainID {
+		return nil, 0, false
+	}
+	val, hit := snap.balances[chain.BalanceCall{Token: token, Holder: holder}]
+	if !hit {
+		return nil, 0, false
+	}
+	return new(big.Int).Set(val), snap.head.Number, true
+}
+
+func isBalanceMethod(fn, sample BalanceOf) bool {
+	if fn == nil {
+		return false
+	}
+	a := runtime.FuncForPC(reflect.ValueOf(fn).Pointer())
+	b := runtime.FuncForPC(reflect.ValueOf(sample).Pointer())
+	return a != nil && b != nil && a.Entry() == b.Entry()
+}
+
+func isPrefetchable(fn BalanceOf) bool {
+	return isBalanceMethod(fn, (*balanceSnapshot)(nil).read) || isBalanceMethod(fn, (*balanceRouter)(nil).read)
+}
+
+func (s *Service) prefetchRound(ctx context.Context, chainID uint64, calls []chain.BalanceCall) context.Context {
+	if !isPrefetchable(s.balance) {
+		return ctx
+	}
+	req := &roundPrefetch{calls: calls}
+	_, _, _ = s.balance(context.WithValue(ctx, roundPrefetchKey{}, req), chainID, "", "")
+	if req.snapshot == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, roundSnapshotKey{}, req.snapshot)
+}
+
+func prefetchAtHead(ctx context.Context, chainID uint64, client *ethclient.Client, calls []chain.BalanceCall,
+	readHead func(context.Context, uint64) (chain.Block, error)) *roundSnapshot {
+	headCtx, cancel := context.WithTimeout(ctx, BalanceTimeout)
+	head, err := readHead(headCtx, chainID)
+	cancel()
+	if err != nil {
+		return nil
+	}
+	snap := &roundSnapshot{
+		chainID:  chainID,
+		head:     head,
+		balances: make(map[chain.BalanceCall]*big.Int, len(calls)),
+	}
+	if len(calls) == 0 {
+		return snap
+	}
+	seen := make(map[chain.BalanceCall]struct{}, len(calls))
+	unique := make([]chain.BalanceCall, 0, len(calls))
+	for _, c := range calls {
+		if _, dup := seen[c]; dup {
+			continue
+		}
+		seen[c] = struct{}{}
+		unique = append(unique, c)
+	}
+	for start := 0; start < len(unique); start += balancePrefetchChunk {
+		chunk := unique[start:min(start+balancePrefetchChunk, len(unique))]
+		readCtx, cancel := context.WithTimeout(ctx, BalanceTimeout)
+		results, err := chain.TokenBalancesAtHash(readCtx, client, chainID, chunk, head.Hash)
+		cancel()
+		if err != nil {
+			continue
+		}
+		for i, res := range results {
+			if res.Err == nil && res.Amount != nil {
+				snap.balances[chunk[i]] = res.Amount
+			}
+		}
+	}
+	return snap
 }
 
 // DeployedAt reads factory.deployedAt(receiver) at the recorded head, 0 if undeployed; settling ends 30 days on.
@@ -58,9 +214,15 @@ func DeployedFrom(db rowQuerier, clients map[uint64]*ethclient.Client) DeployedA
 		if !ok {
 			return 0, fmt.Errorf("no deployedAt RPC for chain %d", chainID)
 		}
-		head, err := Head(ctx, db, chainID)
-		if err != nil {
-			return 0, fmt.Errorf("deployedAt %s on chain %d: %w", receiver, chainID, err)
+		var head chain.Block
+		if snap, ok := ctx.Value(roundSnapshotKey{}).(*roundSnapshot); ok && snap.chainID == chainID {
+			head = snap.head
+		} else {
+			var err error
+			head, err = Head(ctx, db, chainID)
+			if err != nil {
+				return 0, fmt.Errorf("deployedAt %s on chain %d: %w", receiver, chainID, err)
+			}
 		}
 		to := common.HexToAddress(factory)
 		data := append(crypto.Keccak256([]byte("deployedAt(address)"))[:4],

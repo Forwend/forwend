@@ -22,20 +22,60 @@ type PaymentAttentionPage struct {
 	NextCursor        string
 }
 
-func paymentAttentionSQL(delay string) string {
-	return `EXISTS (SELECT 1 FROM invoices attention WHERE coalesce(attention.main_id,attention.id) = invoices.id AND (
-    attention.payment_status = 'partially_paid' AND ` + ledger.OwedSQL("attention.id") + ` < attention.amount
-    OR attention.refund_status IN ('held', 'refund_pending')
-    OR ((` + ledger.UnreconciledSQL("attention.id") + `) AND (
-      EXISTS (SELECT 1 FROM chain_transfers d WHERE d.invoice_id=attention.id AND d.status<>'reorged')
-      OR EXISTS (SELECT 1 FROM receiver_outflows o WHERE o.invoice_id=attention.id)
-      OR EXISTS (SELECT 1 FROM invoice_balance_alerts a WHERE a.invoice_id=attention.id)))
-    OR EXISTS (SELECT 1 FROM receiver_outflows o WHERE o.invoice_id = attention.id AND o.policy_exception IS NOT NULL)
-    OR EXISTS (SELECT 1 FROM settlement_intents intent WHERE intent.invoice_id = attention.id AND intent.status <> 'confirmed'
-      AND (intent.status = 'refused' OR intent.wait IS NOT NULL OR intent.created_at <= transaction_timestamp()-make_interval(secs => ` + delay + `)))
- )) OR EXISTS (SELECT 1 FROM webhook_events event JOIN webhook_deliveries delivery ON delivery.event_id = event.id
-    JOIN webhook_endpoints endpoint ON endpoint.id = delivery.endpoint_id WHERE event.invoice_id = invoices.id
-    AND ` + webhook.ProblemSQL("delivery", "endpoint") + `)`
+// attentionIDsCTE gathers every main invoice ID needing owner attention from small partial indexes instead of
+// scanning all of the profile's invoices.
+func attentionIDsCTE(profile, delay string) string {
+	return `attention_ids AS MATERIALIZED (
+ SELECT coalesce(i.main_id, i.id) AS main_id
+ FROM invoices i
+ WHERE i.profile_id = ` + profile + ` AND i.payment_status = 'partially_paid'
+   AND ` + ledger.OwedSQL("i.id") + ` < i.amount
+ UNION
+ SELECT coalesce(i.main_id, i.id)
+ FROM invoices i
+ WHERE i.profile_id = ` + profile + ` AND i.refund_status IN ('held', 'refund_pending')
+ UNION
+ SELECT coalesce(i.main_id, i.id)
+ FROM chain_transfers d JOIN invoices i ON i.id = d.invoice_id
+ WHERE d.profile_id = ` + profile + ` AND NOT d.booked AND d.status <> 'reorged' AND d.status = 'confirmed'
+ UNION
+ SELECT coalesce(i.main_id, i.id)
+ FROM receiver_outflows o JOIN invoices i ON i.id = o.invoice_id
+ WHERE o.kind <> 'recovery' AND o.ledger_transaction_id IS NULL AND i.profile_id = ` + profile + `
+ UNION
+ SELECT coalesce(i.main_id, i.id)
+ FROM receiver_outflows o JOIN invoices i ON i.id = o.invoice_id
+ WHERE o.policy_exception IS NOT NULL AND i.profile_id = ` + profile + `
+ UNION
+ SELECT coalesce(i.main_id, i.id)
+ FROM invoice_balance_alerts a JOIN invoices i ON i.id = a.invoice_id
+ WHERE i.profile_id = ` + profile + `
+ UNION
+ SELECT coalesce(i.main_id, i.id)
+ FROM invoice_balances b JOIN invoices i ON i.id = b.invoice_id
+ WHERE (b.receiver < 0 OR b.recipient_payable > 0 OR b.payer_held > 0) AND i.profile_id = ` + profile + `
+   AND (EXISTS (SELECT 1 FROM chain_transfers d WHERE d.invoice_id = i.id AND d.status <> 'reorged')
+     OR EXISTS (SELECT 1 FROM receiver_outflows o WHERE o.invoice_id = i.id)
+     OR EXISTS (SELECT 1 FROM invoice_balance_alerts a WHERE a.invoice_id = i.id))
+ UNION
+ SELECT coalesce(i.main_id, i.id)
+ FROM settlement_intents intent JOIN invoices i ON i.id = intent.invoice_id
+ WHERE intent.status <> 'confirmed' AND i.profile_id = ` + profile + `
+   AND (intent.status = 'refused' OR intent.wait IS NOT NULL
+        OR intent.created_at <= transaction_timestamp() - make_interval(secs => ` + delay + `))
+ UNION
+ SELECT e.invoice_id
+ FROM webhook_endpoints w
+ JOIN webhook_deliveries d ON d.endpoint_id = w.id
+ JOIN webhook_events e ON e.id = d.event_id
+ WHERE w.profile_id = ` + profile + ` AND d.status = 'failed' AND e.invoice_id IS NOT NULL
+ UNION
+ SELECT e.invoice_id
+ FROM webhook_endpoints w
+ JOIN webhook_deliveries d ON d.endpoint_id = w.id
+ JOIN webhook_events e ON e.id = d.event_id
+ WHERE w.profile_id = ` + profile + ` AND NOT w.enabled AND d.status = 'pending' AND e.invoice_id IS NOT NULL
+)`
 }
 
 func (s *Service) PaymentAttention(ctx context.Context, profileID string, q PaymentQuery) (PaymentAttentionPage, error) {

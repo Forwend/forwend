@@ -373,3 +373,54 @@ func TestRequestsWaitingForADialKeepTheirDeadlines(t *testing.T) {
 		t.Fatalf("waited %v behind another request's dial, past its own 200 ms deadline", waited)
 	}
 }
+
+func TestClosedSocketDoesNotRedialOrLeakInFlightDial(t *testing.T) {
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	peerClosed := make(chan struct{})
+	var dials atomic.Int32
+	upgrader := websocket.Upgrader{}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if dials.Add(1) == 1 {
+			close(entered)
+			<-release
+		}
+		conn, err := upgrader.Upgrade(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		_, _, _ = conn.ReadMessage()
+		close(peerClosed)
+	}))
+	t.Cleanup(server.Close)
+	s := newSocket("ws"+strings.TrimPrefix(server.URL, "http"), &websocket.Dialer{HandshakeTimeout: 3 * time.Second})
+	done := make(chan error, 1)
+	go func() {
+		_, _, _, err := s.send(t.Context(), []byte(`{"jsonrpc":"2.0","id":1,"method":"eth_blockNumber"}`))
+		done <- err
+	}()
+	<-entered
+	s.close()
+	close(release)
+	if err := <-done; err == nil {
+		t.Fatal("send succeeded on a closed socket")
+	}
+	select {
+	case <-peerClosed:
+	case <-time.After(2 * time.Second):
+		t.Fatal("freshly dialed connection was not closed after close() raced with DialContext")
+	}
+	s.mu.Lock()
+	leaked := s.conn != nil
+	s.mu.Unlock()
+	if leaked {
+		t.Fatal("closed socket stored a live connection")
+	}
+	if _, _, _, err := s.send(t.Context(), []byte(`{"jsonrpc":"2.0","id":2,"method":"eth_blockNumber"}`)); err == nil {
+		t.Fatal("send after close succeeded")
+	}
+	if got := dials.Load(); got != 1 {
+		t.Fatalf("closed socket redialed: %d dials, want 1", got)
+	}
+}

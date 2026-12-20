@@ -15,15 +15,27 @@ import (
 // Invoices with a deposit to book go first, so new money is booked even when the round runs out of time.
 func (s *Service) ProcessChain(ctx context.Context, chainID uint64) error {
 	rows, err := s.pool.Query(ctx, `
-  SELECT id FROM (SELECT i.id, i.payment_status, i.closes_at, i.amount, cursor.last_finalized_time,
+  SELECT id, token_contract, receive_address,
+   payment_status IN ('open','detected','partially_paid') AND settlement_status <> 'settled'
+   AND (closes_at < last_finalized_time OR money OR `+OwedSQL("i.id")+` >= amount) AS check_balance
+  FROM (SELECT i.id, i.token_contract, i.receive_address, i.payment_status, i.settlement_status, i.closes_at, i.amount,
+   cursor.last_finalized_time,
    EXISTS (SELECT 1 FROM chain_transfers t JOIN invoices option ON option.id=t.invoice_id
     WHERE coalesce(option.main_id,option.id)=coalesce(i.main_id,i.id) AND t.status='detected') AS observed,
    EXISTS (SELECT 1 FROM chain_transfers t WHERE t.invoice_id = i.id AND t.status = 'confirmed' AND NOT t.booked)
    OR EXISTS (SELECT 1 FROM receiver_outflows o WHERE o.invoice_id = i.id AND o.kind <> 'recovery'
               AND o.ledger_transaction_id IS NULL) AS money
    FROM invoices i JOIN chain_cursors cursor ON cursor.chain_id = i.chain_id WHERE i.chain_id = $1
-    -- Only open invoices and ones with money to book can match: read them from their small partial indexes.
-    AND i.id IN (SELECT id FROM invoices WHERE chain_id = $1 AND payment_status IN ('open','detected','partially_paid')
+    -- Only expiring, active, observed or unbooked invoices can match: read them from their small partial indexes.
+    AND i.id IN (
+     SELECT o.id FROM invoices o JOIN chain_cursors cur ON cur.chain_id = o.chain_id
+      WHERE o.chain_id = $1 AND o.payment_status IN ('open','detected','partially_paid')
+        AND o.closes_at < cur.last_finalized_time
+     UNION SELECT id FROM invoices
+      WHERE chain_id = $1 AND (`+MayHoldMoneySQL+`) AND payment_status IN ('detected','partially_paid')
+     UNION SELECT peer.id FROM chain_transfers t JOIN invoices opt ON opt.id = t.invoice_id
+      JOIN invoices peer ON coalesce(peer.main_id, peer.id) = coalesce(opt.main_id, opt.id)
+      WHERE t.status = 'detected' AND peer.chain_id = $1 AND peer.payment_status IN ('open','detected','partially_paid')
      UNION SELECT invoice_id FROM chain_transfers WHERE status = 'confirmed' AND NOT booked
      UNION SELECT invoice_id FROM receiver_outflows WHERE kind <> 'recovery' AND ledger_transaction_id IS NULL)) i
   WHERE money OR (payment_status IN ('open','detected','partially_paid')
@@ -34,13 +46,28 @@ func (s *Service) ProcessChain(ctx context.Context, chainID uint64) error {
 	if err != nil {
 		return fmt.Errorf("list chain %d invoices to process: %w", chainID, err)
 	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	type candidate struct {
+		ID, Token, Receive string
+		CheckBalance       bool
+	}
+	candidates, err := pgx.CollectRows(rows, pgx.RowToStructByPos[candidate])
 	if err != nil {
 		return fmt.Errorf("list chain %d invoices to process: %w", chainID, err)
 	}
+	if len(candidates) == 0 {
+		return nil
+	}
+	var calls []chain.BalanceCall
+	for _, c := range candidates {
+		if c.CheckBalance {
+			calls = append(calls, chain.BalanceCall{Token: c.Token, Holder: c.Receive})
+		}
+	}
+	// Batch balanceOf RPC reads outside any DB transaction so Process does not hold row locks across RPC I/O.
+	roundCtx := s.prefetchRound(ctx, chainID, calls)
 	var errs []error // one invoice's failure must not stop the others
-	for _, id := range ids {
-		if err := s.Process(ctx, id); err != nil {
+	for _, c := range candidates {
+		if err := s.Process(roundCtx, c.ID); err != nil {
 			errs = append(errs, err)
 		}
 	}

@@ -34,8 +34,8 @@ func (s *Service) Send(ctx context.Context, profileID, id, key string, allow fun
 			return fmt.Errorf("lock profile %s: %w", profileID, err)
 		}
 		var keyed string
-		err := tx.QueryRow(ctx, `SELECT e.invoice_id FROM outbox_events e JOIN invoices m ON m.id = e.invoice_id
-			WHERE m.profile_id = $1 AND e.kind = $2 AND e.idempotency_key = $3`, profileID, outbox.Sent, key).Scan(&keyed)
+		err := tx.QueryRow(ctx, `SELECT invoice_id FROM outbox_events
+			WHERE profile_id = $1 AND kind = '`+outbox.Sent+`' AND idempotency_key = $2`, profileID, key).Scan(&keyed)
 		if err == nil && keyed != id {
 			return ErrConflict
 		} else if err == nil {
@@ -85,17 +85,23 @@ func (s *Service) Send(ctx context.Context, profileID, id, key string, allow fun
 	return inv, queued, err
 }
 
-func (s *Service) emails(ctx context.Context, id, kind string) ([]Send, error) {
-	rows, err := s.pool.Query(ctx, `SELECT coalesce(payload->>'step', ''), created_at, published_at, failed_at
-		FROM outbox_events WHERE invoice_id = $1 AND kind = $2 ORDER BY id`, id, kind)
+func readEmailsFor(ctx context.Context, db paymentReader, ids []string) (sends, reminders map[string][]Send, err error) {
+	rows, err := db.Query(ctx, `SELECT invoice_id, kind, coalesce(payload->>'step', ''), created_at, published_at, failed_at
+		FROM outbox_events WHERE invoice_id = ANY($1::text[]) AND kind IN ($2, $3) ORDER BY invoice_id, id`,
+		ids, outbox.Sent, outbox.Reminder)
 	if err != nil {
-		return nil, fmt.Errorf("read invoice %s %s emails: %w", id, kind, err)
+		return nil, nil, fmt.Errorf("read invoice emails: %w", err)
 	}
-	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Send, error) {
-		var step string
+	defer rows.Close()
+	sends = make(map[string][]Send, len(ids))
+	reminders = make(map[string][]Send, len(ids))
+	for rows.Next() {
+		var id, kind, step string
 		var requested time.Time
 		var sent, failed *time.Time
-		err := row.Scan(&step, &requested, &sent, &failed)
+		if err := rows.Scan(&id, &kind, &step, &requested, &sent, &failed); err != nil {
+			return nil, nil, fmt.Errorf("read invoice emails: %w", err)
+		}
 		out := Send{Step: step, RequestedAt: requested.UTC()}
 		if sent != nil {
 			out.SentAt = sent.UTC()
@@ -103,6 +109,11 @@ func (s *Service) emails(ctx context.Context, id, kind string) ([]Send, error) {
 		if failed != nil {
 			out.FailedAt = failed.UTC()
 		}
-		return out, err
-	})
+		if kind == outbox.Sent {
+			sends[id] = append(sends[id], out)
+		} else {
+			reminders[id] = append(reminders[id], out)
+		}
+	}
+	return sends, reminders, rows.Err()
 }

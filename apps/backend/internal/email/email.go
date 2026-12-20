@@ -32,7 +32,18 @@ type Resend struct {
 }
 
 func NewResend(key, from string) *Resend {
-	return &Resend{Key: key, From: from, URL: ResendURL, Client: &http.Client{Timeout: 20 * time.Second}}
+	var transport http.RoundTripper
+	if t, ok := http.DefaultTransport.(*http.Transport); ok {
+		cloned := t.Clone()
+		cloned.MaxIdleConns = 100
+		cloned.MaxIdleConnsPerHost = 100
+		cloned.IdleConnTimeout = 90 * time.Second
+		transport = cloned
+	} else {
+		transport = http.DefaultTransport
+	}
+	return &Resend{Key: key, From: from, URL: ResendURL,
+		Client: &http.Client{Timeout: 20 * time.Second, Transport: transport}}
 }
 
 func (r *Resend) Send(ctx context.Context, m Message) error {

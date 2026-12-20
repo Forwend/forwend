@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -48,16 +49,46 @@ const MaxKeyAge = time.Hour
 // KeyGrace is how long the last list still verifies while Privy can't be reached; past it, nothing does.
 const KeyGrace = 10 * time.Minute
 
+type jwksSnapshot struct {
+	byKID     map[string]jwt.VerificationKeySet
+	all       jwt.VerificationKeySet
+	fetchedAt time.Time // last success
+}
+
+func newJWKSSnapshot(keys map[string]*ecdsa.PublicKey, fetchedAt time.Time) *jwksSnapshot {
+	byKID := make(map[string]jwt.VerificationKeySet, len(keys))
+	all := make([]jwt.VerificationKey, 0, len(keys))
+	for id, key := range keys {
+		byKID[id] = jwt.VerificationKeySet{Keys: []jwt.VerificationKey{key}}
+		all = append(all, key)
+	}
+	return &jwksSnapshot{
+		byKID:     byKID,
+		all:       jwt.VerificationKeySet{Keys: all},
+		fetchedAt: fetchedAt,
+	}
+}
+
+func (s *jwksSnapshot) lookup(kid string) (jwt.VerificationKeySet, bool) {
+	if s == nil {
+		return jwt.VerificationKeySet{}, false
+	}
+	if kid == "" {
+		return s.all, len(s.all.Keys) > 0
+	}
+	set, ok := s.byKID[kid]
+	return set, ok
+}
+
 type Verifier struct {
 	jwksURL string
 	client  *http.Client
 	parser  *jwt.Parser
 	now     func() time.Time
 
-	mu        sync.Mutex
-	keys      map[string]*ecdsa.PublicKey
-	fetchedAt time.Time // last success
-	triedAt   time.Time // last attempt
+	snap    atomic.Pointer[jwksSnapshot]
+	mu      sync.Mutex
+	triedAt time.Time // last attempt
 }
 
 func NewVerifier(ctx context.Context, appID, jwksURL string, client *http.Client) (*Verifier, error) {
@@ -79,7 +110,9 @@ func NewVerifier(ctx context.Context, appID, jwksURL string, client *http.Client
 	if err != nil {
 		return nil, err
 	}
-	v.keys, v.fetchedAt, v.triedAt = keys, v.now(), v.now()
+	now := v.now()
+	v.snap.Store(newJWKSSnapshot(keys, now))
+	v.triedAt = now
 	return v, nil
 }
 
@@ -113,17 +146,28 @@ func (v *Verifier) Verify(ctx context.Context, token string) (Token, error) {
 	return t, nil
 }
 
-// keysFor: a token without a kid may match any key. No lock during the fetch, so known keys keep working.
+// keysFor: a token without a kid may match any key. Known fresh keys read lock-free; no lock during the fetch.
 func (v *Verifier) keysFor(ctx context.Context, kid string) (jwt.VerificationKeySet, error) {
+	now := v.now()
+	snap := v.snap.Load()
+	if cached, known := snap.lookup(kid); known && now.Sub(snap.fetchedAt) < MaxKeyAge {
+		return cached, nil
+	}
+
 	v.mu.Lock()
-	cached, known := v.lookup(kid)
-	age := v.now().Sub(v.fetchedAt)
+	now = v.now()
+	snap = v.snap.Load()
+	cached, known := snap.lookup(kid)
+	var age time.Duration
+	if snap != nil {
+		age = now.Sub(snap.fetchedAt)
+	}
 	usable := known && age < MaxKeyAge+KeyGrace
 	switch {
 	case known && age < MaxKeyAge:
 		v.mu.Unlock()
 		return cached, nil
-	case v.now().Sub(v.triedAt) < RefetchInterval:
+	case now.Sub(v.triedAt) < RefetchInterval:
 		// Tried recently: a failed attempt must not count as a fresh list, nor be retried on every request.
 		v.mu.Unlock()
 		if usable {
@@ -131,7 +175,7 @@ func (v *Verifier) keysFor(ctx context.Context, kid string) (jwt.VerificationKey
 		}
 		return jwt.VerificationKeySet{}, fmt.Errorf("unknown or stale key id %q", kid)
 	}
-	v.triedAt = v.now()
+	v.triedAt = now
 	v.mu.Unlock()
 
 	// The fetch is shared: a caller that hangs up must not abort it and waste the slot. The client timeout bounds it.
@@ -143,22 +187,13 @@ func (v *Verifier) keysFor(ctx context.Context, kid string) (jwt.VerificationKey
 		return jwt.VerificationKeySet{}, err
 	}
 	v.mu.Lock()
-	defer v.mu.Unlock()
-	v.keys, v.fetchedAt = keys, v.now()
-	if set, ok := v.lookup(kid); ok {
+	next := newJWKSSnapshot(keys, v.now())
+	v.snap.Store(next)
+	v.mu.Unlock()
+	if set, ok := next.lookup(kid); ok {
 		return set, nil
 	}
 	return jwt.VerificationKeySet{}, fmt.Errorf("unknown key id %q", kid)
-}
-
-func (v *Verifier) lookup(kid string) (jwt.VerificationKeySet, bool) {
-	var set jwt.VerificationKeySet
-	for id, key := range v.keys {
-		if kid == "" || id == kid {
-			set.Keys = append(set.Keys, key)
-		}
-	}
-	return set, len(set.Keys) > 0
 }
 
 func (v *Verifier) fetch(ctx context.Context) (map[string]*ecdsa.PublicKey, error) {

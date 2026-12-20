@@ -46,7 +46,8 @@ func (s *Signer) reconcile(ctx context.Context, client *ethclient.Client, in int
 	}
 	if r == nil || !settledBy(r, receive) {
 		if _, err := s.pool.Exec(ctx, `UPDATE settlement_intents SET receipt_tx_hash = NULL,
- receipt_block = NULL, receipt_time = NULL WHERE id = $1`, in.id); err != nil {
+ receipt_block = NULL, receipt_time = NULL WHERE id = $1
+ AND (receipt_tx_hash IS NOT NULL OR receipt_block IS NOT NULL OR receipt_time IS NOT NULL)`, in.id); err != nil {
 			return err
 		}
 	}

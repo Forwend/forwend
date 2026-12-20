@@ -72,7 +72,7 @@ func (s *Service) Public(ctx context.Context, slug string) (Public, error) {
 	l := &p.Link
 	err := s.pool.QueryRow(ctx, `SELECT `+linkColumns+`, l.profile_id::text, coalesce(b.name, ''),
 		    coalesce(st.brand_color, ''), st.logo_at
-		FROM payment_links l LEFT JOIN profile_billing_details b ON b.profile_id = l.profile_id
+		FROM `+linkFrom+` LEFT JOIN profile_billing_details b ON b.profile_id = l.profile_id
 		LEFT JOIN stores st ON st.id = l.store_id WHERE l.slug = $1`, slug).Scan(
 		append(l.fields(), &p.ProfileID, &p.Payee, &p.BrandColor, &p.LogoAt)...)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -99,7 +99,9 @@ func (s *Service) Visit(ctx context.Context, slug string) error {
 	if !slugPattern.MatchString(slug) {
 		return ErrNotFound
 	}
-	tag, err := s.pool.Exec(ctx, "UPDATE payment_links SET visits = visits + 1 WHERE slug = $1", slug)
+	tag, err := s.pool.Exec(ctx, `INSERT INTO payment_link_visits (link_id, visits)
+		SELECT id, 1 FROM payment_links WHERE slug = $1
+		ON CONFLICT (link_id) DO UPDATE SET visits = payment_link_visits.visits + 1`, slug)
 	if err != nil {
 		return fmt.Errorf("count payment link %s visit: %w", slug, err)
 	}
@@ -170,7 +172,7 @@ func (s *Service) Pay(ctx context.Context, slug, key string, request PayRequest)
 					return fmt.Errorf("lock link checkout: %w", err)
 				}
 				// Reopening can increase reservations without the profile lock, so the link is read again under its lock.
-				rows, err := tx.Query(ctx, "SELECT "+linkColumns+" FROM payment_links l WHERE l.id = $1", p.ID)
+				rows, err := tx.Query(ctx, "SELECT "+linkColumns+" FROM "+linkFrom+" WHERE l.id = $1", p.ID)
 				if err != nil {
 					return fmt.Errorf("lock link checkout: %w", err)
 				}

@@ -59,6 +59,7 @@ func (s *Service) Onboard(ctx context.Context, privyUserID string, choices []str
 			return fmt.Errorf("read user: %w", err)
 		}
 		if at != nil {
+			onboardedAt = *at
 			return nil
 		}
 		var count int
@@ -83,7 +84,8 @@ func (s *Service) Onboard(ctx context.Context, privyUserID string, choices []str
 				return fmt.Errorf("insert %s profile: %w", kind, err)
 			}
 		}
-		if _, err := tx.Exec(ctx, "UPDATE users SET onboarded_at = now() WHERE id = $1", userID); err != nil {
+		if err := tx.QueryRow(ctx, "UPDATE users SET onboarded_at = now() WHERE id = $1 RETURNING onboarded_at",
+			userID).Scan(&onboardedAt); err != nil {
 			return fmt.Errorf("set onboarded_at: %w", err)
 		}
 		onboarded = true
@@ -92,14 +94,10 @@ func (s *Service) Onboard(ctx context.Context, privyUserID string, choices []str
 	if err != nil {
 		return nil, time.Time{}, false, err
 	}
-	if profiles, _, err = s.SignUp(ctx, privyUserID); err != nil {
+	if profiles, _, _, err = s.signUp(ctx, privyUserID); err != nil {
 		return nil, time.Time{}, false, err
 	}
-	at, err := s.OnboardedAt(ctx, privyUserID)
-	if err != nil {
-		return nil, time.Time{}, false, err
-	}
-	return profiles, *at, onboarded, nil
+	return profiles, onboardedAt, onboarded, nil
 }
 
 func (s *Service) OnboardedAt(ctx context.Context, privyUserID string) (*time.Time, error) {

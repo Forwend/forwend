@@ -35,14 +35,18 @@ func (s *Service) PickOption(ctx context.Context, payToken, optionID string) err
 		if len(group) == 1 || !slices.Contains(group, optionID) {
 			return fmt.Errorf("%w: optionId: not one of this invoice's options to pick", ErrInvalid)
 		}
+		var picked string
 		var chosen, seen bool
 		// Dust chooses nothing, so it doesn't stop the pick; a 1Click deposit counts as seen.
-		if err := tx.QueryRow(ctx, `SELECT chosen_id IS NOT NULL, `+moneySeenSQL+`
-			FROM invoices WHERE id = $1`, id).Scan(&chosen, &seen); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT coalesce(picked_id, ''), chosen_id IS NOT NULL, `+moneySeenSQL+`
+			FROM invoices WHERE id = $1`, id).Scan(&picked, &chosen, &seen); err != nil {
 			return fmt.Errorf("read invoice %s money: %w", id, err)
 		}
 		if chosen || seen {
 			return ErrPickLocked
+		}
+		if picked == optionID {
+			return nil
 		}
 		tag, err := tx.Exec(ctx, "UPDATE invoices SET picked_id = $2 WHERE id = $1 AND picked_id IS DISTINCT FROM $2", id,
 			optionID)

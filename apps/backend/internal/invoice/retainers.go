@@ -209,27 +209,32 @@ func (s *Service) StopRetainer(ctx context.Context, profileID, id string) error 
 	})
 }
 
-func (s *Service) retainer(ctx context.Context, id string) (*Retainer, error) {
-	var r Retainer
-	var stopped *time.Time
-	var due, on string
-	var running bool
-	err := s.pool.QueryRow(ctx, `SELECT coalesce(to_char(r.end_date, 'YYYY-MM-DD'), ''), r.stopped_at,
+func (s *Service) retainersFor(ctx context.Context, db paymentReader, ids []string) (map[string]*Retainer, error) {
+	rows, err := db.Query(ctx, `SELECT ri.invoice_id, coalesce(to_char(r.end_date, 'YYYY-MM-DD'), ''), r.stopped_at,
 		    to_char(c.due, 'YYYY-MM-DD'), to_char(greatest(c.due - $3::int, $2::date), 'YYYY-MM-DD'),
 		    r.stopped_at IS NULL AND (r.end_date IS NULL OR c.due <= r.end_date)
 		FROM retainer_invoices ri JOIN retainers r ON r.id = ri.retainer_id `+nextMonthSQL("$2::date")+`
-		WHERE ri.invoice_id = $1`, id, s.currentTime().UTC().Format(time.DateOnly), RetainerLead).
-		Scan(&r.EndDate, &stopped, &due, &on, &running)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil
-	} else if err != nil {
-		return nil, fmt.Errorf("read invoice %s retainer: %w", id, err)
+		WHERE ri.invoice_id = ANY($1::text[])`, ids, s.currentTime().UTC().Format(time.DateOnly), RetainerLead)
+	if err != nil {
+		return nil, fmt.Errorf("read invoice retainers: %w", err)
 	}
-	if running {
-		r.NextDue, r.NextOn = due, on
+	defer rows.Close()
+	out := map[string]*Retainer{}
+	for rows.Next() {
+		var id, due, on string
+		var r Retainer
+		var stopped *time.Time
+		var running bool
+		if err := rows.Scan(&id, &r.EndDate, &stopped, &due, &on, &running); err != nil {
+			return nil, fmt.Errorf("read invoice retainers: %w", err)
+		}
+		if running {
+			r.NextDue, r.NextOn = due, on
+		}
+		if stopped != nil {
+			r.StoppedAt = stopped.UTC()
+		}
+		out[id] = &r
 	}
-	if stopped != nil {
-		r.StoppedAt = stopped.UTC()
-	}
-	return &r, nil
+	return out, rows.Err()
 }

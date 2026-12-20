@@ -80,6 +80,9 @@ func depositsOf(logs []types.Log, headers map[uint64]header, invoices map[common
 
 // A confirmed row may be booked and never changes; a reorged one comes back if its block is canonical again.
 func (c *Chain) insertDeposits(ctx context.Context, tx pgx.Tx, deposits []deposit) error {
+	if len(deposits) == 0 {
+		return nil
+	}
 	logs := make([]mined, len(deposits))
 	for i, d := range deposits {
 		logs[i] = mined{d.txHash, d.blockHash}
@@ -88,10 +91,138 @@ func (c *Chain) insertDeposits(ctx context.Context, tx pgx.Tx, deposits []deposi
 	if err != nil {
 		return err
 	}
+	// Deduplicate by (block_hash, log_index): a single ON CONFLICT DO UPDATE statement cannot touch a row twice.
+	seenBlockLog := make(map[logKey]bool, len(deposits))
+	candidates := make([]deposit, 0, len(deposits))
 	for _, d := range deposits {
 		if skip[d.txHash] {
 			continue
 		}
+		key := logKey{d.blockHash, d.logIndex}
+		if seenBlockLog[key] {
+			continue
+		}
+		seenBlockLog[key] = true
+		candidates = append(candidates, d)
+	}
+	if len(candidates) == 0 {
+		return nil
+	}
+
+	type liveKey struct {
+		txHash   string
+		logIndex uint64
+	}
+	txHashes := make([]string, len(candidates))
+	logIndexes := make([]int64, len(candidates))
+	for i, d := range candidates {
+		txHashes[i], logIndexes[i] = d.txHash, int64(d.logIndex)
+	}
+	rows, err := tx.Query(ctx, `SELECT tx_hash, log_index, block_hash FROM chain_transfers
+		WHERE chain_id = $1 AND status <> 'reorged'
+		  AND (tx_hash, log_index) IN (SELECT * FROM unnest($2::text[], $3::bigint[]))`,
+		c.chainID, txHashes, logIndexes)
+	if err != nil {
+		return fmt.Errorf("read chain %d live deposits: %w", c.chainID, err)
+	}
+	liveBlock := map[liveKey]string{}
+	for rows.Next() {
+		var txHash, blockHash string
+		var logIndex uint64
+		if err := rows.Scan(&txHash, &logIndex, &blockHash); err != nil {
+			rows.Close()
+			return fmt.Errorf("read chain %d live deposits: %w", c.chainID, err)
+		}
+		liveBlock[liveKey{txHash, logIndex}] = blockHash
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("read chain %d live deposits: %w", c.chainID, err)
+	}
+
+	ready := make([]deposit, 0, len(candidates))
+	for _, d := range candidates {
+		k := liveKey{d.txHash, d.logIndex}
+		if existing, ok := liveBlock[k]; ok && existing != d.blockHash {
+			// The same transaction under another block: one bad node must not stop the scan; an operator decides.
+			slog.Error("ALERT deposit recorded under another block was mined again; skipped", "chain", c.chainID,
+				"tx", d.txHash, "log", d.logIndex, "block", d.blockHash)
+			continue
+		}
+		liveBlock[k] = d.blockHash
+		ready = append(ready, d)
+	}
+	if len(ready) == 0 {
+		return nil
+	}
+
+	n := len(ready)
+	tokens := make([]string, n)
+	invoiceIDs := make([]string, n)
+	readyTxHashes := make([]string, n)
+	readyLogIndexes := make([]int64, n)
+	blockHashes := make([]string, n)
+	blockNumbers := make([]int64, n)
+	blockTimes := make([]int64, n)
+	froms := make([]string, n)
+	tos := make([]string, n)
+	amounts := make([]string, n)
+	statuses := make([]string, n)
+	finalizedBlocks := make([]int64, n)
+	for i, d := range ready {
+		status := "detected"
+		if d.final {
+			status = "confirmed"
+		}
+		tokens[i] = d.token
+		invoiceIDs[i] = d.invoiceID
+		readyTxHashes[i] = d.txHash
+		readyLogIndexes[i] = int64(d.logIndex)
+		blockHashes[i] = d.blockHash
+		blockNumbers[i] = int64(d.blockNumber)
+		blockTimes[i] = int64(d.blockTime)
+		froms[i] = d.from
+		tos[i] = d.to
+		amounts[i] = d.amount.String()
+		statuses[i] = status
+		finalizedBlocks[i] = int64(d.finalized)
+	}
+
+	// One savepoint guards the whole bulk insert against a concurrent live_log conflict without subxid overflow.
+	bulk, err := tx.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("record chain %d deposits: %w", c.chainID, err)
+	}
+	_, err = bulk.Exec(ctx, `
+		INSERT INTO chain_transfers (chain_id, chain_family, token_contract, invoice_id, tx_hash, log_index,
+		    block_hash, block_number, block_time, from_address, to_address, amount, status, detected_finalized_block)
+		SELECT $1, 'evm', u.token, u.invoice_id, u.tx_hash, u.log_index, u.block_hash, u.block_number, u.block_time,
+		    u.from_address, u.to_address, u.amount::numeric, u.status, u.finalized
+		FROM unnest($2::text[], $3::text[], $4::text[], $5::bigint[], $6::text[], $7::bigint[], $8::bigint[],
+		    $9::text[], $10::text[], $11::text[], $12::text[], $13::bigint[])
+		    AS u(token, invoice_id, tx_hash, log_index, block_hash, block_number, block_time,
+		         from_address, to_address, amount, status, finalized)
+		ON CONFLICT (chain_id, block_hash, log_index) DO UPDATE SET status = excluded.status
+		WHERE chain_transfers.status <> 'confirmed' AND chain_transfers.status <> excluded.status`,
+		c.chainID, tokens, invoiceIDs, readyTxHashes, readyLogIndexes, blockHashes, blockNumbers, blockTimes,
+		froms, tos, amounts, statuses, finalizedBlocks)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.ConstraintName == "chain_transfers_live_log" {
+		_ = bulk.Rollback(ctx)
+		return c.insertDepositsOneByOne(ctx, tx, ready)
+	}
+	if err == nil {
+		err = bulk.Commit(ctx)
+	}
+	if err != nil {
+		_ = bulk.Rollback(ctx)
+		return fmt.Errorf("record chain %d deposits: %w", c.chainID, err)
+	}
+	return nil
+}
+
+func (c *Chain) insertDepositsOneByOne(ctx context.Context, tx pgx.Tx, deposits []deposit) error {
+	for _, d := range deposits {
 		status := "detected"
 		if d.final {
 			status = "confirmed"
@@ -110,7 +241,6 @@ func (c *Chain) insertDeposits(ctx context.Context, tx pgx.Tx, deposits []deposi
 			d.from, d.to, d.amount.String(), status, d.finalized)
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.ConstraintName == "chain_transfers_live_log" {
-			// The same transaction under another block: one bad node must not stop the scan; an operator decides.
 			_ = row.Rollback(ctx)
 			slog.Error("ALERT deposit recorded under another block was mined again; skipped", "chain", c.chainID,
 				"tx", d.txHash, "log", d.logIndex, "block", d.blockHash)
@@ -120,6 +250,7 @@ func (c *Chain) insertDeposits(ctx context.Context, tx pgx.Tx, deposits []deposi
 			err = row.Commit(ctx)
 		}
 		if err != nil {
+			_ = row.Rollback(ctx)
 			return fmt.Errorf("record chain %d deposit %s/%d: %w", c.chainID, d.txHash, d.logIndex, err)
 		}
 	}
@@ -158,7 +289,7 @@ func receiversOf(rows pgx.Rows, err error) (map[common.Address]receiver, error) 
 var watchedAfterDeadline = address.MaxHold
 
 // mayHoldMoneySQL is ledger.MayHoldMoneySQL (a test keeps them equal): the ledger's tests run the watcher.
-const mayHoldMoneySQL = `refund_status IN ('held', 'refund_pending') OR settlement_status <> 'settled' AND payment_status <> 'expired'`
+const mayHoldMoneySQL = `refund_status IN ('held', 'refund_pending') OR (settlement_status <> 'settled' AND payment_status IN ('detected', 'partially_paid', 'paid'))`
 
 // holding adds receivers past the watch window that still hold booked money: the refund authority may move it.
 func (c *Chain) holding(ctx context.Context, invoices map[common.Address]receiver) (map[common.Address]receiver, error) {

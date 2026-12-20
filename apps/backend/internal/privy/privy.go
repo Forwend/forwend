@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
@@ -40,12 +41,33 @@ func NewClient(appID, appSecret, apiURL string) *Client {
 	if base == "" {
 		base = "https://api.privy.io"
 	}
+	httpClient := newHTTPClient()
 	return &Client{
-		sdk: privyclient.NewPrivyClient(privyclient.PrivyClientOptions{AppID: appID, AppSecret: appSecret, APIUrl: apiURL}),
+		sdk: privyclient.NewPrivyClient(privyclient.PrivyClientOptions{
+			AppID:      appID,
+			AppSecret:  appSecret,
+			APIUrl:     apiURL,
+			HTTPClient: httpClient,
+		}),
 		raw: privyclient.NewClient(option.WithAppID(appID), option.WithAppSecret(appSecret),
-			option.WithHeader("privy-app-id", appID), option.WithBaseURL(base)),
+			option.WithHeader("privy-app-id", appID), option.WithBaseURL(base),
+			option.WithHTTPClient(httpClient)),
 		appID: appID, baseURL: strings.TrimSuffix(base, "/"),
 	}
+}
+
+func newHTTPClient() *http.Client {
+	var transport http.RoundTripper
+	if t, ok := http.DefaultTransport.(*http.Transport); ok {
+		cloned := t.Clone()
+		cloned.MaxIdleConns = 100
+		cloned.MaxIdleConnsPerHost = 100
+		cloned.IdleConnTimeout = 90 * time.Second
+		transport = cloned
+	} else {
+		transport = http.DefaultTransport
+	}
+	return &http.Client{Transport: transport}
 }
 
 // Request is what the browser signs as Privy's authorization payload (v1, POST); Send sends exactly this.

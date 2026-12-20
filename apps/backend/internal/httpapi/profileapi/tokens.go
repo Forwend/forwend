@@ -15,7 +15,7 @@ type tokensJSON struct {
 
 func getTokens(profiles *profile.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		list, err := profiles.Tokens(r.Context(), r.PathValue("profileId"))
+		list, on, err := profiles.TokensWithCrossChain(r.Context(), r.PathValue("profileId"))
 		if err != nil {
 			httpio.WriteError(w, r, err)
 			return
@@ -24,7 +24,7 @@ func getTokens(profiles *profile.Service) http.HandlerFunc {
 		for _, t := range list {
 			out = append(out, tokenSwitchJSON{toSavedTokenJSON(t), t.Network})
 		}
-		writeTokens(w, r, profiles, out)
+		httpio.WriteJSON(w, http.StatusOK, tokensJSON{Tokens: out, CrossChain: on})
 	}
 }
 

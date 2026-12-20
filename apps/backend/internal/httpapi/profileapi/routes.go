@@ -9,6 +9,7 @@ import (
 )
 
 func Routes(mux *http.ServeMux, g mid.Guards, profiles *profile.Service) {
+	logos := newLogoCache(logoCacheBytes)
 	mux.Handle("POST /v1/me", g.SignedIn(signUp(profiles)))
 	mux.Handle("GET /v1/me", g.SignedIn(getMe(profiles)))
 	mux.Handle("POST /v1/me/onboarding", g.SignedIn(onboard(profiles)))
@@ -26,7 +27,7 @@ func Routes(mux *http.ServeMux, g mid.Guards, profiles *profile.Service) {
 	mux.Handle("PUT /v1/profiles/{profileId}/stores/{storeId}", g.Can(auth.StoresWrite)(putStore(profiles)))
 	mux.Handle("PUT /v1/profiles/{profileId}/stores/{storeId}/logo", g.Can(auth.StoresWrite)(putStoreLogo(profiles)))
 	mux.Handle("DELETE /v1/profiles/{profileId}/stores/{storeId}/logo", g.Can(auth.StoresWrite)(deleteStoreLogo(profiles)))
-	mux.Handle("GET /v1/stores/{storeId}/logo.png", getStoreLogo(profiles))
+	mux.Handle("GET /v1/stores/{storeId}/logo.png", getStoreLogo(profiles, logos))
 	mux.Handle("GET /v1/profiles/{profileId}/tokens", g.Can(auth.TokensRead)(getTokens(profiles)))
 	mux.Handle("PUT /v1/profiles/{profileId}/tokens", g.Can(auth.TokensWrite)(putTokens(profiles)))
 	// The mode picks the profile's chains and tokens, so it takes the tokens permission.

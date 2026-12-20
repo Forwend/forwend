@@ -19,6 +19,7 @@ func listPrices(pool *pgxpool.Pool) http.HandlerFunc {
 		for _, p := range list {
 			out.Prices = append(out.Prices, tokenPriceJSON{ChainID: p.ChainID, Token: p.Token, USD: httpio.OrNull(p.USD)})
 		}
+		w.Header().Set("Cache-Control", "private, max-age=60")
 		httpio.WriteJSON(w, http.StatusOK, out)
 	}
 }

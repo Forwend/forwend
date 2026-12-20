@@ -135,7 +135,8 @@ func (s *Service) QueueReminders(ctx context.Context) error {
 		JOIN profiles p ON p.id = invoices.profile_id
 		CROSS JOIN LATERAL (SELECT v.step FROM (VALUES ($2::text, -3, 0), ($3::text, 0, 1), ($4::text, 7, 2)) v (step, days, rank)
 		    WHERE invoices.due_date + v.days <= (now() AT TIME ZONE 'UTC')::date ORDER BY v.rank DESC LIMIT 1) s
-		WHERE r.enabled AND r.stopped_at IS NULL AND invoices.client_email IS NOT NULL AND ` + StatusFilterSQL + ` = 'open'
+		WHERE r.enabled AND r.stopped_at IS NULL AND invoices.client_email IS NOT NULL
+		  AND ` + StatusColumnsSQL["open"] + ` AND ` + StatusFilterSQL + ` = 'open'
 		  AND NOT EXISTS (SELECT 1 FROM outbox_events o WHERE o.invoice_id = invoices.id AND o.kind = $1
 		                  AND o.payload->>'step' = s.step)`
 	args := []any{outbox.Reminder, ReminderBefore, ReminderDue, ReminderAfter}
@@ -150,6 +151,9 @@ func (s *Service) QueueReminders(ctx context.Context) error {
 		if err != nil {
 			return fmt.Errorf("lock reminder users: %w", err)
 		}
+		if len(users) == 0 {
+			return nil
+		}
 		if _, err := tx.Exec(ctx, `INSERT INTO outbox_events (kind, invoice_id, payload)
 			SELECT $1, d.id, jsonb_build_object('option', d.option_id, 'step', d.step)
 			FROM (SELECT d.*, row_number() OVER (PARTITION BY d.user_id ORDER BY d.due_date, d.id) AS n
@@ -162,19 +166,4 @@ func (s *Service) QueueReminders(ctx context.Context) error {
 		}
 		return nil
 	})
-}
-
-func (s *Service) reminders(ctx context.Context, id string) (Reminders, error) {
-	var r Reminders
-	var stopped *time.Time
-	err := s.pool.QueryRow(ctx, "SELECT enabled, stopped_at FROM invoice_reminders WHERE invoice_id = $1", id).
-		Scan(&r.On, &stopped)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return Reminders{}, fmt.Errorf("read invoice %s reminders: %w", id, err)
-	}
-	if stopped != nil {
-		r.StoppedAt = stopped.UTC()
-	}
-	r.Emails, err = s.emails(ctx, id, outbox.Reminder)
-	return r, err
 }

@@ -36,14 +36,18 @@ type heldJSON struct {
 	OptionID *string `json:"optionId"`
 }
 
-// EventBody is a webhook event with its invoice as the owner reads it at send time.
-func EventBody(e webhook.Event, inv invoice.Invoice) ([]byte, error) {
+func toWebhookEventJSON(e webhook.Event, inv invoice.Invoice) webhookEventJSON {
 	out := webhookEventJSON{ID: e.ID, Type: e.Type, Livemode: e.Livemode, Sequence: e.Sequence,
 		Timestamp: e.CreatedAt.UTC().Format(time.RFC3339), Data: webhookDataJSON{Invoice: toHookInvoiceJSON(inv)}}
 	if h := e.Held; h != nil {
 		out.Data.Held = &heldJSON{Amount: h.Amount, Reason: h.Reason, OptionID: httpio.OrNull(h.OptionID)}
 	}
-	return json.Marshal(out)
+	return out
+}
+
+// EventBody is a webhook event with its invoice as the owner reads it at send time.
+func EventBody(e webhook.Event, inv invoice.Invoice) ([]byte, error) {
+	return json.Marshal(toWebhookEventJSON(e, inv))
 }
 
 type hookBaseJSON struct {

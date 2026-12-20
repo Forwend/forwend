@@ -62,17 +62,35 @@ func (s *Service) Send(ctx context.Context, t auth.Token) (wait time.Duration, e
 	if s.sender == nil {
 		return 0, ErrNoEmail
 	}
-	now := time.Now()
-	// The user's row lock makes the limits and the new code one step, so concurrent requests send one email.
+	id, address, m, wait, err := s.reserve(ctx, t, time.Now())
+	if err != nil {
+		return wait, err
+	}
+	// Never cancel midway: once the email goes out, its code stays verifiable, and a failed send frees the slot.
+	stay, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	defer cancel()
+	m.To, m.Key = address, "fresh-sign-in-"+id
+	if err := s.sender.Send(stay, m); err != nil {
+		_, _ = s.pool.Exec(stay, "DELETE FROM fresh_sign_ins WHERE id = $1 AND confirmed_at IS NULL", id)
+		return 0, fmt.Errorf("email code: %w", err)
+	}
+	return ResendAfter, nil
+}
+
+// reserve checks limits and commits the hashed code inside a short transaction so the user lock and
+// DB connection are released before the email HTTP call.
+func (s *Service) reserve(ctx context.Context, t auth.Token, now time.Time) (id, address string,
+	m email.Message, wait time.Duration, err error) {
+	// The user's row lock makes the limits and the insert one step, so concurrent requests send one email.
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
-		return 0, fmt.Errorf("begin: %w", err)
+		return "", "", email.Message{}, 0, fmt.Errorf("begin: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	var user, address string
+	var user string
 	if err := tx.QueryRow(ctx, "SELECT id::text, coalesce(login_email, '') FROM users WHERE privy_user_id = $1 FOR UPDATE",
 		t.User).Scan(&user, &address); err != nil {
-		return 0, fmt.Errorf("lock user: %w", err)
+		return "", "", email.Message{}, 0, fmt.Errorf("lock user: %w", err)
 	}
 	var last, oldest *time.Time
 	var hour int
@@ -82,47 +100,42 @@ func (s *Service) Send(ctx context.Context, t auth.Token) (wait time.Duration, e
 		       count(*) FILTER (WHERE created_at > $3::timestamptz - interval '1 hour' AND confirmed_at IS NULL)
 		FROM fresh_sign_ins WHERE user_id = $1`, user, t.Session, now).Scan(&last, &oldest, &hour)
 	if err != nil {
-		return 0, fmt.Errorf("read codes sent: %w", err)
+		return "", "", email.Message{}, 0, fmt.Errorf("read codes sent: %w", err)
 	}
 	// The hourly cap counts only unconfirmed codes, so an owner who confirms isn't stopped.
 	if last != nil && now.Sub(*last) < ResendAfter {
-		return ResendAfter - now.Sub(*last), ErrTooSoon
+		return "", "", email.Message{}, ResendAfter - now.Sub(*last), ErrTooSoon
 	}
 	if hour >= s.perHour && oldest != nil {
-		return oldest.Add(time.Hour).Sub(now), ErrTooMany
+		return "", "", email.Message{}, oldest.Add(time.Hour).Sub(now), ErrTooMany
 	}
 	if address == "" {
-		return 0, ErrNoAddress
+		return "", "", email.Message{}, 0, ErrNoAddress
 	}
 	n, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
 	if err != nil {
-		return 0, fmt.Errorf("make code: %w", err)
+		return "", "", email.Message{}, 0, fmt.Errorf("make code: %w", err)
 	}
 	code := fmt.Sprintf("%06d", n.Int64())
-	// The id salts the hash, so the hash is written once the id is known.
-	var id string
-	err = tx.QueryRow(ctx, `INSERT INTO fresh_sign_ins (user_id, session, code_hash, created_at, expires_at)
-		VALUES ($1, $2, '\x', $3, $4) RETURNING id::text`, user, t.Session, now, now.Add(CodeTTL)).Scan(&id)
+	m, err = s.mail(code)
 	if err != nil {
-		return 0, fmt.Errorf("save code: %w", err)
+		return "", "", email.Message{}, 0, fmt.Errorf("email code: %w", err)
 	}
-	if _, err := tx.Exec(ctx, "UPDATE fresh_sign_ins SET code_hash = $2 WHERE id = $1", id, hash(id, code)); err != nil {
-		return 0, fmt.Errorf("save code: %w", err)
+	var raw [16]byte
+	if _, err := rand.Read(raw[:]); err != nil {
+		return "", "", email.Message{}, 0, fmt.Errorf("make code id: %w", err)
 	}
-	// Commit only after the email went out, and never cancel it midway: every code in the inbox must count.
-	stay := context.WithoutCancel(ctx)
-	m, err := s.mail(code)
-	if err == nil {
-		m.To, m.Key = address, "fresh-sign-in-"+id
-		err = s.sender.Send(stay, m)
+	raw[6] = (raw[6] & 0x0f) | 0x40
+	raw[8] = (raw[8] & 0x3f) | 0x80
+	id = fmt.Sprintf("%08x-%04x-%04x-%04x-%012x", raw[0:4], raw[4:6], raw[6:8], raw[8:10], raw[10:16])
+	if _, err := tx.Exec(ctx, `INSERT INTO fresh_sign_ins (id, user_id, session, code_hash, created_at, expires_at)
+		VALUES ($1, $2, $3, $4, $5, $6)`, id, user, t.Session, hash(id, code), now, now.Add(CodeTTL)); err != nil {
+		return "", "", email.Message{}, 0, fmt.Errorf("save code: %w", err)
 	}
-	if err != nil {
-		return 0, fmt.Errorf("email code: %w", err)
+	if err := tx.Commit(ctx); err != nil {
+		return "", "", email.Message{}, 0, fmt.Errorf("commit: %w", err)
 	}
-	if err := tx.Commit(stay); err != nil {
-		return 0, fmt.Errorf("commit: %w", err)
-	}
-	return ResendAfter, nil
+	return id, address, m, 0, nil
 }
 
 func (s *Service) Verify(ctx context.Context, t auth.Token, code string) error {
@@ -152,7 +165,7 @@ func (s *Service) Verify(ctx context.Context, t auth.Token, code string) error {
 	} else if err != nil {
 		return fmt.Errorf("read code: %w", err)
 	}
-	if confirmed != nil || attempts >= MaxAttempts || !time.Now().Before(expires) {
+	if len(stored) == 0 || confirmed != nil || attempts >= MaxAttempts || !time.Now().Before(expires) {
 		return ErrWrongCode
 	}
 	if subtle.ConstantTimeCompare(stored, hash(id, code)) != 1 {

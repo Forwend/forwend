@@ -98,9 +98,15 @@ func TestPaymentAttentionReadsProblemsThroughIndexes(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	for _, index := range []string{"invoices_group", "settlement_intents_open", "webhook_deliveries_failed"} {
+	for _, index := range []string{
+		"invoices_profile_partial", "invoices_profile_refund",
+		"invoice_balances_negative", "settlement_intents_open", "webhook_deliveries_endpoint_failed",
+	} {
 		if !strings.Contains(plans, index+" ") {
 			t.Errorf("no query uses %s:\n%s", index, plans)
 		}
+	}
+	if !strings.Contains(plans, "chain_transfers_profile_unbooked ") && !strings.Contains(plans, "chain_transfers_pending_position ") {
+		t.Errorf("no query uses an unbooked chain_transfers partial index:\n%s", plans)
 	}
 }

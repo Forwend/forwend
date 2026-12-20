@@ -853,7 +853,7 @@ R-19 and R-42; the full schema is in openapi.yaml.
 - A new invoice or request asks for at least 1.00 USD (R-56): `amountUsd` at least `1.00`, or `amount` at least one
   whole token. Less is 422 `invalid_value`. Links, checkouts and job payments follow the same minimum.
 - `livemode` is the invoice's chain's mode (D-87, R-143): false on a testnet, whose tokens have no value.
-  - Both PDFs of a test-mode invoice say "Test mode: testnet tokens have no value" under the header; every footer says Test mode.
+  - Both PDFs of a test-mode invoice show a Testnet badge beside the header logo.
 - `number` is an integer per profile: 1, 2, … in creation order (D-50).
   - The API never formats it; the web shows `INV-` and at least 4 digits (`INV-0001`).
   - The insert takes it from the profile's counter row (`profiles.invoice_seq`) in the invoice's own transaction.
@@ -911,7 +911,7 @@ R-19 and R-42; the full schema is in openapi.yaml.
   - `amount` is above 0 with at most 12 whole digits and the currency's ISO 4217 decimals.
   - `date` is the day it was agreed.
   - It is stored in minor units and read back as `{ currency, amount, decimals, date }`, `amount` in minor units.
-  - It is part of the idempotency hash only when set. The PDFs print it under the total.
+  - It is part of the idempotency hash only when set. The PDFs show it in the hero sub-caption or facts row.
 - Optional `lines` (R-88, at most 100): `{ description, quantity, unitPrice }`, adding up exactly to `amount` or `amountUsd`.
   - `unitPrice` is in the amount's own unit: base units with `amount`, a USD decimal with `amountUsd`.
   - `quantity` is above 0 and at most 1,000,000, with up to 2 decimals.
@@ -1116,29 +1116,31 @@ PDF prints, so a change updates both. Both are public like `GET /v1/invoices/{pa
 - Both look like the product (R-61): near-black ink, neutral greys and hairline rules, so they print in black and white.
   - The header has the Forwend mark (`internal/document/logo.path`, a copy of `packages/ui-web/src/icons/logo-data.ts`).
   - Beside it are the kind, the number (`INV-0001`) and the reference under it (R-90).
-  - A test-mode invoice has a TESTNET band under the header saying "Test mode: testnet tokens have no value" (R-143).
-  - A status panel follows, with a lime mark that is grey once the invoice is canceled or expired.
+  - A test-mode document shows a Testnet badge beside the header logo (R-143).
+  - An accent rule separates the header from an unboxed 52/48 hero row with the title, status and large tabular figure.
+  - On receipts, the sub-caption under the figure names the cross-chain NEAR Intents conversion or the payment network.
   - Then From (the issuer's copy, left out without one) and Billed to: the client's name, address, country and tax ID.
   - A detail that is empty is left out, never printed as a bare label.
   - Billed to never shows the client's email: the token is a bearer link.
-  - Then a row of dates: Issued (UTC day), Supply date (R-89), Due date and Payment window closes (`closesAt`).
-  - Then the line table: Description, Qty, Unit price and Amount per item (R-88), with the title above it.
+  - Then a compact row of non-duplicated metadata: Issued, Supply date (R-89), Window closes (`closesAt`), or Agreed value (R-93).
+  - Then the line table: Description, Qty, Unit price and Amount per item (R-88).
   - Without items it has one row: the title (or "Payment") and the amount.
   - The table header repeats on every page it continues on.
   - The last row moves with the totals, so totals never start a page alone.
-  - The status panel and the dates say each fact once, so the totals add only Received and Left to pay (R-195).
-  - The agreed value (R-93) sits quietly under them, marked as for reference only.
-  - Every page's footer names the document, says Test mode when it is, gives Page X of Y and the invoice id.
+  - Totals add Received and Left to pay when partial, and Received when expired partially paid (R-195).
+  - A faint divider sits above the final total row only when preceding rows (Subtotal, fees or Received) are present.
+  - Every page's footer shows the document name, Page X of Y and the invoice id, separated by whitespace.
 - Network names and explorers are a copy of `apps/web/src/shared/constants/chains.ts`.
   - A test fails when either copy changes alone.
   - The `chains` table holds only slugs, so it can't be the source of display names.
   - A chain neither copy names prints "Chain <id>", as in the app.
 - `invoice.pdf` states the status in the app's status words.
-  - Waiting for payment, or Overdue: open with nothing received, and the due date before today's UTC day.
+  - Open invoices show the due date (or "Payable on receipt") in the hero row, or "Overdue" past the due date.
   - Confirming: money before the close is not confirmed yet.
   - Partially paid, with Received and Left to pay.
+  - Under review: payment records need review, with no pay box.
   - Paid; Canceled, saying who canceled it; Expired, or Expired, partially paid.
-  - Dates show only in the dates row: the panel never repeats them.
+  - Status timestamps sit in the hero row and never repeat in the facts row.
   - Received counts as the pay page does: booked to the creator, plus money still confirming, or plus held money once closed.
 - `invoice.pdf` asks for money only while the pay page would show the address.
   - That is: not paid, canceled or closed, records not in review, and something left to pay.
@@ -1147,7 +1149,7 @@ PDF prints, so a change updates both. Both are public like `GET /v1/invoices/{pa
   - A payer-chooses invoice is in USD and lists each accepted token with its networks instead (R-70).
   - Paid, canceled and expired invoices have no pay link and no QR code.
 - `receipt.pdf`: 409 `invoice_not_paid` until `paymentStatus` is `paid` (it stays paid once settled).
-  - It has the paid time beside the issue day and supply date.
+  - Its hero row shows the paid time, the amount paid and the payment network or NEAR Intents conversion.
   - Payments received lists every transfer on any option, oldest first.
   - Each row has the block time, network and amount received.
   - An Applied column shows only when a transfer wasn't applied whole (R-121, R-195).

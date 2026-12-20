@@ -10,6 +10,7 @@ import (
 	"github.com/forwend/forwend/apps/backend/internal/config"
 	"github.com/forwend/forwend/apps/backend/internal/intents"
 	"github.com/forwend/forwend/apps/backend/internal/intents/intentstest"
+	"github.com/forwend/forwend/apps/backend/internal/outbound"
 )
 
 func TestCheckQuoteAgainst1ClicksOwnRecord(t *testing.T) {
@@ -27,7 +28,9 @@ func TestCheckQuoteAgainst1ClicksOwnRecord(t *testing.T) {
 	}
 	cfg := config.Canary{AllowLoopback: true, OneClickURL: fake.URL, OneClickKey: fake.Key}
 	base := terms{ChainID: 8453, Token: intents.BaseUSDC}
-	if err := checkQuote(context.Background(), cfg, base, receive, parsed); err != nil {
+	client := outbound.Client(true)
+	defer client.CloseIdleConnections()
+	if err := checkQuote(context.Background(), client, cfg, base, receive, parsed); err != nil {
 		t.Fatal(err)
 	}
 	for name, c := range map[string]struct {
@@ -44,7 +47,7 @@ func TestCheckQuoteAgainst1ClicksOwnRecord(t *testing.T) {
 		"not Base":                {cfg, terms{ChainID: 42161, Token: intents.BaseUSDC}, receive, parsed, "only Base"},
 		"unknown address":         {cfg, base, receive, quote{parsed.OptionID, "0xnothing", "100000000"}, "no quote"},
 	} {
-		if err := checkQuote(context.Background(), c.cfg, c.t, c.receive, c.q); err == nil || !strings.Contains(err.Error(), c.alert) {
+		if err := checkQuote(context.Background(), client, c.cfg, c.t, c.receive, c.q); err == nil || !strings.Contains(err.Error(), c.alert) {
 			t.Fatalf("%s: %v, want %q", name, err, c.alert)
 		}
 	}

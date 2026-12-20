@@ -13,10 +13,13 @@ var ErrNotPublic = errors.New("address not public")
 
 // Client checks each resolved address immediately before connecting, including after DNS changes.
 func Client(allowLoopback bool) *http.Client {
-	return &http.Client{Transport: &http.Transport{DialContext: Dialer(allowLoopback).DialContext,
-		ForceAttemptHTTP2: true, TLSHandshakeTimeout: 5 * time.Second, ResponseHeaderTimeout: 5 * time.Second,
-		IdleConnTimeout: time.Minute, MaxIdleConns: 100, MaxIdleConnsPerHost: 100, MaxResponseHeaderBytes: 64 << 10},
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	return &http.Client{
+		Timeout: 30 * time.Second,
+		Transport: &http.Transport{DialContext: Dialer(allowLoopback).DialContext,
+			ForceAttemptHTTP2: true, TLSHandshakeTimeout: 5 * time.Second, ResponseHeaderTimeout: 5 * time.Second,
+			IdleConnTimeout: time.Minute, MaxIdleConns: 100, MaxIdleConnsPerHost: 100, MaxResponseHeaderBytes: 64 << 10},
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
 }
 
 func Dialer(allowLoopback bool) *net.Dialer {

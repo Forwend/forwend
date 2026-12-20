@@ -56,12 +56,29 @@ func CheckGas(ctx context.Context, chainID uint64, executor common.Address, clie
 
 var errFundIt = errors.New("fund it")
 
+func (s *Signer) checkGas(ctx context.Context, client *ethclient.Client, chainID uint64, settlements int64) error {
+	return checkGasWith(ctx, client, chainID, s.sender, settlements, func(ctx context.Context) (common.Address, error) {
+		tempo, err := s.tempo(ctx, client, chainID)
+		if err != nil || !tempo {
+			return common.Address{}, err
+		}
+		return feeToken(ctx, client, s.sender)
+	})
+}
+
 func checkGas(ctx context.Context, client *ethclient.Client, chainID uint64, executor common.Address, settlements int64) error {
+	return checkGasWith(ctx, client, chainID, executor, settlements, func(ctx context.Context) (common.Address, error) {
+		return feeToken(ctx, client, executor)
+	})
+}
+
+func checkGasWith(ctx context.Context, client *ethclient.Client, chainID uint64, executor common.Address,
+	settlements int64, readFeeToken func(context.Context) (common.Address, error)) error {
 	_, feeCap, err := chain.Fees(ctx, client, chainID)
 	if err != nil {
 		return fmt.Errorf("chain %d: %w", chainID, err)
 	}
-	token, err := feeToken(ctx, client, executor)
+	token, err := readFeeToken(ctx)
 	if err != nil {
 		return fmt.Errorf("chain %d: %w", chainID, err)
 	}

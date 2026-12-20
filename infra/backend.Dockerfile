@@ -1,9 +1,10 @@
 FROM golang:1.27.3-alpine AS build
 WORKDIR /src
 COPY apps/backend/go.mod apps/backend/go.sum ./
-RUN go mod download
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY apps/backend/ ./
-RUN CGO_ENABLED=0 go build -trimpath -o /out/ ./cmd/api ./cmd/worker ./cmd/signer ./cmd/webhooks
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/ ./cmd/api ./cmd/worker ./cmd/signer ./cmd/webhooks
 
 FROM alpine:3.23
 RUN apk add --no-cache ca-certificates

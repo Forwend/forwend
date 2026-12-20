@@ -30,14 +30,25 @@ func (s *Service) Events(ctx context.Context, profileID string, limit int, store
 	if limit < 1 || limit > MaxEvents {
 		return nil, fmt.Errorf("%w: limit must be 1 to %d", ErrInvalid, MaxEvents)
 	}
+	args := []any{profileID, limit}
+	// Driven by outbox_events_profile_bell; m.profile_id double-checks ownership.
+	where := `e.profile_id = $1 AND m.profile_id = $1 AND e.kind IN ('invoice.paid', 'invoice.settled', 'invoice.held')
+		  AND m.main_id IS NULL`
+	if stores != nil {
+		args = append(args, stores)
+		where += fmt.Sprintf(" AND m.store_id = ANY($%d::uuid[])", len(args))
+	}
+	if live != nil {
+		args = append(args, *live)
+		where += fmt.Sprintf(" AND c.livemode = $%d", len(args))
+	}
 	rows, err := s.pool.Query(ctx, `SELECT e.id, e.kind, m.id, m.number, o.chain_id, o.token_contract, t.symbol, t.decimals, coalesce(m.title,''),
 		    coalesce(e.payload->>'amount', o.amount::text), e.created_at
 		FROM outbox_events e JOIN invoices m ON m.id = e.invoice_id
+		JOIN chains c ON c.chain_id = m.chain_id
 		JOIN invoices o ON o.id = e.payload->>'option' JOIN tokens t ON t.chain_id = o.chain_id AND t.contract = o.token_contract
-		WHERE m.profile_id = $1 AND m.main_id IS NULL AND ($3::uuid[] IS NULL OR m.store_id = ANY($3))
-		  AND ($4::boolean IS NULL OR (SELECT livemode FROM chains c WHERE c.chain_id = m.chain_id) = $4)
-		  AND e.kind IN ('invoice.paid', 'invoice.settled', 'invoice.held') -- the owner's; not emails to the payer or client
-		ORDER BY e.id DESC LIMIT $2`, profileID, limit, stores, live)
+		WHERE `+where+`
+		ORDER BY e.id DESC LIMIT $2`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("read events: %w", err)
 	}

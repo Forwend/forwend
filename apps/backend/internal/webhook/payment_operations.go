@@ -59,8 +59,16 @@ func ProblemEndpoints(ctx context.Context, db queryer, profileID, storeID string
 	}
 	rows, err := db.Query(ctx, `SELECT w.id::text,coalesce(w.store_id::text,''),w.description,w.enabled,w.livemode,
    count(*) FILTER (WHERE d.status = 'failed'),count(*) FILTER (WHERE d.status = 'pending' AND NOT w.enabled),max(d.updated_at)
-   FROM webhook_endpoints w JOIN webhook_deliveries d ON d.endpoint_id = w.id JOIN webhook_events e ON e.id = d.event_id
-   LEFT JOIN invoices m ON m.id = e.invoice_id WHERE `+where+` AND `+ProblemSQL("d", "w")+`
+   FROM webhook_endpoints w
+   CROSS JOIN LATERAL (
+     SELECT d.event_id,'failed'::text AS status,d.updated_at FROM webhook_deliveries d
+       WHERE d.endpoint_id = w.id AND d.status = 'failed'
+     UNION ALL
+     SELECT d.event_id,'pending'::text AS status,d.updated_at FROM webhook_deliveries d
+       WHERE NOT w.enabled AND d.endpoint_id = w.id AND d.status = 'pending'
+   ) d
+   JOIN webhook_events e ON e.id = d.event_id
+   LEFT JOIN invoices m ON m.id = e.invoice_id WHERE `+where+`
    GROUP BY w.id ORDER BY max(d.updated_at) DESC,w.id LIMIT $2`, args...)
 	if err != nil {
 		return nil, err

@@ -2,11 +2,8 @@ package invoice
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
-
-	"github.com/jackc/pgx/v5"
 )
 
 // Views counts the pay page's loads; nothing says who loaded it.
@@ -29,17 +26,4 @@ func (s *Service) CountView(ctx context.Context, payToken string) error {
 		return ErrNotFound
 	}
 	return nil
-}
-
-func (s *Service) views(ctx context.Context, id string) (Views, error) {
-	var v Views
-	err := s.pool.QueryRow(ctx, "SELECT views, first_at, last_at FROM invoice_views WHERE invoice_id = $1", id).
-		Scan(&v.Count, &v.FirstAt, &v.LastAt)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Views{}, nil
-	} else if err != nil {
-		return Views{}, fmt.Errorf("read invoice %s views: %w", id, err)
-	}
-	v.FirstAt, v.LastAt = v.FirstAt.UTC(), v.LastAt.UTC()
-	return v, nil
 }

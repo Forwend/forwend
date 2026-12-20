@@ -1,6 +1,9 @@
 package document
 
 import (
+	"bytes"
+	"fmt"
+	"io"
 	"math/big"
 	"strconv"
 	"strings"
@@ -33,14 +36,19 @@ type Statement struct {
 }
 
 func StatementPDF(s Statement) ([]byte, error) {
+	var b bytes.Buffer
+	if err := WriteStatementPDF(&b, s); err != nil {
+		return nil, err
+	}
+	return b.Bytes(), nil
+}
+
+func WriteStatementPDF(w io.Writer, s Statement) error {
 	period := s.From.Format(time.DateOnly) + " to " + s.To.Format(time.DateOnly)
 	d := open("Statement", period, bmp(s.Holder.Name), s.Issued, nil, s.Test, "")
 	d.Ln(4)
 	d.rule()
 	d.Ln(6)
-	if s.Test {
-		d.testnet()
-	}
 	tax := ""
 	if s.Holder.TaxID != "" {
 		tax = "Tax ID " + s.Holder.TaxID
@@ -60,6 +68,19 @@ func StatementPDF(s Statement) ([]byte, error) {
 		heads = append(heads, s.Currency)
 	}
 	const pad, rowHeight = 2.0, 3*lineHeight + 3
+	var curFamily, curStyle string
+	var curSize float64
+	setFont := func(family, style string, size float64) {
+		if family == curFamily && style == curStyle {
+			if size != curSize {
+				d.SetFontSize(size)
+				curSize = size
+			}
+			return
+		}
+		d.SetFont(family, style, size)
+		curFamily, curStyle, curSize = family, style, size
+	}
 	// A number too wide for its column shrinks; it is never cut.
 	row := func(cells []string, style string, y float64) {
 		x := margin
@@ -68,9 +89,10 @@ func StatementPDF(s Statement) ([]byte, error) {
 			if i >= 2 {
 				align = "R"
 			}
-			d.SetFont(font, style, 9.5)
+			setFont(font, style, 9.5)
 			for size := 9.0; d.GetStringWidth(c) > w && size >= 6; size -= 0.5 {
 				d.SetFontSize(size)
+				curSize = size
 			}
 			d.SetXY(x+pad, y)
 			d.CellFormat(w, lineHeight, c, "", 0, align, false, 0, "")
@@ -82,7 +104,9 @@ func StatementPDF(s Statement) ([]byte, error) {
 		d.text(muted)
 		y := d.GetY()
 		d.Rect(margin, y, width, 7, "F")
+		// AddPage runs the footer, which changes fpdf's font state, so set it unconditionally here.
 		d.SetFont(font, "B", 8.5)
+		curFamily, curStyle, curSize = font, "B", 8.5
 		x := margin
 		for i, h := range heads {
 			align := "L"
@@ -107,6 +131,7 @@ func StatementPDF(s Statement) ([]byte, error) {
 		}
 		y := d.GetY()
 		d.text(ink)
+		setFont(font, "", 9.5)
 		cells := []string{l.At.UTC().Format("2006-01-02 15:04"), d.fit(l.What, cols[1]-2*pad, 1)[0],
 			plain(l.USDCents, 2)}
 		usd.Add(usd, l.USDCents)
@@ -122,16 +147,15 @@ func StatementPDF(s Statement) ([]byte, error) {
 		}
 		row(cells, "", y)
 		d.text(muted)
-		d.SetFont(font, "", 8.5)
+		setFont(font, "", 8.5)
 		d.SetXY(margin+cols[0]+pad, y+lineHeight)
 		d.CellFormat(width-cols[0]-2*pad, lineHeight, l.Amount+" on "+NetworkName(l.ChainID), "", 0, "L", false, 0, "")
-		d.SetFont(mono, "", 7)
 		d.SetXY(margin+cols[0]+pad, y+2*lineHeight)
 		if l.Payments > 1 {
-			d.SetFont(font, "", 8.5)
 			d.CellFormat(width-cols[0]-2*pad, lineHeight, strconv.Itoa(l.Payments)+" transactions, each in the CSV export",
 				"", 0, "L", false, 0, "")
 		} else {
+			setFont(mono, "", 7)
 			link := TxURL(l.ChainID, l.TxHash)
 			if link != "" {
 				d.text(accent)
@@ -187,7 +211,10 @@ func StatementPDF(s Statement) ([]byte, error) {
 		d.Ln(1)
 	}
 	d.text(ink)
-	return d.output()
+	if err := d.Output(w); err != nil {
+		return fmt.Errorf("render PDF: %w", err)
+	}
+	return nil
 }
 
 func plain(minor *big.Int, decimals int) string {

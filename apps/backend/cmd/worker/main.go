@@ -13,7 +13,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/forwend/forwend/apps/backend/internal/balance"
 	"github.com/forwend/forwend/apps/backend/internal/chain"
 	"github.com/forwend/forwend/apps/backend/internal/config"
 	"github.com/forwend/forwend/apps/backend/internal/database"
@@ -76,12 +75,12 @@ func run() error {
 
 	w := worker.New(pool, specs, cfg.Chains.RPCRate, budget)
 	defer w.Close()
+	if err := w.SyncEnabled(ctx); err != nil {
+		return err
+	}
 	sender, site := notify.FromConfig(cfg.Email)
 	invoices := invoice.NewService(pool)
-	quotes := balance.NewChainReader(specs, cfg.Chains.RPCRate, budget)
-	defer quotes.Close()
-	fees := settlement.NewQuotes(quotes.Client)
-	go fees.Keep(ctx, slices.Sorted(maps.Keys(specs)))
+	fees := settlement.NewBorrowedQuotes(w.BorrowClient)
 	invoices.SetPricing(invoice.Pricing{Quotes: fees, Plan: invoice.FeePlan(cfg.Fees)})
 	rates := &ecb.Keeper{Pool: pool, Client: &http.Client{Timeout: 30 * time.Second}, URL: cfg.RatesURL}
 	prices := &price.Keeper{Pool: pool, URL: cfg.Prices.URL, Key: cfg.Prices.Key, Every: cfg.Prices.Every,
@@ -98,12 +97,25 @@ func run() error {
 	defer housekeeping.Wait()
 	defer stopHousekeeping()
 	housekeeping.Go(func() {
+		fees.Keep(ctx, slices.Sorted(maps.Keys(specs)))
+	})
+	housekeeping.Go(func() {
 		mail := heartbeat.New(pool, heartbeat.Email)
 		if sender == nil {
 			heartbeat.Off(ctx, pool, heartbeat.Email)
 		}
 		repeat(ctx, cfg.Chains.PollInterval, func() {
-			keepHouse(ctx, invoices, rates, prices, tokens, sender, site, pool, mail)
+			keepHouse(ctx, rates, prices, tokens, sender, site, pool, mail)
+		})
+	})
+	housekeeping.Go(func() {
+		repeat(ctx, max(cfg.Chains.PollInterval, 60*time.Second), func() {
+			if err := invoices.QueueReminders(ctx); err != nil {
+				slog.Error("queue reminders", "err", err)
+			}
+			if err := invoices.MakeRetainerInvoices(ctx); err != nil {
+				slog.Error("make retainer invoices", "err", err)
+			}
 		})
 	})
 	housekeeping.Go(func() {
@@ -144,14 +156,8 @@ func repeat(ctx context.Context, d time.Duration, fn func()) {
 	}
 }
 
-func keepHouse(ctx context.Context, invoices *invoice.Service, rates *ecb.Keeper, prices *price.Keeper,
+func keepHouse(ctx context.Context, rates *ecb.Keeper, prices *price.Keeper,
 	tokens *intents.Keeper, sender email.Sender, site notify.Site, pool *pgxpool.Pool, mail *heartbeat.Heart) {
-	if err := invoices.QueueReminders(ctx); err != nil {
-		slog.Error("queue reminders", "err", err)
-	}
-	if err := invoices.MakeRetainerInvoices(ctx); err != nil {
-		slog.Error("make retainer invoices", "err", err)
-	}
 	if err := rates.Tick(ctx, time.Now()); err != nil {
 		slog.Warn("keep ECB rates", "err", err)
 	}

@@ -55,10 +55,14 @@ var StatusColumnsSQL = map[string]string{
 	"canceled":   "invoices.payment_status = 'canceled'",
 }
 
-// Must stay the expression of the invoices_search trigram index.
-const searchText = `('INV-' || lpad(number::text, greatest(length(number::text), 4), '0') || ' ' || coalesce(title, '')
-	|| ' ' || coalesce(note, '') || ' ' || coalesce(client_name, '') || ' ' || coalesce(client_email, '') || ' '
-	|| main_receive_address || ' ' || coalesce(reference, ''))`
+// Must stay the expression of the invoices_main_search partial trigram index on main rows.
+const mainSearchText = `(coalesce('INV-' || lpad(invoices.number::text, greatest(length(invoices.number::text), 4), '0'), '') || ' '
+	|| coalesce(invoices.title, '') || ' ' || coalesce(invoices.note, '') || ' ' || coalesce(invoices.client_name, '') || ' '
+	|| coalesce(invoices.client_email, '') || ' ' || invoices.main_receive_address || ' ' || coalesce(invoices.reference, '') || ' ' || invoices.id)`
+
+const searchText = `('INV-' || lpad(invoices.number::text, greatest(length(invoices.number::text), 4), '0') || ' ' || coalesce(invoices.title, '')
+	|| ' ' || coalesce(invoices.note, '') || ' ' || coalesce(invoices.client_name, '') || ' ' || coalesce(invoices.client_email, '') || ' '
+	|| invoices.main_receive_address || ' ' || coalesce(invoices.reference, ''))`
 
 type Page struct {
 	Items      []Invoice
@@ -87,7 +91,7 @@ func (s *Service) List(ctx context.Context, profileID, cursor string, limit int,
 	}
 	// Each condition is added only when used: a cached generic plan of "$n IS NULL OR ..." never uses the index.
 	args := []any{profileID, before, limit + 1}
-	where := "profile_id = $1 AND number IS NOT NULL AND ($2::bigint IS NULL OR number < $2)"
+	where := "invoices.profile_id = $1 AND invoices.number IS NOT NULL AND ($2::bigint IS NULL OR invoices.number < $2)"
 	if status != "" {
 		args = append(args, status)
 		where += fmt.Sprintf(" AND %s AND ($%d = 'paid' AND invoices.payment_status = 'paid' OR %s = $%d)",
@@ -100,24 +104,23 @@ func (s *Service) List(ctx context.Context, profileID, cursor string, limit int,
 	}
 	if stores != nil {
 		args = append(args, stores)
-		where += fmt.Sprintf(" AND store_id = ANY($%d::uuid[])", len(args))
+		where += fmt.Sprintf(" AND invoices.store_id = ANY($%d::uuid[])", len(args))
 	}
 	if live != nil {
 		args = append(args, *live)
-		where += fmt.Sprintf(" AND (SELECT livemode FROM chains c WHERE c.chain_id = invoices.chain_id) = $%d", len(args))
+		where += fmt.Sprintf(" AND invoice_chain.livemode = $%d", len(args))
 	}
 	if q.Like != nil {
 		args = append(args, *q.Like)
-		match := fmt.Sprintf("%s ILIKE $%d", searchText, len(args))
+		match := fmt.Sprintf("(%s ILIKE $%d AND %s ILIKE $%d)", mainSearchText, len(args), searchText, len(args))
 		if q.Amount != nil {
 			args = append(args, *q.Amount)
-			match += fmt.Sprintf(` OR amount = $%d::numeric * 10::numeric ^ (SELECT decimals FROM tokens t
-				WHERE t.chain_id = invoices.chain_id AND t.contract = invoices.token_contract)`, len(args))
+			match += fmt.Sprintf(" OR invoices.amount = $%d::numeric * 10::numeric ^ invoice_token.decimals", len(args))
 		}
 		where += " AND (" + match + ")"
 	}
-	rows, err := s.pool.Query(ctx, "SELECT "+invoiceColumns+" FROM "+invoicesCurrent+" WHERE "+where+
-		" ORDER BY number DESC LIMIT $3", args...)
+	rows, err := s.pool.Query(ctx, "SELECT "+invoiceColumns+" FROM "+invoicesWithMeta+" WHERE "+where+
+		" ORDER BY invoices.number DESC LIMIT $3", args...)
 	if err != nil {
 		return Page{}, fmt.Errorf("list invoices: %w", err)
 	}

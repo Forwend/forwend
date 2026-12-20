@@ -9,16 +9,23 @@ import (
 	"net/http"
 	"strconv"
 	"time"
-
-	"github.com/ethereum/go-ethereum/rpc"
 )
 
 // maxAnswer bounds one RPC answer, far above a 2,000-block eth_getLogs, so a hostile host can't exhaust memory.
 const maxAnswer = 64 << 20
 
-func (p *pool) post(ctx context.Context, e *endpoint, header http.Header, body []byte) (*http.Response, error) {
+var errInvalidResponse = errors.New("invalid RPC response")
+
+type httpStatusError struct {
+	name   string
+	status int
+}
+
+func (e httpStatusError) Error() string { return fmt.Sprintf("%s: HTTP %d", e.name, e.status) }
+
+func (p *pool) post(ctx context.Context, e *endpoint, r request, header http.Header, body []byte) (*http.Response, error) {
 	if p.budget != nil {
-		if err := p.budget.wait(ctx, e.budgetGroup, body); err != nil {
+		if err := p.budget.waitCost(ctx, e.budgetGroup, r.cost); err != nil {
 			return nil, err
 		}
 	}
@@ -33,24 +40,39 @@ func (p *pool) post(ctx context.Context, e *endpoint, header http.Header, body [
 	if len(raw) > maxAnswer {
 		return nil, fmt.Errorf("%s: answer over %d bytes", e.name, maxAnswer)
 	}
-	// Classify the provider text before discarding it. No untrusted error body crosses this boundary.
-	batchLimit := BatchTooLarge(rpc.HTTPError{StatusCode: http.StatusBadRequest, Body: raw})
-	batchRequest := len(bytes.TrimSpace(body)) > 0 && bytes.TrimSpace(body)[0] == '['
-	// A batch can be refused whole by one error answer with no id; over WebSocket it comes with status 200.
-	queryLimit := status/100 == 2 && batchRequest && (batchLimit || TooLarge(rpc.HTTPError{StatusCode: http.StatusBadRequest, Body: raw})) ||
-		BatchTooLarge(rpc.HTTPError{StatusCode: status, Body: raw}) ||
-		(status == 400 || status == 413) && TooLarge(rpc.HTTPError{StatusCode: status, Body: raw})
-	// PublicNode refuses more than 10 addresses with HTTP 403 over HTTPS: a refusal of this query, not of the endpoint.
-	if r, _ := parseRequest(body); r.addresses > 1 && AddressesTooMany(rpc.HTTPError{StatusCode: http.StatusBadRequest, Body: raw}) {
+	// Parse and classify provider JSON once before discarding untrusted text; no raw error crosses this boundary.
+	answers, isArray, ok := parseResponses(raw)
+	hasBatchLimit := ok && responsesBatchLimit(answers)
+	hasTooLarge := ok && responsesTooLarge(answers, isArray)
+	hasAddressLimit := ok && responsesAddressLimit(answers, isArray)
+	hasAddressRequired := ok && responsesAddressRequired(answers, isArray)
+	// PublicNode refuses addressless eth_getLogs with -32701: try other endpoints before falling back to address chunks.
+	if status != http.StatusTooManyRequests && status != http.StatusUnauthorized && r.blocks > 0 && r.addresses == 0 && hasAddressRequired {
 		p.measured(e, took)
 		return nil, refusal{res: answer(http.StatusBadRequest,
-			fmt.Appendf(nil, `{"jsonrpc":"2.0","id":null,"error":{"code":-32005,"message":%q}}`, tooManyAddresses)), addresses: true}
+			fmt.Appendf(nil, `{"jsonrpc":"2.0","id":null,"error":{"code":-32602,"message":%q}}`, addressRequired)), addressless: true}
 	}
+	// PublicNode refuses more than 10 addresses with HTTP 403 over HTTPS: a refusal of this query, not of the endpoint.
+	if status != http.StatusTooManyRequests && status != http.StatusUnauthorized && r.addresses > 1 && hasAddressLimit {
+		p.measured(e, took)
+		return nil, refusal{res: answer(http.StatusBadRequest,
+			fmt.Appendf(nil, `{"jsonrpc":"2.0","id":null,"error":{"code":-32602,"message":%q}}`, tooManyAddresses)), addresses: true}
+	}
+	// Pruned/archive refusals can arrive with HTTP 403 or 400: missing history on this endpoint, not a dead endpoint.
+	if (status == http.StatusForbidden || status == http.StatusBadRequest) && ok && responsesMissing(answers) {
+		return nil, refusal{res: answer(http.StatusOK, missingBody(r)), missing: true}
+	}
+	statusBatchLimit := (status == http.StatusBadRequest || status == http.StatusForbidden ||
+		status == http.StatusRequestEntityTooLarge || status == http.StatusInternalServerError) && hasBatchLimit
+	// A batch can be refused whole by one error answer with no id; over WebSocket it comes with status 200.
+	queryLimit := status/100 == 2 && r.batch && (hasBatchLimit || hasTooLarge) ||
+		statusBatchLimit ||
+		(status == http.StatusBadRequest || status == http.StatusRequestEntityTooLarge) && hasTooLarge
 	if queryLimit {
 		// A batch refused for its size, however the provider words it, is a batch limit, not a log range.
-		batchLimit = batchLimit || batchRequest
+		isBatchLimit := hasBatchLimit || r.batch
 		message := "log result size too large"
-		if batchLimit {
+		if isBatchLimit {
 			message = "batch too large"
 		}
 		if status/100 == 2 {
@@ -58,11 +80,11 @@ func (p *pool) post(ctx context.Context, e *endpoint, header http.Header, body [
 		}
 		p.measured(e, took)
 		return nil, refusal{res: answer(status, fmt.Appendf(nil, `{"jsonrpc":"2.0","id":null,"error":{"code":-32005,"message":%q}}`, message)),
-			batch: batchLimit}
+			batch: isBatchLimit}
 	}
 
 	if status/100 != 2 {
-		failure := fmt.Errorf("%s: HTTP %d", e.name, status)
+		failure := httpStatusError{name: e.name, status: status}
 		if status == 429 {
 			return nil, retryAfter{failure, retryDelay(answerHeader.Get("Retry-After"))}
 		}
@@ -71,24 +93,24 @@ func (p *pool) post(ctx context.Context, e *endpoint, header http.Header, body [
 		}
 		return nil, failure
 	}
-	if reason := outage(raw); reason != "" {
+	if reason := outageFrom(answers, ok); reason != "" {
 		failure := fmt.Errorf("%s: %s", e.name, reason)
 		if reason == notJSONRPC {
 			return nil, lasting{failure}
 		}
 		return nil, failure
 	}
-	safe, err := safeResponse(raw, body)
+	safe, hasMissing, hasRespTooLarge, err := validateResponses(raw, answers, isArray, r)
 	if err != nil {
-		return nil, lasting{fmt.Errorf("%s: invalid RPC response", e.name)}
+		return nil, lasting{fmt.Errorf("%s: %w", e.name, errInvalidResponse)}
 	}
 	res := answer(http.StatusOK, safe)
-	if bytes.Contains(safe, []byte(`"message":"`+missing+`"`)) {
+	if hasMissing {
 		return nil, refusal{res: res, missing: true}
 	}
 	// Only answers count toward the answer time: a fast error must not make an endpoint look fast.
 	p.measured(e, took)
-	if r, _ := parseRequest(body); r.blocks > 0 && bytes.Contains(safe, []byte(`"log result size too large"`)) {
+	if r.blocks > 0 && hasRespTooLarge {
 		return nil, refusal{res: res}
 	}
 	return res, nil
@@ -128,6 +150,32 @@ func answer(status int, body []byte) *http.Response {
 	header.Set("Content-Type", "application/json")
 	return &http.Response{StatusCode: status, Status: fmt.Sprintf("%d %s", status, http.StatusText(status)), Header: header,
 		Body: io.NopCloser(bytes.NewReader(body)), ContentLength: int64(len(body))}
+}
+
+func missingBody(r request) []byte {
+	one := func(id []byte) []byte {
+		if len(id) == 0 {
+			id = []byte("null")
+		}
+		return fmt.Appendf(nil, `{"jsonrpc":"2.0","id":%s,"error":{"code":-32602,"message":%q}}`, id, missing)
+	}
+	if !r.batch {
+		var id []byte
+		if len(r.ids) == 1 {
+			id = r.ids[0]
+		}
+		return one(id)
+	}
+	var b bytes.Buffer
+	b.WriteByte('[')
+	for i, id := range r.ids {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		b.Write(one(id))
+	}
+	b.WriteByte(']')
+	return b.Bytes()
 }
 
 type retryAfter struct {

@@ -76,7 +76,7 @@ func TestInvoiceDepositPreviewKeepsExactTotalsAndReceipt(t *testing.T) {
 		t.Fatalf("receipt: %d %s", receipt.status, receipt.body)
 	}
 	text := pdfText(t, receipt.body)
-	mustContain(t, text, "Amount paid\n105.00 USDC")
+	mustContain(t, text, "Paid\n", "105.00 USDC\nPaid on Base Sepolia", "Total\n105.00 USDC")
 	mustContain(t, strings.Join(strings.Fields(text), " "), "Selected payment transactions are shown", "includes all credited transfers")
 	if count := strings.Count(text, "View on Basescan"); count == 0 || count > invoice.DepositPreviewLimit {
 		t.Fatalf("receipt preview has %d transactions", count)
@@ -207,15 +207,13 @@ func TestInvoicePDF(t *testing.T) {
 	}
 	text := pdfText(t, r.body)
 	link := webURL + "/pay/" + e.link(t, id)
-	mustContain(t, text, "Forwend\nInvoice\nINV-0002\nReference PO-4500012345\nTestnet\nTest mode: testnet tokens have no value\n"+
-		"Waiting for payment\nAmount due\n5.00 USDC",
+	mustContain(t, text, "Forwend\nTestnet\nInvoice\nINV-0002\nReference PO-4500012345\nInvoice INV-0002\nDue 1 Nov 2099\n5.00 USDC\nAgreed value 1,000.50 EUR on 2026-10-01",
 		"From\nAlice Design GmbH\nHauptstr. 1\n10115 Berlin\nDE\nTax ID DE123456789\nbilling@alice.example",
 		"Billed to\nBob Ltd\nMain St 1\nBerlin\nDE\nTax ID DE999999999",
-		"Issued\n"+created.UTC().Format("2 Jan 2006")+"\nSupply date\n31 Oct 2026\nDue date\n1 Nov 2099\nPayment window closes\n"+
+		"Issued\n"+created.UTC().Format("2 Jan 2006")+"\nSupply date\n31 Oct 2026\nWindow closes\n"+
 			expires.UTC().Format("2 Jan 2006, 15:04")+" UTC",
-		"Description\nAmount\nLogo design\n5.00 USDC\nTotal\n5.00 USDC\n"+
-			"Agreed value 1,000.50 EUR on 2026-10-01",
-		"Invoice INV-0002 · Test mode · Page 1 of 1",
+		"Description\nAmount\nLogo design\n5.00 USDC\nTotal\n5.00 USDC",
+		"Invoice INV-0002\nPage 1 of 1",
 		"Note\nThanks!\nPay within 14 days.",
 		"Pay this invoice\nSend exactly 5.00 USDC on Base Sepolia (chain ID 84532).\nUSDC contract "+usdc+
 			"\nScan the code or open the link. Send only USDC on Base Sepolia.\n"+webURL+"/pay/",
@@ -270,8 +268,8 @@ func TestInvoicePDFFitsLongTexts(t *testing.T) {
 	text := pdfText(t, pdf.body)
 	mustContain(t, text, "ééé…", "Bob\n?ccc", "a\na\na\na\na\na\na\na…", "n\nn\nn…")
 	full := "115,792,089,237,316,195,423,570,985,008,687,907,853,269,984,665,640,564,039,457,584,007,913,129.639935USDC"
-	// The first is the figure under the status, before the From block; the second the totals' last row.
-	mustContain(t, strings.NewReplacer("\n", "", " ", "").Replace(text), "Amountdue"+full+"From", "Total"+full+"Note")
+	// The first is the hero figure on the right; the second is the totals' final row.
+	mustContain(t, strings.NewReplacer("\n", "", " ", "").Replace(text), "Payableonreceipt"+full+"From", "Total"+full+"Note")
 }
 
 func TestInvoicePDFNotFound(t *testing.T) {
@@ -347,9 +345,9 @@ func TestReceiptPDF(t *testing.T) {
 	stamp := func(at time.Time) string { return at.UTC().Format("2 Jan 2006, 15:04") + " UTC" }
 	text := pdfText(t, r.body)
 	row := func(at time.Time) string { return at.UTC().Format("2 Jan 2006, 15:04") }
-	mustContain(t, text, "Forwend\nReceipt\nINV-0001\nReference PO-7\nTestnet\nTest mode: testnet tokens have no value\n"+
-		"Paid\nAmount paid\n2.00 USDC", "Supply date\n1 Oct 2026\nPaid\n"+stamp(paidAt),
-		"Payment\n2.00 USDC\nTotal\n2.00 USDC\nAgreed value 300 JPY on 2026-10-01",
+	mustContain(t, text, "Forwend\nTestnet\nReceipt\nINV-0001\nReference PO-7\nReceipt INV-0001\nPaid\n"+stamp(paidAt)+"\n2.00 USDC\nPaid on Base Sepolia",
+		"Supply date\n1 Oct 2026\nAgreed value\n300 JPY on 2026-10-01",
+		"Payment\n2.00 USDC\nTotal\n2.00 USDC",
 		"Payments received\nDate (UTC)\nNetwork\nAmount\n"+row(paidAt.Add(-time.Minute))+"\nBase Sepolia\n1.50 USDC\n"+
 			first+"\nView on Basescan\n"+row(paidAt)+"\nBase Sepolia\n0.50 USDC\n"+second+"\nView on Basescan\n"+
 			"Check this receipt\nA PDF can be edited.")
@@ -402,8 +400,8 @@ func TestReceiptPDF(t *testing.T) {
 		t.Fatalf("settled, with the paid receipt's ETag: %d", after.status)
 	}
 	paidInvoice := e.pdf(t, id, "invoice.pdf", "").body
-	if text := pdfText(t, paidInvoice); !strings.Contains(text, "Paid\nAmount paid") ||
-		!strings.Contains(text, "Paid\n"+stamp(paidAt)) || strings.Contains(text, "Pay this invoice") ||
+	if text := pdfText(t, paidInvoice); !strings.Contains(text, "Paid\n"+stamp(paidAt)+"\n2.00 USDC\nPaid on Base Sepolia") ||
+		strings.Contains(text, "Pay this invoice") ||
 		strings.Contains(strings.ReplaceAll(text, "\n", ""), link) || qrDrawn(t, paidInvoice) {
 		t.Fatalf("the paid invoice still asks for payment:\n%s", text)
 	}
@@ -416,7 +414,7 @@ func TestReceiptPDF(t *testing.T) {
 		t.Fatal(err)
 	}
 	if text := pdfText(t, e.pdf(t, id, "receipt.pdf", "").body); !strings.Contains(text, "0.70 USDC\nPending\n"+late) ||
-		!strings.Contains(text, "Amount paid\n2.00 USDC") || !strings.Contains(text, "Applied to this invoice\n2.00 USDC") {
+		!strings.Contains(text, "2.00 USDC\nPaid on Base Sepolia") || !strings.Contains(text, "Applied to this invoice\n2.00 USDC") {
 		t.Fatalf("the receipt must list the late deposit %s without counting it as paid:\n%s", late, text)
 	}
 }
@@ -450,8 +448,9 @@ func TestInvoicePDFLines(t *testing.T) {
 		{"description": "Design", "quantity": "7.5", "unitPrice": "500000"},
 		{"description": "Hosting", "quantity": "1", "unitPrice": "1250000"}]}`).body
 	r := e.pdf(t, made["invoiceId"].(string), "invoice.pdf", "")
-	mustContain(t, pdfText(t, r.body), "Website\nDescription\nQty\nUnit price\nAmount\nDesign\n7.5\n0.50 USDC\n3.75 USDC\n"+
-		"Hosting\n1\n1.25 USDC\n1.25 USDC\nTotal\n5.00 USDC\n")
+	mustContain(t, pdfText(t, r.body), "Website\nPayable on receipt\n5.00 USDC",
+		"Description\nQty\nUnit price\nAmount\nDesign\n7.5\n0.50 USDC\n3.75 USDC\n"+
+			"Hosting\n1\n1.25 USDC\n1.25 USDC\nTotal\n5.00 USDC\n")
 
 	long := strings.Repeat("WWWWWWWWWWWWW ", 15)[:200]
 	made = e.post(t, "did:privy:alice", e.aliceProfile, "key-2", `{"chainId": 84532, "token": "`+usdc+`",
@@ -472,7 +471,7 @@ func TestInvoiceModeFollowsItsChain(t *testing.T) {
 		e.exec(t, "UPDATE profiles SET livemode = $1 WHERE id = $2", live, e.aliceProfile) // the owner reads its mode
 		read := e.get(t, id)
 		listed, _ := e.call(t, "GET", strings.TrimSuffix(owner, "/"), "did:privy:alice", "", "").body["items"].([]any)
-		marked := strings.Contains(pdfText(t, e.pdf(t, id, "invoice.pdf", "").body), "Test mode: testnet tokens have no value")
+		marked := strings.Contains(pdfText(t, e.pdf(t, id, "invoice.pdf", "").body), "\nTestnet\n")
 		if read.body["livemode"] != live || e.call(t, "GET", owner+id, "did:privy:alice", "", "").body["livemode"] != live ||
 			len(listed) != 1 || marked == live {
 			t.Errorf("livemode %v: payer %v, list %v, PDF marked %v", live, read.body["livemode"], listed, marked)

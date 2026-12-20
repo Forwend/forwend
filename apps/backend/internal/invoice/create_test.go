@@ -380,3 +380,87 @@ func TestOpenCapHoldsUnderConcurrentCreates(t *testing.T) {
 			MaxOpen-1, MaxOpen, ok, rows, MaxOpen)
 	}
 }
+
+type modeQuotes struct {
+	mu      sync.Mutex
+	asked   []uint64
+	hangFor uint64
+}
+
+func (q *modeQuotes) NetworkFee(ctx context.Context, chainID uint64) (*big.Rat, error) {
+	q.mu.Lock()
+	q.asked = append(q.asked, chainID)
+	hang := chainID == q.hangFor
+	q.mu.Unlock()
+	if hang {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	return big.NewRat(1, 100), nil
+}
+
+func TestPrefetchFeeQuotesFiltersByTargetLivemode(t *testing.T) {
+	ctx := t.Context()
+	pool, profile := open(t)
+	const liveChain = uint64(8453)
+	const testChain = uint64(84532)
+	const liveUSDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"
+	if _, err := pool.Exec(ctx, `
+		WITH c AS (INSERT INTO chains (chain_id, chain_family, name, enabled, livemode)
+			VALUES ($1, 'evm', 'base', true, true)
+			ON CONFLICT (chain_id) DO UPDATE SET enabled = true, livemode = true RETURNING chain_id),
+		     cur AS (INSERT INTO chain_cursors (chain_id, last_scanned_block, last_finalized_block)
+			SELECT chain_id, 0, 0 FROM c ON CONFLICT DO NOTHING)
+		INSERT INTO tokens (chain_id, chain_family, contract, symbol, decimals, enabled)
+		VALUES ($1, 'evm', $2, 'USDC', 6, true) ON CONFLICT DO NOTHING`, liveChain, liveUSDC); err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. Live-mode create via Caller.Livemode never queries hanging testnet chain.
+	q := &modeQuotes{hangFor: testChain}
+	s := NewService(pool)
+	s.SetPricing(Pricing{Quotes: q})
+	live := true
+	began := time.Now()
+	if _, _, err := s.Create(ctx, profile, "live-usd", Request{AmountUSD: "5", Caller: Caller{Livemode: &live}}); err != nil {
+		t.Fatalf("live USD create: %v", err)
+	}
+	if took := time.Since(began); took >= quoteWait {
+		t.Fatalf("live create stalled %v on testnet quote", took)
+	}
+	if slices.Contains(q.asked, testChain) || !slices.Contains(q.asked, liveChain) {
+		t.Fatalf("live create asked chains %v, want only live chain %d", q.asked, liveChain)
+	}
+
+	// 2. Test-mode create via profile livemode=false never queries hanging live chain.
+	q2 := &modeQuotes{hangFor: liveChain}
+	s.SetPricing(Pricing{Quotes: q2})
+	began = time.Now()
+	testInv, _, err := s.Create(ctx, profile, "test-usd", Request{AmountUSD: "5"})
+	if err != nil {
+		t.Fatalf("test USD create: %v", err)
+	}
+	if took := time.Since(began); took >= quoteWait {
+		t.Fatalf("test create stalled %v on live quote", took)
+	}
+	if slices.Contains(q2.asked, liveChain) || !slices.Contains(q2.asked, testChain) {
+		t.Fatalf("test create asked chains %v, want only test chain %d", q2.asked, testChain)
+	}
+
+	// 3. Revising a test-mode invoice while profile is in live mode follows the replaced invoice's test mode.
+	if _, err := pool.Exec(ctx, "UPDATE profiles SET livemode = true WHERE id = $1", profile); err != nil {
+		t.Fatal(err)
+	}
+	q3 := &modeQuotes{hangFor: liveChain}
+	s.SetPricing(Pricing{Quotes: q3})
+	began = time.Now()
+	if _, _, err := s.Create(ctx, profile, "revise-test", Request{AmountUSD: "6", Replaces: testInv.ID}); err != nil {
+		t.Fatalf("revise test USD create: %v", err)
+	}
+	if took := time.Since(began); took >= quoteWait {
+		t.Fatalf("revise create stalled %v on live quote", took)
+	}
+	if slices.Contains(q3.asked, liveChain) || !slices.Contains(q3.asked, testChain) {
+		t.Fatalf("revise test create asked chains %v, want only test chain %d", q3.asked, testChain)
+	}
+}

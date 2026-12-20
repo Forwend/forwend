@@ -1,9 +1,9 @@
 package moneyapi
 
 import (
-	"bytes"
 	"encoding/csv"
 	"fmt"
+	"log/slog"
 	"math/big"
 	"net/http"
 	"slices"
@@ -94,10 +94,10 @@ func getTransactionsCSV(activities *activity.Service) http.HandlerFunc {
 			return
 		}
 		var currency string
-		var body bytes.Buffer
-		out := csv.NewWriter(&body)
-		out.UseCRLF = true
-		var header []string
+		cw := csv.NewWriter(w)
+		cw.UseCRLF = true
+		var header, row []string
+		started := false
 		err = activities.ExportTransfers(r.Context(), r.PathValue("profileId"), from, to, func(value string) error {
 			currency = value
 			header = slices.Clone(transactionsCSVHeader)
@@ -105,16 +105,21 @@ func getTransactionsCSV(activities *activity.Service) http.HandlerFunc {
 				header = append(header, currency+" value", "ECB rate date")
 			}
 			header = append(header, "Payment ID", "Settlement fees")
-			return out.Write(header)
+			row = make([]string, 0, len(header))
+			w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+			w.Header().Set("Content-Disposition", `attachment; filename="transactions.csv"`)
+			w.Header().Set("Cache-Control", "no-store")
+			w.WriteHeader(http.StatusOK)
+			started = true
+			return cw.Write(header)
 		}, func(t activity.Transfer) error {
 			invoice, client := "", ""
 			if t.Invoice != nil {
-				invoice, client = document.Number(t.Invoice.Number), t.Invoice.ClientName
+				invoice, client = document.Number(t.Invoice.Number), httpio.CSVText(t.Invoice.ClientName)
 			}
-			row := make([]string, 0, len(header))
-			row = append(row, t.At.Format(time.RFC3339), t.Direction, document.Decimal(t.Amount, t.Decimals), t.Symbol,
-				document.NetworkName(t.ChainID), t.Counterparty, t.TxHash, t.Status, t.USDValue().FloatString(t.Decimals),
-				t.Classification(), invoice, client)
+			row = append(row[:0], t.At.Format(time.RFC3339), t.Direction, document.Decimal(t.Amount, t.Decimals),
+				t.Symbol, document.NetworkName(t.ChainID), t.Counterparty, t.TxHash, t.Status,
+				t.USDValue().FloatString(t.Decimals), t.Classification(), invoice, client)
 			if currency != "" {
 				amount, day, ok := t.RecordsValue()
 				if ok {
@@ -131,20 +136,21 @@ func getTransactionsCSV(activities *activity.Service) http.HandlerFunc {
 				}
 			}
 			row = append(row, paymentID, fees)
-			for i, cell := range row {
-				row[i] = httpio.CSVText(cell)
-			}
-
-			return out.Write(row)
+			return cw.Write(row)
 		})
 		if err != nil {
-			httpio.WriteError(w, r, err)
-			return
+			if !started {
+				httpio.WriteError(w, r, err)
+				return
+			}
+			slog.Error("stream transactions csv", "pattern", r.Pattern, "err", err)
+			panic(http.ErrAbortHandler)
 		}
-		out.Flush()
-		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-		w.Header().Set("Content-Disposition", `attachment; filename="transactions.csv"`)
-		_, _ = body.WriteTo(w)
+		cw.Flush()
+		if err := cw.Error(); err != nil {
+			slog.Error("flush transactions csv", "pattern", r.Pattern, "err", err)
+			panic(http.ErrAbortHandler)
+		}
 	}
 }
 
@@ -280,15 +286,33 @@ func getStatement(activities *activity.Service, profiles *profile.Service) http.
 			s.Lines[day.line] = l
 		}
 		slices.Reverse(s.Lines) // oldest first
-		pdf, err := document.StatementPDF(s)
-		if err != nil {
-			httpio.WriteError(w, r, err)
-			return
+		sw := &statementWriter{w: w}
+		if err := document.WriteStatementPDF(sw, s); err != nil {
+			if !sw.wrote {
+				httpio.WriteError(w, r, err)
+				return
+			}
+			slog.Error("stream statement pdf", "pattern", r.Pattern, "err", err)
+			panic(http.ErrAbortHandler)
 		}
-		w.Header().Set("Content-Type", "application/pdf")
-		w.Header().Set("Content-Disposition", `attachment; filename="statement.pdf"`)
-		_, _ = w.Write(pdf)
 	}
+}
+
+type statementWriter struct {
+	w     http.ResponseWriter
+	wrote bool
+}
+
+func (s *statementWriter) Write(p []byte) (int, error) {
+	if !s.wrote {
+		s.wrote = true
+		h := s.w.Header()
+		h.Set("Content-Type", "application/pdf")
+		h.Set("Content-Disposition", `attachment; filename="statement.pdf"`)
+		h.Set("Cache-Control", "no-store")
+		h.Set("X-Content-Type-Options", "nosniff")
+	}
+	return s.w.Write(p)
 }
 
 func statementLine(t activity.Transfer) document.StatementLine {
@@ -301,7 +325,7 @@ func statementLine(t activity.Transfer) document.StatementLine {
 	if i := t.Invoice; i != nil {
 		what = document.Number(i.Number)
 		if i.ClientName != "" {
-			what += " · " + i.ClientName
+			what += ", " + i.ClientName
 		}
 	}
 	// FloatString rounds halves away from zero, which for money in is half up; its digits are always an integer.

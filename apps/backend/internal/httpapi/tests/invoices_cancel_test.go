@@ -110,13 +110,13 @@ func TestCanceledInvoicePDF(t *testing.T) {
 		t.Fatalf("a canceled invoice's PDF must not answer 304 for the payable one: %d", r.status)
 	}
 	text := pdfText(t, r.body)
-	mustContain(t, text, "Forwend\nInvoice\nINV-0001\nReference PO-7\nTestnet\nTest mode: testnet tokens have no value\nCanceled\n",
-		"Supply date\n1 Oct 2026\nCanceled", "Total\n5.00 USDC\nAgreed value 4.00 GBP on 2026-10-01")
+	mustContain(t, text, "Forwend\nTestnet\nInvoice\nINV-0001\nReference PO-7\nInvoice INV-0001\nCanceled\n",
+		"Supply date\n1 Oct 2026\nAgreed value\n4.00 GBP on 2026-10-01", "Total\n5.00 USDC")
 	mustContain(t, strings.ReplaceAll(text, "\n", " "), "Alice Design GmbH canceled this invoice. Do not send money.")
 	if qrDrawn(t, r.body) {
 		t.Fatalf("the canceled PDF still has a QR code")
 	}
-	for _, gone := range []string{"Pay this invoice", "/pay/", "Amount due", "Payment window"} {
+	for _, gone := range []string{"Pay this invoice", "/pay/", "Amount due", "Window closes"} {
 		if strings.Contains(text, gone) {
 			t.Fatalf("canceled PDF still says %q:\n%s", gone, text)
 		}

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"codeberg.org/go-pdf/fpdf"
@@ -24,11 +25,13 @@ var (
 	logoPath string
 )
 
-// A4 in mm.
+// A4 in mm; splitLeft/splitRight lock hero, parties, metadata and totals onto one 52/48 vertical axis.
 const (
 	pageHeight = 297.0
 	margin     = 20.0
 	width      = 170.0
+	splitLeft  = 88.4
+	splitRight = width - splitLeft
 	lineHeight = 5.0
 	rowLine    = 4.6
 	rowPad     = 2.2
@@ -37,17 +40,16 @@ const (
 	mono       = "Courier" // core font: hashes and addresses are ASCII
 )
 
-// Light theme from packages/design-tokens/src/tokens.css; lime only marks the status.
+// Light theme from packages/design-tokens/src/tokens.css.
 var (
-	ink      = [3]int{0x0e, 0x0f, 0x0e}
-	muted    = [3]int{0x5b, 0x5e, 0x5a}
-	subtle   = [3]int{0x67, 0x6a, 0x66}
-	line     = [3]int{0xcb, 0xcd, 0xc8}
-	faint    = [3]int{0xe8, 0xe9, 0xe6}
-	surface  = [3]int{0xf6, 0xf7, 0xf5}
-	accent   = [3]int{0x4f, 0x6a, 0x07}
-	lime     = [3]int{0xc9, 0xef, 0x5f}
-	limeEdge = [3]int{0xa9, 0xcf, 0x3c}
+	ink        = [3]int{0x0e, 0x0f, 0x0e}
+	muted      = [3]int{0x5b, 0x5e, 0x5a}
+	subtle     = [3]int{0x67, 0x6a, 0x66}
+	line       = [3]int{0xcb, 0xcd, 0xc8}
+	faint      = [3]int{0xe8, 0xe9, 0xe6}
+	surface    = [3]int{0xf6, 0xf7, 0xf5}
+	accent     = [3]int{0x4f, 0x6a, 0x07}
+	accentSoft = [3]int{0xee, 0xf4, 0xdf}
 )
 
 type doc struct{ *fpdf.Fpdf }
@@ -68,17 +70,17 @@ func open(kind, label, author string, date time.Time, logo []byte, test bool, id
 	d.SetModificationDate(date)
 	d.SetCatalogSort(true)
 	d.AliasNbPages("{pages}")
-	foot := name
-	if test {
-		foot += " · Test mode"
-	}
 	d.SetFooterFunc(func() {
 		d.SetY(-margin + 6)
 		d.SetFont(font, "", 7.5)
 		d.text(subtle)
-		// Left-aligned: fpdf measures the alias, not the page count that replaces it, so right-aligned text would drift.
-		d.CellFormat(width/2, lineHeight, fmt.Sprintf("%s · Page %d of {pages}", foot, d.PageNo()), "", 0, "L", false, 0, "")
+		nameW := d.GetStringWidth(name)
+		d.CellFormat(nameW, lineHeight, name, "", 0, "L", false, 0, "")
+		// Left-aligned in its own column: fpdf measures the {pages} alias, not the final count, so right-align would drift.
+		d.SetX(margin + nameW + 6)
+		d.CellFormat(28, lineHeight, fmt.Sprintf("Page %d of {pages}", d.PageNo()), "", 0, "L", false, 0, "")
 		if id != "" {
+			d.SetX(margin + width/2)
 			d.SetFont(mono, "", 6.5)
 			d.CellFormat(width/2, lineHeight, "ID "+id, "", 0, "R", false, 0, "")
 		}
@@ -86,6 +88,7 @@ func open(kind, label, author string, date time.Time, logo []byte, test bool, id
 	})
 	d.AddPage()
 
+	badgeX, badgeY := margin, margin+1.6
 	if logo != nil {
 		opts := fpdf.ImageOptions{ImageType: "PNG"}
 		info := d.RegisterImageOptionsReader("logo", opts, bytes.NewReader(logo))
@@ -96,20 +99,29 @@ func open(kind, label, author string, date time.Time, logo []byte, test bool, id
 			w = h * info.Width() / info.Height()
 		}
 		d.ImageOptions("logo", margin, margin, w, h, false, opts, 0, "")
+		badgeX = margin + w + 3.5
+		badgeY = margin + max(0.0, (h-5.2)/2)
 	} else {
 		d.color(ink)
 		d.logo(margin, margin+0.5, 7.5)
 		d.SetXY(margin+10, margin+0.25)
 		d.SetFont(font, "B", 13)
 		d.text(ink)
-		d.CellFormat(40, 8, "Forwend", "", 0, "L", false, 0, "")
+		brandW := d.GetStringWidth("Forwend")
+		d.CellFormat(brandW, 8, "Forwend", "", 0, "L", false, 0, "")
+		badgeX = margin + 10 + brandW + 3.5
+	}
+	if test {
+		d.testnetBadge(badgeX, badgeY)
 	}
 	d.SetXY(margin+width/2, margin-1.5)
-	d.SetFont(font, "B", 22)
+	d.SetFont(font, "B", 20)
 	d.text(ink)
-	d.CellFormat(width/2, 10, kind, "", 2, "R", false, 0, "")
-	d.SetFont(font, "", 10)
+	d.CellFormat(width/2, 9, kind, "", 2, "R", false, 0, "")
+	d.SetFont(font, "", 9.5)
+	d.text(muted)
 	d.CellFormat(width/2, lineHeight, label, "", 1, "R", false, 0, "")
+	d.text(ink)
 	return d
 }
 
@@ -130,33 +142,58 @@ func (d doc) hairline(c [3]int) {
 	d.Line(margin, d.GetY(), margin+width, d.GetY())
 }
 
+type logoOp struct {
+	move bool
+	p    [6]float64
+}
+
+var (
+	logoOpsOnce sync.Once
+	logoOps     []logoOp
+)
+
+func parsedLogoOps() []logoOp {
+	logoOpsOnce.Do(func() {
+		f := strings.FieldsFunc(logoPath, func(r rune) bool { return r == ' ' || r == ',' || r == '\n' })
+		num := func(i int) float64 { v, _ := strconv.ParseFloat(f[i], 64); return v }
+		for i := 0; i < len(f); {
+			switch f[i] {
+			case "M":
+				logoOps = append(logoOps, logoOp{move: true, p: [6]float64{num(i + 1), num(i + 2)}})
+				i += 3
+			case "C":
+				i++
+				for i+5 < len(f) && f[i] != "M" && f[i] != "C" {
+					logoOps = append(logoOps, logoOp{p: [6]float64{
+						num(i), num(i + 1), num(i + 2), num(i + 3), num(i + 4), num(i + 5),
+					}})
+					i += 6
+				}
+			default:
+				i++
+			}
+		}
+	})
+	return logoOps
+}
+
 // logo draws the mark from its SVG path, which has only absolute M and C commands.
 func (d doc) logo(x, y, size float64) {
 	const minX, minY, box = 117.2, 11.5, 1812.6
-	f := strings.FieldsFunc(logoPath, func(r rune) bool { return r == ' ' || r == ',' || r == '\n' })
-	num := func(i int) float64 { v, _ := strconv.ParseFloat(f[i], 64); return v }
-	px := func(i int) (float64, float64) {
-		return x + (num(i)-minX)*size/box, y + (num(i+1)-minY)*size/box
+	pt := func(vx, vy float64) (float64, float64) {
+		return x + (vx-minX)*size/box, y + (vy-minY)*size/box
 	}
-	for i := 0; i < len(f); {
-		switch f[i] {
-		case "M":
+	for i, op := range parsedLogoOps() {
+		if op.move {
 			if i > 0 {
 				d.ClosePath()
 			}
-			d.MoveTo(px(i + 1))
-			i += 3
-		case "C":
-			i++
-			for i+5 < len(f) && f[i] != "M" && f[i] != "C" {
-				x1, y1 := px(i)
-				x2, y2 := px(i + 2)
-				x3, y3 := px(i + 4)
-				d.CurveBezierCubicTo(x1, y1, x2, y2, x3, y3)
-				i += 6
-			}
-		default:
-			i++
+			d.MoveTo(pt(op.p[0], op.p[1]))
+		} else {
+			x1, y1 := pt(op.p[0], op.p[1])
+			x2, y2 := pt(op.p[2], op.p[3])
+			x3, y3 := pt(op.p[4], op.p[5])
+			d.CurveBezierCubicTo(x1, y1, x2, y2, x3, y3)
 		}
 	}
 	d.ClosePath()
@@ -164,7 +201,7 @@ func (d doc) logo(x, y, size float64) {
 }
 
 func (d doc) party(x, y float64, heading, name string, details ...string) float64 {
-	w := width/2 - 5
+	w := splitRight
 	d.SetXY(x, y)
 	d.text(subtle)
 	d.SetFont(font, "B", 7.5)
@@ -189,36 +226,41 @@ func (d doc) party(x, y float64, heading, name string, details ...string) float6
 }
 
 func (d doc) facts(pairs ...[2]string) {
-	y, x, w := d.GetY(), margin, width/4
+	var active [][2]string
 	for _, p := range pairs {
-		if p[1] == "" {
-			continue
+		if p[1] != "" {
+			active = append(active, p)
 		}
-		d.SetXY(x, y)
-		d.text(subtle)
-		d.SetFont(font, "", 8)
-		d.CellFormat(w, lineHeight, p[0], "", 2, "L", false, 0, "")
-		d.text(ink)
-		d.SetFont(font, "", 9.5)
-		d.CellFormat(w, lineHeight, p[1], "", 2, "L", false, 0, "")
-		x += w
 	}
-	d.SetXY(margin, y+2*lineHeight+6)
-}
-
-func (d doc) fact(label, value string) {
-	if value == "" {
+	if len(active) == 0 {
 		return
 	}
-	d.text(subtle)
-	d.SetFont(font, "", 8)
-	d.CellFormat(width, lineHeight, label, "", 2, "L", false, 0, "")
-	d.text(ink)
-	d.SetFont(font, "", 9.5)
-	for _, l := range d.fit(value, width, 3) {
-		d.CellFormat(width, lineHeight, l, "", 2, "L", false, 0, "")
+	y, bottom := d.GetY(), d.GetY()
+	// Up to 3 facts snap to the 26 / 26 / 48 grid matching the 52 / 48 split; 4 facts divide evenly.
+	xs := []float64{margin, margin + splitLeft/2, margin + splitLeft}
+	ws := []float64{splitLeft/2 - 3, splitLeft/2 - 3, splitRight}
+	if len(active) > 3 {
+		col := width / float64(len(active))
+		xs = make([]float64, len(active))
+		ws = make([]float64, len(active))
+		for i := range active {
+			xs[i], ws[i] = margin+float64(i)*col, col-2
+		}
 	}
-	d.Ln(6)
+	for i, p := range active {
+		d.SetXY(xs[i], y)
+		d.text(subtle)
+		d.SetFont(font, "", 8)
+		d.CellFormat(ws[i], lineHeight, p[0], "", 2, "L", false, 0, "")
+		d.text(ink)
+		d.SetFont(font, "", 9.2)
+		for _, l := range d.fit(p[1], ws[i], 2) {
+			d.SetX(xs[i])
+			d.CellFormat(ws[i], rowLine, l, "", 2, "L", false, 0, "")
+		}
+		bottom = max(bottom, d.GetY())
+	}
+	d.SetXY(margin, bottom+6)
 }
 
 // table repeats its header on every page; columns from right on are right-aligned.
@@ -326,6 +368,9 @@ func (d doc) totalsHeight(rows [][2]string) float64 {
 	for _, r := range rows {
 		h += float64(len(d.fit(r[1], 44, 12)))*lineHeight + 1.2
 	}
+	if len(rows) > 1 {
+		h += 2.2
+	}
 	return h
 }
 
@@ -333,12 +378,25 @@ func (d doc) totals(rows [][2]string, w float64, strong bool) {
 	x := margin + width - w
 	for i, r := range rows {
 		style, size := "", 9.5
-		if strong && i == len(rows)-1 {
+		isFinal := strong && i == len(rows)-1
+		if isFinal {
 			style, size = "B", 10.5
 		}
 		d.SetFont(font, style, size)
 		value := d.fit(r[1], 44, 12) // never cut
-		d.pageFor(float64(len(value)) * lineHeight)
+		extra := 0.0
+		if isFinal && len(rows) > 1 {
+			extra = 2.2
+		}
+		d.pageFor(float64(len(value))*lineHeight + extra)
+		// Separate the final total only when rows (Subtotal, fees, Received) sit above it.
+		if isFinal && len(rows) > 1 {
+			ruleY := d.GetY() + 0.8
+			d.SetDrawColor(faint[0], faint[1], faint[2])
+			d.SetLineWidth(0.2)
+			d.Line(x, ruleY, margin+width, ruleY)
+			d.SetY(ruleY + 1.4)
+		}
 		y := d.GetY() + 0.6
 		d.text(muted)
 		if style == "B" {
@@ -393,6 +451,10 @@ func (d doc) code(link, title string, lines ...string) {
 	url := d.fit(link, w, 3)
 	h := 2*pad + max(size, 6.5+float64(n)*rowLine+1.5+float64(len(url))*4.2)
 	d.pageFor(h)
+	// Anchor the payment QR box near the bottom of a populated page; if it started a fresh page, keep it at the top.
+	if bottomY := pageHeight - margin - 6 - h; d.GetY() > margin && d.GetY() < bottomY {
+		d.SetY(bottomY)
+	}
 	y := d.GetY()
 	d.SetDrawColor(line[0], line[1], line[2])
 	d.SetLineWidth(0.2)
@@ -491,15 +553,39 @@ func (d doc) output() ([]byte, error) {
 	return b.Bytes(), nil
 }
 
-// testnet bands a test-mode PDF, so a forwarded one can't pass testnet tokens off as money.
-func (d doc) testnet() {
-	y := d.GetY()
-	d.color(surface)
-	d.Rect(margin, y, width, 9, "F")
-	d.SetXY(margin+5, y+2)
+// statusPill draws a quiet state tag (soft olive for Paid, neutral surface for other non-default states) and returns its width.
+func (d doc) statusPill(x, y float64, text string, paid bool) float64 {
 	d.SetFont(font, "B", 8)
-	d.CellFormat(18, lineHeight, "Testnet", "", 0, "L", false, 0, "")
-	d.SetFont(font, "", 9)
-	d.CellFormat(width-28, lineHeight, TestMode, "", 0, "L", false, 0, "")
-	d.SetY(y + 9 + 5)
+	const padX, h = 2.4, 5.0
+	w := d.GetStringWidth(text) + 2*padX
+	if paid {
+		d.color(accentSoft)
+		d.RoundedRect(x, y, w, h, 1.1, "1234", "F")
+		d.text(accent)
+	} else {
+		d.color(surface)
+		d.SetDrawColor(line[0], line[1], line[2])
+		d.SetLineWidth(0.2)
+		d.RoundedRect(x, y, w, h, 1.1, "1234", "FD")
+		d.text(muted)
+	}
+	d.SetXY(x, y)
+	d.CellFormat(w, h, text, "", 0, "C", false, 0, "")
+	d.text(ink)
+	return w
+}
+
+// testnetBadge draws a compact Testnet pill beside the header logo on test-mode PDFs.
+func (d doc) testnetBadge(x, y float64) {
+	d.SetFont(font, "B", 7.5)
+	const padX, h = 2.4, 5.2
+	w := d.GetStringWidth("Testnet") + 2*padX
+	d.color(surface)
+	d.SetDrawColor(line[0], line[1], line[2])
+	d.SetLineWidth(0.2)
+	d.RoundedRect(x, y, w, h, 1.4, "1234", "FD")
+	d.text(muted)
+	d.SetXY(x, y)
+	d.CellFormat(w, h, "Testnet", "", 0, "C", false, 0, "")
+	d.text(ink)
 }

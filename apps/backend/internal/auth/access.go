@@ -116,6 +116,43 @@ func (s *Service) CheckAccess(ctx context.Context, privyUserID, profileID string
 	return a, nil
 }
 
+// CheckUserAccess checks session revocation and profile access in one query.
+func (s *Service) CheckUserAccess(ctx context.Context, t Token, profileID string) (Access, error) {
+	var id pgtype.UUID
+	if err := id.Scan(profileID); err != nil {
+		id = pgtype.UUID{}
+	}
+	var revoked bool
+	var live pgtype.Bool
+	var a Access
+	err := s.pool.QueryRow(ctx, `SELECT coalesce(u.sessions_revoked_at > to_timestamp($2), false),
+		       p.livemode,
+		       CASE WHEN p.id IS NULL THEN '' WHEN p.user_id = u.id THEN 'owner' ELSE coalesce(m.role, '') END,
+		       CASE WHEN p.id IS NOT NULL AND p.user_id <> u.id AND m.role IN ('developer', 'finance') THEN coalesce((
+		           SELECT array_agg(ms.store_id::text ORDER BY s.created_at, s.id)
+		           FROM member_stores ms JOIN stores s ON s.id = ms.store_id
+		           WHERE ms.profile_id = p.id AND ms.user_id = u.id), '{}') END
+		FROM users u
+		LEFT JOIN profiles p ON p.id = $3
+		LEFT JOIN profile_members m ON m.profile_id = p.id AND m.user_id = u.id
+		WHERE u.privy_user_id = $1`, t.User, t.IssuedAt.Unix(), id).Scan(&revoked, &live, &a.Role, &a.Stores)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Access{}, ErrForbidden
+	}
+	if err != nil {
+		return Access{}, fmt.Errorf("check profile access: %w", err)
+	}
+	if revoked {
+		return Access{}, fmt.Errorf("%w: issued before sign out everywhere", ErrUnauthorized)
+	}
+	if !live.Valid || a.Role == "" {
+		return Access{}, ErrForbidden
+	}
+	l := live.Bool
+	a.Livemode = &l
+	return a, nil
+}
+
 // StillCan rechecks p under the profile lock, in its own statement, so a removal it waited for counts.
 func StillCan(ctx context.Context, tx pgx.Tx, profileID, privyUserID string, p Permission) error {
 	if _, err := tx.Exec(ctx, "SELECT 1 FROM profiles WHERE id = $1 FOR KEY SHARE", profileID); err != nil {

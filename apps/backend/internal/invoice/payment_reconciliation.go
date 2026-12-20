@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/forwend/forwend/apps/backend/internal/chain"
-	"github.com/forwend/forwend/apps/backend/internal/ledger"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -44,7 +43,7 @@ func (s *Service) PaymentReconciliation(ctx context.Context, profileID string, q
 	}
 	args[1] = MaxPaymentExportRows + 1
 	scopeArgs := args
-	args, _, err = movementWhere(q, args)
+	args, _, _, err = movementWhere(q, args)
 	if err != nil {
 		return PaymentReconciliation{}, err
 	}
@@ -114,17 +113,32 @@ func reconciliationSQL(scope string, from, to int) string {
  -coalesce(sum(e.amount) FILTER (WHERE e.account = 'receiver' AND t.kind = 'refund' AND t.created_at >= ` + lower + `),0) AS refunded,
  count(DISTINCT t.id) FILTER (WHERE t.created_at >= ` + lower + `) AS movements
  FROM ledger_transactions t JOIN ledger_entries e ON e.transaction_id = t.id JOIN options receiver ON receiver.id = t.invoice_id
- WHERE t.created_at < ` + upper + ` GROUP BY t.invoice_id
- ), evidence AS (
- SELECT receiver.id,cur.last_finalized_block AS scanned_block,
- (` + ledger.UnreconciledSQL("receiver.id") + `) AS unreconciled,
- EXISTS (SELECT 1 FROM invoice_balance_alerts a WHERE a.invoice_id = receiver.id AND a.excess) AS missed,
- (SELECT count(*) FROM chain_transfers d WHERE d.invoice_id = receiver.id AND d.status = 'detected') AS pending,
- (SELECT count(*) FROM chain_transfers d WHERE d.invoice_id = receiver.id AND d.status = 'confirmed' AND NOT d.booked) AS unbooked,
- (SELECT count(*) FROM receiver_outflows flow WHERE flow.invoice_id = receiver.id AND flow.kind <> 'recovery' AND flow.ledger_transaction_id IS NULL) AS outflows,
- (SELECT count(*) FROM receiver_outflows flow WHERE flow.invoice_id = receiver.id AND flow.kind = 'recovery') AS other_assets,
- (SELECT count(*) FROM receiver_outflows flow WHERE flow.invoice_id = receiver.id AND flow.policy_exception IS NOT NULL) AS exceptions
- FROM options receiver LEFT JOIN chain_cursors cur ON cur.chain_id = receiver.chain_id
+ WHERE t.profile_id = $1 AND t.created_at < ` + upper + ` GROUP BY t.invoice_id
+ ), pending_transfers AS (
+ SELECT d.invoice_id,
+ count(*) FILTER (WHERE d.status = 'detected') AS pending,
+ count(*) FILTER (WHERE d.status = 'confirmed') AS unbooked
+ FROM chain_transfers d JOIN options o ON o.id = d.invoice_id
+ WHERE d.profile_id = $1 AND NOT d.booked AND d.status <> 'reorged'
+ GROUP BY d.invoice_id
+ ), unbooked_outflows AS (
+ SELECT flow.invoice_id, count(*) AS outflows
+ FROM receiver_outflows flow JOIN options o ON o.id = flow.invoice_id
+ WHERE flow.kind <> 'recovery' AND flow.ledger_transaction_id IS NULL
+ GROUP BY flow.invoice_id
+ ), recovery_outflows AS (
+ SELECT flow.invoice_id, count(*) AS other_assets
+ FROM receiver_outflows flow JOIN options o ON o.id = flow.invoice_id
+ WHERE flow.kind = 'recovery'
+ GROUP BY flow.invoice_id
+ ), exception_outflows AS (
+ SELECT flow.invoice_id, count(*) AS exceptions
+ FROM receiver_outflows flow JOIN options o ON o.id = flow.invoice_id
+ WHERE flow.policy_exception IS NOT NULL
+ GROUP BY flow.invoice_id
+ ), alerts AS (
+ SELECT a.invoice_id, a.excess
+ FROM invoice_balance_alerts a JOIN options o ON o.id = a.invoice_id
  ) SELECT coalesce(receiver.store_id::text,''),receiver.store_name,receiver.chain_id,receiver.token_contract,token.symbol,token.decimals,c.livemode,
  coalesce(sum(e.opening_receiver),0)::text,coalesce(sum(e.opening_payable),0)::text,coalesce(sum(e.opening_held),0)::text,
  coalesce(sum(e.receiver_change),0)::text,coalesce(sum(e.payable_change),0)::text,coalesce(sum(e.held_change),0)::text,
@@ -132,12 +146,25 @@ func reconciliationSQL(scope string, from, to int) string {
  coalesce(sum(e.settled),0)::text,coalesce(sum(e.fees),0)::text,coalesce(sum(e.refunded),0)::text,
  NULL::text,
  count(*),count(*) FILTER (WHERE NOT proof.unreconciled),count(*) FILTER (WHERE proof.unreconciled),
- coalesce(sum(proof.pending),0)::bigint,coalesce(sum(proof.unbooked),0)::bigint,count(*) FILTER (WHERE proof.missed),
- coalesce(sum(proof.outflows),0)::bigint,coalesce(sum(proof.other_assets),0)::bigint,coalesce(sum(proof.exceptions),0)::bigint,
- coalesce(sum(e.movements),0)::bigint,min(proof.scanned_block),max(proof.scanned_block),max(progress.last_finalized_block),
- coalesce(extract(epoch FROM now())::bigint - max(progress.last_finalized_time) <= ` + strconv.FormatInt(int64(ScanStalledAfter/time.Second), 10) + `,false)
+ coalesce(sum(pt.pending),0)::bigint,coalesce(sum(pt.unbooked),0)::bigint,count(*) FILTER (WHERE coalesce(al.excess,false)),
+ coalesce(sum(uo.outflows),0)::bigint,coalesce(sum(ro.other_assets),0)::bigint,coalesce(sum(eo.exceptions),0)::bigint,
+ coalesce(sum(e.movements),0)::bigint,min(cur.last_finalized_block),max(cur.last_finalized_block),max(cur.last_finalized_block),
+ coalesce(extract(epoch FROM now())::bigint - max(cur.last_finalized_time) <= ` + strconv.FormatInt(int64(ScanStalledAfter/time.Second), 10) + `,false)
  FROM options receiver JOIN tokens token ON token.chain_id = receiver.chain_id AND token.contract = receiver.token_contract JOIN chains c ON c.chain_id = receiver.chain_id
- LEFT JOIN entries e ON e.invoice_id = receiver.id JOIN evidence proof ON proof.id = receiver.id LEFT JOIN chain_cursors progress ON progress.chain_id = receiver.chain_id
+ LEFT JOIN entries e ON e.invoice_id = receiver.id
+ LEFT JOIN invoice_balances ib ON ib.invoice_id = receiver.id
+ LEFT JOIN pending_transfers pt ON pt.invoice_id = receiver.id
+ LEFT JOIN unbooked_outflows uo ON uo.invoice_id = receiver.id
+ LEFT JOIN recovery_outflows ro ON ro.invoice_id = receiver.id
+ LEFT JOIN exception_outflows eo ON eo.invoice_id = receiver.id
+ LEFT JOIN alerts al ON al.invoice_id = receiver.id
+ LEFT JOIN chain_cursors cur ON cur.chain_id = receiver.chain_id
+ CROSS JOIN LATERAL (SELECT (
+   coalesce(uo.outflows, 0) > 0
+   OR coalesce(pt.unbooked, 0) > 0
+   OR al.invoice_id IS NOT NULL
+   OR coalesce(ib.receiver < 0 OR ib.recipient_payable > 0 OR ib.payer_held > 0, false)
+ ) AS unreconciled) proof
  GROUP BY receiver.store_id,receiver.store_name,receiver.chain_id,receiver.token_contract,token.symbol,token.decimals,c.livemode
  ORDER BY receiver.store_id NULLS FIRST,receiver.chain_id,receiver.token_contract LIMIT $2`
 }

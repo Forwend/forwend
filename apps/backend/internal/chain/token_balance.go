@@ -37,6 +37,63 @@ func TokenBalanceAtHash(ctx context.Context, client *ethclient.Client, chainID u
 	return tokenAmount(out, chainID, holder)
 }
 
+type BalanceCall struct {
+	Token  string
+	Holder string
+}
+
+type BalanceResult struct {
+	Amount *big.Int
+	Err    error
+}
+
+// TokenBalancesAtHash reads several token balances at one canonical block hash in a JSON-RPC batch, splitting if the
+// provider refuses the batch size. A single call is sent unbatched.
+func TokenBalancesAtHash(ctx context.Context, client *ethclient.Client, chainID uint64, calls []BalanceCall,
+	block common.Hash) ([]BalanceResult, error) {
+	if len(calls) == 0 {
+		return nil, nil
+	}
+	if len(calls) == 1 {
+		amt, err := TokenBalanceAtHash(ctx, client, chainID, calls[0].Token, calls[0].Holder, block)
+		return []BalanceResult{{Amount: amt, Err: err}}, nil
+	}
+	elems := make([]rpc.BatchElem, len(calls))
+	outs := make([]hexutil.Bytes, len(calls))
+	tag := rpc.BlockNumberOrHashWithHash(block, true)
+	for i, c := range calls {
+		elems[i] = rpc.BatchElem{
+			Method: "eth_call",
+			Args:   []any{map[string]any{"to": common.HexToAddress(c.Token), "data": hexutil.Bytes(balanceOf(c.Holder))}, tag},
+			Result: &outs[i],
+		}
+	}
+	if err := client.Client().BatchCallContext(ctx, elems); err != nil {
+		if BatchTooLarge(err) {
+			mid := len(calls) / 2
+			left, err := TokenBalancesAtHash(ctx, client, chainID, calls[:mid], block)
+			if err != nil {
+				return nil, err
+			}
+			right, err := TokenBalancesAtHash(ctx, client, chainID, calls[mid:], block)
+			if err != nil {
+				return nil, err
+			}
+			return append(left, right...), nil
+		}
+		return nil, err
+	}
+	results := make([]BalanceResult, len(calls))
+	for i, c := range calls {
+		if elems[i].Error != nil {
+			results[i].Err = fmt.Errorf("balanceOf %s on chain %d: %w", c.Holder, chainID, elems[i].Error)
+			continue
+		}
+		results[i].Amount, results[i].Err = tokenAmount(outs[i], chainID, c.Holder)
+	}
+	return results, nil
+}
+
 // A failover must read the same canonical block, never another fork at the same height.
 func CallAtHash(ctx context.Context, client *ethclient.Client, to common.Address, data []byte, block common.Hash) ([]byte, error) {
 	var out hexutil.Bytes

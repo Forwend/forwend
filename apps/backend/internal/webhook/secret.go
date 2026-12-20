@@ -41,13 +41,23 @@ func (s *Service) open(endpointID string, sealed []byte) (string, error) {
 	return string(text), nil
 }
 
-func (s *Service) aead() (cipher.AEAD, error) {
-	if s.key == nil {
-		return nil, ErrNotConfigured
-	}
-	block, err := aes.NewCipher(s.key)
+func newAEAD(key []byte) (cipher.AEAD, error) {
+	block, err := aes.NewCipher(key)
 	if err != nil {
 		return nil, fmt.Errorf("webhook secret key: %w", err)
 	}
 	return cipher.NewGCM(block)
+}
+
+func (s *Service) aead() (cipher.AEAD, error) {
+	if s.key == nil {
+		return nil, ErrNotConfigured
+	}
+	if s.gcmErr != nil {
+		return nil, s.gcmErr
+	}
+	if s.gcm != nil {
+		return s.gcm, nil
+	}
+	return newAEAD(s.key)
 }

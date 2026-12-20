@@ -33,7 +33,9 @@ func (s *Service) Settle(ctx context.Context, c Caller, id string) (Payment, err
 		return p, err
 	}
 	if p.Status == Settling {
-		return s.resolve(ctx, c, p)
+		resolveCtx, cancel := context.WithTimeout(ctx, SettleTimeout)
+		defer cancel()
+		return s.resolve(resolveCtx, c, p)
 	}
 	var payload json.RawMessage
 	var r Requirements
@@ -51,22 +53,33 @@ func (s *Service) Settle(ctx context.Context, c Caller, id string) (Payment, err
 	if err != nil {
 		return Payment{}, err
 	}
+	var txHash, failure string
+	var settledAt *time.Time
 	switch {
 	case answer.Success:
-		_, err = s.pool.Exec(ctx, `UPDATE x402_payments SET status = 'settled', tx_hash = nullif(lower($2), ''),
-			settled_at = now() WHERE id = $1 AND status = 'settling'`, p.ID, answer.Transaction)
+		err = s.pool.QueryRow(ctx, `UPDATE x402_payments SET status = 'settled', tx_hash = nullif(lower($2), ''),
+			settled_at = now() WHERE id = $1 AND status = 'settling'
+			RETURNING coalesce(tx_hash, ''), settled_at`, p.ID, answer.Transaction).Scan(&txHash, &settledAt)
+		p.Status = Settled
 	case answer.ErrorReason == "settlement_pending":
-		_, err = s.pool.Exec(ctx, `UPDATE x402_payments SET tx_hash = nullif(lower($2), '') WHERE id = $1
-			AND status = 'settling'`, p.ID, answer.Transaction)
+		err = s.pool.QueryRow(ctx, `UPDATE x402_payments SET tx_hash = nullif(lower($2), '') WHERE id = $1
+			AND status = 'settling' RETURNING coalesce(tx_hash, '')`, p.ID, answer.Transaction).Scan(&txHash)
+		p.Status = Settling
 	default:
-		_, err = s.pool.Exec(ctx, `UPDATE x402_payments SET status = 'failed', failure = left($2, 200),
-			tx_hash = nullif(lower($3), '') WHERE id = $1 AND status = 'settling'`, p.ID, answer.ErrorReason,
-			answer.Transaction)
+		err = s.pool.QueryRow(ctx, `UPDATE x402_payments SET status = 'failed', failure = left($2, 200),
+			tx_hash = nullif(lower($3), '') WHERE id = $1 AND status = 'settling'
+			RETURNING coalesce(tx_hash, ''), coalesce(failure, '')`, p.ID, answer.ErrorReason,
+			answer.Transaction).Scan(&txHash, &failure)
+		p.Status = Failed
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		return s.get(ctx, s.pool, c, id)
 	}
 	if err != nil {
 		return Payment{}, fmt.Errorf("record agent payment settle: %w", err)
 	}
-	return s.get(ctx, s.pool, c, id)
+	p.TxHash, p.Failure, p.SettledAt = txHash, failure, settledAt
+	return p, nil
 }
 
 var (
@@ -237,10 +250,19 @@ func blockAt(ctx context.Context, client *ethclient.Client, head *types.Header, 
 }
 
 func (s *Service) finish(ctx context.Context, c Caller, p Payment, status, tx, failure string) (Payment, error) {
-	if _, err := s.pool.Exec(ctx, `UPDATE x402_payments SET status = $2, tx_hash = nullif($3, ''),
+	var txHash, failText string
+	var settledAt *time.Time
+	err := s.pool.QueryRow(ctx, `UPDATE x402_payments SET status = $2, tx_hash = nullif($3, ''),
 		failure = nullif($4, ''), settled_at = CASE WHEN $2 = 'settled' THEN now() END
-		WHERE id = $1 AND status = 'settling'`, p.ID, status, tx, failure); err != nil {
+		WHERE id = $1 AND status = 'settling'
+		RETURNING coalesce(tx_hash, ''), coalesce(failure, ''), settled_at`,
+		p.ID, status, tx, failure).Scan(&txHash, &failText, &settledAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return s.get(ctx, s.pool, c, p.ID)
+	}
+	if err != nil {
 		return Payment{}, fmt.Errorf("record agent payment settle: %w", err)
 	}
-	return s.get(ctx, s.pool, c, p.ID)
+	p.Status, p.TxHash, p.Failure, p.SettledAt = status, txHash, failText, settledAt
+	return p, nil
 }

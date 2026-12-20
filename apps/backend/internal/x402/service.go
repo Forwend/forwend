@@ -3,12 +3,10 @@ package x402
 import (
 	"context"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/ethclient"
-	"github.com/forwend/forwend/apps/backend/internal/profile"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -69,21 +67,16 @@ func (s *Service) options(ctx context.Context, c Caller, price string) ([]option
 	if err != nil {
 		return nil, err
 	}
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback(ctx)
-	off, err := profile.TokensOff(ctx, tx, c.ProfileID, c.Store)
-	if err != nil {
-		return nil, err
-	}
-	rows, err := tx.Query(ctx, `SELECT t.chain_id, t.contract, t.symbol, t.decimals, t.eip3009_name, t.eip3009_version,
+	rows, err := s.pool.Query(ctx, `SELECT t.chain_id, t.contract, t.symbol, t.decimals, t.eip3009_name, t.eip3009_version,
 		    w.address
 		FROM tokens t JOIN chains c ON c.chain_id = t.chain_id
 		JOIN profile_wallets w ON w.profile_id = $1 AND w.chain_family = c.chain_family
 		WHERE t.enabled AND c.enabled AND c.livemode = $2 AND t.eip3009_name IS NOT NULL
-		ORDER BY t.chain_id, t.contract`, c.ProfileID, c.Live)
+		  AND NOT EXISTS (SELECT 1 FROM profile_tokens_off pto
+		                  WHERE pto.profile_id = $1 AND pto.chain_id = t.chain_id AND pto.token_contract = t.contract)
+		  AND NOT EXISTS (SELECT 1 FROM store_tokens_off sto
+		                  WHERE sto.store_id = nullif($3, '')::uuid AND sto.chain_id = t.chain_id AND sto.token_contract = t.contract)
+		ORDER BY t.chain_id, t.contract`, c.ProfileID, c.Live, c.Store)
 	if err != nil {
 		return nil, fmt.Errorf("read x402 tokens: %w", err)
 	}
@@ -100,7 +93,7 @@ func (s *Service) options(ctx context.Context, c Caller, price string) ([]option
 	}
 	var out []option
 	for _, o := range all {
-		if !supported[o.Network] || slices.Contains(off, profile.TokenPair{ChainID: o.chainID, Token: o.token}) {
+		if !supported[o.Network] {
 			continue
 		}
 		amount, err := units(usd, o.decimals)

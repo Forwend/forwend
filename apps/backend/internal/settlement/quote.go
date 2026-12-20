@@ -29,6 +29,7 @@ var NetworkFeeMax = big.NewRat(5, 1)
 // Quotes prices one receiver deploy and settle on each chain in USD, for the network fee in an invoice's terms.
 type Quotes struct {
 	client func(chainID uint64) (*ethclient.Client, error)
+	borrow func(chainID uint64) (*ethclient.Client, func(), error)
 	mu     sync.Mutex
 	kept   map[uint64]quote
 }
@@ -40,6 +41,11 @@ type quote struct {
 
 func NewQuotes(client func(chainID uint64) (*ethclient.Client, error)) *Quotes {
 	return &Quotes{client: client, kept: map[uint64]quote{}}
+}
+
+// NewBorrowedQuotes uses a client provider whose release callback keeps the pool open while a read runs.
+func NewBorrowedQuotes(borrow func(chainID uint64) (*ethclient.Client, func(), error)) *Quotes {
+	return &Quotes{borrow: borrow, kept: map[uint64]quote{}}
 }
 
 // NetworkFee is a deploy and a settle at the current fee cap times NetworkFeeMargin, rounded up to 0.01 USD.
@@ -98,9 +104,19 @@ func (q *Quotes) store(chainID uint64, usd *big.Rat) {
 }
 
 func (q *Quotes) read(ctx context.Context, chainID uint64) (*big.Rat, error) {
-	client, err := q.client(chainID)
+	var client *ethclient.Client
+	var release func()
+	var err error
+	if q.borrow != nil {
+		client, release, err = q.borrow(chainID)
+	} else {
+		client, err = q.client(chainID)
+	}
 	if err != nil {
 		return nil, err
+	}
+	if release != nil {
+		defer release()
 	}
 	_, feeCap, err := chain.Fees(ctx, client, chainID)
 	if err != nil {

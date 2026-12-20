@@ -54,9 +54,27 @@ func (t Transfer) Labelable() bool {
 		t.Payment != nil && (t.Payment.PolicyException != "" || t.Payment.Unreconciled))
 }
 
+// pow10Table holds 10^d for common token decimals so USDValue doesn't compute Exp per cell.
+var pow10Table = func() [19]*big.Int {
+	var t [19]*big.Int
+	t[0] = big.NewInt(1)
+	ten := big.NewInt(10)
+	for i := 1; i < len(t); i++ {
+		t[i] = new(big.Int).Mul(t[i-1], ten)
+	}
+	return t
+}()
+
+func pow10(decimals int) *big.Int {
+	if decimals >= 0 && decimals < len(pow10Table) {
+		return pow10Table[decimals]
+	}
+	return new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(decimals)), nil)
+}
+
 // USDValue counts 1 USD per USD stablecoin.
 func (t Transfer) USDValue() *big.Rat {
-	return new(big.Rat).SetFrac(t.Amount, new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(t.Decimals)), nil))
+	return new(big.Rat).SetFrac(t.Amount, pow10(t.Decimals))
 }
 
 // RecordsValue uses the latest ECB rate within 7 days up to the transfer's UTC day, rounded half up.
@@ -64,7 +82,8 @@ func (t Transfer) RecordsValue() (amount string, day time.Time, ok bool) {
 	if t.RecordsCurrency == "" || t.fx == nil {
 		return "", time.Time{}, false
 	}
-	v := new(big.Rat).Quo(t.USDValue(), t.fx.usd)
+	v := t.USDValue()
+	v.Quo(v, t.fx.usd)
 	// FloatString rounds halves away from zero, which for a value at or above 0 is half up.
 	return v.Mul(v, t.fx.cur).FloatString(invoice.AgreedCurrencies[t.RecordsCurrency]), t.fx.day, true
 }
@@ -110,18 +129,15 @@ func (s *Service) ExportTransfers(ctx context.Context, profileID string, from, t
 	if err := tx.QueryRow(ctx, "SELECT coalesce(records_currency, '') FROM profiles WHERE id = $1", profileID).Scan(&currency); err != nil {
 		return fmt.Errorf("read export currency: %w", err)
 	}
-	if err := header(currency); err != nil {
-		return err
-	}
-	var count int
-	if err := tx.QueryRow(ctx, `SELECT count(*) FROM (SELECT 1 FROM wallet_transfers t
+	var tooMany bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM wallet_transfers t
       JOIN profile_wallets w ON w.chain_family = t.chain_family AND w.address = t.wallet_address
       WHERE w.profile_id = $1 AND t.status <> 'reorged' AND t.block_time >= $2 AND t.block_time < $3
         AND `+inMode("t.chain_id")+` AND `+notFee+`
-      LIMIT $4) bounded`, profileID, from.Unix(), to.Unix(), MaxExportRows+1).Scan(&count); err != nil {
+      OFFSET $4 LIMIT 1)`, profileID, from.Unix(), to.Unix(), MaxExportRows).Scan(&tooMany); err != nil {
 		return fmt.Errorf("count wallet export rows: %w", err)
 	}
-	if count > MaxExportRows {
+	if tooMany {
 		return ErrTooMany
 	}
 	rows, err := tx.Query(ctx, transferSQL+` AND t.block_time >= $2 AND t.block_time < $3
@@ -130,6 +146,9 @@ func (s *Service) ExportTransfers(ctx context.Context, profileID string, from, t
 		return fmt.Errorf("read wallet transfers: %w", err)
 	}
 	defer rows.Close()
+	if err := header(currency); err != nil {
+		return err
+	}
 	for n := 1; rows.Next(); n++ {
 		if n > MaxExportRows {
 			return ErrTooMany
