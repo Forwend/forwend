@@ -104,6 +104,7 @@ export const paymentDetailSchema = checkoutPaymentSchema.extend({
     .object({
       blockchain: z.string(),
       symbol: z.string(),
+      coingeckoId: z.string().nullable().optional(),
       decimals: count,
       amountIn: baseUnits,
       status: z.string(),

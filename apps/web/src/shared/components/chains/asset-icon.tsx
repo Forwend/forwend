@@ -27,8 +27,8 @@ export function AssetIcon({ chainId, symbol }: AssetIconProps) {
         </span>
       )}
       {chain ? (
-        <span className="absolute -right-1 -bottom-1 grid size-3 place-items-center rounded-pill bg-surface">
-          <BrandIcon name={chain} className="size-2.5 rounded-[2px]" />
+        <span className="absolute -right-1 -bottom-1 grid size-3.5 place-items-center rounded-pill border border-surface bg-surface">
+          <BrandIcon name={chain} className="size-2.5 rounded-pill" />
         </span>
       ) : null}
     </span>

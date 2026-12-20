@@ -189,10 +189,12 @@ export function PayBox({
         <StepTransition step={phase} label={COPY.payBox} className="mx-0 px-0">
           {done ? (
             <PaidReceipt invoice={invoice} linkToken={linkToken} token={token} embed={embed} />
-          ) : crossing && crossSeen && crossKept ? (
+          ) : crossing && crossSeen && crossKept && crossTarget ? (
             <CrossChainProgress
               invoice={invoice}
               crossChain={crossKept}
+              receive={crossTarget.receive}
+              due={crossTarget.due}
               now={now}
               readAt={readAt}
               confirming={pay.state === PAY_STATES.confirming}

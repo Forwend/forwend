@@ -343,8 +343,10 @@ test.describe("pay page", () => {
       nextCheckAt: new Date(NOW.getTime() + 240_000).toISOString(),
     });
     await page.reload();
-    await expect(check).toBeDisabled();
-    await expect(page.getByText("Next check in 4 min", { exact: true })).toBeVisible();
+    const cooling = page.getByRole("button", { name: "Check (4m)" });
+    await expect(cooling).toBeDisabled();
+    await expect(page.getByText(/Next check in/)).toHaveCount(0);
+    await expect(page.getByText(/Nothing on Base Sepolia/)).toBeHidden();
   });
 
   test("Check status names a network that did not answer beside what the check saw", async ({
@@ -364,8 +366,9 @@ test.describe("pay page", () => {
       }),
     );
     await page.getByRole("button", { name: "Check status" }).click();
+    await expect(page.getByRole("button", { name: "Check (5m)" })).toBeDisabled();
     await expect(page.getByRole("status").filter({ hasText: /did not answer/ })).toHaveText(
-      "Nothing on Base Sepolia yet. Arbitrum Sepolia did not answer.",
+      "Arbitrum Sepolia did not answer.",
     );
   });
 
@@ -381,14 +384,13 @@ test.describe("pay page", () => {
         json: { error: { code: "rate_limited", message: "checked recently" } },
       }),
     );
-    const check = page.getByRole("button", { name: "Check status" });
-    await check.click();
+    await page.getByRole("button", { name: "Check status" }).click();
+    await expect(page.getByRole("button", { name: /^Check \(\d+s\)$/ })).toBeDisabled();
     await expect(page.getByRole("status").filter({ hasText: /^Checked/ })).toHaveText(
       "Checked recently.",
     );
-    await expect(check).toBeDisabled();
     await page.clock.runFor(31_000);
-    await expect(check).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Check status" })).toBeEnabled();
   });
 
   // R-73

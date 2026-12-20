@@ -9,12 +9,23 @@ import { INVOICE_PDFS } from "@/features/invoices/constants/invoices";
 import { INVOICE_COPY as COPY } from "@/features/invoices/constants/invoices-copy";
 import { formatAgreed, invoiceNumber, invoicePdfUrl } from "@/features/invoices/lib/invoices";
 import type { Invoice, InvoicePdf, Revision } from "@/features/invoices/types/invoices";
+import { MarkIcon } from "@/shared/components/chains/token-mark";
 import { RecordLink } from "@/shared/components/record-link";
 import { APP_ROUTES } from "@/shared/config/routes";
-import { CROSS_CHAIN_STATUSES } from "@/shared/constants/chains";
+import {
+  BLOCKCHAIN_ICONS,
+  CROSS_CHAIN_STATUSES,
+  CROSS_CHAIN_TOKEN_ICONS,
+} from "@/shared/constants/chains";
 import { PANEL_TITLE } from "@/shared/constants/panel";
 import { API_PAYMENT_STATUSES } from "@/shared/constants/payment-state";
-import { blockchainName, crossChainOptionRecorded } from "@/shared/lib/chains";
+import {
+  blockchainName,
+  chainLogo,
+  crossChainOptionRecorded,
+  iconOf,
+  tokenLogo,
+} from "@/shared/lib/chains";
 import { countryName } from "@/shared/lib/countries";
 import { dateTime, formatDueDate } from "@/shared/lib/dates";
 import { amountText } from "@/shared/lib/money";
@@ -74,13 +85,26 @@ export function InvoiceDetailsPanel({
           {dateTime(invoice.closesAt)}
         </Row>
         <Row term={COPY.created}>{dateTime(invoice.createdAt)}</Row>
+        {invoice.paidAt ? <Row term={COPY.paidOn}>{dateTime(invoice.paidAt)}</Row> : null}
         {crossChain?.status === CROSS_CHAIN_STATUSES.success &&
         crossChainOptionRecorded(invoice) ? (
           <Row term={COPY.paidThrough}>
-            {COPY.paidThroughValue(
-              amountText(BigInt(crossChain.deposited ?? crossChain.amountIn), crossChain),
-              blockchainName(crossChain.blockchain),
-            )}
+            <span className="inline-flex items-center justify-end gap-2">
+              <MarkIcon
+                small
+                token={iconOf(CROSS_CHAIN_TOKEN_ICONS, crossChain.symbol)}
+                chain={iconOf(BLOCKCHAIN_ICONS, crossChain.blockchain)}
+                letter={crossChain.symbol.slice(0, 1)}
+                logo={tokenLogo(crossChain.coingeckoId, crossChain.symbol)}
+                chainLogo={chainLogo(crossChain.blockchain)}
+              />
+              <span>
+                {COPY.paidThroughValue(
+                  amountText(BigInt(crossChain.deposited ?? crossChain.amountIn), crossChain),
+                  blockchainName(crossChain.blockchain),
+                )}
+              </span>
+            </span>
           </Row>
         ) : null}
         {invoice.supplyDate ? (

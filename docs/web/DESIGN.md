@@ -1130,7 +1130,8 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - Change turns into "Confirm change". Only a second press starts over; leaving the button cancels. A payer who
       already sent can't switch by accident.
     - Under the address, one row: "Waiting for payment…" with a pulsing dot, and Check status on its right.
-    - What a check found, and when the next check is allowed, take their own line below. The button never moves.
+    - While resting after an empty check, the button shows the cooldown ("Check (5m)") with no extra line below.
+    - Errors or unreadable networks still show on their own line below; the button never moves.
     - Money a check found turns the row into "Payment found - 0.10 USDC" with an explorer link and "Recording it now.
       Don't pay again." underneath.
       - No Check status then; while that answer shows, Change goes too, so a payer can't switch options and pay twice.
@@ -1219,21 +1220,21 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
       - A changed amount shows a warning strip "The price changed" with both amounts and Understood; the QR waits.
       - The same amount shows "New address. Send only to this one."
     - Once 1Click saw the deposit: "Nothing more to do", then four steps and Powered by NEAR Intents (R-243).
-      - "We received your payment": the payer's token logo, amount, chain and time, with the origin transaction.
+      - "We received your payment": the payer's token logo, amount, chain and time, with every origin transaction.
       - "Converting to USDC" draws the payer's token and USDC on Base with an arrow between them.
-        - Its line says "NEAR Intents is exchanging it." A short deposit shows only where the money is held.
+        - Its line says "NEAR Intents is exchanging it."
       - "Converted to USDC": the USDC logo, the amount that arrived on Base, the time and its transaction.
-        - A returned part shows under it with the refund address: 1Click names no refund transaction.
       - "Base is confirming the transfer" shows the block line and the filling ring, as a direct payment.
       - Once final but not booked it says what the direct box says, such as "Awaiting confirmation."
       - The payer's chain links to a known explorer, else to 1Click's own https link.
-      - Less than needed keeps the steps; its line says NEAR Intents holds the money, then returns it (Q-19).
-        - No "Nothing more to do" box then: the invoice is still unpaid.
+      - A short deposit shows received vs needed amounts, a progress bar, what is left and the deadline.
+        - No "Nothing more to do" box then: the invoice is still unpaid, and the second step waits for the rest.
+        - The originating tab shows a verified top-up QR and address for the exact shortfall before the deadline (D-124).
+      - An overpayment or returned part shows under the timeline with the amount and refund address.
       - The box also stays away once the checkout closed, was canceled or is in review.
         - Past the deadline it says the money goes back to the refund address.
-      - Refunded and failed leave one line above Pay with, with the quote ID for support, and the invoice can be paid
-        again.
-    - The receipt adds a Paid with row: the payer's token logo, the amount sent and its chain.
+      - Refunded and failed leave one line above Pay with, naming the returned amount, refund address and quote ID.
+    - The receipt adds Paid with (token logo, amount, chain and origin transaction links) and Refunded or an overpayment note.
   - Receipt email, once money is seen and once paid:
     - The panel's last row is "Email me a receipt" with a mail icon.
     - Pressing it opens the optional field there, with Send inside its row and no hint line (R-82).
@@ -1320,7 +1321,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - A closed or canceled invoice ends on Checkout closed or Canceled, marked with a lock.
     - Done is a check, now an accent ring, next an empty circle; each step shows its short date.
     - Pay page opened shows how many times instead: "Once" or "3 times".
-  - Details says the times: when the checkout closes ("Checkout closed" once past) and, once canceled, Canceled on.
+  - Details says the times: Created, Paid, Checkout closes ("Checkout closed" once past) and, once canceled, Canceled on.
   - Its progress and every transaction show once, on its payment page: View payment opens it.
   - Motion: the page fades in over its placeholder, and a new state fades in the amount card. Polling moves nothing.
   - While it loads, placeholders keep the page's shape: the header and its buttons, the amount card, then each panel.

@@ -17,7 +17,7 @@ export function ChainBadge({ chainId, className = "" }: ChainBadgeProps) {
       aria-hidden
       className={`absolute -right-1 -bottom-1 grid size-4.5 place-items-center rounded-pill border-2 border-surface bg-surface ${className}`}
     >
-      <BrandIcon name={icon} className="size-3.5 rounded-sm" />
+      <BrandIcon name={icon} className="size-3.5 rounded-pill" />
     </span>
   ) : null;
 }

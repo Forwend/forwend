@@ -96,6 +96,7 @@ type receiptJSON struct {
 type crossChainJSON struct {
 	Blockchain     string       `json:"blockchain"`
 	Symbol         string       `json:"symbol"`
+	CoingeckoID    *string      `json:"coingeckoId"`
 	Decimals       int          `json:"decimals"`
 	AmountIn       string       `json:"amountIn"`
 	Status         string       `json:"status"`
@@ -115,7 +116,8 @@ func toCrossChain(c *invoice.CrossChainPayment) *crossChainJSON {
 	if c == nil {
 		return nil
 	}
-	out := &crossChainJSON{Blockchain: c.Blockchain, Symbol: c.Symbol, Decimals: c.Decimals, AmountIn: c.AmountIn.String(),
+	out := &crossChainJSON{Blockchain: c.Blockchain, Symbol: c.Symbol, CoingeckoID: httpio.OrNull(c.CoingeckoID),
+		Decimals: c.Decimals, AmountIn: c.AmountIn.String(),
 		Status: c.Status, Deposited: optionalAmount(c.Deposited), Refunded: optionalAmount(c.Refunded), OriginTxs: c.OriginTxs,
 		DestinationTxs: []txJSON{}, DepositSeenAt: optionalTime(c.DepositSeenAt), ConvertedAt: optionalTime(c.ConvertedAt)}
 	for _, tx := range c.DestinationTxs {

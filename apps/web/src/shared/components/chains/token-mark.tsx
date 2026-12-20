@@ -36,7 +36,7 @@ export interface MarkIconProps {
 /** A token's 36px logo with its network's on the corner. Decorative: the text beside it names both. */
 export function MarkIcon({ token, chain, letter, logo, chainLogo, small }: MarkIconProps) {
   const size = small ? "size-6" : "size-9";
-  const corner = small ? "size-2.5" : "size-4";
+  const corner = small ? "size-3" : "size-4";
   return (
     <span aria-hidden className={`relative block shrink-0 ${size}`}>
       {token ? (
@@ -52,10 +52,10 @@ export function MarkIcon({ token, chain, letter, logo, chainLogo, small }: MarkI
       )}
       {chain || chainLogo ? (
         <span
-          className={`absolute -right-1 -bottom-1 grid place-items-center rounded-pill border-surface bg-surface ${small ? "size-3.5 border" : "size-5 border-2"}`}
+          className={`absolute -right-1 -bottom-1 grid place-items-center rounded-pill border-surface bg-surface ${small ? "size-4 border" : "size-5 border-2"}`}
         >
           {chain ? (
-            <BrandIcon name={chain} className={`rounded-sm ${corner}`} />
+            <BrandIcon name={chain} className={`rounded-pill ${corner}`} />
           ) : chainLogo ? (
             <StoredLogo src={chainLogo} letter="" className={corner} />
           ) : null}

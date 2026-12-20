@@ -28,10 +28,13 @@ export function CheckStatus({
         loading={status.busy}
         disabled={status.resting}
         onClick={status.check}
+        className="tabular-nums"
       >
-        {COPY.checkStatus}
+        {status.resting && status.waitLabel
+          ? COPY.checkWaiting(status.waitLabel)
+          : COPY.checkStatus}
       </Button>
-      <CheckStatusNote status={status} className={messageClassName} />
+      <CheckStatusNote status={status} quiet className={messageClassName} />
     </div>
   );
 }
@@ -39,16 +42,20 @@ export function CheckStatus({
 /** Always rendered, so the live region exists before the first answer. */
 export function CheckStatusNote({
   status,
+  quiet = false,
   className = "",
 }: {
   status: CheckStatusState;
+  quiet?: boolean; // on /pay, cooldown sits on the button and empty checks stay screen-reader only
   className?: string;
 }) {
+  const visible = quiet ? status.notice : status.found;
+  const showNext = !quiet && Boolean(status.next);
   return (
-    <p className={`text-sm text-muted ${status.found || status.next ? className : "sr-only"}`}>
-      <span role="status">{status.found}</span>
+    <p className={`text-sm text-muted ${visible || showNext ? className : "sr-only"}`}>
+      <span role="status">{visible || status.found}</span>
       {/* The countdown sits outside the live region, so screen readers are not told each second. */}
-      {status.next ? <span className="block">{status.next}</span> : null}
+      {showNext ? <span className="block">{status.next}</span> : null}
     </p>
   );
 }

@@ -102,9 +102,62 @@ export function iconOf<T>(icons: Readonly<Record<string, T>>, name: string): T |
   return Object.hasOwn(icons, name) ? icons[name] : undefined;
 }
 
-/** The logo file the web ships for a token, by the CoinGecko id the api names; null without one. */
-export function tokenLogo(coingeckoId: string | null | undefined): string | null {
-  return coingeckoId && TOKEN_LOGOS.has(coingeckoId) ? `/logos/tokens/${coingeckoId}.webp` : null;
+const TOKEN_LOGO_BY_SYMBOL: Readonly<Record<string, string>> = {
+  usdt0: "usdt0",
+  "usd₮0": "usdt0",
+  usdt: "tether",
+  usdc: "usd-coin",
+  "usdc.e": "usd-coin",
+  usdce: "usd-coin",
+  usde: "ethena-usde",
+  usd1: "usd1-wlfi",
+  usdg: "global-dollar",
+  weth: "ethereum",
+  wbtc: "wrapped-bitcoin",
+  cbbtc: "coinbase-wrapped-btc",
+  wsteth: "wrapped-steth",
+  wnear: "wrapped-near",
+  stnear: "staked-near",
+  xaut: "tether-gold",
+  link: "chainlink",
+  uni: "uniswap",
+  xrp: "ripple",
+  ton: "the-open-network",
+  doge: "dogecoin",
+  ltc: "litecoin",
+  ada: "cardano",
+  bch: "bitcoin-cash",
+  xlm: "stellar",
+  zec: "zcash",
+  apt: "aptos",
+  strk: "starknet",
+  shib: "shiba-inu",
+  gno: "gnosis",
+  bera: "berachain-bera",
+  eure: "monerium-eur-money-2",
+  gbpe: "monerium-gbp-emoney",
+  pengu: "pudgy-penguins",
+  trump: "official-trump",
+  brett: "based-brett",
+  wif: "dogwifcoin",
+  bome: "book-of-meme",
+  spx: "spx6900",
+  knc: "kyber-network-crystal",
+  cow: "cow-protocol",
+  vvv: "venice-token",
+  sweat: "sweatcoin",
+};
+
+/** The logo file the web ships for a token, by CoinGecko id or symbol fallback; null without one. */
+export function tokenLogo(
+  coingeckoId: string | null | undefined,
+  symbol?: string | null,
+): string | null {
+  if (coingeckoId && TOKEN_LOGOS.has(coingeckoId)) return `/logos/tokens/${coingeckoId}.webp`;
+  if (!symbol) return null;
+  const key = symbol.trim().toLowerCase();
+  const id = Object.hasOwn(TOKEN_LOGO_BY_SYMBOL, key) ? TOKEN_LOGO_BY_SYMBOL[key] : key;
+  return id && TOKEN_LOGOS.has(id) ? `/logos/tokens/${id}.webp` : null;
 }
 
 /** The logo file the web ships for a network 1Click names, where Forwend draws none itself; null without one. */

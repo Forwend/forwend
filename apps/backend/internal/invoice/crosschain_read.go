@@ -12,13 +12,13 @@ import (
 
 // CrossChainPayment is the newest quote 1Click saw a deposit for, else the newest one.
 type CrossChainPayment struct {
-	QuoteID, OptionID, Asset, Blockchain, Symbol, DepositAddress, RefundTo, Status, RefundReason string
-	Decimals                                                                                     int
-	AmountIn, MinAmountIn, AmountOut, Deposited, Delivered, Refunded                             *big.Int
-	ShownUntil, Deadline, CreatedAt                                                              time.Time
-	DepositSeenAt, ConvertedAt                                                                   *time.Time
-	OriginTxs, DestinationTxs                                                                    []intents.Tx
-	Signed                                                                                       []byte // 1Click's answer, for the pay page's check
+	QuoteID, OptionID, Asset, Blockchain, Symbol, CoingeckoID, DepositAddress, RefundTo, Status, RefundReason string
+	Decimals                                                                                                  int
+	AmountIn, MinAmountIn, AmountOut, Deposited, Delivered, Refunded                                          *big.Int
+	ShownUntil, Deadline, CreatedAt                                                                           time.Time
+	DepositSeenAt, ConvertedAt                                                                                *time.Time
+	OriginTxs, DestinationTxs                                                                                 []intents.Tx
+	Signed                                                                                                    []byte // 1Click's answer, for the pay page's check
 }
 
 func readCrossChain(ctx context.Context, db paymentReader, mainID string) (*CrossChainPayment, error) {
@@ -28,13 +28,15 @@ func readCrossChain(ctx context.Context, db paymentReader, mainID string) (*Cros
 
 // readCrossChainFor maps main invoice id to its shown quote; paying keeps only deposits that pay the invoice.
 func readCrossChainFor(ctx context.Context, db paymentReader, mainIDs []string, paying bool) (map[string]*CrossChainPayment, error) {
-	rows, err := db.Query(ctx, `SELECT DISTINCT ON (invoice_id) invoice_id, id::text, option_id, origin_asset, origin_blockchain,
-		    origin_symbol, origin_decimals, deposit_address, refund_to, status, amount_in::text, min_amount_in::text,
-		    amount_out::text, deposited_amount::text, delivered_amount::text, refunded_amount::text, refund_reason,
-		    shown_until, deadline, created_at, deposit_seen_at, converted_at, origin_txs, destination_txs, signed
-		FROM crosschain_quotes WHERE invoice_id = ANY($1::text[]) AND (NOT $2 OR (status IN ('KNOWN_DEPOSIT_TX', 'PROCESSING', 'SUCCESS')
-		      AND option_id = coalesce((SELECT m.chosen_id FROM invoices m WHERE m.id = crosschain_quotes.invoice_id), option_id)))
-		ORDER BY invoice_id, deposit_seen_at IS NOT NULL DESC, created_at DESC`, mainIDs, paying)
+	rows, err := db.Query(ctx, `SELECT DISTINCT ON (q.invoice_id) q.invoice_id, q.id::text, q.option_id, q.origin_asset,
+		    q.origin_blockchain, q.origin_symbol, coalesce(t.coingecko_id, ''), q.origin_decimals, q.deposit_address,
+		    q.refund_to, q.status, q.amount_in::text, q.min_amount_in::text, q.amount_out::text,
+		    q.deposited_amount::text, q.delivered_amount::text, q.refunded_amount::text, q.refund_reason,
+		    q.shown_until, q.deadline, q.created_at, q.deposit_seen_at, q.converted_at, q.origin_txs, q.destination_txs, q.signed
+		FROM crosschain_quotes q LEFT JOIN intents_tokens t ON t.asset_id = q.origin_asset
+		WHERE q.invoice_id = ANY($1::text[]) AND (NOT $2 OR (q.status IN ('KNOWN_DEPOSIT_TX', 'PROCESSING', 'SUCCESS')
+		      AND q.option_id = coalesce((SELECT m.chosen_id FROM invoices m WHERE m.id = q.invoice_id), q.option_id)))
+		ORDER BY q.invoice_id, q.deposit_seen_at IS NOT NULL DESC, q.created_at DESC`, mainIDs, paying)
 	if err != nil {
 		return nil, fmt.Errorf("read cross-chain quotes: %w", err)
 	}
@@ -45,9 +47,9 @@ func readCrossChainFor(ctx context.Context, db paymentReader, mainIDs []string, 
 		var main, in, minIn, out string
 		var deposited, delivered, refunded, reason *string
 		var origin, destination, signed []byte
-		if err := rows.Scan(&main, &c.QuoteID, &c.OptionID, &c.Asset, &c.Blockchain, &c.Symbol, &c.Decimals, &c.DepositAddress,
-			&c.RefundTo, &c.Status, &in, &minIn, &out, &deposited, &delivered, &refunded, &reason, &c.ShownUntil,
-			&c.Deadline, &c.CreatedAt, &c.DepositSeenAt, &c.ConvertedAt, &origin, &destination, &signed); err != nil {
+		if err := rows.Scan(&main, &c.QuoteID, &c.OptionID, &c.Asset, &c.Blockchain, &c.Symbol, &c.CoingeckoID, &c.Decimals,
+			&c.DepositAddress, &c.RefundTo, &c.Status, &in, &minIn, &out, &deposited, &delivered, &refunded, &reason,
+			&c.ShownUntil, &c.Deadline, &c.CreatedAt, &c.DepositSeenAt, &c.ConvertedAt, &origin, &destination, &signed); err != nil {
 			return nil, fmt.Errorf("read cross-chain quotes: %w", err)
 		}
 		c.AmountIn, _ = new(big.Int).SetString(in, 10)

@@ -47,6 +47,7 @@ import {
   chainLogo,
   chainName,
   iconOf,
+  tokenLogo,
 } from "@/shared/lib/chains";
 import { timeNear } from "@/shared/lib/dates";
 
@@ -167,7 +168,6 @@ function rowOf(step: JourneyStep, payment: PaymentDetail): Row {
     }
     case JOURNEY_KINDS.origin: {
       const c = step.cross;
-      const tx = c.originTxs[0];
       return {
         node: (
           <span className="rounded-pill bg-surface ring-4 ring-surface">
@@ -175,6 +175,7 @@ function rowOf(step: JourneyStep, payment: PaymentDetail): Row {
               token={iconOf(CROSS_CHAIN_TOKEN_ICONS, c.symbol)}
               chain={iconOf(BLOCKCHAIN_ICONS, c.blockchain)}
               letter={c.symbol.slice(0, 1)}
+              logo={tokenLogo(c.coingeckoId, c.symbol)}
               chainLogo={chainLogo(c.blockchain)}
             />
           </span>
@@ -188,7 +189,14 @@ function rowOf(step: JourneyStep, payment: PaymentDetail): Row {
             symbol={c.symbol}
           />
         ),
-        tx: tx ? <TxLink hash={tx.hash} link={blockchainTxLink(c.blockchain, tx)} /> : null,
+        tx:
+          c.originTxs.length > 0 ? (
+            <span className="flex flex-col items-end gap-0.5">
+              {c.originTxs.map((tx) => (
+                <TxLink key={tx.hash} hash={tx.hash} link={blockchainTxLink(c.blockchain, tx)} />
+              ))}
+            </span>
+          ) : null,
       };
     }
     case JOURNEY_KINDS.surplus:

@@ -464,7 +464,7 @@ function CrossMark({ token }: { token: Shown["token"] }) {
         token={iconOf(CROSS_CHAIN_TOKEN_ICONS, token.symbol)}
         chain={iconOf(BLOCKCHAIN_ICONS, token.blockchain)}
         letter={token.symbol.slice(0, 1)}
-        logo={tokenLogo(token.coingeckoId)}
+        logo={tokenLogo(token.coingeckoId, token.symbol)}
         chainLogo={chainLogo(token.blockchain)}
       />
       <span className="flex min-w-0 flex-col">
@@ -476,7 +476,13 @@ function CrossMark({ token }: { token: Shown["token"] }) {
 }
 
 function keptToken(c: CrossChain): Shown["token"] {
-  return { assetId: c.assetId, blockchain: c.blockchain, symbol: c.symbol, decimals: c.decimals };
+  return {
+    assetId: c.assetId,
+    blockchain: c.blockchain,
+    symbol: c.symbol,
+    decimals: c.decimals,
+    coingeckoId: c.coingeckoId ?? null,
+  };
 }
 
 function fromKept(c: CrossChain): Shown {

@@ -416,7 +416,7 @@ test.describe("pay with another token (R-236 to R-238)", () => {
     await expect(
       steps.nth(1).getByRole("link", { name: "View transaction on Basescan" }),
     ).toHaveAttribute("href", `https://basescan.org/tx/${baseTx}`);
-    await expect(steps.nth(1)).toContainText("0.001 ETH returned to TJRabP…RTv8");
+    await expect(page.getByText(/0\.001 ETH returned to TJRabP/)).toBeVisible();
   });
 
   test("on Base, final but not yet booked, it says what the direct box says (R-243)", async ({
@@ -548,13 +548,18 @@ test.describe("pay with another token (R-236 to R-238)", () => {
     await page.clock.install({ time: NOW });
     await routeCrossChain(page, [q]);
     for (const [status, line] of [
-      ["REFUNDED", "NEAR Intents returned the money to your refund address."],
-      ["FAILED", "The conversion failed. NEAR Intents returns the money to your refund address."],
+      ["REFUNDED", "NEAR Intents returned 1,263.00 USDT to"],
+      ["FAILED", "The conversion failed. NEAR Intents is returning 1,263.00 USDT to"],
     ] as const) {
       await page.unroute("**/api/v1/invoices/*");
       await mockInvoice(page, {
         ...LIVE,
-        crossChain: kept(q, { status, depositSeenAt: "2026-10-10T11:50:00Z" }),
+        crossChain: kept(q, {
+          status,
+          deposited: "1263000000",
+          refunded: status === "REFUNDED" ? "1263000000" : null,
+          depositSeenAt: "2026-10-10T11:50:00Z",
+        }),
       });
       await page.goto(`/pay/${PAY}`);
       await expect(page.getByRole("status").filter({ hasText: line })).toContainText(
@@ -569,8 +574,9 @@ test.describe("pay with another token (R-236 to R-238)", () => {
     }
   });
 
-  // 1Click holds a short deposit until the deadline: it hasn't ended, and no new address is shown (R-238, Q-19).
-  test("a short deposit keeps the steps and says 1Click holds it until the deadline (R-238)", async ({
+  // A short deposit shows exact received, needed and shortfall figures; only the originating tab sees the verified
+  // top-up address and QR for the remaining shortfall before the deadline (R-238, D-124, Q-19).
+  test("a short deposit shows shortfall breakdown and a verified top-up address in the originating tab (R-238)", async ({
     page,
   }) => {
     const q = quote("1263000000");
@@ -588,16 +594,90 @@ test.describe("pay with another token (R-236 to R-238)", () => {
     await expect(
       page.getByRole("list", { name: "Payment progress" }).getByRole("listitem"),
     ).toHaveCount(4);
+    await expect(page.getByText("Received 1,250.88 USDT of 1,263.00 USDT")).toBeVisible();
+    await expect(page.getByText("12.12 USDT left")).toBeVisible();
+    await expect(page.getByText("Waiting for 12.12 USDT more")).toBeVisible();
     await expect(
       page
         .getByRole("status")
         .filter({ hasText: "Less than needed arrived. NEAR Intents holds it until" }),
     ).toHaveCount(1);
-    // The invoice is still unpaid, so nothing says the payer is done. Held, not exchanged: no token is drawn
-    // becoming another.
+    // Without this tab's refund address in sessionStorage, D-124 keeps the deposit address hidden.
+    await expect(page.getByText(DEPOSIT_ADDRESS)).toHaveCount(0);
     await expect(page.getByText("Nothing more to do")).toHaveCount(0);
     await expect(page.getByText("USDC on Base")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Show address" })).toHaveCount(0);
+
+    // In the tab that created the quote, the verified top-up QR and address ask for the exact 12.12 USDT shortfall.
+    await page.addInitScript(([key, value]) => sessionStorage.setItem(key, value), [
+      `forwend:cross:${LIVE.invoiceId}`,
+      JSON.stringify({ assetId: TRON_USDT, refundTo: REFUND }),
+    ] as const);
+    await page.reload();
+    await expect(page.getByText(DEPOSIT_ADDRESS)).toBeVisible();
+    await expect(page.locator("[data-money]").filter({ hasText: "USDT" })).toHaveText(
+      /^12\.12\s*USDT$/,
+    );
+  });
+
+  test("an overpaid cross-chain payment names the extra before refund and the exact refunded amount after", async ({
+    page,
+  }) => {
+    const q = quote("1263000000");
+    await page.clock.install({ time: NOW });
+    const paidBase = {
+      ...LIVE,
+      optionLocked: true,
+      paymentStatus: "paid",
+      settlementStatus: "pending",
+      paidAt: "2026-10-10T12:05:00Z",
+      deposits: [
+        {
+          txHash: `0x${"3".repeat(64)}`,
+          logIndex: 0,
+          amount: "1250000000",
+          blockNumber: 100,
+          blockTime: "2026-10-10T12:04:00Z",
+          status: "confirmed",
+          late: false,
+          paid: "1250000000",
+          blocksLeft: 0,
+          blocksTotal: 0,
+          secondsLeft: 0,
+        },
+      ],
+    };
+    // Before 1Click reports refundedAmount, the receipt explains the ~237.00 USDT overpayment.
+    await mockInvoice(page, {
+      ...paidBase,
+      crossChain: kept(q, {
+        status: "SUCCESS",
+        deposited: "1500000000",
+        delivered: "1250000000",
+        refunded: null,
+        depositSeenAt: "2026-10-10T12:01:00Z",
+        convertedAt: "2026-10-10T12:03:00Z",
+      }),
+    });
+    await page.goto(`/pay/${PAY}`);
+    await expect(page.getByText("Overpaid by ~237.00 USDT.")).toBeVisible();
+
+    // Once 1Click reports the refund, the receipt upgrades to an exact Refunded row.
+    await page.unroute("**/api/v1/invoices/*");
+    await mockInvoice(page, {
+      ...paidBase,
+      crossChain: kept(q, {
+        status: "SUCCESS",
+        deposited: "1500000000",
+        delivered: "1250000000",
+        refunded: "235000000",
+        depositSeenAt: "2026-10-10T12:01:00Z",
+        convertedAt: "2026-10-10T12:03:00Z",
+      }),
+    });
+    await page.reload();
+    await expect(page.getByText("Overpaid by ~237.00 USDT.")).toHaveCount(0);
+    await expect(covers(page, "Refunded")).toContainText("235.00 USDT");
   });
 
   // A quote 1Click returned didn't pay: the payer paid on Base after it, and the receipt says nothing of it. Nor did
