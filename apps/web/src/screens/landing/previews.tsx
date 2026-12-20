@@ -1,11 +1,4 @@
-import {
-  ACTIVITY_DIRECTIONS,
-  ActivityRow,
-  Button,
-  cx,
-  PAYMENT_STATUS,
-  QrCode,
-} from "@forwend/ui-web";
+import { ACTIVITY_DIRECTIONS, ActivityRow, Button, cx, PAYMENT_STATUS } from "@forwend/ui-web";
 import type { ReactNode } from "react";
 import { AGENTS_COPY } from "@/features/agents/constants/agents-copy";
 import { InvoiceDocument } from "@/features/invoices/components/invoice-document";
@@ -30,7 +23,13 @@ import {
   SAMPLE_RECEIVE,
   SAMPLE_WEBHOOK,
 } from "./constants/samples";
-import { SampleAddress, SampleCode, SampleJourney, SamplePicker } from "./preview-islands";
+import {
+  SampleAddress,
+  SampleCode,
+  SampleJourney,
+  SamplePicker,
+  SampleQr,
+} from "./preview-islands";
 
 const USDC = { symbol: "USDC", decimals: 6 } as const;
 const usdc = (units: bigint) => amountText(units, USDC);
@@ -63,18 +62,11 @@ export function InvoiceExample() {
         number={SAMPLE_INVOICE.id}
         reference=""
         testnet={false}
-        status={{
-          label: PREVIEW.waiting,
-          detail: "",
-          figure: PREVIEW.amountDue,
-          amount: usdc(total),
-        }}
+        amount={usdc(total)}
+        statusLine={`Due ${documentDate(SAMPLE_DOCUMENT.due)}`}
         from={SAMPLE_DOCUMENT.from}
         to={SAMPLE_DOCUMENT.to}
-        facts={[
-          [PREVIEW.issued, documentDate(SAMPLE_DOCUMENT.issued)],
-          [PREVIEW.due, documentDate(SAMPLE_DOCUMENT.due)],
-        ]}
+        facts={[[PREVIEW.issued, documentDate(SAMPLE_DOCUMENT.issued)]]}
         title={SAMPLE_INVOICE.service}
         lines={SAMPLE_DOCUMENT.lines.map((line) => ({
           description: line.description,
@@ -192,7 +184,7 @@ export function ReceiveExample() {
     >
       <div className="fw-panel receive-box">
         <MoneyChip chainId={chainId} symbol={USDC.symbol} />
-        <QrCode
+        <SampleQr
           value={address}
           label={RECEIVE_COPY.receiveQrLabel}
           className="w-36 p-2 shadow-sm"

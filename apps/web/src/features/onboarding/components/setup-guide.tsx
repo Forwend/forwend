@@ -5,11 +5,11 @@ import { usePrivy } from "@privy-io/react-auth";
 import { skipToken } from "@reduxjs/toolkit/query";
 import { ChevronUp } from "lucide-react";
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useAddPasskey } from "@/features/auth/hooks/use-add-passkey";
 import { addPasskeyError } from "@/features/auth/lib/passkeys";
 import { passkeyIds } from "@/features/auth/lib/privy-user";
-import { useGetInvoicesInfiniteQuery } from "@/features/invoices/api/invoices-api";
+import { useGetRecentInvoicesQuery } from "@/features/invoices/api/invoices-api";
 import { CHECKLIST_STEPS } from "@/features/onboarding/constants/onboarding";
 import { CHECKLIST_COPY as COPY } from "@/features/onboarding/constants/onboarding-copy";
 import {
@@ -48,26 +48,42 @@ export function SetupGuide() {
   const [expanded, setExpanded] = useState(false);
   const panelId = useId();
   const freelancer = kind === PROFILE_KINDS.freelancer;
-  const open = !dismissal.closed && kind !== PROFILE_KINDS.merchant;
+  const open = Boolean(profileId) && !dismissal.closed && kind !== PROFILE_KINDS.merchant;
   const billing = useGetBillingDetailsQuery(open && freelancer ? profileId : skipToken);
-  const invoices = useGetInvoicesInfiniteQuery(open ? { profileId } : skipToken, LIVE_QUERY);
+  const invoices = useGetRecentInvoicesQuery(open ? { profileId } : skipToken, LIVE_QUERY);
   const transactions = useGetTransactionsQuery(
     open ? { profileId, limit: TRANSACTIONS_PAGE_SIZE } : skipToken,
     LIVE_QUERY,
   );
 
-  if (!open || !user) return null;
-  if (!invoices.data || !transactions.data || (freelancer && billing.data === undefined))
-    return null;
-  const steps = checklistSteps(kind, {
-    passkeyLinked: passkeyIds(user).length > 0,
-    hasBillingDetails: Boolean(billing.data),
-    invoices: invoices.data.pages[0]?.items ?? [],
-    transactions: transactions.data.items,
-  });
+  const loaded =
+    open &&
+    Boolean(user) &&
+    Boolean(invoices.currentData) &&
+    Boolean(transactions.currentData) &&
+    (!freelancer || billing.currentData !== undefined);
+  const steps =
+    loaded && user
+      ? checklistSteps(kind, {
+          passkeyLinked: passkeyIds(user).length > 0,
+          hasBillingDetails: Boolean(billing.currentData),
+          invoices: invoices.currentData?.items ?? [],
+          transactions: transactions.currentData?.items ?? [],
+        })
+      : null;
   const shown = steps && visibleSteps(steps, dismissal);
   const next = shown?.find((step) => !step.done);
-  if (!shown || !next) return null;
+  const finished = loaded && (!shown || !next);
+
+  // Persist completion once every step is done or skipped so this profile stops polling.
+  useEffect(() => {
+    if (!finished) return;
+    const closed: ChecklistDismissal = { ...dismissal, closed: true };
+    setDismissal(closed);
+    saveDismissal(profileId, closed);
+  }, [finished, dismissal, profileId]);
+
+  if (!loaded || !shown || !next) return null;
   const done = shown.filter((step) => step.done).length;
 
   const dismiss = (change: ChecklistDismissal) => {

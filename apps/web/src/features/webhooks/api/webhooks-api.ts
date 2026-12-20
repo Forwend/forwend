@@ -12,7 +12,7 @@ import type {
   WebhookEndpoint,
   WebhookSecret,
 } from "@/features/webhooks/types/webhooks";
-import { apiSlice, profilePath } from "@/shared/api/api-slice";
+import { apiSlice, PROFILE_MODE_TAG, profilePath } from "@/shared/api/api-slice";
 
 const ENDPOINTS_TAG = "WebhookEndpoints";
 const DELIVERIES_TAG = "WebhookDeliveries";
@@ -32,7 +32,10 @@ export const webhooksApi = apiSlice
         query: (profileId) => hooksUrl(profileId),
         rawResponseSchema: endpointsSchema,
         transformResponse: (data: { endpoints: WebhookEndpoint[] }) => data.endpoints,
-        providesTags: [ENDPOINTS_TAG],
+        providesTags: (_result, _error, profileId) => [
+          { type: ENDPOINTS_TAG, id: profileId },
+          { type: PROFILE_MODE_TAG, id: profileId },
+        ],
       }),
       saveEndpoint: build.mutation<void, EndpointArg & { body: EndpointBody }>({
         query: ({ profileId, endpointId, body }) => ({
@@ -42,7 +45,10 @@ export const webhooksApi = apiSlice
         }),
         argSchema: endpointArg.extend({ body: endpointBodySchema }),
         // Turning an endpoint on sends what waited for it.
-        invalidatesTags: [ENDPOINTS_TAG, DELIVERIES_TAG],
+        invalidatesTags: (_result, _error, { profileId, endpointId }) => [
+          { type: ENDPOINTS_TAG, id: profileId },
+          { type: DELIVERIES_TAG, id: endpointId },
+        ],
       }),
       deleteEndpoint: build.mutation<void, EndpointArg>({
         query: ({ profileId, endpointId }) => ({
@@ -50,7 +56,10 @@ export const webhooksApi = apiSlice
           method: "DELETE",
         }),
         argSchema: endpointArg,
-        invalidatesTags: [ENDPOINTS_TAG],
+        invalidatesTags: (_result, _error, { profileId, endpointId }) => [
+          { type: ENDPOINTS_TAG, id: profileId },
+          { type: DELIVERIES_TAG, id: endpointId },
+        ],
       }),
       // A mutation, not a query, so the secrets leave the store once shown.
       revealSecrets: build.mutation<WebhookSecret[], EndpointArg>({
@@ -72,7 +81,10 @@ export const webhooksApi = apiSlice
         query: ({ profileId, endpointId }) => `${hookUrl(profileId, endpointId)}/deliveries`,
         rawResponseSchema: deliveriesSchema,
         transformResponse: (data: { deliveries: Delivery[] }) => data.deliveries,
-        providesTags: [DELIVERIES_TAG],
+        providesTags: (_result, _error, { profileId, endpointId }) => [
+          { type: DELIVERIES_TAG, id: endpointId },
+          { type: PROFILE_MODE_TAG, id: profileId },
+        ],
         // The list's last delivery follows each read, so a test the sheet sees delivered shows so in its row too.
         async onQueryStarted({ profileId, endpointId }, { dispatch, queryFulfilled }) {
           try {
@@ -97,7 +109,9 @@ export const webhooksApi = apiSlice
           url: `${hookUrl(profileId, endpointId)}/deliveries/${encodeURIComponent(eventId)}/resend`,
           method: "POST",
         }),
-        invalidatesTags: [DELIVERIES_TAG],
+        invalidatesTags: (_result, _error, { endpointId }) => [
+          { type: DELIVERIES_TAG, id: endpointId },
+        ],
       }),
       resendFailed: build.mutation<number, EndpointArg & { since: string }>({
         query: ({ profileId, endpointId, since }) => ({
@@ -108,7 +122,9 @@ export const webhooksApi = apiSlice
         argSchema: endpointArg.extend({ since: z.iso.datetime() }),
         rawResponseSchema: resentSchema,
         transformResponse: (data: { resent: number }) => data.resent,
-        invalidatesTags: [DELIVERIES_TAG],
+        invalidatesTags: (_result, _error, { endpointId }) => [
+          { type: DELIVERIES_TAG, id: endpointId },
+        ],
       }),
       sendTest: build.mutation<void, EndpointArg>({
         query: ({ profileId, endpointId }) => ({
@@ -116,7 +132,9 @@ export const webhooksApi = apiSlice
           method: "POST",
         }),
         argSchema: endpointArg,
-        invalidatesTags: [DELIVERIES_TAG],
+        invalidatesTags: (_result, _error, { endpointId }) => [
+          { type: DELIVERIES_TAG, id: endpointId },
+        ],
       }),
     }),
   });

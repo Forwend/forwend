@@ -9,7 +9,7 @@ import type {
   AgentSummary,
   X402Requirements,
 } from "@/features/agents/types/agents";
-import { apiSlice, profilePath } from "@/shared/api/api-slice";
+import { apiSlice, PROFILE_MODE_TAG, profilePath } from "@/shared/api/api-slice";
 
 export const agentsApi = apiSlice.injectEndpoints({
   endpoints: (build) => ({
@@ -21,11 +21,13 @@ export const agentsApi = apiSlice.injectEndpoints({
       }),
       rawResponseSchema: x402RequiredSchema,
       transformResponse: (data: { accepts: X402Requirements[] }) => data.accepts,
+      providesTags: (_result, _error, profileId) => [{ type: PROFILE_MODE_TAG, id: profileId }],
     }),
     /** Settled agent payments of today, 7 and 30 UTC days, and the routes paid most. */
     getAgentSummary: build.query<AgentSummary, string>({
       query: (profileId) => profilePath(profileId, "x402/summary"),
       responseSchema: agentSummarySchema,
+      providesTags: (_result, _error, profileId) => [{ type: PROFILE_MODE_TAG, id: profileId }],
     }),
     /** Settling and settled agent payments, newest first. */
     listAgentPayments: build.infiniteQuery<AgentPaymentsPage, string, string | null>({
@@ -38,6 +40,7 @@ export const agentsApi = apiSlice.injectEndpoints({
         params: { limit: AGENT_PAYMENTS_PAGE_SIZE, ...(pageParam ? { cursor: pageParam } : {}) },
       }),
       responseSchema: agentPaymentsPageSchema,
+      providesTags: (_result, _error, profileId) => [{ type: PROFILE_MODE_TAG, id: profileId }],
     }),
   }),
 });

@@ -19,9 +19,9 @@ export async function handleWebhook(
   } catch {
     return 400;
   }
-  if (event.type === "webhook.test") return 200;
+  if (event.type !== "invoice.paid") return 200;
   const order = deps.orders.bySession(event.data.invoice.invoiceId);
-  if (!order?.sessionId) return 200; // not one of this shop's orders
+  if (!order?.sessionId || order.fulfilledAt !== null) return 200;
   const { payment } = await deps.readSession(order.sessionId);
   if (
     payment.paymentStatus === "paid" &&

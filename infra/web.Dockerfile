@@ -7,7 +7,8 @@ COPY apps/web/package.json ./apps/web/
 COPY packages/ui-web/package.json ./packages/ui-web/
 COPY packages/design-tokens/package.json ./packages/design-tokens/
 # The root brings TypeScript, which the web build finds by walking up from apps/web.
-RUN bun install --frozen-lockfile --ignore-scripts --filter forwend-monorepo \
+RUN --mount=type=cache,target=/root/.bun/install/cache \
+  bun install --frozen-lockfile --ignore-scripts --filter forwend-monorepo \
   --filter @forwend/web --filter @forwend/ui-web --filter @forwend/design-tokens
 COPY tsconfig.base.json ./
 COPY apps/web/ ./apps/web/
@@ -21,7 +22,8 @@ ARG NEXT_PUBLIC_WALLET_MFA
 ENV NEXT_PUBLIC_WALLET_MFA=$NEXT_PUBLIC_WALLET_MFA
 ENV API_URL=http://api:8080
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN bun run --cwd apps/web build
+RUN --mount=type=cache,target=/app/apps/web/.next/cache \
+  bun run --cwd apps/web build
 
 FROM node:26-bookworm-slim
 WORKDIR /app

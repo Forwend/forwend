@@ -25,7 +25,12 @@ export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
           <strong>Total</strong> <strong>${usd(order.totalCents)}</strong>
         </p>
       </section>
-      <OrderCheckout orderId={order.id} payToken={order.payToken} forwendUrl={forwendUrl()} />
+      <OrderCheckout
+        orderId={order.id}
+        payToken={order.payToken}
+        forwendUrl={forwendUrl()}
+        initialPaid={order.fulfilledAt !== null}
+      />
     </>
   );
 }

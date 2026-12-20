@@ -3,9 +3,6 @@ import { Bot, FileText, Link2, ShoppingBag } from "lucide-react";
 import { docsPath } from "@/shared/config/docs-routes";
 import { APP_ROUTES } from "@/shared/config/routes";
 
-/** OKLCH hue of Forwend's olive accent (--fw-accent); the page's accent ramp is built on it. */
-export const ACCENT = { hue: 125.4, chroma: 0.04 } as const;
-
 /** The headline's two takes; the second's middle word sits on the snapped card. */
 export const HERO_TAKES = {
   first: "Money moves.",

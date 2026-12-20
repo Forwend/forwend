@@ -17,7 +17,7 @@ import { type ReactNode, useId, useRef } from "react";
 import { InvoiceLines } from "@/features/invoices/components/invoice-lines";
 import { DOCUMENT_KINDS, INVOICE_PDFS } from "@/features/invoices/constants/invoices";
 import { invoiceNumber, invoicePdfUrl, linesFigures } from "@/features/invoices/lib/invoices";
-import { useGetPaymentQuery } from "@/features/payments/api/payments-api";
+import { paymentsApi, useGetPaymentQuery } from "@/features/payments/api/payments-api";
 import { ExportPayments } from "@/features/payments/components/export-payments";
 import { PaymentJourney } from "@/features/payments/components/payment-journey";
 import { PaymentProblems } from "@/features/payments/components/payment-problems";
@@ -38,12 +38,63 @@ import { RecordLink } from "@/shared/components/record-link";
 import { LineSkeleton } from "@/shared/components/rows-skeleton";
 import { LIVE_QUERY } from "@/shared/config/refresh";
 import { APP_ROUTES } from "@/shared/config/routes";
+import { CROSS_CHAIN_STATUSES } from "@/shared/constants/chains";
 import { MONEY_COPY } from "@/shared/constants/money-copy";
 import { FADE_IN } from "@/shared/constants/motion";
 import { PANEL_TITLE } from "@/shared/constants/panel";
-import { API_PAYMENT_STATUSES } from "@/shared/constants/payment-state";
+import {
+  API_DEPOSIT_STATUSES,
+  API_PAYMENT_STATES,
+  API_PAYMENT_STATUSES,
+  API_SETTLEMENT_STATUSES,
+  API_WALLET_STATES,
+} from "@/shared/constants/payment-state";
 import { dateTime } from "@/shared/lib/dates";
 import { walletStateOf } from "@/shared/lib/payment-state";
+
+const CROSS_CHAIN_ACTIVE: readonly string[] = [
+  CROSS_CHAIN_STATUSES.pending,
+  CROSS_CHAIN_STATUSES.knownDeposit,
+  CROSS_CHAIN_STATUSES.incomplete,
+  CROSS_CHAIN_STATUSES.processing,
+];
+const CROSS_CHAIN_MOVING: readonly string[] = [...CROSS_CHAIN_ACTIVE, CROSS_CHAIN_STATUSES.success];
+
+function isPaymentFinal(payment: PaymentDetailType): boolean {
+  if (payment.confirming || payment.problems.length > 0) return false;
+  if (payment.amounts && BigInt(payment.amounts.held) > 0n) return false;
+  if (payment.receipts?.some((r) => BigInt(r.pending) > 0n || BigInt(r.held ?? "0") > 0n)) {
+    return false;
+  }
+  if (
+    payment.options.some(
+      (o) =>
+        o.settlementStatus === API_SETTLEMENT_STATUSES.pending ||
+        (o.amounts !== null && BigInt(o.amounts.payable) > 0n) ||
+        o.deposits.some((d) => d.status !== API_DEPOSIT_STATUSES.confirmed || d.paid === null),
+    )
+  ) {
+    return false;
+  }
+  const crossChain = payment.crossChain?.status ?? "";
+  if (
+    payment.paymentStatus === API_PAYMENT_STATUSES.paid &&
+    payment.settlementStatus === API_SETTLEMENT_STATUSES.settled
+  ) {
+    return (
+      (!payment.wallet || payment.wallet === API_WALLET_STATES.inWallet) &&
+      payment.state !== API_PAYMENT_STATES.overpaid &&
+      !CROSS_CHAIN_ACTIVE.includes(crossChain)
+    );
+  }
+  return (
+    (payment.paymentStatus === API_PAYMENT_STATUSES.canceled ||
+      payment.paymentStatus === API_PAYMENT_STATUSES.expired) &&
+    payment.settlementStatus !== API_SETTLEMENT_STATUSES.pending &&
+    (!payment.wallet || payment.wallet === API_WALLET_STATES.none) &&
+    !CROSS_CHAIN_MOVING.includes(crossChain)
+  );
+}
 
 export interface PaymentDetailProps {
   profileId: string;
@@ -53,7 +104,13 @@ export interface PaymentDetailProps {
 }
 
 export function PaymentDetail({ profileId, paymentId, actions, notFound }: PaymentDetailProps) {
-  const read = useGetPaymentQuery({ profileId, paymentId }, LIVE_QUERY);
+  const queryArg = { profileId, paymentId };
+  const cached = paymentsApi.endpoints.getPayment.useQueryState(queryArg);
+  const read = useGetPaymentQuery(queryArg, {
+    ...LIVE_QUERY,
+    pollingInterval:
+      cached.currentData && isPaymentFinal(cached.currentData) ? 0 : LIVE_QUERY.pollingInterval,
+  });
   const title = useRef<HTMLHeadingElement>(null);
   const payment = read.currentData;
   if (!payment && errorStatus(read.error) === HTTP_STATUS.notFound)

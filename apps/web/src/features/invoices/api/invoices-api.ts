@@ -23,12 +23,13 @@ import type {
   StoppedReminders,
 } from "@/features/invoices/types/invoices";
 import type { FeesPaidBy } from "@/features/profiles/types/profile";
-import { apiSlice, profilePath } from "@/shared/api/api-slice";
+import { apiSlice, PROFILE_MODE_TAG, profilePath } from "@/shared/api/api-slice";
 import type { ApiPaymentState } from "@/shared/types/payment-state";
 
 export const INVOICES_TAG = "Invoices";
 
 const profileInvoices = (profileId: string) => profilePath(profileId, "invoices");
+const invoiceTagId = (invoiceId: string) => invoiceId.toLowerCase();
 
 export const invoicesApi = apiSlice
   .enhanceEndpoints({ addTagTypes: [INVOICES_TAG] })
@@ -52,13 +53,28 @@ export const invoicesApi = apiSlice
           },
         }),
         responseSchema: invoicesPageSchema,
-        providesTags: [INVOICES_TAG],
+        providesTags: (_result, _error, { profileId }) => [
+          { type: INVOICES_TAG, id: profileId },
+          { type: PROFILE_MODE_TAG, id: profileId },
+        ],
+      }),
+      /** Non-paginated read kept apart from getInvoices so checklist polling never refetches loaded pages. */
+      getRecentInvoices: build.query<InvoicesPage, { profileId: string; limit?: number }>({
+        query: ({ profileId, limit = INVOICES_PAGE_SIZE }) => ({
+          url: profileInvoices(profileId),
+          params: { limit },
+        }),
+        responseSchema: invoicesPageSchema,
+        providesTags: (_result, _error, { profileId }) => [
+          { type: INVOICES_TAG, id: profileId },
+          { type: PROFILE_MODE_TAG, id: profileId },
+        ],
       }),
       /** Public, by the pay link's token; without the client. */
       getInvoice: build.query<PublicInvoice, string>({
         query: (payToken) => `/v1/invoices/${encodeURIComponent(payToken)}`,
         responseSchema: publicInvoiceSchema,
-        providesTags: [INVOICES_TAG],
+        providesTags: (_result, _error, payToken) => [{ type: INVOICES_TAG, id: payToken }],
       }),
       /** With the client; 404 for another profile's invoice. */
       getProfileInvoice: build.query<
@@ -70,7 +86,10 @@ export const invoicesApi = apiSlice
           params: summary ? { view: "summary" } : undefined,
         }),
         responseSchema: invoiceSchema,
-        providesTags: [INVOICES_TAG],
+        providesTags: (_result, _error, { profileId, invoiceId }) => [
+          { type: INVOICES_TAG, id: invoiceTagId(invoiceId) },
+          { type: PROFILE_MODE_TAG, id: profileId },
+        ],
       }),
       /** Newest first. */
       getInvoiceEvents: build.query<InvoiceEvent[], string>({
@@ -80,6 +99,7 @@ export const invoicesApi = apiSlice
         }),
         rawResponseSchema: invoiceEventsSchema,
         transformResponse: (data: { items: InvoiceEvent[] }) => data.items,
+        providesTags: (_result, _error, profileId) => [{ type: PROFILE_MODE_TAG, id: profileId }],
       }),
       getFees: build.query<
         FeeQuote,
@@ -93,11 +113,17 @@ export const invoicesApi = apiSlice
           params: price,
         }),
         responseSchema: feeQuoteSchema,
+        providesTags: (_result, _error, { profileId }) => [
+          { type: PROFILE_MODE_TAG, id: profileId },
+        ],
       }),
       getOwed: build.query<OwedList, string>({
         query: (profileId) => profilePath(profileId, "owed"),
         responseSchema: owedListSchema,
-        providesTags: [INVOICES_TAG],
+        providesTags: (_result, _error, profileId) => [
+          { type: INVOICES_TAG, id: profileId },
+          { type: PROFILE_MODE_TAG, id: profileId },
+        ],
       }),
       /** 409 once money was seen or the checkout closed. */
       cancelInvoice: build.mutation<Invoice, { profileId: string; invoiceId: string }>({
@@ -106,7 +132,11 @@ export const invoicesApi = apiSlice
           method: "POST",
         }),
         responseSchema: invoiceSchema,
-        invalidatesTags: [INVOICES_TAG],
+        invalidatesTags: (result, _error, { profileId, invoiceId }) => [
+          { type: INVOICES_TAG, id: profileId },
+          { type: INVOICES_TAG, id: invoiceTagId(invoiceId) },
+          ...(result?.payToken ? [{ type: INVOICES_TAG, id: result.payToken } as const] : []),
+        ],
       }),
       /** Once, while reopenUntil is set; 409 otherwise. */
       reopenInvoice: build.mutation<Invoice, { profileId: string; invoiceId: string }>({
@@ -115,7 +145,11 @@ export const invoicesApi = apiSlice
           method: "POST",
         }),
         responseSchema: invoiceSchema,
-        invalidatesTags: [INVOICES_TAG],
+        invalidatesTags: (result, _error, { profileId, invoiceId }) => [
+          { type: INVOICES_TAG, id: profileId },
+          { type: INVOICES_TAG, id: invoiceTagId(invoiceId) },
+          ...(result?.payToken ? [{ type: INVOICES_TAG, id: result.payToken } as const] : []),
+        ],
       }),
       /** One email per idempotency key; 409 when it can't be sent, 429 past a send limit. */
       sendInvoice: build.mutation<
@@ -130,7 +164,11 @@ export const invoicesApi = apiSlice
           headers: { "Idempotency-Key": idempotencyKey },
         }),
         responseSchema: invoiceSchema,
-        invalidatesTags: [INVOICES_TAG],
+        invalidatesTags: (result, _error, { profileId, invoiceId }) => [
+          { type: INVOICES_TAG, id: profileId },
+          { type: INVOICES_TAG, id: invoiceTagId(invoiceId) },
+          ...(result?.payToken ? [{ type: INVOICES_TAG, id: result.payToken } as const] : []),
+        ],
       }),
       /** on is 409 once unpayable, without a due date or client email, or once the client stopped them. */
       setReminders: build.mutation<void, { profileId: string; invoiceId: string; on: boolean }>({
@@ -139,7 +177,28 @@ export const invoicesApi = apiSlice
           method: "PUT",
           body: { on },
         }),
-        invalidatesTags: [INVOICES_TAG],
+        async onQueryStarted({ profileId, invoiceId, on }, { dispatch, getState, queryFulfilled }) {
+          const id = invoiceTagId(invoiceId);
+          const patches = invoicesApi.util
+            .selectCachedArgsForQuery(getState(), "getProfileInvoice")
+            .filter((arg) => arg.profileId === profileId && invoiceTagId(arg.invoiceId) === id)
+            .map((arg) =>
+              dispatch(
+                invoicesApi.util.updateQueryData("getProfileInvoice", arg, (draft) => {
+                  if (draft.reminders) draft.reminders.on = on;
+                }),
+              ),
+            );
+          try {
+            await queryFulfilled;
+          } catch {
+            for (const patch of patches) patch.undo();
+          }
+        },
+        invalidatesTags: (_result, _error, { profileId, invoiceId }) => [
+          { type: INVOICES_TAG, id: profileId },
+          { type: INVOICES_TAG, id: invoiceTagId(invoiceId) },
+        ],
       }),
       /** The whole editable set; null clears a field. 409 when a locked one changes. */
       editInvoice: build.mutation<
@@ -162,7 +221,37 @@ export const invoicesApi = apiSlice
           method: "PUT",
           body,
         }),
-        invalidatesTags: [INVOICES_TAG],
+        async onQueryStarted(
+          { profileId, invoiceId, body },
+          { dispatch, getState, queryFulfilled },
+        ) {
+          const id = invoiceTagId(invoiceId);
+          try {
+            await queryFulfilled;
+            for (const arg of invoicesApi.util.selectCachedArgsForQuery(
+              getState(),
+              "getProfileInvoice",
+            )) {
+              if (arg.profileId !== profileId || invoiceTagId(arg.invoiceId) !== id) continue;
+              dispatch(
+                invoicesApi.util.updateQueryData("getProfileInvoice", arg, (draft) => {
+                  draft.memo = body.memo;
+                  if (draft.client) draft.client.email = body.clientEmail;
+                  draft.returnUrl = body.returnUrl;
+                  draft.reference = body.reference;
+                  draft.note = body.note;
+                  draft.dueDate = body.dueDate;
+                }),
+              );
+            }
+          } catch {
+            // Shown by the form.
+          }
+        },
+        invalidatesTags: (_result, _error, { profileId, invoiceId }) => [
+          { type: INVOICES_TAG, id: profileId },
+          { type: INVOICES_TAG, id: invoiceTagId(invoiceId) },
+        ],
       }),
       /** The same answer twice, also for an invoice that doesn't repeat. */
       stopRepeat: build.mutation<void, { profileId: string; invoiceId: string }>({
@@ -170,7 +259,10 @@ export const invoicesApi = apiSlice
           url: `${profileInvoices(profileId)}/${encodeURIComponent(invoiceId)}/repeat/stop`,
           method: "POST",
         }),
-        invalidatesTags: [INVOICES_TAG],
+        invalidatesTags: (_result, _error, { profileId, invoiceId }) => [
+          { type: INVOICES_TAG, id: profileId },
+          { type: INVOICES_TAG, id: invoiceTagId(invoiceId) },
+        ],
       }),
       /** Public; the same answer twice; 404 for a link that is not one. */
       stopReminders: build.mutation<StoppedReminders, string>({
@@ -232,13 +324,20 @@ export const invoicesApi = apiSlice
           body: createInvoiceBodySchema,
         }),
         responseSchema: invoiceSchema,
-        invalidatesTags: [INVOICES_TAG],
+        invalidatesTags: (_result, _error, { profileId, body }) =>
+          body.replaces
+            ? [
+                { type: INVOICES_TAG, id: profileId },
+                { type: INVOICES_TAG, id: invoiceTagId(body.replaces) },
+              ]
+            : [{ type: INVOICES_TAG, id: profileId }],
       }),
     }),
   });
 
 export const {
   useGetInvoicesInfiniteQuery,
+  useGetRecentInvoicesQuery,
   useGetInvoiceQuery,
   useGetProfileInvoiceQuery,
   useCreateInvoiceMutation,

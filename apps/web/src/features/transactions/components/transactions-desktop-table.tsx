@@ -34,7 +34,7 @@ export function TransactionsDesktopTable({
   rows,
 }: TransactionsDesktopTableProps) {
   return (
-    <table className="hidden w-full text-sm @3xl:table">
+    <table className="w-full text-sm">
       <caption className="sr-only">{title}</caption>
       <TransactionsTableHead preview={preview} />
       <tbody className="divide-y divide-line">

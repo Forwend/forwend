@@ -27,7 +27,9 @@ export const checkoutApi = apiSlice
           body: checkoutBodySchema,
         }),
         responseSchema: checkoutSessionSchema,
-        invalidatesTags: [PAYMENTS_TAG],
+        invalidatesTags: (_result, _error, { profileId }) => [
+          { type: PAYMENTS_TAG, id: profileId },
+        ],
       }),
       /** 409 once a payment is seen: the customer has paid or is paying. */
       expireCheckout: build.mutation<void, { profileId: string; sessionId: string }>({
@@ -35,7 +37,9 @@ export const checkoutApi = apiSlice
           url: `${sessionsUrl(profileId)}/${encodeURIComponent(sessionId)}/expire`,
           method: "POST",
         }),
-        invalidatesTags: [PAYMENTS_TAG],
+        invalidatesTags: (_result, _error, { profileId }) => [
+          { type: PAYMENTS_TAG, id: profileId },
+        ],
       }),
     }),
   });

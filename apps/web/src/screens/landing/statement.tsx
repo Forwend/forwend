@@ -17,17 +17,59 @@ export function Statement() {
   const [filled, setFilled] = useState(0);
 
   useEffect(() => {
-    const update = () => {
-      const element = ref.current;
-      if (!element) return;
-      const top = element.getBoundingClientRect().top;
+    const element = ref.current;
+    if (!element) return;
+    let raf = 0;
+    let listening = false;
+
+    const measure = (top: number) => {
       const vh = window.innerHeight;
       const progress = Math.min(1, Math.max(0, (vh * 0.85 - top) / (vh * 0.45)));
       setFilled(Math.round(progress * LETTERS));
     };
-    update();
-    window.addEventListener("scroll", update, { passive: true });
-    return () => window.removeEventListener("scroll", update);
+
+    const update = () => {
+      raf = 0;
+      measure(element.getBoundingClientRect().top);
+    };
+
+    const onScroll = () => {
+      if (raf) return;
+      raf = window.requestAnimationFrame(update);
+    };
+
+    const stop = () => {
+      if (listening) {
+        window.removeEventListener("scroll", onScroll);
+        listening = false;
+      }
+      if (raf) {
+        window.cancelAnimationFrame(raf);
+        raf = 0;
+      }
+    };
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry) return;
+        measure(entry.boundingClientRect.top);
+        if (entry.isIntersecting) {
+          if (!listening) {
+            window.addEventListener("scroll", onScroll, { passive: true });
+            listening = true;
+          }
+        } else {
+          stop();
+        }
+      },
+      { rootMargin: "100px 0px" },
+    );
+    observer.observe(element);
+
+    return () => {
+      observer.disconnect();
+      stop();
+    };
   }, []);
 
   return (

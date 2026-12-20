@@ -36,31 +36,25 @@ function openOrders(path: string) {
   const db = new DatabaseSync(path);
   db.exec(`CREATE TABLE IF NOT EXISTS orders (id TEXT PRIMARY KEY, lines TEXT NOT NULL, total_cents INTEGER NOT NULL,
     session_id TEXT UNIQUE, pay_token TEXT, fulfilled_at TEXT)`);
-  const read = (where: string, value: string) =>
-    toOrder(db.prepare(`SELECT * FROM orders WHERE ${where} = ?`).get(value) as Row | undefined);
+  const insert = db.prepare("INSERT INTO orders (id, lines, total_cents) VALUES (?, ?, ?)");
+  const attachSession = db.prepare("UPDATE orders SET session_id = ?, pay_token = ? WHERE id = ?");
+  const selectById = db.prepare("SELECT * FROM orders WHERE id = ?");
+  const selectBySession = db.prepare("SELECT * FROM orders WHERE session_id = ?");
+  const markFulfilled = db.prepare(
+    "UPDATE orders SET fulfilled_at = ? WHERE id = ? AND fulfilled_at IS NULL",
+  );
   return {
     create(id: string, lines: PricedLine[], totalCents: number): void {
-      db.prepare("INSERT INTO orders (id, lines, total_cents) VALUES (?, ?, ?)").run(
-        id,
-        JSON.stringify(lines),
-        totalCents,
-      );
+      insert.run(id, JSON.stringify(lines), totalCents);
     },
     attach(id: string, sessionId: string, payToken: string): void {
-      db.prepare("UPDATE orders SET session_id = ?, pay_token = ? WHERE id = ?").run(
-        sessionId,
-        payToken,
-        id,
-      );
+      attachSession.run(sessionId, payToken, id);
     },
-    get: (id: string) => read("id", id),
-    bySession: (sessionId: string) => read("session_id", sessionId),
+    get: (id: string) => toOrder(selectById.get(id) as Row | undefined),
+    bySession: (sessionId: string) => toOrder(selectBySession.get(sessionId) as Row | undefined),
     /** True only the first time: a duplicate or late webhook never ships an order twice. */
     fulfil(id: string): boolean {
-      const done = db
-        .prepare("UPDATE orders SET fulfilled_at = ? WHERE id = ? AND fulfilled_at IS NULL")
-        .run(new Date().toISOString(), id);
-      return done.changes === 1;
+      return markFulfilled.run(new Date().toISOString(), id).changes === 1;
     },
   };
 }

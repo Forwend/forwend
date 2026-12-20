@@ -5,13 +5,12 @@ import styles from "./docs.module.css";
 
 export interface DocsNavigationProps {
   currentSlug?: string;
-  onNavigate?: () => void;
 }
 
-export function DocsNavigation({ currentSlug, onNavigate }: DocsNavigationProps) {
+export function DocsNavigation({ currentSlug }: DocsNavigationProps) {
   return (
     <nav aria-label="Documentation" className={styles.navigation}>
-      <Link href={docsPath()} aria-current={!currentSlug ? "page" : undefined} onClick={onNavigate}>
+      <Link href={docsPath()} aria-current={!currentSlug ? "page" : undefined}>
         Overview
       </Link>
       {DOCS_GROUPS.map((group) => (
@@ -22,7 +21,6 @@ export function DocsNavigation({ currentSlug, onNavigate }: DocsNavigationProps)
               key={page.slug}
               href={docsPath(page.slug)}
               aria-current={currentSlug === page.slug ? "page" : undefined}
-              onClick={onNavigate}
             >
               {page.title}
             </Link>

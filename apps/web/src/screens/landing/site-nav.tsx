@@ -1,31 +1,12 @@
 "use client";
 
-import { cx, Logo } from "@forwend/ui-web";
 import { ChevronDown } from "lucide-react";
 import Link from "next/link";
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { docsPath } from "@/shared/config/docs-routes";
 import { APP_ROUTES } from "@/shared/config/routes";
 import { GET_PAID, NAV_LINKS } from "./constants/landing";
-
-interface NavBarProps {
-  className?: string;
-  children?: ReactNode;
-}
-
-/** The bar's shape and the logo's place, shared by the landing and sign-in. */
-export function NavBar({ className, children }: NavBarProps) {
-  return (
-    <header className={cx("nav", className)}>
-      <div className="nav-in">
-        <Link prefetch={false} href={APP_ROUTES.site} className="brand">
-          <Logo />
-        </Link>
-        {children}
-      </div>
-    </header>
-  );
-}
+import { NavBar } from "./nav-bar";
 
 export function SiteNav() {
   const [atTop, setAtTop] = useState(true);

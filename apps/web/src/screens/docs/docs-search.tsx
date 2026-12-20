@@ -5,15 +5,15 @@ import { ArrowDown, ArrowUp, CornerDownLeft, FileText, Search } from "lucide-rea
 import { usePathname, useRouter } from "next/navigation";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
+  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react";
-import { docsPath } from "@/shared/config/docs-routes";
-import { DOCS_PAGES } from "./constants/docs-content";
 import { DOCS_SEARCH_COPY, DOCS_SEARCH_SUGGESTIONS } from "./constants/docs-search";
 import styles from "./docs.module.css";
 import type { DocsSearchGroup, DocsSearchText } from "./types/docs";
@@ -41,23 +41,21 @@ const SUGGESTED: Block = {
   key: "suggested",
   label: DOCS_SEARCH_COPY.suggested,
   showLabel: true,
-  rows: DOCS_SEARCH_SUGGESTIONS.flatMap((slug) =>
-    DOCS_PAGES.filter((page) => page.slug === slug).map((page) => ({
-      href: docsPath(page.slug),
-      section: false,
-      title: plain(page.title),
-      snippet: plain(page.description),
-      tag: page.group,
-    })),
-  ),
+  rows: DOCS_SEARCH_SUGGESTIONS.map((page) => ({
+    href: page.href,
+    section: false,
+    title: plain(page.title),
+    snippet: plain(page.description),
+    tag: page.group,
+  })),
 };
 
 let engine: Promise<SearchDocs> | undefined;
 
-// The search code and its index load on first use, so a docs page does no search work until someone searches.
+// The search code and docs corpus load on first use, so initial docs routes ship neither.
 function loadSearch(): Promise<SearchDocs> {
-  engine ??= import("./lib/docs-search").then(
-    ({ buildDocsIndex, searchDocs }) => {
+  engine ??= Promise.all([import("./lib/docs-search"), import("./constants/docs-content")]).then(
+    ([{ buildDocsIndex, searchDocs }, { DOCS_PAGES }]) => {
       const index = buildDocsIndex(DOCS_PAGES);
       return (query) => searchDocs(index, query);
     },
@@ -146,20 +144,29 @@ export function DocsSearch() {
   const hint = useSyncExternalStore(noSubscription, shortcutHint, () => null);
 
   const trimmed = query.trim();
-  const groups = trimmed && search ? search.run(trimmed) : null;
-  const blocks = groups?.length ? blocksFor(groups) : [SUGGESTED];
-  const rows = blocks.flatMap((block) => block.rows);
+  const { groups, blocks, rows } = useMemo(() => {
+    const nextGroups = trimmed && search ? search.run(trimmed) : null;
+    const nextBlocks = nextGroups?.length ? blocksFor(nextGroups) : [SUGGESTED];
+    return {
+      groups: nextGroups,
+      blocks: nextBlocks,
+      rows: nextBlocks.flatMap((block) => block.rows),
+    };
+  }, [trimmed, search]);
   // The best match is active, even when it is a section under its page's row.
   const best = groups?.[0]?.hits[0]?.section ? 1 : 0;
   const current = Math.min(active ?? best, rows.length - 1);
 
-  function open() {
+  const open = useCallback(() => {
     if (!panel.current || panel.current.open) return;
-    loadSearch().then((run) => setSearch({ run }));
+    void loadSearch().then(
+      (run) => setSearch({ run }),
+      () => {},
+    );
     pointer.current = null;
     panel.current.showModal();
     input.current?.focus();
-  }
+  }, []);
 
   function go(href: string) {
     const url = new URL(href, window.location.href);
@@ -192,7 +199,7 @@ export function DocsSearch() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  });
+  }, [open]);
 
   useLayoutEffect(() => {
     const list = body.current;

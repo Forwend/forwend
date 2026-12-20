@@ -19,6 +19,7 @@ export interface CommandMenuProps {
 
 export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
   const listId = useId();
@@ -26,27 +27,36 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
   const { commands, searching } = useCommands(open, close);
 
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      // Browser autofill sends keydown events with no key.
-      if (event.key?.toLowerCase() === "k" && (event.metaKey || event.ctrlKey)) {
-        event.preventDefault();
-        onOpenChange(!ref.current?.open);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onOpenChange]);
-
-  useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
     if (open && !dialog.open) {
+      opener.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setQuery("");
       setIndex(0);
       dialog.showModal();
     }
-    if (!open && dialog.open) dialog.close();
+    if (!open && dialog.open) {
+      dialog.close();
+      if (opener.current?.isConnected && document.activeElement === document.body) {
+        opener.current.focus();
+      }
+      opener.current = null;
+    }
   }, [open]);
+
+  // Restore focus when CommandMenu unmounts on close before dialog.close() runs.
+  useEffect(() => {
+    return () => {
+      if (
+        opener.current?.isConnected &&
+        (!document.activeElement || document.activeElement === document.body)
+      ) {
+        opener.current.focus();
+      }
+      opener.current = null;
+    };
+  }, []);
 
   const words = query.trim().toLowerCase();
   const shown = commands.filter((c) =>

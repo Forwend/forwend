@@ -481,44 +481,45 @@
       }
     },
     {
-      "id": "F531",
+      "id": "F532",
       "type": "perf",
-      "behavior": "Backend SQL hot paths, worker/watcher/signer RPC loops, and HTTP API/PDF/logo paths eliminate O(N) scans, N+1 queries, redundant RPCs, and memory leaks while preserving exact API and money-safety behavior.",
+      "behavior": "Web app, shared UI package, and SDKs eliminate barrel bundle bloat, permanent ghost polling, 1s checkout QR re-renders, coarse cache storms, and SDK buffering/copy inefficiencies while preserving checkout security invariants.",
       "acceptance": [
-        "PostgreSQL hot paths (/payments/attention, /payments/reconciliation, /payments/movements, /owed, /invoices, /activity, /balances, /events, /transactions, payment links, invoice lines) use indexed candidate and projection reads without changing money rules or API outputs.",
-        "Worker, watcher, signer, webhooks, and RPC client eliminate redundant I/O, repeated halving storms, lock-held RPC/HTTP calls, and unbounded cache leaks.",
-        "HTTP API, auth, PDF, logo, compression, rate limiter, CSV exports, and Docker/Postgres pools eliminate N+1 storms, redundant TTF/PNG/gzip work, and memory leaks.",
-        "Backend unit/integration tests (-race), backend-e2e money-loop gate, docs-check, and structure-check pass."
+        "Next.js optimizes @forwend/ui-web imports, defers DOCS_PAGES out of /privacy, /terms, and initial /docs chunks (server CodeBlock, fixed DocsSearch), lazy-loads AppShell sheets and CrossChainPay, and trims landing ArtCanvas/SVG/font/unused kit image overhead.",
+        "SetupGuide persists closed state and stops ghost-polling completed profiles, multi-page InvoicesTable pauses polling, duplicate /transactions and finalized detail polls stop, saveProfileMode and mutations use scoped RTK Query invalidation, and WaitingStoreProvider stops leaking unresolved promises.",
+        "/pay and /embed stop 1s full-page QrCode re-encoding and closed Sheet rendering, DataTable/TransactionsTable/BalanceChart avoid dual DOM trees and pointermove spline recomputation, and proxy.ts validates embed origins before fetching.",
+        "SDKs (packages/node, packages/react, apps/example-merchant) deduplicate x402 requirements misses, cap Express response buffering, stream verifyWebhook HMAC without payload copies, add retry jitter with sideEffects:false, and stop reloading the checkout iframe on title/height prop changes."
       ],
       "dependsOn": [],
-      "state": "passing",
+      "state": "verified",
       "verification": [
-        "backend",
-        "backend-e2e",
-        "docs-check",
-        "structure-check"
+        "lint",
+        "typecheck",
+        "web-build",
+        "web-e2e",
+        "browser-packages",
+        "structure-check",
+        "docs-check"
       ],
       "refs": [
-        "D-72",
-        "R-133",
-        "R-148",
+        "R-11",
+        "R-45",
+        "D-47",
         "R-182"
       ],
       "keep": [
-        "packages/contracts/src/*",
-        "packages/contracts/deployments.json",
-        "apps/web/*"
+        "packages/contracts/*",
+        "apps/backend/*"
       ],
       "review": true,
       "notes": [
-        "2026-12-20 review pass by reviewer: Two independent reviewers audited migrations 00138/00139, ledger/invoice SQL projections, watcher/settlement/chain/balance/activity/link, auth/API/PDF/logo/streaming/webhooks/notify, and Docker/CI; all 8 initial blockers (historical reconciliation balance source, signer overStuck/direct-send safety, invoice_lines_sum invariant, R-137 revocation before rate limit, deferred cache headers, streamed CSV/PDF abort semantics, maphash rate-limiter sharding, and #which-tests-to-keep compliance) were fixed and re-verified clean with all 11 harness checks passing.",
-        "2026-12-20 review pass by reviewer: Four-way adversarial audit plus fresh final merge review verified watcher pruned-history and address-cap TTL, notify lease deadlines and shutdown persistence, socket/worker disabled-chain refcounting, RPC pool refusal/429/batch fallback, reauth/fees/balance/migrations/auth fixes, Option 5 editorial PDFs, and updated docs/tests."
+        "2026-12-20 review pass by reviewer: Four-way adversarial audit plus fresh independent final merge review verified Next.js bundle/docs/landing splits, polling and scoped RTK Query invalidation, checkout QR/Sheet/DataTable/proxy optimizations, SDK x402/webhook/iframe hardening, stacked swipeable Toast with separate hover/focus tracking, editorial InvoiceDocument previews, pay-status explorer link, and updated DESIGN.md/rules.md."
       ],
       "blockedReason": null,
       "evidence": {
         "version": 3,
         "status": "passed",
-        "at": "2026-12-20T20:33:24Z",
+        "at": "2026-12-20T20:53:55Z",
         "checks": [
           {
             "id": "harness",
@@ -559,35 +560,42 @@
             "id": "unit",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 70.8,
+            "seconds": 80.3,
             "log": ""
           },
           {
             "id": "build",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 6.0,
+            "seconds": 2.8,
             "log": ""
           },
           {
             "id": "e2e",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 30.2,
+            "seconds": 33.4,
             "log": ""
           },
           {
-            "id": "backend",
+            "id": "browser-packages",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 52.2,
+            "seconds": 1.0,
             "log": ""
           },
           {
-            "id": "backend-e2e",
+            "id": "web-build",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 18.3,
+            "seconds": 8.1,
+            "log": ""
+          },
+          {
+            "id": "web-e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 28.8,
             "log": ""
           },
           {
@@ -598,68 +606,25 @@
             "log": ""
           }
         ],
-        "taskHash": "c3dfce00a7c1f15d",
-        "filesHash": "56251fd437cc23c2",
+        "taskHash": "77012c3badfa45a6",
+        "filesHash": "05f4fae780cee8e0",
         "proof": {
-          "1": "backend: indexed SQL candidate and projection reads pass -race tests without changing money rules or API outputs",
-          "2": "backend: worker, watcher, signer, webhooks, and RPC client hardening and tests pass under -race",
-          "3": "backend: HTTP API, auth, PDF, logo, compression, rate limiter, CSV, and pool tests pass under -race",
-          "4": "backend-e2e: money-loop gate, unit, docs-check, and structure-check all pass"
+          "1": "web-build: production Next.js build passes with optimized ui-web imports, deferred docs chunks, lazy AppShell/CrossChainPay, and trimmed landing assets",
+          "2": "web-e2e: SetupGuide dismissal, multi-page polling pause, finalized detail poll stop, scoped RTK Query invalidation, and WaitingStoreProvider pass web-e2e",
+          "3": "web-e2e: /pay and /embed checkout flows, pay-status explorer link, DataTable/charts, and proxy origin validation pass web-e2e",
+          "4": "browser-packages: packages/node, packages/react, packages/ui-web, and example-merchant pass typecheck, lint, build, and browser-packages checks"
         },
         "review": {
           "result": "pass",
           "by": "reviewer",
-          "summary": "Four-way adversarial audit plus fresh final merge review verified watcher pruned-history and address-cap TTL, notify lease deadlines and shutdown persistence, socket/worker disabled-chain refcounting, RPC pool refusal/429/batch fallback, reauth/fees/balance/migrations/auth fixes, Option 5 editorial PDFs, and updated docs/tests.",
-          "at": "2026-12-20T20:35:52Z",
-          "filesHash": "56251fd437cc23c2"
-        },
-        "commit": "b7da22f1",
-        "doneAt": "2026-12-20T20:37:16Z"
+          "summary": "Four-way adversarial audit plus fresh independent final merge review verified Next.js bundle/docs/landing splits, polling and scoped RTK Query invalidation, checkout QR/Sheet/DataTable/proxy optimizations, SDK x402/webhook/iframe hardening, stacked swipeable Toast with separate hover/focus tracking, editorial InvoiceDocument previews, pay-status explorer link, and updated DESIGN.md/rules.md.",
+          "at": "2026-12-20T20:55:42Z",
+          "filesHash": "05f4fae780cee8e0"
+        }
       },
-      "branch": "perf/f531-backend-sql-hot",
-      "baseCommit": "af71c5ce9f625b03558643c29d83f149391ae36b",
-      "failedVerifies": 0,
-      "delivery": {
-        "mode": "pr",
-        "branch": "perf/f531-backend-sql-hot",
-        "base": "main"
-      }
-    },
-    {
-      "id": "F532",
-      "type": "perf",
-      "behavior": "Web app, shared UI package, and SDKs eliminate barrel bundle bloat, permanent ghost polling, 1s checkout QR re-renders, coarse cache storms, and SDK buffering/copy inefficiencies while preserving checkout security invariants.",
-      "acceptance": [
-        "Next.js optimizes @forwend/ui-web imports, defers DOCS_PAGES out of /privacy, /terms, and initial /docs chunks (server CodeBlock, fixed DocsSearch), lazy-loads AppShell sheets and CrossChainPay, and trims landing ArtCanvas/SVG/font/unused kit image overhead.",
-        "SetupGuide persists closed state and stops ghost-polling completed profiles, multi-page InvoicesTable pauses polling, duplicate /transactions and finalized detail polls stop, saveProfileMode and mutations use scoped RTK Query invalidation, and WaitingStoreProvider stops leaking unresolved promises.",
-        "/pay and /embed stop 1s full-page QrCode re-encoding and closed Sheet rendering, DataTable/TransactionsTable/BalanceChart avoid dual DOM trees and pointermove spline recomputation, and proxy.ts validates embed origins before fetching.",
-        "SDKs (packages/node, packages/react, apps/example-merchant) deduplicate x402 requirements misses, cap Express response buffering, stream verifyWebhook HMAC without payload copies, add retry jitter with sideEffects:false, and stop reloading the checkout iframe on title/height prop changes."
-      ],
-      "dependsOn": [],
-      "state": "not_started",
-      "verification": [
-        "lint",
-        "typecheck",
-        "web-build",
-        "web-e2e",
-        "browser-packages",
-        "structure-check",
-        "docs-check"
-      ],
-      "refs": [
-        "R-11",
-        "R-45",
-        "D-47",
-        "R-182"
-      ],
-      "keep": [
-        "packages/contracts/*",
-        "apps/backend/*"
-      ],
-      "review": true,
-      "notes": [],
-      "blockedReason": null,
-      "evidence": null
+      "branch": "perf/f532-web-app-shared",
+      "baseCommit": "3c7da1ca61a944e06ff942c4e996e9bf9338b30e",
+      "failedVerifies": 0
     },
     {
       "id": "F533",

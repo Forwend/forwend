@@ -7,7 +7,7 @@ import { PaymentJourney } from "@/features/payments/components/payment-journey";
 import { paymentJourney, paymentMoney } from "@/features/payments/lib/payment-journey";
 import { SAMPLE_JOURNEY } from "./constants/samples";
 
-export { CodeBlock } from "@forwend/ui-web";
+export { CodeBlock, QrCode } from "@forwend/ui-web";
 export { OverviewChart } from "./overview-chart";
 
 export function SamplePicker({ options, picked }: Omit<Choice, "onPick">) {

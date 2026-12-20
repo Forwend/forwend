@@ -36,10 +36,11 @@ function Frame({
   ...handlers
 }: CheckoutProps & { layout: CheckoutLayout }) {
   const box = useRef<HTMLDivElement>(null);
-  // The latest handlers, so a new function on each render doesn't load the checkout again.
-  const latest = useRef(handlers);
+  const frame = useRef<HTMLIFrameElement | null>(null);
+  // Mount-only options and callbacks stay in a ref so updating them never reloads the iframe.
+  const latest = useRef({ title, initialHeight, readyTimeout, ...handlers });
   useEffect(() => {
-    latest.current = handlers;
+    latest.current = { title, initialHeight, readyTimeout, ...handlers };
   });
   useEffect(() => {
     if (!box.current) return;
@@ -48,14 +49,21 @@ function Frame({
       layout,
       theme,
       baseUrl,
-      title,
-      initialHeight,
-      readyTimeout,
+      title: latest.current.title,
+      initialHeight: latest.current.initialHeight,
+      readyTimeout: latest.current.readyTimeout,
       onReady: (event) => latest.current.onReady?.(event),
       onStatus: (event) => latest.current.onStatus?.(event),
       onLoadError: () => latest.current.onLoadError?.(),
     });
-    return () => checkout.destroy();
-  }, [payToken, layout, theme, baseUrl, title, initialHeight, readyTimeout]);
+    frame.current = checkout.iframe;
+    return () => {
+      frame.current = null;
+      checkout.destroy();
+    };
+  }, [payToken, layout, theme, baseUrl]);
+  useEffect(() => {
+    if (frame.current) frame.current.title = title ?? "Forwend checkout";
+  }, [title]);
   return <div ref={box} className={className} style={style} />;
 }

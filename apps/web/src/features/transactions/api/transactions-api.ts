@@ -1,4 +1,7 @@
-import { TRANSACTIONS_PAGE_SIZE } from "@/features/transactions/constants/transactions";
+import {
+  TRANSACTION_CLASSES,
+  TRANSACTIONS_PAGE_SIZE,
+} from "@/features/transactions/constants/transactions";
 import {
   recordsCurrencySchema,
   transactionsPageSchema,
@@ -10,7 +13,7 @@ import type {
   TransactionLabel,
   TransactionsPage,
 } from "@/features/transactions/types/transactions";
-import { apiSlice, profilePath } from "@/shared/api/api-slice";
+import { apiSlice, PROFILE_MODE_TAG, profilePath } from "@/shared/api/api-slice";
 
 const TRANSACTIONS_TAG = "Transactions";
 const RECORDS_CURRENCY_TAG = "RecordsCurrency";
@@ -31,7 +34,10 @@ export const transactionsApi = apiSlice
           params,
         }),
         responseSchema: transactionsPageSchema,
-        providesTags: [TRANSACTIONS_TAG],
+        providesTags: (_result, _error, { profileId }) => [
+          { type: TRANSACTIONS_TAG, id: profileId },
+          { type: PROFILE_MODE_TAG, id: profileId },
+        ],
       }),
       getTransactionPages: build.infiniteQuery<
         TransactionsPage,
@@ -51,7 +57,10 @@ export const transactionsApi = apiSlice
           },
         }),
         responseSchema: transactionsPageSchema,
-        providesTags: [TRANSACTIONS_TAG],
+        providesTags: (_result, _error, { profileId }) => [
+          { type: TRANSACTIONS_TAG, id: profileId },
+          { type: PROFILE_MODE_TAG, id: profileId },
+        ],
       }),
       labelTransaction: build.mutation<
         void,
@@ -62,12 +71,58 @@ export const transactionsApi = apiSlice
           method: "PUT",
           body: { label },
         }),
-        invalidatesTags: [TRANSACTIONS_TAG],
+        async onQueryStarted(
+          { profileId, transaction: target, label },
+          { dispatch, getState, queryFulfilled },
+        ) {
+          const next = label ?? TRANSACTION_CLASSES.unclassified;
+          const matches = (t: Transaction) =>
+            t.chainId === target.chainId &&
+            t.txHash === target.txHash &&
+            t.logIndex === target.logIndex;
+          const state = getState();
+          const patches = [
+            ...transactionsApi.util
+              .selectCachedArgsForQuery(state, "getTransactions")
+              .filter((arg) => arg.profileId === profileId)
+              .map((arg) =>
+                dispatch(
+                  transactionsApi.util.updateQueryData("getTransactions", arg, (draft) => {
+                    const row = draft.items.find(matches);
+                    if (row) row.classification = next;
+                  }),
+                ),
+              ),
+            ...transactionsApi.util
+              .selectCachedArgsForQuery(state, "getTransactionPages")
+              .filter((arg) => arg.profileId === profileId)
+              .map((arg) =>
+                dispatch(
+                  transactionsApi.util.updateQueryData("getTransactionPages", arg, (draft) => {
+                    for (const page of draft.pages) {
+                      const row = page.items.find(matches);
+                      if (row) row.classification = next;
+                    }
+                  }),
+                ),
+              ),
+          ];
+          try {
+            await queryFulfilled;
+          } catch {
+            for (const patch of patches) patch.undo();
+          }
+        },
+        invalidatesTags: (_result, _error, { profileId }) => [
+          { type: TRANSACTIONS_TAG, id: profileId },
+        ],
       }),
       getRecordsCurrency: build.query<RecordsCurrencySetting, string>({
         query: (profileId) => profilePath(profileId, "records-currency"),
         responseSchema: recordsCurrencySchema,
-        providesTags: [RECORDS_CURRENCY_TAG],
+        providesTags: (_result, _error, profileId) => [
+          { type: RECORDS_CURRENCY_TAG, id: profileId },
+        ],
       }),
       setRecordsCurrency: build.mutation<void, { profileId: string } & RecordsCurrencySetting>({
         query: ({ profileId, currency }) => ({
@@ -75,7 +130,10 @@ export const transactionsApi = apiSlice
           method: "PUT",
           body: { currency },
         }),
-        invalidatesTags: [TRANSACTIONS_TAG, RECORDS_CURRENCY_TAG],
+        invalidatesTags: (_result, _error, { profileId }) => [
+          { type: TRANSACTIONS_TAG, id: profileId },
+          { type: RECORDS_CURRENCY_TAG, id: profileId },
+        ],
       }),
       // An object URL the caller saves and revokes, so no file sits in the store.
       downloadStatement: build.mutation<string, { profileId: string; from: string; to: string }>({

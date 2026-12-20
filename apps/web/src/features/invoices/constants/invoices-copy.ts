@@ -446,6 +446,7 @@ export const INVOICE_COPY = {
       ? `Confirming (${done.toLocaleString("en-US")}/${total.toLocaleString("en-US")})`
       : "Confirming",
   confirmingHint: (seconds?: number | null, blocks?: number | null) => {
+    if (seconds != null && seconds > 3600) return "Confirmation is taking longer than usual.";
     const left = seconds != null ? timeLeft(seconds) : null;
     const estimate = left ? `${left[0]?.toUpperCase()}${left.slice(1)} left` : null;
     return [blocks ? `${blocks.toLocaleString("en-US")} blocks remaining` : null, estimate]
@@ -455,7 +456,9 @@ export const INVOICE_COPY = {
   settling: {
     [SETTLEMENT_WAITS.signing]: () => "Sending to your wallet",
     [SETTLEMENT_WAITS.finalizing]: (network: string, seconds: number) =>
-      `Sending to your wallet. Waiting for ${network} to confirm, ${timeLeft(seconds)} left`,
+      seconds > 3600
+        ? "Sending to your wallet. Confirmation is taking longer than usual"
+        : `Sending to your wallet. Waiting for ${network} to confirm, ${timeLeft(seconds)} left`,
     [SETTLEMENT_WAITS.retrying]: (_network: string, _seconds: number, at: string) =>
       `Sending to your wallet. Trying again at ${at}`,
     [SETTLEMENT_WAITS.dailyLimit]: (_network: string, _seconds: number, at: string) =>

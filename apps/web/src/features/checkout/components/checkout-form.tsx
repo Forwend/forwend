@@ -222,7 +222,7 @@ export function CheckoutForm({ profileId, stores, onStarted }: CheckoutFormProps
           )}
         </Button>
       </SaleCard>
-      {/* Inside the form, so its fields are the form's; a closed dialog keeps them. */}
+      {/* Inside the form, so its fields submit with it; state keeps values while closed. */}
       <Sheet open={details} onOpenChange={setDetails} title={COPY.detailsTitle}>
         <div className="flex flex-col gap-4">
           <TextField

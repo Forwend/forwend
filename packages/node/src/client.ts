@@ -113,6 +113,7 @@ export class Forwend {
   };
 
   readonly #options: ForwendOptions;
+  readonly #baseUrl: string;
 
   constructor(options: ForwendOptions) {
     if (!options.apiKey) throw new TypeError("apiKey is empty");
@@ -122,6 +123,7 @@ export class Forwend {
       throw new TypeError("baseUrl must be https, or http on localhost");
     }
     this.#options = options;
+    this.#baseUrl = options.baseUrl.replace(/\/+$/, "");
     const profile = `/v1/profiles/${id(options.profileId)}`;
     this.checkoutSessions = {
       create: (body, { idempotencyKey = randomUUID() } = {}) =>
@@ -199,24 +201,26 @@ export class Forwend {
     repeatable = false,
   ): Promise<T> {
     // Appended, not resolved: new URL("/v1/…", "https://forwend.com/api") would drop /api.
-    const url = new URL(this.#options.baseUrl.replace(/\/+$/, "") + path);
+    const url = new URL(this.#baseUrl + path);
     for (const [name, value] of Object.entries(query)) {
       if (value !== undefined) url.searchParams.set(name, String(value));
     }
     // A generated idempotency key stays the same on each try, so a lost answer never makes a second invoice.
     const safe = method === "GET" || "Idempotency-Key" in headers || repeatable;
     const tries = (this.#options.maxRetries ?? 2) + 1;
+    const serializedBody = body === undefined ? undefined : JSON.stringify(body);
+    const requestHeaders = {
+      Authorization: `Bearer ${this.#options.apiKey}`,
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      ...headers,
+    };
     let response: Response;
     for (let attempt = 1; ; attempt++) {
       try {
         response = await (this.#options.fetch ?? fetch)(url, {
           method,
-          headers: {
-            Authorization: `Bearer ${this.#options.apiKey}`,
-            ...(body === undefined ? {} : { "Content-Type": "application/json" }),
-            ...headers,
-          },
-          body: body === undefined ? undefined : JSON.stringify(body),
+          headers: requestHeaders,
+          body: serializedBody,
           // A redirect would carry the key somewhere else.
           redirect: "error",
           signal: AbortSignal.timeout(this.#options.timeoutMs ?? 30_000),
@@ -266,5 +270,7 @@ function retryAfter(response: Response): number | null {
 }
 
 function backoff(attempt: number, retryAfterSeconds: number | null): number {
-  return retryAfterSeconds !== null ? retryAfterSeconds * 1000 : 500 * 2 ** (attempt - 1);
+  if (retryAfterSeconds !== null) return retryAfterSeconds * 1000;
+  const base = 500 * 2 ** (attempt - 1);
+  return Math.round(base * (0.5 + Math.random() * 0.5));
 }

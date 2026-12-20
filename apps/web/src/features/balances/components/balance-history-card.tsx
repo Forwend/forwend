@@ -1,7 +1,7 @@
 "use client";
 
 import { Card, SegmentedControl, Skeleton } from "@forwend/ui-web";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { BalanceChart } from "@/features/balances/components/charts/balance-chart";
 import { EmptyChart } from "@/features/balances/components/charts/empty-chart";
 import {
@@ -15,6 +15,9 @@ import { usePricedHistory } from "@/features/balances/hooks/use-priced-balances"
 import { historySeries } from "@/features/balances/lib/balance-history";
 import type { HistoryRange } from "@/features/balances/types/balance-history";
 import { LoadError } from "@/shared/components/load-error";
+import { useMediaQuery } from "@/shared/hooks/use-media-query";
+
+const PHONE_QUERY = "(width < 40rem)";
 
 export interface BalanceHistoryCardProps {
   profileId: string;
@@ -22,10 +25,13 @@ export interface BalanceHistoryCardProps {
 
 export function BalanceHistoryCard({ profileId }: BalanceHistoryCardProps) {
   const [range, setRange] = useState<HistoryRange>(DEFAULT_RANGE);
+  const isPhone = useMediaQuery(PHONE_QUERY);
   const history = usePricedHistory(profileId, HISTORY_RANGES[range]);
-  const series = history.data
-    ? historySeries(history.data, HISTORY_FIELDS.balances, history.prices)
-    : null;
+  const series = useMemo(
+    () =>
+      history.data ? historySeries(history.data, HISTORY_FIELDS.balances, history.prices) : null,
+    [history.data, history.prices],
+  );
   const label = BALANCES_COPY.balanceOver(BALANCES_COPY.rangeNames[range]);
 
   return (
@@ -58,15 +64,12 @@ export function BalanceHistoryCard({ profileId }: BalanceHistoryCardProps) {
             <p className="m-auto text-sm text-muted">{BALANCES_COPY.historyUnavailable}</p>
           </EmptyChart>
         ) : (
-          [true, false].map((compact) => (
-            <BalanceChart
-              key={String(compact)}
-              series={series}
-              label={label}
-              compact={compact}
-              className={`h-full transition-opacity duration-[var(--fw-duration-base)] ${compact ? "sm:hidden" : "max-sm:hidden"} ${history.isFetching && !history.currentData ? "opacity-60" : ""}`}
-            />
-          ))
+          <BalanceChart
+            series={series}
+            label={label}
+            compact={isPhone}
+            className={`h-full transition-opacity duration-[var(--fw-duration-base)] ${history.isFetching && !history.currentData ? "opacity-60" : ""}`}
+          />
         )}
       </div>
     </Card>

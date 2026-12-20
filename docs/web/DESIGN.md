@@ -89,11 +89,11 @@ Read only the sections your change touches. Any new control also needs
 ## Type and color
 
 - Hanken Grotesk sets every heading, the UI, body text and money; the display role reuses it.
-  - Its latin and latin-ext files are preloaded and show from the first paint; a late one waits for the next load.
+  - Its latin and latin-ext files load on demand with swap, so routes never preload unused extended Latin subsets.
   - Until then its fallback is Arial, or Liberation Sans or Arimo where Arial is missing, sized to Hanken.
   - Large headings use the medium weight with tight tracking (the `text-hero` and `text-section` roles carry it).
   - Geist Mono only for addresses, hashes, contract links, raw base units, keyboard hints and code.
-  - Geist Mono is preloaded and shows from the first paint; one that arrives too late waits for the next page load.
+  - Geist Mono loads on demand with optional display, so a late file never rewraps code or addresses.
   - Money uses tabular figures everywhere: medium weight in rows, medium and tight for headline figures.
 - No eyebrow labels or tracked uppercase kickers.
 - Neutrals are white and near-black with true greys: no green tint in grounds, lines or text.
@@ -1043,9 +1043,10 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   words and names the payment: "Payment received" or "In your wallet". Field errors and anything that needs an answer stay inline beside
   their field or form; a failed row action with no field beside it says so in a toast.
   When the api's error code names the problem, the message says it and the next step (`failureText`).
-  Toasts sit top right on desktop and above the tab bar on phones, as solid surface panels with
-  the float shadow; at most three, each gone after 5 s unless hovered, focused or the tab is hidden, with a close
-  button. The same toast again replaces the one shown and starts its 5 s over. They enter from the edge they sit on and leave faster than they came. Screen readers hear them through a
+  Toasts sit top right on desktop and above the tab bar on phones, as stacked surface panels with the float shadow.
+  Up to three stack at once; hovering or focusing expands the deck, and swiping right dismisses a toast.
+  Each leaves after 5 s unless hovered, focused or the tab is hidden, with a close button.
+  The same toast again replaces the one shown and starts its 5 s over. They enter from the edge they sit on and leave faster than they came. Screen readers hear them through a
   polite live region.
 
 ## Checkout
@@ -1129,10 +1130,9 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - Change turns into "Confirm change". Only a second press starts over; leaving the button cancels. A payer who
       already sent can't switch by accident.
     - Under the address, one row: "Waiting for payment…" with a pulsing dot, and Check status on its right.
-    - "This page updates on its own." sits quietly under the waiting line.
     - What a check found, and when the next check is allowed, take their own line below. The button never moves.
-    - Money a check found turns the row into "Payment found" with one line: "Found 0.10 USDC. Recording it now.
-      Don't pay again."
+    - Money a check found turns the row into "Payment found - 0.10 USDC" with an explorer link and "Recording it now.
+      Don't pay again." underneath.
       - No Check status then; while that answer shows, Change goes too, so a payer can't switch options and pay twice.
     - Nothing waits before the address shows.
   - While the invoice loads, placeholders sit in the loaded columns, over the left half's backdrop from large screens.
@@ -1489,7 +1489,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - Emails sent for an issuer sign the same way: Forwend sends them, and a typed sender name is not checked.
 - The footer sits under the card, left-aligned, quiet (13px, muted).
   - "Any questions? Contact <support email>" comes first, at 14px, when `SUPPORT_EMAIL` is set.
-  - Then why it was sent, with its Email settings or Stop reminders link, then "Forwend · address".
+  - Then why it was sent, with its Email settings or Stop reminders link, then "Forwend, address".
 - Type is the system stack: mail clients don't load Hanken Grotesk.
 - Colors are the token values for both schemes, with `[data-ogsc]` rules for the Outlook app's dark mode.
   - In dark mode the card, text and button turn dark; the header image stays light.
@@ -1500,7 +1500,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - Money facts stay exact: amounts, tokens, networks, due dates, held money and refunds.
   - The subject starts with the event, such as "INV-0001 paid: 1,250.00 USDC".
   - The preheader adds what the subject lacks, such as the network or the due date. It never copies the body.
-  - Copy uses real typographic characters: ’ “ ” – ·.
+  - Copy uses real typographic characters: ’ “ ” –.
   - The plain-text part follows the HTML: greeting, paragraphs with the amount, details, note, actions, sign-off, footer.
 - Invoice and receipt PDFs (`apps/backend/internal/document`) keep Noto Sans: it covers Greek and Cyrillic names.
   - Labels are sentence case, never tracked capitals; dates read "28 Oct 2026, 13:00 UTC".
@@ -1519,7 +1519,6 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - Only a read that works removes it.
   - Plain words, never blame: say what happened and what to do, not whose money it is.
 - Facts never share one line joined by " · ". Each gets its own span, column, badge or line.
-  - Invoice and receipt PDFs keep theirs: their layout is fixed.
 - A page title has no subtitle unless the subtitle adds a fact.
 - No arrow icon or glyph (→, ↓) after button or link text anywhere: forms, dialogs, onboarding, the docs and the landing.
   - A link that leaves the site ends with ↗.
@@ -1544,8 +1543,9 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - The current page's mark (sidebar, tab bar, settings, profile sheet) moves with the page at once; only hover
     fades.
   - The raised pill of a segmented control or tabs slides to a new choice on `duration-slow` and `ease-out`.
-  - Enter from an edge: menus, toasts and the phone sheet rise from where they open on `duration-base` with
-    `ease-out`. Menus and the sheet close at once; toasts leave on `duration-fast`.
+  - Enter from an edge: menus and the phone sheet rise from where they open on `duration-base` with `ease-out` and
+    close at once.
+    - Toasts enter and expand their stack on `duration-slow` with `ease-out`, and leave on `duration-base`.
   - A modal dialog and the centered sheet fade in on `duration-base`, and close at once.
     - No scale or translate: either would misplace a date picker opened inside while it runs.
     - The ⌘K dialog is the exception: no motion, as above.

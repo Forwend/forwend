@@ -1,3 +1,5 @@
+import { docsPath } from "@/shared/config/docs-routes";
+
 export const DOCS_SEARCH_COPY = {
   label: "Search documentation",
   trigger: "Search docs",
@@ -25,10 +27,32 @@ export const DOCS_SEARCH_LIMITS = {
   snippetLead: 32,
 } as const;
 
-/** Shown before anything is typed and when nothing matches. */
+/** Shown before anything is typed and when nothing matches; kept small so the docs corpus loads on demand. */
 export const DOCS_SEARCH_SUGGESTIONS = [
-  "start/first-test-payment",
-  "start/choose-an-integration",
-  "integrate/webhooks",
-  "api/checkout-sessions",
+  {
+    href: docsPath("start/first-test-payment"),
+    title: "Your first test payment",
+    description:
+      "Create a hosted checkout, pay with test tokens, and verify the result on your server.",
+    group: "Start here",
+  },
+  {
+    href: docsPath("start/choose-an-integration"),
+    title: "Choose an integration",
+    description: "Start with the way you collect payments. Add code only when you need it.",
+    group: "Start here",
+  },
+  {
+    href: docsPath("integrate/webhooks"),
+    title: "Webhooks and verification",
+    description:
+      "Receive signed payment events. Check the current payment status before you fulfill an order.",
+    group: "Integrate",
+  },
+  {
+    href: docsPath("api/checkout-sessions"),
+    title: "Checkout sessions",
+    description: "One server-created purchase attempt, scoped to a store and mode.",
+    group: "API reference",
+  },
 ] as const;

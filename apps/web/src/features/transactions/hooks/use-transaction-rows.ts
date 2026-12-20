@@ -10,6 +10,7 @@ import {
 import {
   TRANSACTION_DIRECTIONS,
   TRANSACTION_FILTERS,
+  TRANSACTIONS_PAGE_SIZE,
 } from "@/features/transactions/constants/transactions";
 import { sendingRows } from "@/features/transactions/lib/transactions";
 import { LIVE_QUERY } from "@/shared/config/refresh";
@@ -25,8 +26,9 @@ export function useTransactionRows(profileId: string, preview: number | undefine
     TRANSACTION_FILTERS.all,
   );
   const [pages, setPages] = useState(1);
+  // Share the page-sized cache entry and poll with NotificationsMenu, then slice to preview.
   const recent = useGetTransactionsQuery(
-    preview ? { profileId, limit: preview } : skipToken,
+    preview ? { profileId, limit: Math.max(preview, TRANSACTIONS_PAGE_SIZE) } : skipToken,
     LIVE_QUERY,
   );
   const paged = useGetTransactionPagesInfiniteQuery(

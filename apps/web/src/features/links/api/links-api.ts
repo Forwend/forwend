@@ -17,7 +17,7 @@ import type {
   LinksPage,
   PublicLink,
 } from "@/features/links/types/links";
-import { apiSlice, profilePath } from "@/shared/api/api-slice";
+import { apiSlice, PROFILE_MODE_TAG, profilePath } from "@/shared/api/api-slice";
 
 const LINKS_TAG = "Links";
 
@@ -35,12 +35,18 @@ export const linksApi = apiSlice.enhanceEndpoints({ addTagTypes: [LINKS_TAG] }).
         params: { limit: LINKS_PAGE_SIZE, ...(pageParam ? { cursor: pageParam } : {}) },
       }),
       responseSchema: linksPageSchema,
-      providesTags: [LINKS_TAG],
+      providesTags: (_result, _error, profileId) => [
+        { type: LINKS_TAG, id: profileId },
+        { type: PROFILE_MODE_TAG, id: profileId },
+      ],
     }),
     getLink: build.query<Link, { profileId: string; linkId: string }>({
       query: ({ profileId, linkId }) => `${linksUrl(profileId)}/${encodeURIComponent(linkId)}`,
       responseSchema: linkSchema,
-      providesTags: [LINKS_TAG],
+      providesTags: (_result, _error, { profileId, linkId }) => [
+        { type: LINKS_TAG, id: linkId },
+        { type: PROFILE_MODE_TAG, id: profileId },
+      ],
     }),
     /** PUT to an id the browser picks, so a retried save makes one link (as a store). */
     saveLink: build.mutation<void, { profileId: string; linkId: string; body: LinkBody }>({
@@ -50,7 +56,10 @@ export const linksApi = apiSlice.enhanceEndpoints({ addTagTypes: [LINKS_TAG] }).
         body,
       }),
       argSchema: z.object({ profileId: z.guid(), linkId: z.guid(), body: linkBodySchema }),
-      invalidatesTags: [LINKS_TAG],
+      invalidatesTags: (_result, _error, { profileId, linkId }) => [
+        { type: LINKS_TAG, id: profileId },
+        { type: LINKS_TAG, id: linkId },
+      ],
     }),
     getPublicLink: build.query<PublicLink, string>({
       query: (slug) => `/v1/links/${encodeURIComponent(slug)}`,

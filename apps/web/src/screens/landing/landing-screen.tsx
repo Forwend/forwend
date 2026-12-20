@@ -1,3 +1,4 @@
+import "./landing.css";
 import { BrandIcon, Logo } from "@forwend/ui-web";
 import { FlaskConical, UserCheck, Webhook } from "lucide-react";
 import { DM_Sans, Inter } from "next/font/google";

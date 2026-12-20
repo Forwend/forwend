@@ -14,7 +14,7 @@ import type { Notifications } from "@/features/profiles/types/notifications";
 import type { FeesPaidBy, Me, NewProfileKind, Profile } from "@/features/profiles/types/profile";
 import type { ProfileTokens, TokenRef, TokenSwitch } from "@/features/profiles/types/tokens";
 import { HTTP_STATUS } from "@/shared/api/api-error";
-import { apiSlice, profilePath } from "@/shared/api/api-slice";
+import { apiSlice, PROFILE_MODE_TAG, profilePath } from "@/shared/api/api-slice";
 
 export const profilesApi = apiSlice.injectEndpoints({
   endpoints: (build) => ({
@@ -98,7 +98,7 @@ export const profilesApi = apiSlice.injectEndpoints({
         }
       },
     }),
-    /** Every other cached read was of the old mode, so each reads again. */
+    /** Invalidates this profile's mode-dependent reads; mounted ones refetch and idle ones clear. */
     saveProfileMode: build.mutation<
       { livemode: boolean },
       { profileId: string; livemode: boolean }
@@ -109,7 +109,9 @@ export const profilesApi = apiSlice.injectEndpoints({
         body: { livemode },
       }),
       responseSchema: profileModeSchema,
-      async onQueryStarted({ profileId }, { dispatch, getState, queryFulfilled }) {
+      invalidatesTags: (_result, error, { profileId }) =>
+        error ? [] : [{ type: PROFILE_MODE_TAG, id: profileId }],
+      async onQueryStarted({ profileId }, { dispatch, queryFulfilled }) {
         try {
           const { data } = await queryFulfilled;
           dispatch(
@@ -118,14 +120,6 @@ export const profilesApi = apiSlice.injectEndpoints({
               if (profile) profile.livemode = data.livemode;
             }),
           );
-          for (const entry of Object.values(getState().api.queries)) {
-            if (entry && entry.endpointName !== "signUp")
-              dispatch(
-                apiSlice.util.prefetch(entry.endpointName as never, entry.originalArgs as never, {
-                  force: true,
-                }),
-              );
-          }
         } catch {
           // Shown by the page.
         }
@@ -159,6 +153,7 @@ export const profilesApi = apiSlice.injectEndpoints({
     getProfileTokens: build.query<ProfileTokens, string>({
       query: (profileId) => profilePath(profileId, "tokens"),
       responseSchema: profileTokensSchema,
+      providesTags: (_result, _error, profileId) => [{ type: PROFILE_MODE_TAG, id: profileId }],
     }),
     // Each save writes only its own part, so a save still in flight never undoes the other's guess.
     saveCrossChainSwitch: build.mutation<boolean, { profileId: string; on: boolean }>({

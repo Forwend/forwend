@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { docsPath } from "@/shared/config/docs-routes";
-import { LEGACY_DOCS_ANCHORS } from "./constants/docs-content";
+import { LEGACY_DOCS_ANCHORS } from "./constants/docs-legacy-anchors";
 
 export function DocsLegacyLinks() {
   const router = useRouter();

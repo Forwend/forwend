@@ -17,7 +17,7 @@ export function LegalScreen({ doc }: LegalScreenProps) {
       <a href="#docs-content" className={styles.skipLink}>
         Skip to content
       </a>
-      <DocsHeader area="legal" currentHref={doc.href} />
+      <DocsHeader area="legal" mobileNav={<LegalNavigation currentHref={doc.href} />} />
       <div className={styles.layout}>
         <aside className={styles.sidebar}>
           <LegalNavigation currentHref={doc.href} />

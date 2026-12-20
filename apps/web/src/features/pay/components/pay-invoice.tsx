@@ -23,8 +23,8 @@ import { LEFT_PAD, RIGHT_PAD } from "@/features/pay/constants/pay";
 import { PAY_COPY as COPY } from "@/features/pay/constants/pay-copy";
 import { crossChainTarget } from "@/features/pay/lib/crosschain";
 import {
-  clockRuns,
   firstPaymentOption,
+  payClockUntil,
   payFinal,
   payState,
   payToken,
@@ -114,8 +114,8 @@ function Loaded({
       ? (optionId: string) => void pickOption({ payToken: linkToken, optionId })
       : undefined;
   const invoice = useMemo(() => withOption(answer, picked), [answer, picked]);
-  // The shown option's clock, not the invoice's.
-  const now = useNow(clockRuns(invoice) ? Number.POSITIVE_INFINITY : 0);
+  // Slow clock for state thresholds (lands on closesAt - 5 min); 1s countdowns live in leaf components.
+  const now = useNow(payClockUntil(answer, invoice), { fastWindowMs: 0 });
   const address = useMemo(() => checkedReceiveAddress(invoice, linkToken), [invoice, linkToken]);
   const crossTarget = useMemo(() => crossChainTarget(answer, linkToken), [answer, linkToken]);
   const token = payToken(invoice);
@@ -157,7 +157,7 @@ function Loaded({
       <div
         className={`order-2 flex min-w-0 flex-col gap-4 lg:self-stretch lg:py-8 lg:pl-16 ${RIGHT_PAD}`}
       >
-        {pay.canSend ? <Closes invoice={invoice} now={now} /> : null}
+        {pay.canSend ? <Closes invoice={invoice} /> : null}
         <div className="lg:my-auto">
           <PayBox
             invoice={invoice}

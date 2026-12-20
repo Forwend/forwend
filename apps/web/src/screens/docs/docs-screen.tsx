@@ -7,6 +7,7 @@ import styles from "./docs.module.css";
 import { DocsHeader } from "./docs-header";
 import { DocsHome } from "./docs-home";
 import { DocsNavigation } from "./docs-navigation";
+import { DocsSearch } from "./docs-search";
 import type { DocsArticle } from "./types/docs";
 
 export interface DocsScreenProps {
@@ -21,7 +22,11 @@ export function DocsScreen({ article }: DocsScreenProps) {
       <a href="#docs-content" className={styles.skipLink}>
         Skip to content
       </a>
-      <DocsHeader area="docs" currentSlug={article?.slug} />
+      <DocsHeader
+        area="docs"
+        search={<DocsSearch />}
+        mobileNav={<DocsNavigation currentSlug={article?.slug} />}
+      />
       <div className={`${styles.layout} ${!article ? styles.homeLayout : ""}`}>
         <aside className={styles.sidebar}>
           <DocsNavigation currentSlug={article?.slug} />

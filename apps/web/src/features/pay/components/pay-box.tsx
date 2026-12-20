@@ -1,10 +1,10 @@
-import { Button, buttonClasses, StepTransition, shortAddress } from "@forwend/ui-web";
+import { Button, buttonClasses, Skeleton, StepTransition, shortAddress } from "@forwend/ui-web";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PaymentAmountsNotice } from "@/features/invoices/components/payment-amounts-notice";
 import { invoiceNumber } from "@/features/invoices/lib/invoices";
 import type { PublicInvoice } from "@/features/invoices/types/invoices";
-import { CrossChainPay } from "@/features/pay/components/crosschain-pay";
 import { CrossChainEnded, CrossChainProgress } from "@/features/pay/components/crosschain-progress";
 import { HeldNote } from "@/features/pay/components/held-note";
 import { type Choice, OptionPicker } from "@/features/pay/components/option-picker";
@@ -34,6 +34,21 @@ import { CROSS_CHAIN_STATUSES } from "@/shared/constants/chains";
 import { ENTER } from "@/shared/constants/motion";
 import { addressLink, chainName, crossChainEnded, lookalikeOf } from "@/shared/lib/chains";
 import { amountText } from "@/shared/lib/money";
+
+// Loaded only when the payer opens Any token; keeps Ed25519 quote verification in the browser chunk.
+const CrossChainPay = dynamic(
+  () => import("@/features/pay/components/crosschain-pay").then((m) => m.CrossChainPay),
+  {
+    ssr: false,
+    loading: () => (
+      <div aria-hidden className="flex flex-col gap-4 p-4 sm:p-5">
+        <Skeleton className="h-5 w-20" />
+        <Skeleton className="h-10 w-full" />
+        <Skeleton className="h-12 w-full" />
+      </div>
+    ),
+  },
+);
 
 export interface PayBoxProps {
   invoice: PublicInvoice;
@@ -191,7 +206,6 @@ export function PayBox({
               linkToken={linkToken}
               receive={crossTarget.receive}
               due={crossTarget.due}
-              now={now}
               viaTabs={viaTabs}
               onTabsFocused={tabsFocused}
               preview={preview}

@@ -124,7 +124,7 @@ export function AppSidebar({ pathname, email, collapsed, pending, menu }: AppSid
         ))}
       </nav>
 
-      {collapsed ? null : (
+      {collapsed || pending ? null : (
         <div className="px-3 pb-3 empty:hidden">
           <SetupGuide key={active.profileId} />
         </div>

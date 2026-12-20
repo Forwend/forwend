@@ -1,3 +1,6 @@
+"use client";
+
+import { memo, useMemo } from "react";
 import { encode } from "uqr";
 import { cx } from "../../lib/cx";
 
@@ -7,8 +10,15 @@ export interface QrCodeProps {
   className?: string;
 }
 
-export function QrCode({ value, label, className }: QrCodeProps) {
-  const { data, size } = encode(value, { border: 4 });
+export const QrCode = memo(function QrCode({ value, label, className }: QrCodeProps) {
+  const { size, path } = useMemo(() => {
+    const { data, size } = encode(value, { border: 4 });
+    const path = data
+      .flatMap((row, y) => row.map((on, x) => (on ? `M${x} ${y}h1v1h-1z` : "")))
+      .join("");
+    return { size, path };
+  }, [value]);
+
   return (
     // Always dark modules on a light ground: scanners often fail on inverted codes.
     <svg
@@ -19,10 +29,7 @@ export function QrCode({ value, label, className }: QrCodeProps) {
       shapeRendering="crispEdges"
       className={cx("aspect-square rounded-md bg-surface", className)}
     >
-      <path
-        fill="var(--fw-ink)"
-        d={data.flatMap((row, y) => row.map((on, x) => (on ? `M${x} ${y}h1v1h-1z` : ""))).join("")}
-      />
+      <path fill="var(--fw-ink)" d={path} />
     </svg>
   );
-}
+});

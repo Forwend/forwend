@@ -13,6 +13,8 @@ export function LandscapePage({ children }: { children: ReactNode }) {
           alt=""
           fill
           sizes="100vw"
+          loading="lazy"
+          fetchPriority="low"
           className={`${styles.art} ${styles.dayArt}`}
         />
         <Image
@@ -20,6 +22,8 @@ export function LandscapePage({ children }: { children: ReactNode }) {
           alt=""
           fill
           sizes="100vw"
+          loading="lazy"
+          fetchPriority="low"
           className={`${styles.art} ${styles.nightArt}`}
         />
         <div className={styles.fade} />

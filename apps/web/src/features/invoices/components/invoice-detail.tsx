@@ -2,7 +2,7 @@
 
 import { cx, PAYMENT_STATUS } from "@forwend/ui-web";
 import { type ReactNode, useState } from "react";
-import { useGetProfileInvoiceQuery } from "@/features/invoices/api/invoices-api";
+import { invoicesApi, useGetProfileInvoiceQuery } from "@/features/invoices/api/invoices-api";
 import { InvoiceAmountPanel } from "@/features/invoices/components/invoice-amount-panel";
 import { InvoiceClientPanel } from "@/features/invoices/components/invoice-client-panel";
 import { InvoiceDetailHeader } from "@/features/invoices/components/invoice-detail-header";
@@ -19,6 +19,7 @@ import {
   ORDER,
   SIDE_COLUMN,
 } from "@/features/invoices/constants/invoice-detail";
+import { RECONCILIATION_STATES } from "@/features/invoices/constants/invoices";
 import { INVOICE_COPY as COPY, REQUESTS_COPY } from "@/features/invoices/constants/invoices-copy";
 import { useCheckStatus } from "@/features/invoices/hooks/use-check-status";
 import {
@@ -36,11 +37,61 @@ import { BackLink } from "@/shared/components/detail-header";
 import { LoadError } from "@/shared/components/load-error";
 import { LIVE_QUERY } from "@/shared/config/refresh";
 import { APP_ROUTES } from "@/shared/config/routes";
+import { CROSS_CHAIN_STATUSES } from "@/shared/constants/chains";
 import { MONEY_COPY } from "@/shared/constants/money-copy";
 import { FADE_IN } from "@/shared/constants/motion";
-import { API_PAYMENT_STATUSES } from "@/shared/constants/payment-state";
+import {
+  API_DEPOSIT_STATUSES,
+  API_PAYMENT_STATUSES,
+  API_SETTLEMENT_STATUSES,
+} from "@/shared/constants/payment-state";
 import { chainName } from "@/shared/lib/chains";
 import { amountText } from "@/shared/lib/money";
+
+const CROSS_CHAIN_ACTIVE: readonly string[] = [
+  CROSS_CHAIN_STATUSES.pending,
+  CROSS_CHAIN_STATUSES.knownDeposit,
+  CROSS_CHAIN_STATUSES.incomplete,
+  CROSS_CHAIN_STATUSES.processing,
+];
+// Past close, a 1Click SUCCESS delivery can still arrive on Base.
+const CROSS_CHAIN_MOVING: readonly string[] = [...CROSS_CHAIN_ACTIVE, CROSS_CHAIN_STATUSES.success];
+
+function amountsPending(amounts: Invoice["amounts"]): boolean {
+  if (!amounts) return false;
+  return (
+    amounts.unreconciled ||
+    Boolean(amounts.hasPolicyException) ||
+    amounts.reconciliationStatus === RECONCILIATION_STATES.pending ||
+    BigInt(amounts.held) > 0n ||
+    BigInt(amounts.payable) > 0n
+  );
+}
+
+function isInvoiceFinal(inv: Invoice): boolean {
+  if (inv.confirming || inv.settlementWait) return false;
+  if (inv.sends?.some((s) => !s.sentAt && !s.failedAt)) return false;
+  if (inv.reminders?.emails.some((e) => !e.sentAt && !e.failedAt)) return false;
+  if (amountsPending(inv.amounts) || inv.options.some((o) => amountsPending(o.amounts)))
+    return false;
+  const deposits = [...inv.deposits, ...inv.options.flatMap((o) => o.deposits)];
+  if (deposits.some((d) => d.status !== API_DEPOSIT_STATUSES.confirmed || d.paid === null)) {
+    return false;
+  }
+  const crossChain = inv.crossChain?.status ?? "";
+  if (
+    inv.paymentStatus === API_PAYMENT_STATUSES.paid &&
+    inv.settlementStatus === API_SETTLEMENT_STATUSES.settled
+  ) {
+    return !CROSS_CHAIN_ACTIVE.includes(crossChain);
+  }
+  return (
+    (inv.paymentStatus === API_PAYMENT_STATUSES.canceled ||
+      inv.paymentStatus === API_PAYMENT_STATUSES.expired) &&
+    inv.settlementStatus !== API_SETTLEMENT_STATUSES.pending &&
+    !CROSS_CHAIN_MOVING.includes(crossChain)
+  );
+}
 
 export interface InvoiceDetailProps {
   invoiceId: string;
@@ -56,7 +107,13 @@ export function InvoiceDetail({
   request = false,
   notFound,
 }: InvoiceDetailProps) {
-  const invoice = useGetProfileInvoiceQuery({ profileId, invoiceId, summary: true }, LIVE_QUERY);
+  const queryArg = { profileId, invoiceId, summary: true };
+  const cached = invoicesApi.endpoints.getProfileInvoice.useQueryState(queryArg);
+  const invoice = useGetProfileInvoiceQuery(queryArg, {
+    ...LIVE_QUERY,
+    pollingInterval:
+      cached.currentData && isInvoiceFinal(cached.currentData) ? 0 : LIVE_QUERY.pollingInterval,
+  });
   const missing = errorStatus(invoice.error) === HTTP_STATUS.notFound;
   const back = (
     <BackLink href={APP_ROUTES.invoices} label={request ? REQUESTS_COPY.invoices : COPY.back} />

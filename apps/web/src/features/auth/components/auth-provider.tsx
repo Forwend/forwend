@@ -1,8 +1,8 @@
 "use client";
 
 import { THEME_ATTRIBUTE, THEMES, type Theme } from "@forwend/design-tokens";
-import { PrivyProvider } from "@privy-io/react-auth";
-import { type ReactNode, useEffect, useState } from "react";
+import { type PrivyClientConfig, PrivyProvider } from "@privy-io/react-auth";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { MfaProvider } from "@/features/auth/components/mfa-provider";
 import { AUTH_COPY } from "@/features/auth/constants/auth-copy";
 import { PRIVY_CHAINS } from "@/features/auth/constants/privy-chains";
@@ -18,6 +18,19 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     if (document.documentElement.getAttribute(THEME_ATTRIBUTE) === THEMES.dark)
       setTheme(THEMES.dark);
   }, []);
+  // An empty wallet list stops Privy loading WalletConnect on every page.
+  const config = useMemo<PrivyClientConfig>(
+    () => ({
+      loginMethods: [...LOGIN_METHODS],
+      appearance: { theme, walletList: [] },
+      externalWallets: { walletConnect: { enabled: false } },
+      supportedChains: PRIVY_CHAINS,
+      // Privy still asks for MFA; MfaProvider shows the ask in Forwend's own step.
+      mfa: { noPromptOnMfaRequired: true },
+      passkeys: { shouldUnlinkOnUnenrollMfa: false },
+    }),
+    [theme],
+  );
   if (!APP_ID) {
     return (
       <main className="p-6">
@@ -26,19 +39,7 @@ export function AuthProvider({ children }: Readonly<{ children: ReactNode }>) {
     );
   }
   return (
-    <PrivyProvider
-      appId={APP_ID}
-      // An empty wallet list stops Privy loading WalletConnect on every page.
-      config={{
-        loginMethods: [...LOGIN_METHODS],
-        appearance: { theme, walletList: [] },
-        externalWallets: { walletConnect: { enabled: false } },
-        supportedChains: PRIVY_CHAINS,
-        // Privy still asks for MFA; MfaProvider shows the ask in Forwend's own step.
-        mfa: { noPromptOnMfaRequired: true },
-        passkeys: { shouldUnlinkOnUnenrollMfa: false },
-      }}
-    >
+    <PrivyProvider appId={APP_ID} config={config}>
       <MfaProvider>{children}</MfaProvider>
     </PrivyProvider>
   );
