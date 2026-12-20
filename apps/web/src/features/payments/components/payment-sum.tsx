@@ -4,11 +4,9 @@ import type { ReactNode } from "react";
 import { PaymentAmount } from "@/features/payments/components/payment-amount";
 import { SUM_CELLS } from "@/features/payments/constants/payments";
 import { PAYMENT_DETAIL_COPY as COPY } from "@/features/payments/constants/payments-copy";
-import { crossChainOf } from "@/features/payments/lib/payment-journey";
 import type { PaymentDetail, PaymentMoney, SumCell } from "@/features/payments/types/payments";
 import { AssetStack } from "@/shared/components/chains/asset-stack";
-import { blockchainName, chainName } from "@/shared/lib/chains";
-import { timeNear } from "@/shared/lib/dates";
+import { chainName } from "@/shared/lib/chains";
 import { amountText } from "@/shared/lib/money";
 
 export interface PaymentSumProps {
@@ -19,43 +17,16 @@ export interface PaymentSumProps {
 export function PaymentSum({ payment, money }: PaymentSumProps) {
   const { cells, adds, lead, paidWith, settled, moving } = money;
   const headline = cells.find((cell) => cell.id === SUM_CELLS.wallet) ?? cells[0];
-  const cross = crossChainOf(payment);
-  const place = paidWith ? COPY.sum.on(paidWith.symbol, chainName(paidWith.chainId)) : null;
-  const sent = cross
-    ? ([
-        amountText(BigInt(cross.deposited ?? cross.amountIn), cross),
-        blockchainName(cross.blockchain),
-      ] as const)
-    : null;
   const asked =
     lead && cells[0]?.id === SUM_CELLS.paid && cells[0].units !== BigInt(lead.amount)
       ? COPY.sum.ofRequested(amountText(BigInt(lead.amount), lead))
       : null;
-  const signedAt = paidWith?.settlement?.signedAt;
   const notes: Partial<Record<SumCell["id"], ReactNode>> = {
-    paid: (
-      <>
-        {sent ? COPY.sum.sentAs(...sent) : place}
-        {asked ? <span className="block">{asked}</span> : null}
-      </>
-    ),
-    requested: sent ? COPY.sum.sent(...sent) : place ? COPY.sum.payingWith(place) : null,
-    networkFee: COPY.sum.feeNote,
-    platformFee: COPY.sum.feeNote,
+    paid: asked,
     wallet:
-      settled && signedAt && place ? (
-        <>
-          <span className="block">{place}</span>
-          <span className="block">{timeNear(signedAt, payment.createdAt)}</span>
-        </>
-      ) : moving && paidWith ? (
-        <>
-          <span className="lg:hidden">{COPY.sum.expectedOnce(chainName(paidWith.chainId))}</span>
-          <span className="max-lg:hidden">{place}</span>
-        </>
-      ) : (
-        place
-      ),
+      moving && paidWith ? (
+        <span className="lg:hidden">{COPY.sum.expectedOnce(chainName(paidWith.chainId))}</span>
+      ) : null,
   };
   const dense = cells.length > 3;
   return (

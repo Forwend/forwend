@@ -362,9 +362,6 @@ function DetailSkeleton() {
               size={i === 0 ? "text-4xl lg:text-3xl" : "text-sm lg:text-3xl"}
               className="w-28"
             />
-            <span className={i === 0 ? "" : "max-lg:hidden"}>
-              <LineSkeleton size="text-xs" className="w-20" />
-            </span>
           </div>
         ))}
       </div>

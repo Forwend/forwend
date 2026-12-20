@@ -58,7 +58,7 @@ export const PAY_COPY = {
   foundExplorer: (explorer: string) => `View on ${explorer}`,
   foundNote: "Recording it now. Don't pay again.",
   nothingMore: "Nothing more to do",
-  nothingMoreNote: "Don't send again. You can close this page; it keeps updating if you stay.",
+  nothingMoreNote: "Don't send again. You can close this page.",
   steps: {
     received: "We received your payment",
     receivedMore: "We received another payment",

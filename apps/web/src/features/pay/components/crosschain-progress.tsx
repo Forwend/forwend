@@ -1,7 +1,15 @@
 "use client";
 
-import { TIMELINE_STATES, Timeline, type TimelineEntry, TruncatedAddress } from "@forwend/ui-web";
-import { ArrowRight, Undo2 } from "lucide-react";
+import {
+  cx,
+  shortAddress,
+  TIMELINE_STATES,
+  Timeline,
+  type TimelineEntry,
+  Tooltip,
+  TruncatedAddress,
+} from "@forwend/ui-web";
+import { ArrowRight, ExternalLink, Undo2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { PublicInvoice } from "@/features/invoices/types/invoices";
 import {
@@ -27,7 +35,14 @@ import type { CrossChain } from "@/features/pay/types/crosschain";
 import { PoweredByNearIntents } from "@/shared/components/chains/near-intents";
 import { CROSS_CHAIN_STATUSES, CROSS_CHAIN_TARGET } from "@/shared/constants/chains";
 import { ENTER, FADE_IN } from "@/shared/constants/motion";
-import { blockchainName, blockchainTxLink, chainName } from "@/shared/lib/chains";
+import {
+  baseDepositHashes,
+  blockchainName,
+  blockchainTxLink,
+  chainName,
+  crossChainDeliveryTx,
+  crossChainRefundTx,
+} from "@/shared/lib/chains";
 import { timeNear, timeOfDay } from "@/shared/lib/dates";
 import { amountText } from "@/shared/lib/money";
 
@@ -62,13 +77,16 @@ export function CrossChainProgress({
 }: CrossChainProgressProps) {
   const chain = blockchainName(crossChain.blockchain);
   const base = chainName(CROSS_CHAIN_TARGET.chainId);
-  const onBase = invoice.deposits.length > 0 || invoice.options.some((o) => o.deposits.length > 0);
+  const baseDeposits = [...invoice.deposits, ...invoice.options.flatMap((o) => o.deposits)];
+  const baseHashes = baseDepositHashes(baseDeposits);
+  const onBase = baseDeposits.length > 0;
   const converted = onBase || Boolean(crossChain.convertedAt);
   const amounts = crossChainAmounts(crossChain);
   const sent = amounts.deposited > 0n ? amounts.deposited : BigInt(crossChain.amountIn);
   // Only 1Click's SUCCESS says the USDC left: an amount named while converting is still a plan.
   const success = crossChain.status === CROSS_CHAIN_STATUSES.success;
-  const arrival = success ? crossChain.destinationTxs[0] : undefined;
+  const arrival = crossChainDeliveryTx(crossChain, baseHashes);
+  const refundTx = crossChainRefundTx(crossChain, baseHashes);
   const held = crossChain.status === CROSS_CHAIN_STATUSES.incomplete;
   const beforeDeadline = now < Date.parse(crossChain.deadline);
   const canTopUp = held && beforeDeadline && amounts.shortfall > 0n;
@@ -261,7 +279,7 @@ export function CrossChainProgress({
         <LiveLine>{last.line ?? converting}</LiveLine>
         <Timeline label={PAY_COPY.progress} entries={steps} />
         {!held && (amounts.refunded > 0n || amounts.overpaid > 0n) ? (
-          <CrossChainRefundNote crossChain={crossChain} amounts={amounts} />
+          <CrossChainRefundNote crossChain={crossChain} amounts={amounts} refundTx={refundTx} />
         ) : null}
         <PoweredByNearIntents />
       </div>
@@ -269,13 +287,48 @@ export function CrossChainProgress({
   );
 }
 
+/** Shortened refund address with full-address tooltip; clicks through to the refund tx when known. */
+export function RefundAddress({
+  address,
+  tx,
+  blockchain,
+  className,
+}: {
+  address: string;
+  tx: { hash: string; explorerUrl?: string } | null;
+  blockchain: string;
+  className?: string;
+}) {
+  const link = tx ? blockchainTxLink(blockchain, tx) : null;
+  if (!link) return <TruncatedAddress address={address} className={className} />;
+  return (
+    <Tooltip content={address}>
+      <a
+        href={link.href}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`${shortAddress(address)} (${link.name}${PAY_COPY.newTab})`}
+        className={cx(
+          "inline-flex items-center gap-1 rounded-sm font-mono underline decoration-line-strong underline-offset-4 outline-none hover:text-ink hover:decoration-ink focus-visible:outline-2 focus-visible:outline-focus",
+          className,
+        )}
+      >
+        {shortAddress(address)}
+        <ExternalLink aria-hidden className="size-3 shrink-0" />
+      </a>
+    </Tooltip>
+  );
+}
+
 /** Shows either the confirmed NEAR Intents refund or an overpayment awaiting automatic return. */
 export function CrossChainRefundNote({
   crossChain,
   amounts,
+  refundTx = null,
 }: {
   crossChain: CrossChain;
   amounts: ReturnType<typeof crossChainAmounts>;
+  refundTx?: { hash: string; explorerUrl?: string } | null;
 }) {
   if (amounts.refunded > 0n) {
     return (
@@ -286,7 +339,13 @@ export function CrossChainRefundNote({
             {amountText(amounts.refunded, crossChain)}
           </span>{" "}
           {COPY.returnedLabel}{" "}
-          <TruncatedAddress address={crossChain.refundTo} className="text-xs text-ink" />.
+          <RefundAddress
+            address={crossChain.refundTo}
+            tx={refundTx}
+            blockchain={crossChain.blockchain}
+            className="text-xs text-ink"
+          />
+          .
         </p>
       </div>
     );
@@ -316,6 +375,7 @@ function shortDepositLine(c: CrossChain, now: number): string {
 export function CrossChainEnded({ crossChain }: { crossChain: CrossChain }) {
   const returned = BigInt(crossChain.refunded ?? crossChain.deposited ?? "0");
   const isRefunded = crossChain.status === CROSS_CHAIN_STATUSES.refunded;
+  const refundTx = crossChainRefundTx(crossChain, new Set());
   return (
     <div
       role="status"
@@ -331,7 +391,13 @@ export function CrossChainEnded({ crossChain }: { crossChain: CrossChain }) {
               {isRefunded
                 ? COPY.refundedAmount(amountText(returned, crossChain))
                 : COPY.failedAmount(amountText(returned, crossChain))}{" "}
-              <TruncatedAddress address={crossChain.refundTo} className="text-xs" />.
+              <RefundAddress
+                address={crossChain.refundTo}
+                tx={refundTx}
+                blockchain={crossChain.blockchain}
+                className="text-xs"
+              />
+              .
             </>
           ) : isRefunded ? (
             COPY.refunded

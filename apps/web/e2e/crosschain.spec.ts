@@ -664,7 +664,9 @@ test.describe("pay with another token (R-236 to R-238)", () => {
     await page.goto(`/pay/${PAY}`);
     await expect(page.getByText("Overpaid by ~237.00 USDT.")).toBeVisible();
 
-    // Once 1Click reports the refund, the receipt upgrades to an exact Refunded row.
+    // Once 1Click reports the refund, the receipt upgrades to a short Refunded row; the refund address links to the refund tx when present.
+    const baseTx = `0x${"3".repeat(64)}`;
+    const refundTx = "f84f4a064499c45019a6247453eb0f458cb84603f7e6d1054e5231d94ec06df9";
     await page.unroute("**/api/v1/invoices/*");
     await mockInvoice(page, {
       ...paidBase,
@@ -672,14 +674,45 @@ test.describe("pay with another token (R-236 to R-238)", () => {
         status: "SUCCESS",
         deposited: "1500000000",
         delivered: "1250000000",
-        refunded: "235000000",
+        refunded: "421269",
+        originTxs: [{ hash: "abc123", explorerUrl: "https://tronscan.org/#/transaction/abc123" }],
+        destinationTxs: [
+          { hash: baseTx, explorerUrl: "" },
+          { hash: refundTx, explorerUrl: "" },
+        ],
         depositSeenAt: "2026-10-10T12:01:00Z",
         convertedAt: "2026-10-10T12:03:00Z",
       }),
     });
     await page.reload();
     await expect(page.getByText("Overpaid by ~237.00 USDT.")).toHaveCount(0);
-    await expect(covers(page, "Refunded")).toContainText("235.00 USDT");
+    // Paid with stays one clean line with no origin tx links.
+    await expect(covers(page, "Paid with").getByRole("link")).toHaveCount(0);
+    // Refunded shows the exact amount (0.421269 USDT) and links the refund address to the refund tx.
+    const refunded = covers(page, "Refunded");
+    await expect(refunded).toContainText("0.421269 USDT");
+    await expect(refunded.getByRole("link", { name: /TJRabP/ })).toHaveAttribute(
+      "href",
+      `https://tronscan.org/#/transaction/${refundTx}`,
+    );
+
+    // Without a separate refund tx from 1Click, the shortened refund address stays plain (no broken link).
+    await page.unroute("**/api/v1/invoices/*");
+    await mockInvoice(page, {
+      ...paidBase,
+      crossChain: kept(q, {
+        status: "SUCCESS",
+        deposited: "1500000000",
+        delivered: "1250000000",
+        refunded: "421269",
+        destinationTxs: [{ hash: baseTx, explorerUrl: "" }],
+        depositSeenAt: "2026-10-10T12:01:00Z",
+        convertedAt: "2026-10-10T12:03:00Z",
+      }),
+    });
+    await page.reload();
+    await expect(covers(page, "Refunded").getByRole("link")).toHaveCount(0);
+    await expect(covers(page, "Refunded")).toContainText("0.421269 USDT");
   });
 
   // A quote 1Click returned didn't pay: the payer paid on Base after it, and the receipt says nothing of it. Nor did

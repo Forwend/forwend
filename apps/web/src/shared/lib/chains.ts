@@ -85,16 +85,67 @@ export function crossChainOptionRecorded(x: {
 /** A transaction on a chain 1Click names: a known explorer's link, else 1Click's own https one; null for neither. */
 export function blockchainTxLink(
   blockchain: string,
-  tx: { hash: string; explorerUrl: string },
+  tx: { hash: string; explorerUrl?: string },
 ): { name: string; href: string } | null {
   const explorer = Object.hasOwn(BLOCKCHAIN_EXPLORERS, blockchain)
     ? BLOCKCHAIN_EXPLORERS[blockchain]
     : undefined;
   if (explorer && /^[0-9A-Za-z]{16,128}$/.test(tx.hash))
     return { name: explorer.name, href: explorer.url + tx.hash };
-  return tx.explorerUrl.startsWith("https://")
+  return tx.explorerUrl?.startsWith("https://")
     ? { name: blockchainName(blockchain), href: tx.explorerUrl }
     : null;
+}
+
+interface CrossChainTx {
+  hash: string;
+  explorerUrl?: string;
+}
+
+/** Lowercased tx hashes already observed on Base for an invoice or payment. */
+export function baseDepositHashes(deposits: readonly { txHash: string }[]): Set<string> {
+  return new Set(deposits.map((d) => d.txHash.toLowerCase()));
+}
+
+/** The Base delivery tx from 1Click's destinationTxs, preferring one matched against Base deposits. */
+export function crossChainDeliveryTx(
+  crossChain: { status: string; destinationTxs: readonly CrossChainTx[] },
+  baseHashes: ReadonlySet<string>,
+): CrossChainTx | undefined {
+  if (crossChain.status !== CROSS_CHAIN_STATUSES.success) return undefined;
+  return (
+    crossChain.destinationTxs.find((t) => baseHashes.has(t.hash.toLowerCase())) ??
+    crossChain.destinationTxs[0]
+  );
+}
+
+/**
+ * The origin-chain refund tx 1Click reports in destinationTxs, when unambiguously identifiable.
+ * On SUCCESS with a partial refund, 1Click lists the origin-chain refund alongside the Base delivery tx;
+ * only return it once the Base tx is matched and leaves exactly one other tx.
+ */
+export function crossChainRefundTx(
+  crossChain: {
+    status: string;
+    refunded: string | null;
+    destinationTxs: readonly CrossChainTx[];
+  },
+  baseHashes: ReadonlySet<string>,
+): CrossChainTx | null {
+  if (!crossChain.refunded || BigInt(crossChain.refunded) <= 0n) return null;
+  if (crossChain.status === CROSS_CHAIN_STATUSES.refunded) {
+    return crossChain.destinationTxs.length === 1 && baseHashes.size === 0
+      ? (crossChain.destinationTxs[0] ?? null)
+      : null;
+  }
+  if (crossChain.status === CROSS_CHAIN_STATUSES.success) {
+    if (baseHashes.size === 0) return null;
+    const other = crossChain.destinationTxs.filter((t) => !baseHashes.has(t.hash.toLowerCase()));
+    return other.length === 1 && other.length < crossChain.destinationTxs.length
+      ? (other[0] ?? null)
+      : null;
+  }
+  return null;
 }
 
 /** A map's own entry for a name from outside data: "constructor" must not find Object's own property. */

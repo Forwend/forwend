@@ -21,7 +21,13 @@ import {
   API_PAYMENT_STATUSES,
   API_SETTLEMENT_STATUSES,
 } from "@/shared/constants/payment-state";
-import { crossChainEnded, crossChainOptionRecorded } from "@/shared/lib/chains";
+import {
+  baseDepositHashes,
+  crossChainDeliveryTx,
+  crossChainEnded,
+  crossChainOptionRecorded,
+  isCrossChainTarget,
+} from "@/shared/lib/chains";
 
 /** A deposit 1Click saw and converts or converted; one returned or held short paid nothing. */
 function paidThroughIntents(c: PaymentDetail["crossChain"] | undefined): c is CrossChainPayment {
@@ -143,9 +149,11 @@ export function paymentJourney(payment: PaymentDetail, money: PaymentMoney): Jou
   const ended = !paid && checkoutOver(payment);
   // They stay when another option paid first: the customer still sent it, and its USDC is held.
   const sent = paidThroughIntents(payment.crossChain) ? payment.crossChain : null;
-  // The USDC 1Click delivered on Base: never an earlier direct deposit.
-  const baseTx =
-    sent?.status === CROSS_CHAIN_STATUSES.success ? sent.destinationTxs[0]?.hash : undefined;
+  // The USDC 1Click delivered on Base: never an earlier direct deposit or a refund tx.
+  const baseHashes = baseDepositHashes(
+    payment.options.filter((option) => isCrossChainTarget(option)).flatMap((o) => o.deposits),
+  );
+  const baseTx = sent ? crossChainDeliveryTx(sent, baseHashes)?.hash : undefined;
   const paidBy = deposits
     .filter(({ deposit }) => deposit.paid !== null && BigInt(deposit.paid) > 0n)
     .at(-1)?.deposit;

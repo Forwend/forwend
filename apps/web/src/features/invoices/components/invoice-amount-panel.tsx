@@ -19,7 +19,7 @@ import { CHAINS, TOKEN_ICONS } from "@/shared/constants/chains";
 import { MONEY_COPY } from "@/shared/constants/money-copy";
 import { FADE_IN } from "@/shared/constants/motion";
 import { API_PAYMENT_STATUSES } from "@/shared/constants/payment-state";
-import { chainName } from "@/shared/lib/chains";
+import { chainName, tokenLogo } from "@/shared/lib/chains";
 import { shortDate, timeOfDay } from "@/shared/lib/dates";
 import { amountText, exactAmount } from "@/shared/lib/money";
 
@@ -159,6 +159,7 @@ export function InvoiceAmountPanel({
                   token={TOKEN_ICONS[shown.symbol]}
                   chain={CHAINS[shown.chainId]?.icon}
                   letter={shown.symbol.slice(0, 1)}
+                  logo={tokenLogo(null, shown.symbol)}
                   small
                 />
                 {COPY.onNetwork(shown.symbol, chainName(shown.chainId))}

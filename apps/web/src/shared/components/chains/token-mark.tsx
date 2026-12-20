@@ -1,7 +1,7 @@
 import { BrandIcon, type BrandIconName } from "@forwend/ui-web";
 import { StoredLogo } from "@/shared/components/chains/stored-logo";
 import { CHAINS, TOKEN_ICONS } from "@/shared/constants/chains";
-import { chainName } from "@/shared/lib/chains";
+import { chainName, tokenLogo } from "@/shared/lib/chains";
 
 export interface TokenMarkProps {
   chainId: number;
@@ -15,6 +15,7 @@ export function TokenMark({ chainId, symbol }: TokenMarkProps) {
         token={TOKEN_ICONS[symbol]}
         chain={CHAINS[chainId]?.icon}
         letter={symbol.slice(0, 1)}
+        logo={tokenLogo(null, symbol)}
       />
       <span className="min-w-0">
         <span className="block truncate text-sm font-medium text-ink">{symbol}</span>
