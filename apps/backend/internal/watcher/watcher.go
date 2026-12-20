@@ -35,23 +35,27 @@ const (
 	// and reads at the dropped hash fail, so nothing settles; the ledger still books rows recorded before when it needs
 	// no chain read, and option choice, Reopen and ops return still run: they look only at halted_at.
 	HaltAfter = 20
+	// addressCapTTL retries addressless eth_getLogs and resets learned address caps once a primary RPC recovers.
+	addressCapTTL = 10 * time.Minute
 )
 
 // Run one Chain per chain: two at once would race on the cursor.
 type Chain struct {
-	pool            *pgxpool.Pool
-	chainID         uint64
-	rpc             *rpc.Client
-	eth             *ethclient.Client
-	span            uint64
-	accepted        int
-	batchSize       int
-	batchAccepted   int
-	addressLimit    int
-	addressRequired bool
-	prunedAt        time.Time
-	prunedBlock     uint64
-	rollbacks       int // scans in a row that saw a rollback; a restart counts again
+	pool              *pgxpool.Pool
+	chainID           uint64
+	rpc               *rpc.Client
+	eth               *ethclient.Client
+	span              uint64
+	accepted          int
+	batchSize         int
+	batchAccepted     int
+	addressLimit      int
+	addressLimitAt    time.Time
+	addressRequired   bool
+	addressRequiredAt time.Time
+	prunedAt          time.Time
+	prunedBlock       uint64
+	rollbacks         int // scans in a row that saw a rollback; a restart counts again
 }
 
 func NewChain(pool *pgxpool.Pool, chainID uint64, client *rpc.Client) *Chain {

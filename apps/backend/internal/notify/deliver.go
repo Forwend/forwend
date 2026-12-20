@@ -32,7 +32,13 @@ const (
 	// workers bounds concurrent Resend HTTP calls per round.
 	workers = 4
 	// lease keeps a claimed event from being sent twice while no DB transaction is held across Resend I/O.
-	lease = time.Minute
+	lease = 2 * time.Minute
+	// sendLeaseMargin leaves one full Resend timeout (20 s) plus time to save before leased_until expires.
+	sendLeaseMargin = 25 * time.Second
+	// sendLeaseBuffer ends each Send deadline before leased_until so SetPayerEmail stays mutually exclusive.
+	sendLeaseBuffer = 5 * time.Second
+	// saveTimeout bounds post-Send persistence and lease releases after caller cancellation on shutdown.
+	saveTimeout = 5 * time.Second
 )
 
 func Backoff(n int) time.Duration {
@@ -77,7 +83,7 @@ func Deliver(ctx context.Context, pool *pgxpool.Pool, sender email.Sender, site 
 	}
 
 	for i, lane := range lanes {
-		if stopped.Load() {
+		if stopped.Load() || ctx.Err() != nil {
 			addUnattempted(lane)
 			continue
 		}
@@ -85,18 +91,23 @@ func Deliver(ctx context.Context, pool *pgxpool.Pool, sender email.Sender, site 
 		wg.Go(func() {
 			defer func() { <-sem }()
 			for j, c := range lane {
-				if stopped.Load() {
+				if stopped.Load() || ctx.Err() != nil {
 					addUnattempted(lane[j:])
 					return
 				}
-				cont, err := deliverClaimed(ctx, pool, sender, site, c)
+				outcome, err := deliverClaimed(ctx, pool, sender, site, c)
 				if err != nil {
 					errs[i] = err
 					stopped.Store(true)
 					addUnattempted(lane[j+1:])
 					return
 				}
-				if !cont {
+				switch outcome {
+				case outcomeUnattempted:
+					stopped.Store(true)
+					addUnattempted(lane[j:])
+					return
+				case outcomeStop:
 					stopped.Store(true)
 					addUnattempted(lane[j+1:])
 					return
@@ -107,9 +118,12 @@ func Deliver(ctx context.Context, pool *pgxpool.Pool, sender email.Sender, site 
 	wg.Wait()
 
 	if len(unattempted) > 0 {
-		if _, err := pool.Exec(ctx, `UPDATE outbox_events SET leased_until = NULL
+		saveCtx, saveCancel := context.WithTimeout(context.WithoutCancel(ctx), saveTimeout)
+		_, err := pool.Exec(saveCtx, `UPDATE outbox_events SET leased_until = NULL
 			WHERE id = ANY($1) AND published_at IS NULL AND failed_at IS NULL AND leased_until = $2`,
-			unattempted, claimed[0].leasedUntil); err != nil {
+			unattempted, claimed[0].leasedUntil)
+		saveCancel()
+		if err != nil {
 			errs = append(errs, fmt.Errorf("release unattempted email leases: %w", err))
 		}
 	}
@@ -208,45 +222,74 @@ func claimBatch(ctx context.Context, pool *pgxpool.Pool) ([]claimedEvent, error)
 	return claimed, nil
 }
 
-// deliverClaimed sends one leased event outside any DB transaction; cont is false on a non-refusal send error.
-func deliverClaimed(ctx context.Context, pool *pgxpool.Pool, sender email.Sender, site Site, c claimedEvent) (bool, error) {
+type sendOutcome uint8
+
+const (
+	outcomeContinue sendOutcome = iota
+	outcomeStop
+	outcomeUnattempted
+)
+
+// deliverClaimed sends one leased event outside any DB transaction.
+func deliverClaimed(ctx context.Context, pool *pgxpool.Pool, sender email.Sender, site Site, c claimedEvent) (sendOutcome, error) {
 	switch c.kind {
 	case outbox.Welcome, outbox.WalletOutflow, outbox.SettleWaiting:
 		// These read no payload, so a bad one must not stop their email.
 	default:
 		if err := json.Unmarshal(c.rawPayload, &c.payload); err != nil {
-			return true, recordFailure(ctx, pool, c.event, c.leasedUntil, fmt.Errorf("read email event %d: %w", c.id, err))
+			return outcomeContinue, recordFailure(ctx, pool, c.event, c.leasedUntil, fmt.Errorf("read email event %d: %w", c.id, err))
 		}
 	}
 	v, to, on, scope, err := read(ctx, pool, c.event, site.WebURL)
 	if err != nil {
-		return true, recordFailure(ctx, pool, c.event, c.leasedUntil, fmt.Errorf("read email event %d: %w", c.id, err))
+		if ctx.Err() != nil {
+			return outcomeUnattempted, nil
+		}
+		return outcomeContinue, recordFailure(ctx, pool, c.event, c.leasedUntil, fmt.Errorf("read email event %d: %w", c.id, err))
 	}
 	if !on || to == nil || *to == "" {
 		if _, err := pool.Exec(ctx, `UPDATE outbox_events SET published_at = now(), leased_until = NULL, `+dropToken+`
 			WHERE id = $1 AND published_at IS NULL AND failed_at IS NULL AND leased_until = $2`,
 			c.id, c.leasedUntil); err != nil {
-			return false, fmt.Errorf("skip email event %d: %w", c.id, err)
+			if ctx.Err() != nil {
+				return outcomeUnattempted, nil
+			}
+			return outcomeStop, fmt.Errorf("skip email event %d: %w", c.id, err)
 		}
-		return true, nil
+		return outcomeContinue, nil
 	}
 	m, err := message(site, v)
 	if err != nil {
-		return true, recordFailure(ctx, pool, c.event, c.leasedUntil, fmt.Errorf("render email event %d: %w", c.id, err))
+		return outcomeContinue, recordFailure(ctx, pool, c.event, c.leasedUntil, fmt.Errorf("render email event %d: %w", c.id, err))
 	}
 	m.To = *to
 	// The key holds the subject's id, since event ids restart in another database on the same Resend team, and a
 	// hash of the address and message, since Resend refuses a seen key with another body.
 	sum := sha256.Sum256(fmt.Appendf(nil, "%q|%q|%q|%q|%q|%q", m.To, m.Subject, m.Text, m.HTML, m.ReplyTo, m.Unsubscribe))
 	m.Key = fmt.Sprintf("forwend-%s-%d-%x", scope, c.id, sum[:8])
-	if sent := sender.Send(ctx, m); sent != nil {
+	if time.Until(c.leasedUntil) <= sendLeaseMargin {
+		return outcomeUnattempted, nil
+	}
+	sendCtx, cancel := context.WithDeadline(ctx, c.leasedUntil.Add(-sendLeaseBuffer))
+	sent := sender.Send(sendCtx, m)
+	cancel()
+	if sent != nil {
+		if ctx.Err() != nil {
+			return outcomeUnattempted, nil
+		}
 		// Any failure other than a refusal stops the round, so a hanging Resend can't hold up the chain rounds.
-		return errors.Is(sent, email.ErrRefused), recordFailure(ctx, pool, c.event, c.leasedUntil, sent)
+		if errors.Is(sent, email.ErrRefused) {
+			return outcomeContinue, recordFailure(ctx, pool, c.event, c.leasedUntil, sent)
+		}
+		return outcomeStop, recordFailure(ctx, pool, c.event, c.leasedUntil, sent)
 	}
-	if err := recordSent(ctx, pool, c.event, c.leasedUntil); err != nil {
-		return false, err
+	saveCtx, saveCancel := context.WithTimeout(context.WithoutCancel(ctx), saveTimeout)
+	err = recordSent(saveCtx, pool, c.event, c.leasedUntil)
+	saveCancel()
+	if err != nil {
+		return outcomeStop, err
 	}
-	return true, nil
+	return outcomeContinue, nil
 }
 
 func recordSent(ctx context.Context, pool *pgxpool.Pool, e event, leasedUntil time.Time) error {

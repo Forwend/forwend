@@ -241,3 +241,13 @@ func TestVerifyConcurrentReads(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+func TestKeysForHandlesNilSnapshotWithoutPanicking(t *testing.T) {
+	p := authtest.NewPrivy(t)
+	v := newVerifier(t, p)
+	v.snap.Store(nil)
+	v.triedAt = time.Now()
+	if _, err := v.keysFor(context.Background(), "key-1"); err == nil {
+		t.Fatal("nil snapshot within refetch interval returned keys")
+	}
+}

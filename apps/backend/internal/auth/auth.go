@@ -158,7 +158,10 @@ func (v *Verifier) keysFor(ctx context.Context, kid string) (jwt.VerificationKey
 	now = v.now()
 	snap = v.snap.Load()
 	cached, known := snap.lookup(kid)
-	age := now.Sub(snap.fetchedAt)
+	var age time.Duration
+	if snap != nil {
+		age = now.Sub(snap.fetchedAt)
+	}
 	usable := known && age < MaxKeyAge+KeyGrace
 	switch {
 	case known && age < MaxKeyAge:

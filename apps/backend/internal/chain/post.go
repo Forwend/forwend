@@ -14,6 +14,15 @@ import (
 // maxAnswer bounds one RPC answer, far above a 2,000-block eth_getLogs, so a hostile host can't exhaust memory.
 const maxAnswer = 64 << 20
 
+var errInvalidResponse = errors.New("invalid RPC response")
+
+type httpStatusError struct {
+	name   string
+	status int
+}
+
+func (e httpStatusError) Error() string { return fmt.Sprintf("%s: HTTP %d", e.name, e.status) }
+
 func (p *pool) post(ctx context.Context, e *endpoint, r request, header http.Header, body []byte) (*http.Response, error) {
 	if p.budget != nil {
 		if err := p.budget.waitCost(ctx, e.budgetGroup, r.cost); err != nil {
@@ -38,24 +47,23 @@ func (p *pool) post(ctx context.Context, e *endpoint, r request, header http.Hea
 	hasAddressLimit := ok && responsesAddressLimit(answers, isArray)
 	hasAddressRequired := ok && responsesAddressRequired(answers, isArray)
 	// PublicNode refuses addressless eth_getLogs with -32701: try other endpoints before falling back to address chunks.
-	if r.blocks > 0 && r.addresses == 0 && hasAddressRequired {
+	if status != http.StatusTooManyRequests && status != http.StatusUnauthorized && r.blocks > 0 && r.addresses == 0 && hasAddressRequired {
 		p.measured(e, took)
 		return nil, refusal{res: answer(http.StatusBadRequest,
 			fmt.Appendf(nil, `{"jsonrpc":"2.0","id":null,"error":{"code":-32602,"message":%q}}`, addressRequired)), addressless: true}
 	}
 	// PublicNode refuses more than 10 addresses with HTTP 403 over HTTPS: a refusal of this query, not of the endpoint.
-	if r.addresses > 1 && hasAddressLimit {
+	if status != http.StatusTooManyRequests && status != http.StatusUnauthorized && r.addresses > 1 && hasAddressLimit {
 		p.measured(e, took)
 		return nil, refusal{res: answer(http.StatusBadRequest,
-			fmt.Appendf(nil, `{"jsonrpc":"2.0","id":null,"error":{"code":-32005,"message":%q}}`, tooManyAddresses)), addresses: true}
+			fmt.Appendf(nil, `{"jsonrpc":"2.0","id":null,"error":{"code":-32602,"message":%q}}`, tooManyAddresses)), addresses: true}
 	}
-	// PublicNode refuses pruned/archive reads with HTTP 403: missing history on this endpoint, not a dead endpoint.
-	if status == http.StatusForbidden && ok && responsesMissing(answers) {
-		p.measured(e, took)
+	// Pruned/archive refusals can arrive with HTTP 403 or 400: missing history on this endpoint, not a dead endpoint.
+	if (status == http.StatusForbidden || status == http.StatusBadRequest) && ok && responsesMissing(answers) {
 		return nil, refusal{res: answer(http.StatusOK, missingBody(r)), missing: true}
 	}
-	statusBatchLimit := (status == http.StatusBadRequest || status == http.StatusRequestEntityTooLarge ||
-		status == http.StatusInternalServerError) && hasBatchLimit
+	statusBatchLimit := (status == http.StatusBadRequest || status == http.StatusForbidden ||
+		status == http.StatusRequestEntityTooLarge || status == http.StatusInternalServerError) && hasBatchLimit
 	// A batch can be refused whole by one error answer with no id; over WebSocket it comes with status 200.
 	queryLimit := status/100 == 2 && r.batch && (hasBatchLimit || hasTooLarge) ||
 		statusBatchLimit ||
@@ -76,7 +84,7 @@ func (p *pool) post(ctx context.Context, e *endpoint, r request, header http.Hea
 	}
 
 	if status/100 != 2 {
-		failure := fmt.Errorf("%s: HTTP %d", e.name, status)
+		failure := httpStatusError{name: e.name, status: status}
 		if status == 429 {
 			return nil, retryAfter{failure, retryDelay(answerHeader.Get("Retry-After"))}
 		}
@@ -94,7 +102,7 @@ func (p *pool) post(ctx context.Context, e *endpoint, r request, header http.Hea
 	}
 	safe, hasMissing, hasRespTooLarge, err := validateResponses(raw, answers, isArray, r)
 	if err != nil {
-		return nil, lasting{fmt.Errorf("%s: invalid RPC response", e.name)}
+		return nil, lasting{fmt.Errorf("%s: %w", e.name, errInvalidResponse)}
 	}
 	res := answer(http.StatusOK, safe)
 	if hasMissing {

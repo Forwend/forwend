@@ -59,7 +59,7 @@ func TestReopenAnInvoiceThatClosedPartlyPaid(t *testing.T) {
 		t.Fatalf("reopen: %d %v", r.status, r.body)
 	}
 	mustContain(t, pdfText(t, e.pdf(t, id, "invoice.pdf", "").body),
-		"Payment window closes\n"+deadline.Add(-24*time.Hour).UTC().Format("2 Jan 2006, 15:04")+" UTC")
+		"Window closes\n"+deadline.Add(-24*time.Hour).UTC().Format("2 Jan 2006, 15:04")+" UTC")
 	deposit(3, expires.Unix()+90, 1000000)
 	if err := ledgers.Process(ctx, id); err != nil {
 		t.Fatal(err)

@@ -42,11 +42,12 @@ type endpoint struct {
 	probing     bool // exclusive initial/recovery probe
 	rechecking  bool // routine periodic re-check while healthy endpoint stays serving
 
-	checked   bool
-	wrong     bool // serves another chain: never used
-	failures  int  // in a row
-	restUntil time.Time
-	next      time.Time // pacing: the earliest start of its next request
+	checked      bool
+	batchChecked bool
+	wrong        bool // serves another chain: never used
+	failures     int  // in a row
+	restUntil    time.Time
+	next         time.Time // pacing: the earliest start of its next request
 
 	latency            time.Duration
 	failRate           float64
@@ -199,10 +200,14 @@ func (p *pool) try(ctx context.Context, r request, header http.Header, body []by
 				p.refused(e, r, size)
 			}
 			p.done(e, nil, kind)
-			if refused != nil {
-				refused.Body.Close()
+			if size.missing && refused != nil && !refusedMissing {
+				size.res.Body.Close()
+			} else {
+				if refused != nil {
+					refused.Body.Close()
+				}
+				refused, refusedMissing = size.res, size.missing
 			}
-			refused, refusedMissing = size.res, size.missing
 			continue
 		}
 		p.done(e, err, kind)
@@ -508,6 +513,15 @@ func (p *pool) checkBatched(ctx context.Context, e *endpoint, header http.Header
 		return fmt.Errorf("%s: health check refused", e.name)
 	}
 	if err != nil {
+		p.mu.Lock()
+		batchOK := e.batchChecked
+		p.mu.Unlock()
+		if !batchOK && isBatchCheckError(err) {
+			if seqErr := p.checkSequential(ctx, e, header, tags); seqErr == nil {
+				p.refused(e, r, refusal{batch: true})
+				return nil
+			}
+		}
 		return err
 	}
 	var answers []response
@@ -542,8 +556,16 @@ func (p *pool) checkBatched(ctx context.Context, e *endpoint, header http.Header
 			return err
 		}
 	}
-	p.markChecked(e)
+	p.markChecked(e, true)
 	return nil
+}
+
+func isBatchCheckError(err error) bool {
+	var httpErr httpStatusError
+	if errors.As(err, &httpErr) && httpErr.status == http.StatusBadRequest {
+		return true
+	}
+	return errors.Is(err, errInvalidResponse)
 }
 
 func (p *pool) checkSequential(ctx context.Context, e *endpoint, header http.Header, tags []string) error {
@@ -579,7 +601,7 @@ func (p *pool) checkSequential(ctx context.Context, e *endpoint, header http.Hea
 			return err
 		}
 	}
-	p.markChecked(e)
+	p.markChecked(e, false)
 	return nil
 }
 
@@ -600,11 +622,14 @@ func (p *pool) validateProbeHeader(e *endpoint, tag string, head *probeHeader, s
 	return nil
 }
 
-func (p *pool) markChecked(e *endpoint) {
+func (p *pool) markChecked(e *endpoint, batched bool) {
 	p.mu.Lock()
 	now := time.Now()
 	if !e.restUntil.After(now) {
 		e.checked, e.checkedAt = true, now
+		if batched {
+			e.batchChecked = true
+		}
 	}
 	p.mu.Unlock()
 }

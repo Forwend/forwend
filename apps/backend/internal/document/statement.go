@@ -49,9 +49,6 @@ func WriteStatementPDF(w io.Writer, s Statement) error {
 	d.Ln(4)
 	d.rule()
 	d.Ln(6)
-	if s.Test {
-		d.testnet()
-	}
 	tax := ""
 	if s.Holder.TaxID != "" {
 		tax = "Tax ID " + s.Holder.TaxID

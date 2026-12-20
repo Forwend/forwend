@@ -558,7 +558,8 @@ func blockNumber(t *testing.T, anvil *chaintest.Anvil) uint64 {
 
 func waitFor(t *testing.T, what string, ok func() bool) {
 	t.Helper()
-	for deadline := time.Now().Add(60 * time.Second); !ok(); time.Sleep(100 * time.Millisecond) {
+	// Poll near the worker/signer 200ms tick so fast API reads don't exhaust the per-user rate limit burst.
+	for deadline := time.Now().Add(60 * time.Second); !ok(); time.Sleep(250 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatalf("timed out waiting for %s", what)
 		}

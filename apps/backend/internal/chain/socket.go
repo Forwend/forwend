@@ -34,6 +34,7 @@ type socket struct {
 	limit  int // bytes in one answer, over all its frames
 
 	mu      sync.Mutex
+	closed  bool
 	conn    *wire
 	dialing chan struct{} // closed when the dial in progress ends
 	usedAt  time.Time
@@ -137,6 +138,10 @@ func (s *socket) send(ctx context.Context, body []byte) ([]byte, int, http.Heade
 func (s *socket) connect(ctx context.Context) (*wire, int, http.Header, error) {
 	for {
 		s.mu.Lock()
+		if s.closed {
+			s.mu.Unlock()
+			return nil, 0, nil, socketLost{"connection closed"}
+		}
 		if s.conn != nil && time.Since(s.usedAt) < socketIdle {
 			w := s.conn
 			s.mu.Unlock()
@@ -161,13 +166,20 @@ func (s *socket) connect(ctx context.Context) (*wire, int, http.Header, error) {
 		s.mu.Lock()
 		close(s.dialing)
 		s.dialing = nil
-		if err == nil {
+		closed := s.closed
+		if err == nil && !closed {
 			conn.SetReadLimit(int64(s.limit))
 			w = &wire{Conn: conn}
 			s.conn, s.usedAt = w, time.Now()
 			go s.read(w)
 		}
 		s.mu.Unlock()
+		if closed {
+			if err == nil {
+				conn.Close()
+			}
+			return nil, 0, nil, socketLost{"connection closed"}
+		}
 		if err != nil && res != nil {
 			return nil, res.StatusCode, res.Header, nil
 		}
@@ -298,6 +310,7 @@ func encode(messages []map[string]json.RawMessage, batch bool) []byte {
 func (s *socket) close() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.closed = true
 	if s.conn != nil {
 		s.dropLocked(s.conn)
 	}

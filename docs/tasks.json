@@ -511,13 +511,14 @@
       ],
       "review": true,
       "notes": [
-        "2026-12-20 review pass by reviewer: Two independent reviewers audited migrations 00138/00139, ledger/invoice SQL projections, watcher/settlement/chain/balance/activity/link, auth/API/PDF/logo/streaming/webhooks/notify, and Docker/CI; all 8 initial blockers (historical reconciliation balance source, signer overStuck/direct-send safety, invoice_lines_sum invariant, R-137 revocation before rate limit, deferred cache headers, streamed CSV/PDF abort semantics, maphash rate-limiter sharding, and #which-tests-to-keep compliance) were fixed and re-verified clean with all 11 harness checks passing."
+        "2026-12-20 review pass by reviewer: Two independent reviewers audited migrations 00138/00139, ledger/invoice SQL projections, watcher/settlement/chain/balance/activity/link, auth/API/PDF/logo/streaming/webhooks/notify, and Docker/CI; all 8 initial blockers (historical reconciliation balance source, signer overStuck/direct-send safety, invoice_lines_sum invariant, R-137 revocation before rate limit, deferred cache headers, streamed CSV/PDF abort semantics, maphash rate-limiter sharding, and #which-tests-to-keep compliance) were fixed and re-verified clean with all 11 harness checks passing.",
+        "2026-12-20 review pass by reviewer: Four-way adversarial audit plus fresh final merge review verified watcher pruned-history and address-cap TTL, notify lease deadlines and shutdown persistence, socket/worker disabled-chain refcounting, RPC pool refusal/429/batch fallback, reauth/fees/balance/migrations/auth fixes, Option 5 editorial PDFs, and updated docs/tests."
       ],
       "blockedReason": null,
       "evidence": {
         "version": 3,
         "status": "passed",
-        "at": "2026-12-20T17:50:04Z",
+        "at": "2026-12-20T20:33:24Z",
         "checks": [
           {
             "id": "harness",
@@ -544,7 +545,7 @@
             "id": "lint",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 0.5,
+            "seconds": 0.3,
             "log": ""
           },
           {
@@ -558,35 +559,35 @@
             "id": "unit",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 88.9,
+            "seconds": 70.8,
             "log": ""
           },
           {
             "id": "build",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 6.4,
+            "seconds": 6.0,
             "log": ""
           },
           {
             "id": "e2e",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 52.3,
+            "seconds": 30.2,
             "log": ""
           },
           {
             "id": "backend",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 50.6,
+            "seconds": 52.2,
             "log": ""
           },
           {
             "id": "backend-e2e",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 24.5,
+            "seconds": 18.3,
             "log": ""
           },
           {
@@ -598,12 +599,19 @@
           }
         ],
         "taskHash": "c3dfce00a7c1f15d",
-        "filesHash": "0a06cfc26a8b2623",
+        "filesHash": "56251fd437cc23c2",
         "proof": {
-          "1": "backend: SQL hot paths and migrations 00138/00139 pass -race tests",
-          "2": "backend: chain pool failover, watcher outflows/rescan, signer, worker, webhooks pass -race",
-          "3": "backend: httpapi auth, PDF, logo, compression, rate-limit, streaming pass -race",
-          "4": "backend-e2e: full backend -race suite, backend-e2e, docs-check, structure-check pass"
+          "1": "backend: indexed SQL candidate and projection reads pass -race tests without changing money rules or API outputs",
+          "2": "backend: worker, watcher, signer, webhooks, and RPC client hardening and tests pass under -race",
+          "3": "backend: HTTP API, auth, PDF, logo, compression, rate limiter, CSV, and pool tests pass under -race",
+          "4": "backend-e2e: money-loop gate, unit, docs-check, and structure-check all pass"
+        },
+        "review": {
+          "result": "pass",
+          "by": "reviewer",
+          "summary": "Four-way adversarial audit plus fresh final merge review verified watcher pruned-history and address-cap TTL, notify lease deadlines and shutdown persistence, socket/worker disabled-chain refcounting, RPC pool refusal/429/batch fallback, reauth/fees/balance/migrations/auth fixes, Option 5 editorial PDFs, and updated docs/tests.",
+          "at": "2026-12-20T20:35:52Z",
+          "filesHash": "56251fd437cc23c2"
         }
       },
       "branch": "perf/f531-backend-sql-hot",

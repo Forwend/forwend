@@ -210,7 +210,7 @@ func TestWorkerFollowsAQuoteFromDepositToConversion(t *testing.T) {
 		t.Fatalf("status %v, want paid", got)
 	}
 	mustContain(t, strings.Join(strings.Fields(pdfText(t, e.pdf(t, main, "receipt.pdf", "").body)), " "),
-		"Paid with", "101.12 USDT on Tron through NEAR Intents")
+		"From 101.12 USDT on Tron through NEAR Intents")
 	if n := listTagged(t, e); n != 1 {
 		t.Fatalf("payments list: %d tagged, want 1", n)
 	}

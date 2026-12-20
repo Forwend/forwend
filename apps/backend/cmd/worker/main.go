@@ -75,9 +75,12 @@ func run() error {
 
 	w := worker.New(pool, specs, cfg.Chains.RPCRate, budget)
 	defer w.Close()
+	if err := w.SyncEnabled(ctx); err != nil {
+		return err
+	}
 	sender, site := notify.FromConfig(cfg.Email)
 	invoices := invoice.NewService(pool)
-	fees := settlement.NewQuotes(w.Client)
+	fees := settlement.NewBorrowedQuotes(w.BorrowClient)
 	invoices.SetPricing(invoice.Pricing{Quotes: fees, Plan: invoice.FeePlan(cfg.Fees)})
 	rates := &ecb.Keeper{Pool: pool, Client: &http.Client{Timeout: 30 * time.Second}, URL: cfg.RatesURL}
 	prices := &price.Keeper{Pool: pool, URL: cfg.Prices.URL, Key: cfg.Prices.Key, Every: cfg.Prices.Every,

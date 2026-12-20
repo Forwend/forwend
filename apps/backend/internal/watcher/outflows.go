@@ -48,6 +48,15 @@ func (c *Chain) outflowLogs(ctx context.Context, lo, hi uint64, invoices map[com
 	from, to := new(big.Int).SetUint64(lo), new(big.Int).SetUint64(hi)
 	sigs := []common.Hash{SettledTopic, feesPaidTopic, refundedTopic, RecoveredTopic}
 
+	// Re-probe addressless queries and uncapped address lists after addressCapTTL so a brief primary outage never sticks.
+	now := time.Now()
+	if c.addressRequired && now.Sub(c.addressRequiredAt) >= addressCapTTL {
+		c.addressRequired, c.addressRequiredAt = false, time.Time{}
+	}
+	if c.addressLimit > 0 && now.Sub(c.addressLimitAt) >= addressCapTTL {
+		c.addressLimit, c.addressLimitAt = 0, time.Time{}
+	}
+
 	// Try one addressless query first; spoofed contracts are dropped by watchedLogs and again in outflows.
 	if !c.addressRequired {
 		found, err := c.filterLogs(ctx, ethereum.FilterQuery{FromBlock: from, ToBlock: to, Topics: [][]common.Hash{sigs}})
@@ -55,7 +64,7 @@ func (c *Chain) outflowLogs(ctx context.Context, lo, hi uint64, invoices map[com
 			return watchedLogs(found, invoices), nil
 		}
 		if chain.AddressRequired(err) {
-			c.addressRequired = true
+			c.addressRequired, c.addressRequiredAt = true, time.Now()
 		} else {
 			if !canFallbackOutflow(err) {
 				return nil, fmt.Errorf("read chain %d receiver events %d-%d: %w", c.chainID, lo, hi, err)
@@ -80,7 +89,7 @@ func (c *Chain) outflowLogs(ctx context.Context, lo, hi uint64, invoices map[com
 				return watchedLogs(out, invoices), nil
 			}
 			if chain.AddressRequired(topicErr) {
-				c.addressRequired = true
+				c.addressRequired, c.addressRequiredAt = true, time.Now()
 			} else if !canFallbackOutflow(topicErr) {
 				return nil, fmt.Errorf("read chain %d receiver events %d-%d: %w", c.chainID, lo, hi, topicErr)
 			}
@@ -103,7 +112,7 @@ func (c *Chain) outflowLogs(ctx context.Context, lo, hi uint64, invoices map[com
 			Addresses: part, Topics: [][]common.Hash{sigs}})
 		if len(part) > 1 && chain.AddressesTooMany(err) {
 			size = len(part) / 2
-			c.addressLimit = size
+			c.addressLimit, c.addressLimitAt = size, time.Now()
 			continue
 		}
 		if err != nil {

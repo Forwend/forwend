@@ -20,7 +20,7 @@ import (
 
 const (
 	BalanceTimeout       = 10 * time.Second
-	balancePrefetchChunk = 100
+	balancePrefetchChunk = 50
 )
 
 type roundSnapshotKey struct{}

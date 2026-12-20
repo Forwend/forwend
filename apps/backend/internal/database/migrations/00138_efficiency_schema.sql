@@ -3,6 +3,9 @@
 -- unlogged RPC budgets and invoice creation block hints.
 
 -- +goose Up
+-- Lock invoices first so this transaction matches ledger.Process's lock order during rolling deploys.
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS created_block bigint CHECK (created_block >= 0);
+
 CREATE TABLE invoice_balances (
     invoice_id text PRIMARY KEY REFERENCES invoices (id),
     receiver numeric(78, 0) NOT NULL DEFAULT 0,
@@ -170,10 +173,9 @@ INSERT INTO payment_link_visits (link_id, visits)
 SELECT id, visits FROM payment_links WHERE visits > 0;
 
 ALTER TABLE rpc_budgets SET UNLOGGED;
-ALTER TABLE invoices ADD COLUMN created_block bigint CHECK (created_block >= 0);
 
 -- +goose Down
-ALTER TABLE invoices DROP COLUMN created_block;
+ALTER TABLE invoices DROP COLUMN IF EXISTS created_block;
 ALTER TABLE rpc_budgets SET LOGGED;
 
 UPDATE payment_links l SET visits = v.visits FROM payment_link_visits v WHERE v.link_id = l.id;

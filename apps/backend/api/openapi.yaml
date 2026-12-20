@@ -3021,15 +3021,16 @@ paths:
       summary: Download the invoice as a PDF
       description: |
         Public like GET /v1/invoices/{payToken} (R-47, R-61, D-51). Built on the server from the stored invoice only:
-        the Forwend mark (or the store's logo, with its color on the header rule, R-135), number, reference, the
-        status (Waiting for payment, Overdue, Confirming, Partially paid, Paid, Expired or Canceled) with the amount
+        the Forwend mark (or the store's logo, with a Testnet badge in test mode and its color on the header accent
+        rule, R-135, R-143), number, reference, an unboxed hero row with the title, status (due date, Overdue,
+        Confirming, Partially paid, Under review, Paid, Expired, Expired, partially paid, or Canceled) and the figure
         that goes with it, issuer (left out when the profile had no billing details), billed-to with the client's name,
-        address, country and tax ID (never the email), issue day, supply date, due date and payment window close, the
-        line table (description, quantity, unit price and amount per item, or one row with the title), the totals with
-        what is received and left to pay, the agreed value under them, and the note. Only while the invoice can still
-        be paid does it add the pay link with its QR code, the exact amount left, the token contract and the network.
-        Every page's footer has the page number and the invoice id. The same invoice gives the same bytes until its
-        status changes or its due date passes.
+        address, country and tax ID (never the email), non-duplicated metadata (issue day, supply date, window close or
+        agreed value), the line table (description, quantity, unit price and amount per item, or one row with the title),
+        the totals with what is received and left to pay, and the note. Only while the invoice can still be paid does it
+        add the pay link with its QR code, the exact amount left, the token contract and the network. Every page's footer
+        has the document name, page number and invoice id. The same invoice gives the same bytes until its status changes
+        or its due date passes.
       security: []
       parameters:
         - name: payToken

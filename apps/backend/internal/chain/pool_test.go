@@ -597,15 +597,22 @@ func TestRangeOneEndpointRefusesGoesToTheNext(t *testing.T) {
 }
 
 func TestAddressLimitIsNotARateLimit(t *testing.T) {
-	for m, want := range map[string]bool{
-		"a maximum of 10 addresses is allowed. no limit on a dedicated node": true,
-		"too many addresses":                          true,
-		"rate limit exceeded for your ip address":     false,
-		"query exceeds max results 20000 for address": false,
-		"invalid address":                             false,
+	for _, c := range []struct {
+		code int
+		msg  string
+		want bool
+	}{
+		{-32602, "a maximum of 10 addresses is allowed. no limit on a dedicated node", true},
+		{0, "too many addresses", true},
+		{0, "rate limit exceeded for your ip address", false},
+		{-32005, "request limit exceeded for your ip address", false},
+		{429, "too many requests from your ip address", false},
+		{-32602, "historical state for address requires archive node", false},
+		{0, "query exceeds max results 20000 for address", false},
+		{0, "invalid address", false},
 	} {
-		if got := addressLimit(m); got != want {
-			t.Errorf("addressLimit(%q) = %v, want %v", m, got, want)
+		if got := addressLimit(c.code, c.msg); got != c.want {
+			t.Errorf("addressLimit(%d, %q) = %v, want %v", c.code, c.msg, got, c.want)
 		}
 	}
 }
@@ -616,6 +623,9 @@ func TestBatchTooLarge(t *testing.T) {
 		want    bool
 	}{
 		{"Batch of more than 3 requests are not allowed on free plan", true},
+		{"batch requests are not supported on this plan", true},
+		{"batch unsupported", true},
+		{"batch requests are disabled", true},
 		{"batch size 101 exceeds limit of 100", true},
 		{"batch too large", true},
 		{"batch of 100 exceeds the limit of 25 calls for keyless access. Upgrade your plan at https://thirdweb.com/pricing", true},
@@ -625,6 +635,10 @@ func TestBatchTooLarge(t *testing.T) {
 		if got := BatchTooLarge(jsonError{-32600, c.message}); got != c.want {
 			t.Errorf("BatchTooLarge(%q) = %v, want %v", c.message, got, c.want)
 		}
+	}
+	http403 := rpc.HTTPError{StatusCode: http.StatusForbidden, Body: []byte(`{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"batch requests are disabled"}}`)}
+	if !BatchTooLarge(http403) {
+		t.Fatalf("BatchTooLarge(HTTP 403 batch disabled) = false, want true")
 	}
 }
 
@@ -960,5 +974,178 @@ func TestProviderErrorCannotReflectCredentials(t *testing.T) {
 	_, err := tryNumber(ctx, r.Client)
 	if err == nil || strings.Contains(err.Error(), "SECRET-DO-NOT-LOG") {
 		t.Fatalf("provider error exposed its body: %v", err)
+	}
+}
+
+func TestActionableRefusalSurvivesLaterMissingEndpoint(t *testing.T) {
+	strict, _ := rpcServer(t, func(w http.ResponseWriter, id json.RawMessage, _ string, _ []json.RawMessage) {
+		fmt.Fprintf(w, `{"jsonrpc":"2.0","error":{"code":-32701,"message":"Please specify an address in your request"},"id":%s}`, id)
+	})
+	pruned, _ := rpcServer(t, func(w http.ResponseWriter, id json.RawMessage, _ string, _ []json.RawMessage) {
+		fmt.Fprintf(w, `{"jsonrpc":"2.0","error":{"code":4444,"message":"pruned history unavailable"},"id":%s}`, id)
+	})
+	r := newRPCs(t, strict.URL, localhost(pruned.URL))
+	var logs []any
+	err := r.Client.CallContext(t.Context(), &logs, "eth_getLogs", map[string]any{"fromBlock": "0x1", "toBlock": "0x2"})
+	if !AddressRequired(err) {
+		t.Fatalf("got %v; want actionable AddressRequired refusal kept over a later missing response", err)
+	}
+	for _, e := range r.pool.endpoints {
+		if failures, _ := health(r, e); failures != 0 {
+			t.Fatalf("%s rested with %d failures", e.name, failures)
+		}
+	}
+}
+
+func TestRateLimitAndAuthErrorsMentioningIPAddressRestEndpoint(t *testing.T) {
+	for name, tc := range map[string]struct {
+		status int
+		body   string
+		addrs  []string
+	}{
+		"HTTP 429 IP address limit": {
+			status: http.StatusTooManyRequests,
+			body:   `{"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"limit exceeded for your IP address"}}`,
+			addrs:  []string{"0x0000000000000000000000000000000000000001", "0x0000000000000000000000000000000000000002"},
+		},
+		"HTTP 401 IP address allowlist": {
+			status: http.StatusUnauthorized,
+			body:   `{"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"IP address requires allowlisting"}}`,
+		},
+		"HTTP 200 -32005 IP address limit": {
+			status: http.StatusOK,
+			body:   `{"jsonrpc":"2.0","id":1,"error":{"code":-32005,"message":"limit exceeded for your IP address"}}`,
+			addrs:  []string{"0x0000000000000000000000000000000000000001", "0x0000000000000000000000000000000000000002"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			bad, _ := rpcServer(t, func(w http.ResponseWriter, _ json.RawMessage, _ string, _ []json.RawMessage) {
+				if tc.status != http.StatusOK {
+					w.WriteHeader(tc.status)
+				}
+				_, _ = w.Write([]byte(tc.body))
+			})
+			r := newRPCs(t, bad.URL)
+			filter := map[string]any{"fromBlock": "0x1", "toBlock": "0x2"}
+			if len(tc.addrs) > 0 {
+				filter["address"] = tc.addrs
+			}
+			var logs []any
+			err := r.Client.CallContext(t.Context(), &logs, "eth_getLogs", filter)
+			if !errors.Is(err, ErrUnavailable) || AddressRequired(err) || AddressesTooMany(err) {
+				t.Fatalf("got %v; want ErrUnavailable (not address refusal)", err)
+			}
+			if failures, until := health(r, r.pool.endpoints[0]); failures != 1 || !until.After(time.Now()) {
+				t.Fatalf("failures=%d until=%v; want endpoint rested", failures, until)
+			}
+		})
+	}
+}
+
+func TestHealthCheckFallsBackToSequentialWhenBatchUnsupported(t *testing.T) {
+	for name, batchReply := range map[string]func(http.ResponseWriter){
+		"HTTP 403 batch disabled": func(w http.ResponseWriter) {
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte(`{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"batch requests are disabled"}}`))
+		},
+		"HTTP 400 generic invalid request": func(w http.ResponseWriter) {
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"invalid request"}}`))
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var batches atomic.Int32
+			now := time.Now().Unix()
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				body, _ := io.ReadAll(r.Body)
+				if bytes.HasPrefix(bytes.TrimSpace(body), []byte("[")) {
+					batches.Add(1)
+					batchReply(w)
+					return
+				}
+				var req struct {
+					ID     json.RawMessage
+					Method string
+					Params []json.RawMessage
+				}
+				_ = json.Unmarshal(body, &req)
+				switch req.Method {
+				case "eth_chainId":
+					fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"result":"0x7a69"}`, req.ID)
+				case "eth_getBlockByNumber":
+					var tag string
+					_ = json.Unmarshal(req.Params[0], &tag)
+					num := map[string]uint64{"latest": 0x10, "safe": 0x0f, "finalized": 0x0e}[tag]
+					fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"result":{"number":"%#x","timestamp":"%#x","hash":"0x%064x"}}`,
+						req.ID, num, now, num)
+				case "eth_blockNumber":
+					fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"result":"0x10"}`, req.ID)
+				}
+			}))
+			t.Cleanup(srv.Close)
+			spec := testSpec(chaintest.ChainID, srv.URL)
+			spec.MaxHeadAge = time.Minute
+			r, err := NewRPCs(spec, 1000, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(r.Close)
+			if got := number(t, t.Context(), r.Client); got != 16 {
+				t.Fatalf("block %d, want 16 after sequential health check fallback", got)
+			}
+			if failures, _ := health(r, r.pool.endpoints[0]); failures != 0 {
+				t.Fatalf("failures = %d, want 0", failures)
+			}
+			if batches.Load() != 1 {
+				t.Fatalf("batches = %d, want 1 initial batched probe", batches.Load())
+			}
+			// Re-check should remember batch refusal and go straight to sequential.
+			r.pool.mu.Lock()
+			r.pool.endpoints[0].checkedAt = time.Time{}
+			r.pool.mu.Unlock()
+			if got := number(t, t.Context(), r.Client); got != 16 {
+				t.Fatalf("block %d on recheck, want 16", got)
+			}
+			if batches.Load() != 1 {
+				t.Fatalf("recheck sent another batch (%d total), want refusal remembered", batches.Load())
+			}
+		})
+	}
+}
+
+func TestBadRequestArchiveRefusalIsMissingAndUnmeasured(t *testing.T) {
+	if got := safeMessage(-32602, "historical state for address 0x1 requires archive node"); got != missing {
+		t.Fatalf("safeMessage = %q, want %q", got, missing)
+	}
+	archive400, _ := rpcServer(t, func(w http.ResponseWriter, id json.RawMessage, _ string, _ []json.RawMessage) {
+		w.WriteHeader(http.StatusBadRequest)
+		fmt.Fprintf(w, `{"jsonrpc":"2.0","error":{"code":-32602,"message":"Querying state for address requires archive node"},"id":%s}`, id)
+	})
+	r := newRPCs(t, archive400.URL)
+	var logs []any
+	err := r.Client.CallContext(t.Context(), &logs, "eth_getLogs", map[string]any{"fromBlock": "0x1", "toBlock": "0x2"})
+	if !Missing(err) || AddressRequired(err) {
+		t.Fatalf("got %v; want Missing (not AddressRequired)", err)
+	}
+	r.pool.mu.Lock()
+	ep := r.pool.endpoints[0]
+	failures, usedAt := ep.failures, ep.usedAt
+	r.pool.mu.Unlock()
+	if failures != 0 {
+		t.Fatalf("HTTP 400 archive refusal rested endpoint: %d failures", failures)
+	}
+	// Resetting usedAt before the missing call verifies HTTP 400 missing does not record latency via measured.
+	r.pool.mu.Lock()
+	ep.usedAt = time.Time{}
+	r.pool.mu.Unlock()
+	err = r.Client.CallContext(t.Context(), &logs, "eth_getLogs", map[string]any{"fromBlock": "0x1", "toBlock": "0x2"})
+	if !Missing(err) {
+		t.Fatalf("second call: %v, want Missing", err)
+	}
+	r.pool.mu.Lock()
+	afterMissing := ep.usedAt
+	r.pool.mu.Unlock()
+	if !afterMissing.IsZero() {
+		t.Fatalf("HTTP 400 missing recorded usedAt=%v (before=%v); want unmeasured", afterMissing, usedAt)
 	}
 }

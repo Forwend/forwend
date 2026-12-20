@@ -71,7 +71,7 @@ func (s *Service) Create(ctx context.Context, profileID, idempotencyKey string, 
 	if inv, err := s.replay(ctx, profileID, idempotencyKey, hash, r.Caller.Livemode); !errors.Is(err, ErrNotFound) {
 		return inv, false, err
 	}
-	prefetchedFees := s.prefetchFeeQuotes(ctx, r.ChainID, usd)
+	prefetchedFees := s.prefetchFeeQuotes(ctx, profileID, r, usd)
 
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
 	if err != nil {
@@ -499,16 +499,20 @@ func metadataJSON(m map[string]string) []byte {
 	return b
 }
 
-func followedMode(ctx context.Context, tx pgx.Tx, profileID string, r Request) (*bool, error) {
+type rowQuerier interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+func followedMode(ctx context.Context, q rowQuerier, profileID string, r Request) (*bool, error) {
 	var live bool
 	var err error
 	switch {
 	case r.cycle != nil:
-		err = tx.QueryRow(ctx, `SELECT c.livemode FROM retainer_invoices x JOIN invoices i ON i.id = x.invoice_id
+		err = q.QueryRow(ctx, `SELECT c.livemode FROM retainer_invoices x JOIN invoices i ON i.id = x.invoice_id
 			JOIN chains c ON c.chain_id = i.chain_id WHERE x.retainer_id = $1 ORDER BY x.cycle LIMIT 1`,
 			r.cycle.retainer).Scan(&live)
 	case r.Replaces != "":
-		err = tx.QueryRow(ctx, `SELECT c.livemode FROM invoices i JOIN chains c ON c.chain_id = i.chain_id
+		err = q.QueryRow(ctx, `SELECT c.livemode FROM invoices i JOIN chains c ON c.chain_id = i.chain_id
 			WHERE i.id = $1 AND i.profile_id = $2`, r.Replaces, profileID).Scan(&live)
 	default:
 		return nil, nil

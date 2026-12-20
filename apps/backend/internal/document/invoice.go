@@ -20,14 +20,24 @@ func anyOption(inv invoice.Invoice) bool {
 	return len(inv.Options) > 1
 }
 
-// standing is the invoice's status in the app's words with the one amount that goes with it.
+// standing is the invoice's status for the unboxed editorial hero row: each fact appears once.
 type standing struct {
-	label, detail  string
+	label, detail  string // non-default status pill text; optional safety detail line
+	statusText     string // quiet line next to the pill (Due date, Paid/Canceled/Closed timestamp)
 	figure, amount string
+	amountSub      string // single quiet sub-caption under the hero figure (cross-chain, network, agreed value, or role)
 	totals         [][2]string
 	payable        bool     // only while the pay page shows the address
 	closed         bool     // canceled or expired
+	agreedInHero   bool     // true when Agreed value already sits under the hero figure
 	left           *big.Int // in the current option's token
+}
+
+func agreedText(inv invoice.Invoice) string {
+	if inv.Agreed == nil {
+		return ""
+	}
+	return Amount(big.NewInt(inv.Agreed.Amount), inv.Agreed.Decimals, inv.Agreed.Currency) + " on " + inv.Agreed.Date
 }
 
 func statusOf(inv invoice.Invoice, now time.Time) standing {
@@ -63,18 +73,37 @@ func statusOf(inv invoice.Invoice, now time.Time) standing {
 	switch {
 	case inv.PaymentStatus == ledger.Paid:
 		s.label, s.figure, s.amount = "Paid", "Amount paid", token(inv.Amount)
+		if !inv.PaidAt.IsZero() {
+			s.statusText = stamp(inv.PaidAt)
+		}
+		if pw := paidWith(inv); pw != "" {
+			s.amountSub = "From " + pw
+		} else if inv.ChainID != 0 {
+			// Never mention settlement (R-68); name only the network where the payment was recorded.
+			s.amountSub = "Paid on " + NetworkName(inv.ChainID)
+		}
 	case inv.PaymentStatus == ledger.Canceled:
 		s.label, s.figure, s.closed = "Canceled", "Total", true
+		if !inv.CanceledAt.IsZero() {
+			s.statusText = stamp(inv.CanceledAt)
+		}
 		s.detail = payee(inv) + " canceled this invoice. Do not send money."
 	case closed && received.Sign() > 0:
 		s.label, s.figure, s.amount, s.closed = "Expired, partially paid", "Received", token(received), true
+		if !inv.ClosesAt.IsZero() {
+			s.statusText = stamp(inv.ClosesAt)
+		}
+		s.amountSub = "Received, held for payer"
+		s.totals = append(s.totals, [2]string{"Received", s.amount})
 		s.detail = "The payment window closed before the full amount arrived. The money sent is held for the payer, " +
 			"not paid out. Need help on the pay page says how to get it back."
 	case closed:
 		s.label, s.figure, s.closed = "Expired", "Total", true
+		if !inv.ClosesAt.IsZero() {
+			s.statusText = stamp(inv.ClosesAt)
+		}
 		s.detail = "The payment window closed without payment. Do not pay this invoice."
 	default:
-		s.label = "Waiting for payment"
 		switch {
 		case inv.Confirming || inv.PaymentStatus == ledger.Detected:
 			s.label, s.detail = "Confirming", "A payment arrived and is waiting for network confirmation."
@@ -83,14 +112,29 @@ func statusOf(inv invoice.Invoice, now time.Time) standing {
 		case inv.DueDate != "" && inv.DueDate < now.UTC().Format(time.DateOnly):
 			s.label = "Overdue"
 		}
+		if inv.DueDate != "" {
+			s.statusText = "Due " + DateText(inv.DueDate)
+		} else if s.label == "" {
+			s.statusText = "Payable on receipt"
+		}
 		if received.Sign() > 0 {
-			s.figure, s.amount = "Left to pay", token(left)
+			s.figure, s.amount, s.amountSub = "Left to pay", token(left), "Left to pay"
 			s.totals = append(s.totals, [2]string{"Received", token(received)}, [2]string{"Left to pay", s.amount})
 		}
-		s.payable = left.Sign() > 0 && records(inv) == ""
-		if note := records(inv); note != "" {
+		note := records(inv)
+		if note != "" {
+			if s.label == "" {
+				s.label = "Under review"
+			}
+			s.amountSub = "Payment under review"
 			s.detail = strings.TrimSpace(s.detail + " " + note + " Send nothing more until the pay page shows what is left.")
+		} else if s.amountSub == "" {
+			if ag := agreedText(inv); ag != "" {
+				s.amountSub = "Agreed value " + ag
+				s.agreedInHero = true
+			}
 		}
+		s.payable = left.Sign() > 0 && note == ""
 	}
 	return s
 }
@@ -130,21 +174,17 @@ func records(inv invoice.Invoice) string {
 func Invoice(inv invoice.Invoice, payLink string, logo []byte, now time.Time) ([]byte, error) {
 	s := statusOf(inv, now)
 	d := start(inv, "Invoice", logo, s)
-	due, last := [2]string{"Due date", DateText(inv.DueDate)}, [2]string{"Payment window closes", stamp(inv.ClosesAt)}
-	switch {
-	case inv.PaymentStatus == ledger.Canceled:
-		due, last = [2]string{}, [2]string{"Canceled", stamp(inv.CanceledAt)}
-	case inv.PaymentStatus == ledger.Paid:
-		last = [2]string{"Paid", stamp(inv.PaidAt)}
-	case s.closed:
-		last[0] = "Payment window closed"
+	var window, agreed [2]string
+	if inv.PaymentStatus != ledger.Paid && inv.PaymentStatus != ledger.Canceled && !s.closed {
+		window = [2]string{"Window closes", stamp(inv.ClosesAt)}
 	}
-	d.facts([2]string{"Issued", day(inv.CreatedAt)}, [2]string{"Supply date", DateText(inv.SupplyDate)}, due, last)
-	agreed := "For reference only: the invoice is in the token amount above."
-	if s.payable {
-		agreed = "For reference only: pay the token amount above."
+	if !s.agreedInHero {
+		if ag := agreedText(inv); ag != "" {
+			agreed = [2]string{"Agreed value", ag}
+		}
 	}
-	d.items(inv, s.totals, agreed)
+	d.facts([2]string{"Issued", day(inv.CreatedAt)}, [2]string{"Supply date", DateText(inv.SupplyDate)}, window, agreed)
+	d.items(inv, s.totals)
 	d.note(inv.Note)
 	if s.payable {
 		d.code(payLink, "Pay this invoice", payment(inv, s)...)
@@ -174,10 +214,12 @@ func Receipt(inv invoice.Invoice, payLink string, logo []byte) ([]byte, error) {
 	}
 	s := statusOf(inv, inv.PaidAt)
 	d := start(inv, "Receipt", logo, s)
-	d.facts([2]string{"Issued", day(inv.CreatedAt)}, [2]string{"Supply date", DateText(inv.SupplyDate)},
-		[2]string{"Paid", stamp(inv.PaidAt)})
-	d.fact("Paid with", paidWith(inv))
-	d.items(inv, s.totals, "For reference only: the token amount above was paid.")
+	var agreed [2]string
+	if ag := agreedText(inv); ag != "" {
+		agreed = [2]string{"Agreed value", ag}
+	}
+	d.facts([2]string{"Issued", day(inv.CreatedAt)}, [2]string{"Supply date", DateText(inv.SupplyDate)}, agreed)
+	d.items(inv, s.totals)
 	d.payments(inv)
 	d.code(payLink, "Check this receipt", "A PDF can be edited. The pay page shows what the chain recorded.")
 	return d.output()
@@ -228,7 +270,7 @@ func (d doc) payments(inv invoice.Invoice) {
 	for _, o := range received {
 		suffix := ""
 		if len(received) > 1 {
-			suffix = " · " + o.Symbol + " on " + NetworkName(o.ChainID)
+			suffix = " (" + o.Symbol + " on " + NetworkName(o.ChainID) + ")"
 		}
 		money := func(n *big.Int) string { return Amount(n, o.Decimals, o.Symbol) }
 		if split {
@@ -351,19 +393,17 @@ func start(inv invoice.Invoice, kind string, logo []byte, s standing) doc {
 		}
 	}
 	d.text(ink)
-	d.SetY(max(d.GetY(), margin+10) + 5)
+	d.SetY(max(d.GetY(), margin+10) + 4)
+	ruleColor := accent
 	if c, ok := hexColor(inv.BrandColor); ok {
-		d.SetDrawColor(c[0], c[1], c[2])
-		d.SetLineWidth(0.6)
-		d.Line(margin, d.GetY(), margin+width, d.GetY())
-	} else {
-		d.rule()
+		ruleColor = c
 	}
+	d.SetDrawColor(ruleColor[0], ruleColor[1], ruleColor[2])
+	d.SetLineWidth(0.55)
+	d.Line(margin, d.GetY(), margin+width, d.GetY())
 	d.Ln(7)
-	if !inv.Livemode {
-		d.testnet()
-	}
-	d.summary(s)
+
+	d.hero(inv, kind, s)
 
 	top, bottom, x := d.GetY(), d.GetY(), margin
 	if i := inv.Issuer; i != nil {
@@ -372,10 +412,10 @@ func start(inv invoice.Invoice, kind string, logo []byte, s standing) doc {
 			tax = "Tax ID " + i.TaxID
 		}
 		bottom = max(bottom, d.party(x, top, "From", i.Name, i.Address, i.Country, tax, i.Email))
-		x += width / 2
+		x = margin + splitLeft
 	} else if inv.SenderName != "" {
 		bottom = max(bottom, d.party(x, top, "From", inv.SenderName))
-		x += width / 2
+		x = margin + splitLeft
 	}
 	// Never the client's email: the PDF is public to anyone with the invoice id.
 	// A business client's tax ID belongs on its invoice (VAT Directive art. 226).
@@ -387,86 +427,104 @@ func start(inv invoice.Invoice, kind string, logo []byte, s standing) doc {
 		bottom = max(bottom, d.party(x, top, "Billed to", inv.ClientName, inv.ClientAddress, inv.ClientCountry, tax))
 	}
 	if bottom > top {
-		bottom += 6
+		bottom += 5.5
 	}
 	d.SetXY(margin, bottom)
 	return d
 }
 
-func (d doc) summary(s standing) {
-	const pad, mark, textW = 5.0, 2.4, 92.0
-	textX := margin + pad + mark + 2.6
-	amountW := margin + width - pad - (textX + textW + 6)
-	d.SetFont(font, "", 9.5)
-	detail := d.fit(s.detail, textW, 6)
-	// A huge amount shrinks, then wraps; it is never cut.
-	size := 17.0
-	d.SetFont(font, "B", size)
-	for size > 10 && d.GetStringWidth(s.amount) > amountW {
-		size--
-		d.SetFontSize(size)
-	}
-	amount := d.fit(s.amount, amountW, 12)
-	step := size * 0.3528 * 1.2
-	h := 2*pad + max(6.5+float64(len(detail))*rowLine, 5+float64(len(amount))*step) - 1
+// hero draws the unboxed Forwend Editorial top row locked to the 52/48 vertical axis:
+// title and status on the left, large tabular amount and one-line context on the right.
+func (d doc) hero(inv invoice.Invoice, kind string, s standing) {
+	top := d.GetY()
+	leftW := splitLeft - 4
 
-	d.pageFor(h)
-	y := d.GetY()
-	d.SetDrawColor(line[0], line[1], line[2])
-	d.SetLineWidth(0.2)
-	d.RoundedRect(margin, y, width, h, 2.5, "1234", "D")
-	fill, edge := lime, limeEdge
-	if s.closed {
-		fill, edge = faint, line
+	// Left: document title (from inv.Title when lines are present so single-row items don't repeat it) and status.
+	title := strings.TrimSpace(kind + " " + InvoiceNumber(inv))
+	if len(inv.Lines) > 0 && inv.Title != "" {
+		title = inv.Title
 	}
-	d.color(fill)
-	d.SetDrawColor(edge[0], edge[1], edge[2])
-	d.Rect(margin+pad, y+pad+1.6, mark, mark, "FD")
+	d.SetFont(font, "B", 12.5)
 	d.text(ink)
-	d.SetFont(font, "B", 12)
-	d.SetXY(textX, y+pad-0.2)
-	d.CellFormat(textW, 6, s.label, "", 2, "L", false, 0, "")
-	d.SetFont(font, "", 9.5)
-	d.text(muted)
-	d.SetY(y + pad + 6.5)
-	for _, l := range detail {
-		d.SetX(textX)
-		d.CellFormat(textW, rowLine, l, "", 2, "L", false, 0, "")
+	titleLines := d.fit(title, leftW, 2)
+	d.SetXY(margin, top)
+	for _, l := range titleLines {
+		d.SetX(margin)
+		d.CellFormat(leftW, 5.6, l, "", 2, "L", false, 0, "")
 	}
-	right := margin + width - pad - amountW
-	d.SetXY(right, y+pad-0.5)
-	d.SetFont(font, "B", 7.5)
-	d.text(subtle)
-	d.CellFormat(amountW, lineHeight, s.figure, "", 2, "R", false, 0, "")
-	d.SetFont(font, "B", size)
+	statusY := d.GetY() + 1.4
+	statusX := margin
+	if s.label != "" {
+		pillW := d.statusPill(statusX, statusY, s.label, inv.PaymentStatus == ledger.Paid)
+		statusX += pillW + 2.5
+	}
+	if s.statusText != "" {
+		d.SetFont(font, "", 9)
+		d.text(muted)
+		d.SetXY(statusX, statusY)
+		d.CellFormat(margin+leftW-statusX, 5.0, s.statusText, "", 0, "L", false, 0, "")
+	}
+	leftBottom := statusY + 5.0
+
+	// Right: large tabular figure (shrinks cleanly for huge uint256 values, never cut) and quiet sub-caption.
+	amtSize := 20.0
+	d.SetFont(font, "B", amtSize)
+	for amtSize > 10 && d.GetStringWidth(s.amount) > splitRight {
+		amtSize--
+		d.SetFontSize(amtSize)
+	}
+	amtLines := d.fit(s.amount, splitRight, 12)
+	amtStep := amtSize * 0.3528 * 1.15
 	d.text(ink)
-	d.SetY(y + pad + 5)
-	for _, l := range amount {
-		d.SetX(right)
-		d.CellFormat(amountW, step, l, "", 2, "R", false, 0, "")
+	for i, l := range amtLines {
+		d.SetXY(margin+splitLeft, top+float64(i)*amtStep)
+		d.CellFormat(splitRight, amtStep, l, "", 0, "R", false, 0, "")
 	}
-	d.SetXY(margin, y+h+6)
+	rightBottom := top + float64(len(amtLines))*amtStep
+	if s.amountSub != "" {
+		// Give long cross-chain lines room up to the status line so they stay on one crisp right-aligned row.
+		subW := max(splitRight, width*0.62)
+		d.SetFont(font, "", 8.5)
+		d.text(subtle)
+		subLines := d.fit(s.amountSub, subW, 3)
+		rightBottom += 1.2
+		for _, l := range subLines {
+			d.SetXY(margin+width-subW, rightBottom)
+			d.CellFormat(subW, 4.2, l, "", 0, "R", false, 0, "")
+			rightBottom += 4.2
+		}
+	}
+
+	bottom := max(leftBottom, rightBottom)
+	if s.detail != "" {
+		d.SetFont(font, "", 9)
+		d.text(muted)
+		bottom += 2.5
+		for _, l := range d.fit(s.detail, width, 6) {
+			d.SetXY(margin, bottom)
+			d.CellFormat(width, rowLine, l, "", 0, "L", false, 0, "")
+			bottom += rowLine
+		}
+	}
+	d.text(ink)
+	d.SetXY(margin, bottom+6)
 }
 
 // items is the line table, or one row without lines, then its totals; totals never start a page alone.
-func (d doc) items(inv invoice.Invoice, totals [][2]string, agreedNote string) {
-	var heading []string
-	if len(inv.Lines) > 0 && inv.Title != "" {
-		d.SetFont(font, "B", 11)
-		heading = d.fit(inv.Title, width, 3)
-	}
+func (d doc) items(inv invoice.Invoice, totals [][2]string) {
 	d.SetFont(font, "", 9.5)
 	var t table
 	var rows [][][]string
 	if len(inv.Lines) == 0 {
-		t = table{d: d, cols: []float64{125, 45}, heads: []string{"Description", "Amount"}, right: 1}
+		t = table{d: d, cols: []float64{126, 44}, heads: []string{"Description", "Amount"}, right: 1}
 		title := inv.Title
 		if title == "" {
 			title = "Payment"
 		}
 		rows = [][][]string{{d.fit(title, t.w(0), 3), d.fit(totals[0][1], t.w(1), 12)}}
 	} else {
-		t = table{d: d, cols: []float64{87, 19, 32, 32}, heads: []string{"Description", "Qty", "Unit price", "Amount"},
+		// 52 / 8 / 20 / 20 column split aligns cleanly with the 52/48 hero, parties and totals axis.
+		t = table{d: d, cols: []float64{splitLeft, 13.6, 34, 34}, heads: []string{"Description", "Qty", "Unit price", "Amount"},
 			right: 1}
 		decimals, symbol := lineUnit(inv)
 		for _, l := range inv.Lines {
@@ -477,22 +535,11 @@ func (d doc) items(inv invoice.Invoice, totals [][2]string, agreedNote string) {
 		}
 	}
 	end := d.totalsHeight(totals) + 1
-	if inv.Agreed != nil {
-		end += 3 + 2*4.2
-	}
 	first := height(rows[0])
 	if len(rows) == 1 {
 		first += end
 	}
-	d.pageFor(float64(len(heading))*6 + 2 + headerHeight + first)
-	d.text(ink)
-	d.SetFont(font, "B", 11)
-	for _, l := range heading {
-		d.CellFormat(width, 6, l, "", 1, "L", false, 0, "")
-	}
-	if heading != nil {
-		d.Ln(2)
-	}
+	d.pageFor(headerHeight + first)
 	t.header()
 	for i, r := range rows {
 		need := height(r)
@@ -508,18 +555,8 @@ func (d doc) items(inv invoice.Invoice, totals [][2]string, agreedNote string) {
 		}
 	}
 	d.hairline(line)
-	d.Ln(1)
-	d.totals(totals, 84, true)
-	if a := inv.Agreed; a != nil {
-		d.Ln(2)
-		d.text(muted)
-		d.SetFont(font, "", 8.5)
-		text := "Agreed value " + Amount(big.NewInt(a.Amount), a.Decimals, a.Currency) + " on " + a.Date
-		d.CellFormat(width, 4.2, text, "", 1, "R", false, 0, "")
-		d.text(subtle)
-		d.CellFormat(width, 4.2, agreedNote, "", 1, "R", false, 0, "")
-		d.text(ink)
-	}
+	d.Ln(1.2)
+	d.totals(totals, splitRight, true)
 	d.Ln(6)
 }
 

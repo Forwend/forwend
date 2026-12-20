@@ -325,7 +325,7 @@ func statementLine(t activity.Transfer) document.StatementLine {
 	if i := t.Invoice; i != nil {
 		what = document.Number(i.Number)
 		if i.ClientName != "" {
-			what += " · " + i.ClientName
+			what += ", " + i.ClientName
 		}
 	}
 	// FloatString rounds halves away from zero, which for money in is half up; its digits are always an integer.

@@ -89,6 +89,7 @@ Read only the requirement rows the task cites and the `AGENTS.md` of each packag
 - Keep each rule in the doc that owns it. Link to it instead of copying it.
 - Update the owning doc when behavior changes.
 - Write short sentences of at most 25 words, one fact per bullet. Split a longer bullet into sub-bullets (D-84).
+- Never use middle dots (`·`) as separators in UI copy, PDFs, or emails; use spacing, commas, or slashes.
 - `structure-check` and `docs-check` enforce the placement, import and naming rules; their messages state them.
 - Written behavior is not final (R-182): docs, requirements, decisions and tests describe the app as it is today.
   - When you know a better rule or behavior, change it.

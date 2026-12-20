@@ -153,6 +153,8 @@ func (c *Chain) rescan(ctx context.Context, addr common.Address, inv receiver, f
 	return hi + 1, hi >= latest, nil
 }
 
+var errBlockMissing = errors.New("read chain block for a rescan: not found")
+
 // blockAt is the first block at or after Unix time t, galloping back from the cursor (or latest) before bisecting.
 func (c *Chain) blockAt(ctx context.Context, t uint64) (uint64, error) {
 	timeOf := func(n uint64) (uint64, error) {
@@ -162,12 +164,16 @@ func (c *Chain) blockAt(ctx context.Context, t uint64) (uint64, error) {
 		}
 		h, ok := headers[n]
 		if !ok {
-			return 0, errors.New("read chain block for a rescan: not found")
+			return 0, errBlockMissing
 		}
 		return uint64(h.Timestamp), nil
 	}
+	isMissing := func(err error) bool {
+		return errors.Is(err, errBlockMissing) || chain.Missing(err)
+	}
 
 	var hi uint64
+	hiChecked := false
 	var cursorBlock, cursorTime uint64
 	err := c.pool.QueryRow(ctx, `SELECT last_scanned_block, last_scanned_time FROM chain_cursors WHERE chain_id = $1`,
 		c.chainID).Scan(&cursorBlock, &cursorTime)
@@ -191,7 +197,7 @@ func (c *Chain) blockAt(ctx context.Context, t uint64) (uint64, error) {
 		if at < t {
 			return latest, nil
 		}
-		hi = latest
+		hi, hiChecked = latest, true
 	}
 	if hi == 0 {
 		return 0, nil
@@ -206,13 +212,17 @@ func (c *Chain) blockAt(ctx context.Context, t uint64) (uint64, error) {
 		}
 		at, err := timeOf(probe)
 		if err != nil {
+			if isMissing(err) {
+				lo = probe + 1
+				break
+			}
 			return 0, err
 		}
 		if at < t {
 			lo = probe + 1
 			break
 		}
-		hi = probe
+		hi, hiChecked = probe, true
 		if probe == 0 {
 			return 0, nil
 		}
@@ -221,12 +231,21 @@ func (c *Chain) blockAt(ctx context.Context, t uint64) (uint64, error) {
 		mid := lo + (hi-lo)/2
 		at, err := timeOf(mid)
 		if err != nil {
+			if isMissing(err) {
+				lo = mid + 1
+				continue
+			}
 			return 0, err
 		}
 		if at < t {
 			lo = mid + 1
 		} else {
-			hi = mid
+			hi, hiChecked = mid, true
+		}
+	}
+	if !hiChecked {
+		if _, err := timeOf(hi); err != nil {
+			return 0, err
 		}
 	}
 	return lo, nil

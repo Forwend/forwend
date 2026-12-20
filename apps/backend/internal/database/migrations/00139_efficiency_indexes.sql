@@ -89,13 +89,6 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS jobs_profile_order ON jobs (profile_id, 
 DROP INDEX CONCURRENTLY IF EXISTS clients_profile_name_id;
 CREATE INDEX CONCURRENTLY IF NOT EXISTS clients_profile_name_id ON clients (profile_id, lower(name), id);
 
-DROP INDEX CONCURRENTLY IF EXISTS invoices_link_active;
-CREATE INDEX CONCURRENTLY IF NOT EXISTS invoices_link_active ON invoices (link_id)
-    WHERE link_id IS NOT NULL AND main_id IS NULL AND payment_status IN ('open', 'detected', 'partially_paid');
-DROP INDEX CONCURRENTLY IF EXISTS invoices_link_paid;
-CREATE INDEX CONCURRENTLY IF NOT EXISTS invoices_link_paid ON invoices (link_id)
-    WHERE link_id IS NOT NULL AND main_id IS NULL AND payment_status = 'paid';
-
 -- Consolidate invoices_search and invoices_payment_search into one partial main-row GIN index.
 DROP INDEX CONCURRENTLY IF EXISTS invoices_main_search;
 CREATE INDEX CONCURRENTLY IF NOT EXISTS invoices_main_search ON invoices USING gin ((
@@ -120,8 +113,6 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS invoices_search ON invoices USING gin ((
     || receive_address || ' ' || coalesce(reference, '')) gin_trgm_ops);
 DROP INDEX CONCURRENTLY IF EXISTS invoices_main_search;
 
-DROP INDEX CONCURRENTLY IF EXISTS invoices_link_paid;
-DROP INDEX CONCURRENTLY IF EXISTS invoices_link_active;
 DROP INDEX CONCURRENTLY IF EXISTS clients_profile_name_id;
 DROP INDEX CONCURRENTLY IF EXISTS jobs_profile_order;
 DROP INDEX CONCURRENTLY IF EXISTS retainers_active;

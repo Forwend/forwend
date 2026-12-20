@@ -33,6 +33,7 @@ type Worker struct {
 	historyWatchers map[uint64]*watcher.Chain
 	balances        map[uint64]*ethclient.Client
 	disabled        map[uint64]bool
+	borrows         map[uint64]int
 	jobs            chain.Jobs
 	historical      chain.Jobs
 	budget          *chain.Budget
@@ -42,7 +43,29 @@ type Worker struct {
 func New(pool *pgxpool.Pool, specs map[uint64]chain.Spec, rate float64, budget *chain.Budget) *Worker {
 	return &Worker{budget: budget, pool: pool, specs: specs, rate: rate, rpcs: map[uint64]chain.RPCs{},
 		watchers: map[uint64]*watcher.Chain{}, historyWatchers: map[uint64]*watcher.Chain{},
-		balances: map[uint64]*ethclient.Client{}, disabled: map[uint64]bool{}}
+		balances: map[uint64]*ethclient.Client{}, disabled: map[uint64]bool{}, borrows: map[uint64]int{}}
+}
+
+// SyncEnabled initializes disabled chains from the database before background callers borrow clients.
+func (w *Worker) SyncEnabled(ctx context.Context) error {
+	ids, err := chain.Enabled(ctx, w.pool)
+	if err != nil {
+		return err
+	}
+	enabled := map[uint64]bool{}
+	for _, id := range ids {
+		enabled[id] = true
+	}
+	w.mu.Lock()
+	for id := range w.specs {
+		if enabled[id] {
+			delete(w.disabled, id)
+		} else {
+			w.disabled[id] = true
+		}
+	}
+	w.mu.Unlock()
+	return nil
 }
 
 // Client returns the worker's shared RPC client for chainID, initializing its pool once if needed.
@@ -54,6 +77,32 @@ func (w *Worker) Client(chainID uint64) (*ethclient.Client, error) {
 	}
 	_, _, client, err := w.ensureChainLocked(chainID)
 	return client, err
+}
+
+// BorrowClient returns the shared RPC client and a release func; Tick defers closing the pool until released.
+func (w *Worker) BorrowClient(chainID uint64) (*ethclient.Client, func(), error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.disabled[chainID] {
+		return nil, nil, fmt.Errorf("chain %d is disabled", chainID)
+	}
+	_, _, client, err := w.ensureChainLocked(chainID)
+	if err != nil {
+		return nil, nil, err
+	}
+	w.borrows[chainID]++
+	var once sync.Once
+	release := func() {
+		once.Do(func() {
+			w.mu.Lock()
+			w.borrows[chainID]--
+			if w.borrows[chainID] == 0 {
+				delete(w.borrows, chainID)
+			}
+			w.mu.Unlock()
+		})
+	}
+	return client, release, nil
 }
 
 var errUnknownChain = errors.New("enabled chain is not in the chain list")
@@ -101,12 +150,19 @@ func (w *Worker) Tick(ctx context.Context) {
 	}
 	w.mu.Lock()
 	var toClose []chain.RPCs
+	for id := range w.specs {
+		if enabled[id] {
+			delete(w.disabled, id)
+		} else {
+			w.disabled[id] = true
+		}
+	}
 	for id, r := range w.rpcs {
 		if !enabled[id] {
 			w.disabled[id] = true
 			w.jobs.Cancel(id)
 			w.historical.Cancel(id)
-			if w.jobs.Idle(id) && w.historical.Idle(id) {
+			if w.jobs.Idle(id) && w.historical.Idle(id) && w.borrows[id] == 0 {
 				toClose = append(toClose, r)
 				delete(w.rpcs, id)
 				delete(w.watchers, id)

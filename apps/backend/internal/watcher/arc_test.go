@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/common/hexutil"
@@ -270,6 +271,78 @@ func TestReceiverEventsAreReadInPartsWhenEveryEndpointRefusesTheList(t *testing.
 	}
 	if c.addressLimit != 2 {
 		t.Fatalf("persisted addressLimit = %d, want 2", c.addressLimit)
+	}
+}
+
+func TestOutflowAddressCapsRecoverAfterTTL(t *testing.T) {
+	requireAddress := true
+	maxAddresses := 2
+	var asked []int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			ID     json.RawMessage
+			Method string
+			Params []struct {
+				Address []common.Address
+				Topics  [][]common.Hash
+			}
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		if req.Method == "eth_chainId" {
+			fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"result":"0x4cef52"}`, req.ID)
+			return
+		}
+		asked = append(asked, len(req.Params[0].Address))
+		if requireAddress && len(req.Params[0].Address) == 0 {
+			fmt.Fprintf(w, `{"jsonrpc":"2.0","error":{"code":-32701,"message":"Please specify an address in your request"},"id":%s}`, req.ID)
+			return
+		}
+		if maxAddresses > 0 && len(req.Params[0].Address) > maxAddresses {
+			w.WriteHeader(http.StatusForbidden)
+			fmt.Fprintf(w, `{"jsonrpc":"2.0","error":{"code":-32602,"message":"A maximum of 2 addresses is allowed."},"id":%s}`, req.ID)
+			return
+		}
+		fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"result":[]}`, req.ID)
+	}))
+	t.Cleanup(server.Close)
+	r, err := chain.NewRPCs(chain.Spec{ChainID: 5042002, AllowLoopback: true, Endpoints: []chain.Endpoint{{ID: "rpc-0",
+		Provider: "provider-0", Role: chain.Primary, Tier: chain.Public, URL: server.URL, BudgetGroup: "budget-0"}}}, 1000, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(r.Close)
+	receivers := map[common.Address]receiver{}
+	for i := range 5 {
+		receivers[common.BigToAddress(big.NewInt(int64(0xb0+i)))] = receiver{invoiceID: fmt.Sprintf("0x%02x", i), token: hexutil.Encode(arcUSDC[:])}
+	}
+	c := NewChain(nil, 5042002, r.Client)
+	if _, err := c.outflowLogs(t.Context(), 1, 10, receivers); err != nil {
+		t.Fatal(err)
+	}
+	if !c.addressRequired || c.addressLimit != 2 {
+		t.Fatalf("after restricted scan: addressRequired=%v addressLimit=%d, want true and 2", c.addressRequired, c.addressLimit)
+	}
+
+	// Expire addressLimit TTL while addressless is still required: cap resets and all 5 addresses go in one call.
+	maxAddresses = 0
+	c.addressLimitAt = time.Now().Add(-addressCapTTL)
+	asked = nil
+	if _, err := c.outflowLogs(t.Context(), 1, 10, receivers); err != nil {
+		t.Fatal(err)
+	}
+	if c.addressLimit != 0 || !slices.Equal(asked, []int{5}) {
+		t.Fatalf("after addressLimit TTL: addressLimit=%d asked=%v, want 0 and [5]", c.addressLimit, asked)
+	}
+
+	// Expire addressRequired TTL once the primary heals: addressless query succeeds in one call.
+	requireAddress = false
+	c.addressRequiredAt = time.Now().Add(-addressCapTTL)
+	asked = nil
+	if _, err := c.outflowLogs(t.Context(), 1, 10, receivers); err != nil {
+		t.Fatal(err)
+	}
+	if c.addressRequired || !slices.Equal(asked, []int{0}) {
+		t.Fatalf("after addressRequired TTL: addressRequired=%v asked=%v, want false and [0]", c.addressRequired, asked)
 	}
 }
 
