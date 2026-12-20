@@ -220,6 +220,7 @@ export const crossChainSchema = z.object({
   assetId: z.string(),
   blockchain: z.string(),
   symbol: z.string(),
+  coingeckoId: z.string().nullable().optional(),
   decimals: count,
   depositAddress: z.string(),
   refundTo: z.string(),
@@ -245,6 +246,7 @@ export const crossChainSchema = z.object({
 const ownerCrossChainSchema = crossChainSchema.pick({
   blockchain: true,
   symbol: true,
+  coingeckoId: true,
   decimals: true,
   amountIn: true,
   deposited: true,

@@ -212,7 +212,7 @@ export function CrossChainPicker({
                           <Mark
                             text={t.symbol}
                             icon={iconOf(CROSS_CHAIN_TOKEN_ICONS, t.symbol)}
-                            logo={tokenLogo(t.coingeckoId)}
+                            logo={tokenLogo(t.coingeckoId, t.symbol)}
                             greyed={minimum !== null}
                           />
                           <span className="flex min-w-0 flex-1 flex-col">

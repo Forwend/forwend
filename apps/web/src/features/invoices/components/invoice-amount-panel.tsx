@@ -19,7 +19,7 @@ import { CHAINS, TOKEN_ICONS } from "@/shared/constants/chains";
 import { MONEY_COPY } from "@/shared/constants/money-copy";
 import { FADE_IN } from "@/shared/constants/motion";
 import { API_PAYMENT_STATUSES } from "@/shared/constants/payment-state";
-import { chainName } from "@/shared/lib/chains";
+import { chainName, tokenLogo } from "@/shared/lib/chains";
 import { shortDate, timeOfDay } from "@/shared/lib/dates";
 import { amountText, exactAmount } from "@/shared/lib/money";
 
@@ -77,11 +77,11 @@ export function InvoiceAmountPanel({
               ? COPY.amountDue
               : COPY.amount;
   const figure = paidAt && settled && fees ? fees.net : owing ? amount - received : amount;
-  // Due date already lives in Details; only state facts not shown there belong here.
+  // Due date and paid date live in Details; only state facts not shown there belong here.
   const sentence: readonly [string, string | null] | null = canceled
     ? [COPY.say.canceled, null]
     : paidAt
-      ? [COPY.say.paid(shortDate(paidAt)), null]
+      ? null
       : ended
         ? [COPY.say.closed(shortDate(invoice.closesAt)), null]
         : status === PAYMENT_STATUS.overdue && invoice.dueDate
@@ -159,6 +159,7 @@ export function InvoiceAmountPanel({
                   token={TOKEN_ICONS[shown.symbol]}
                   chain={CHAINS[shown.chainId]?.icon}
                   letter={shown.symbol.slice(0, 1)}
+                  logo={tokenLogo(null, shown.symbol)}
                   small
                 />
                 {COPY.onNetwork(shown.symbol, chainName(shown.chainId))}

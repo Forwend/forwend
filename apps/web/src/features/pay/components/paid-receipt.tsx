@@ -4,14 +4,23 @@ import type { ReactNode } from "react";
 import { INVOICE_PDFS } from "@/features/invoices/constants/invoices";
 import { invoicePdfUrl, isReturnLink } from "@/features/invoices/lib/invoices";
 import type { PublicInvoice } from "@/features/invoices/types/invoices";
+import { CrossChainRefundNote, RefundAddress } from "@/features/pay/components/crosschain-progress";
 import { Overpaid } from "@/features/pay/components/held-note";
 import { OriginMark, PayTokenMark } from "@/features/pay/components/token-marks";
 import { EMBED_LAYOUTS } from "@/features/pay/constants/embed";
 import { PAY_COPY as COPY } from "@/features/pay/constants/pay-copy";
+import { crossChainAmounts } from "@/features/pay/lib/crosschain";
 import { payeeName, receiptDeposits } from "@/features/pay/lib/pay";
 import type { EmbedLayout, PayToken } from "@/features/pay/types/pay";
 import { CROSS_CHAIN_STATUSES } from "@/shared/constants/chains";
-import { blockchainName, crossChainOptionRecorded, txLink } from "@/shared/lib/chains";
+import {
+  baseDepositHashes,
+  blockchainName,
+  chainName,
+  crossChainOptionRecorded,
+  crossChainRefundTx,
+  txLink,
+} from "@/shared/lib/chains";
 import { dateTime } from "@/shared/lib/dates";
 import { amountText } from "@/shared/lib/money";
 
@@ -26,6 +35,16 @@ export function PaidReceipt({ invoice, linkToken, token, embed }: PaidReceiptPro
   const last = receiptDeposits(invoice).at(-1);
   const tx = last ? txLink(invoice.chainId, last.txHash) : null;
   const name = payeeName(invoice);
+  const cross =
+    invoice.crossChain?.status === CROSS_CHAIN_STATUSES.success && crossChainOptionRecorded(invoice)
+      ? invoice.crossChain
+      : null;
+  const crossAmounts = cross ? crossChainAmounts(cross) : null;
+  const baseHashes = baseDepositHashes([
+    ...invoice.deposits,
+    ...invoice.options.flatMap((o) => o.deposits),
+  ]);
+  const refundTx = cross ? crossChainRefundTx(cross, baseHashes) : null;
   const back =
     embed !== EMBED_LAYOUTS.element && invoice.returnUrl && isReturnLink(invoice.returnUrl)
       ? invoice.returnUrl
@@ -49,21 +68,36 @@ export function PaidReceipt({ invoice, linkToken, token, embed }: PaidReceiptPro
           <Marked mark={<PayTokenMark chainId={invoice.chainId} symbol={token.symbol} />}>
             <span className="font-medium tabular-nums">
               {amountText(BigInt(invoice.amount), token)}
-            </span>
+            </span>{" "}
+            <span className="text-muted">{COPY.on(chainName(invoice.chainId))}</span>
           </Marked>
         </DetailRow>
         {name ? <DetailRow term={COPY.receiptRows.to}>{name}</DetailRow> : null}
-        {invoice.crossChain?.status === CROSS_CHAIN_STATUSES.success &&
-        crossChainOptionRecorded(invoice) ? (
+        {cross ? (
           <DetailRow term={COPY.crossChain.paidWith}>
-            <Marked mark={<OriginMark crossChain={invoice.crossChain} />}>
+            <Marked mark={<OriginMark crossChain={cross} />}>
               {COPY.crossChain.paidWithValue(
-                amountText(
-                  BigInt(invoice.crossChain.deposited ?? invoice.crossChain.amountIn),
-                  invoice.crossChain,
-                ),
-                blockchainName(invoice.crossChain.blockchain),
+                amountText(BigInt(cross.deposited ?? cross.amountIn), cross),
+                blockchainName(cross.blockchain),
               )}
+            </Marked>
+          </DetailRow>
+        ) : null}
+        {cross && crossAmounts && crossAmounts.refunded > 0n ? (
+          <DetailRow term={COPY.crossChain.refundedRow}>
+            <Marked mark={<OriginMark crossChain={cross} />}>
+              <span className="inline-flex flex-wrap items-baseline justify-end gap-x-1.5">
+                <span className="font-medium tabular-nums">
+                  {amountText(crossAmounts.refunded, cross)}
+                </span>
+                <span className="text-muted">{COPY.crossChain.refundedTo}</span>
+                <RefundAddress
+                  address={cross.refundTo}
+                  tx={refundTx}
+                  blockchain={cross.blockchain}
+                  className="text-xs text-muted"
+                />
+              </span>
             </Marked>
           </DetailRow>
         ) : null}
@@ -87,8 +121,11 @@ export function PaidReceipt({ invoice, linkToken, token, embed }: PaidReceiptPro
           </DetailRow>
         ) : null}
       </DetailList>
-      <div className="px-4 pt-4 empty:hidden sm:px-5">
+      <div className="flex flex-col gap-2 px-4 pt-4 empty:hidden sm:px-5">
         <Overpaid invoice={invoice} token={token} />
+        {cross && crossAmounts && crossAmounts.refunded === 0n && crossAmounts.overpaid > 0n ? (
+          <CrossChainRefundNote crossChain={cross} amounts={crossAmounts} />
+        ) : null}
       </div>
       <div className="flex flex-col gap-2 p-4 sm:p-5">
         {back ? (

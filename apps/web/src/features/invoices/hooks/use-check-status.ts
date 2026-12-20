@@ -23,7 +23,9 @@ export interface CheckStatusState {
   check: () => void;
   busy: boolean;
   resting: boolean; // until the next check the API allows
-  found: string;
+  waitLabel: string | null; // compact cooldown label for the button, e.g. "5m" or "30s"
+  found: string; // full status text for screen readers and owner's menu feedback
+  notice: string; // only errors or found/rescanning messages shown visually on /pay
   next: string | null; // kept out of the live region
 }
 
@@ -48,12 +50,24 @@ export function useCheckStatus({
   const left = useLeft(
     Math.max(Date.parse(data?.nextCheckAt ?? nextCheckAt ?? "") || 0, tooSoon ? restUntil : 0),
   );
-  const found = [
-    tooSoon ? COPY.recheckTooSoon : error ? COPY.recheckFailed : null,
-    data ? COPY.recheck(data, network, money) : null,
+  const unreadable =
     data && data.unreadable.length > 0
       ? COPY.recheckUnreadable(data.unreadable.map(chainName).join(", "))
-      : null,
+      : null;
+  const missing = data ? BigInt(data.onChain) - BigInt(data.recorded) : 0n;
+  const hasFinding = Boolean(data && (data.rescanning || missing > 0n));
+  const dataLine = data ? COPY.recheck(data, network, money) : null;
+  const found = [
+    tooSoon ? COPY.recheckTooSoon : error ? COPY.recheckFailed : null,
+    dataLine,
+    unreadable,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const notice = [
+    !tooSoon && error ? COPY.recheckFailed : null,
+    hasFinding ? dataLine : null,
+    unreadable,
   ]
     .filter(Boolean)
     .join(" ");
@@ -63,13 +77,19 @@ export function useCheckStatus({
     },
     busy: isLoading,
     resting: left > 0,
+    waitLabel: left > 0 ? compact(left) : null,
     found,
+    notice,
     next: left > 0 ? COPY.nextCheck(roughly(left)) : null,
   };
 }
 
 function roughly(ms: number): string {
   return ms >= 60_000 ? `${Math.ceil(ms / 60_000)} min` : `${Math.ceil(ms / 1000)} s`;
+}
+
+function compact(ms: number): string {
+  return ms >= 60_000 ? `${Math.ceil(ms / 60_000)}m` : `${Math.ceil(ms / 1000)}s`;
 }
 
 function useLeft(until: number): number {

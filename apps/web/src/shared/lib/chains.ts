@@ -85,16 +85,67 @@ export function crossChainOptionRecorded(x: {
 /** A transaction on a chain 1Click names: a known explorer's link, else 1Click's own https one; null for neither. */
 export function blockchainTxLink(
   blockchain: string,
-  tx: { hash: string; explorerUrl: string },
+  tx: { hash: string; explorerUrl?: string },
 ): { name: string; href: string } | null {
   const explorer = Object.hasOwn(BLOCKCHAIN_EXPLORERS, blockchain)
     ? BLOCKCHAIN_EXPLORERS[blockchain]
     : undefined;
   if (explorer && /^[0-9A-Za-z]{16,128}$/.test(tx.hash))
     return { name: explorer.name, href: explorer.url + tx.hash };
-  return tx.explorerUrl.startsWith("https://")
+  return tx.explorerUrl?.startsWith("https://")
     ? { name: blockchainName(blockchain), href: tx.explorerUrl }
     : null;
+}
+
+interface CrossChainTx {
+  hash: string;
+  explorerUrl?: string;
+}
+
+/** Lowercased tx hashes already observed on Base for an invoice or payment. */
+export function baseDepositHashes(deposits: readonly { txHash: string }[]): Set<string> {
+  return new Set(deposits.map((d) => d.txHash.toLowerCase()));
+}
+
+/** The Base delivery tx from 1Click's destinationTxs, preferring one matched against Base deposits. */
+export function crossChainDeliveryTx(
+  crossChain: { status: string; destinationTxs: readonly CrossChainTx[] },
+  baseHashes: ReadonlySet<string>,
+): CrossChainTx | undefined {
+  if (crossChain.status !== CROSS_CHAIN_STATUSES.success) return undefined;
+  return (
+    crossChain.destinationTxs.find((t) => baseHashes.has(t.hash.toLowerCase())) ??
+    crossChain.destinationTxs[0]
+  );
+}
+
+/**
+ * The origin-chain refund tx 1Click reports in destinationTxs, when unambiguously identifiable.
+ * On SUCCESS with a partial refund, 1Click lists the origin-chain refund alongside the Base delivery tx;
+ * only return it once the Base tx is matched and leaves exactly one other tx.
+ */
+export function crossChainRefundTx(
+  crossChain: {
+    status: string;
+    refunded: string | null;
+    destinationTxs: readonly CrossChainTx[];
+  },
+  baseHashes: ReadonlySet<string>,
+): CrossChainTx | null {
+  if (!crossChain.refunded || BigInt(crossChain.refunded) <= 0n) return null;
+  if (crossChain.status === CROSS_CHAIN_STATUSES.refunded) {
+    return crossChain.destinationTxs.length === 1 && baseHashes.size === 0
+      ? (crossChain.destinationTxs[0] ?? null)
+      : null;
+  }
+  if (crossChain.status === CROSS_CHAIN_STATUSES.success) {
+    if (baseHashes.size === 0) return null;
+    const other = crossChain.destinationTxs.filter((t) => !baseHashes.has(t.hash.toLowerCase()));
+    return other.length === 1 && other.length < crossChain.destinationTxs.length
+      ? (other[0] ?? null)
+      : null;
+  }
+  return null;
 }
 
 /** A map's own entry for a name from outside data: "constructor" must not find Object's own property. */
@@ -102,9 +153,62 @@ export function iconOf<T>(icons: Readonly<Record<string, T>>, name: string): T |
   return Object.hasOwn(icons, name) ? icons[name] : undefined;
 }
 
-/** The logo file the web ships for a token, by the CoinGecko id the api names; null without one. */
-export function tokenLogo(coingeckoId: string | null | undefined): string | null {
-  return coingeckoId && TOKEN_LOGOS.has(coingeckoId) ? `/logos/tokens/${coingeckoId}.webp` : null;
+const TOKEN_LOGO_BY_SYMBOL: Readonly<Record<string, string>> = {
+  usdt0: "usdt0",
+  "usd₮0": "usdt0",
+  usdt: "tether",
+  usdc: "usd-coin",
+  "usdc.e": "usd-coin",
+  usdce: "usd-coin",
+  usde: "ethena-usde",
+  usd1: "usd1-wlfi",
+  usdg: "global-dollar",
+  weth: "ethereum",
+  wbtc: "wrapped-bitcoin",
+  cbbtc: "coinbase-wrapped-btc",
+  wsteth: "wrapped-steth",
+  wnear: "wrapped-near",
+  stnear: "staked-near",
+  xaut: "tether-gold",
+  link: "chainlink",
+  uni: "uniswap",
+  xrp: "ripple",
+  ton: "the-open-network",
+  doge: "dogecoin",
+  ltc: "litecoin",
+  ada: "cardano",
+  bch: "bitcoin-cash",
+  xlm: "stellar",
+  zec: "zcash",
+  apt: "aptos",
+  strk: "starknet",
+  shib: "shiba-inu",
+  gno: "gnosis",
+  bera: "berachain-bera",
+  eure: "monerium-eur-money-2",
+  gbpe: "monerium-gbp-emoney",
+  pengu: "pudgy-penguins",
+  trump: "official-trump",
+  brett: "based-brett",
+  wif: "dogwifcoin",
+  bome: "book-of-meme",
+  spx: "spx6900",
+  knc: "kyber-network-crystal",
+  cow: "cow-protocol",
+  vvv: "venice-token",
+  sweat: "sweatcoin",
+};
+
+/** The logo file the web ships for a token, by CoinGecko id or symbol fallback; null without one. */
+export function tokenLogo(
+  coingeckoId: string | null | undefined,
+  symbol?: string | null,
+): string | null {
+  if (coingeckoId && TOKEN_LOGOS.has(coingeckoId)) return `/logos/tokens/${coingeckoId}.webp`;
+  if (!symbol) return null;
+  const key = symbol.trim().toLowerCase();
+  const id = Object.hasOwn(TOKEN_LOGO_BY_SYMBOL, key) ? TOKEN_LOGO_BY_SYMBOL[key] : key;
+  return id && TOKEN_LOGOS.has(id) ? `/logos/tokens/${id}.webp` : null;
 }
 
 /** The logo file the web ships for a network 1Click names, where Forwend draws none itself; null without one. */

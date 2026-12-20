@@ -617,19 +617,18 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - The wallet transfer and what is still due are never repeated.
   - Under the header, the money is one sum (R-248): Customer paid, each amount taken from it, In your wallet.
     - The figures taken are Refunded, Held for the customer, Network fee and Platform fee, each only above 0.
-    - The last figure is In your wallet once settled, with a success check and the transfer's time, else Expected in your wallet.
+    - The last figure is In your wallet once settled, with a success check, else Expected in your wallet.
     - Paid, with a transfer not refused or waiting, the narrow headline reads "On its way to your wallet" with a
       spinner and "Expected once Base confirms it". Anything else not settled keeps Expected in your wallet.
     - From large screens the figures sit in a row; the last one is larger, on the tinted surface.
     - A round sign sits on each divider: minus before each amount taken, equals before the last figure.
     - The signs show only when the first figure less the others equals the last. A part payment shows Still due and no signs.
-    - Each figure has one quiet note: the token and network, "Sent as 0.00035 ETH on Arbitrum" through NEAR Intents,
-      or "Taken before your wallet" for a fee.
     - Customer paid adds "of 1.23 USDC requested" when the money that came differs from the request.
+    - The sum shows only the figures; token, chain, origin conversion and transfer times live in How the money moved.
     - The sum is a bordered card with the large radius on every width; it never bleeds to the screen's edge.
     - Below large screens the last figure is the headline, and the others are lines under it with a minus sign.
-    - Before money the first figure is Requested. Its note is "Paying with" and the token once the customer locked one.
-    - Until then a last cell reads Accepts: an `AssetStack` and "4 options, the customer picks".
+    - Before money the first figure is Requested.
+    - Until a token is locked, a last cell reads Accepts: an `AssetStack` and "4 options, the customer picks".
     - The owner sees no fee or wallet figure on a payment canceled or closed unpaid.
   - How the money moved (R-248) is one list for every movement.
     - A row has a node on one connecting line, a title, where and when under it, the amount, and the explorer link.
@@ -656,7 +655,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - NEAR Intents is NEAR's mark and the words, never a wordmark image.
     - The Base deposit 1Click delivered reads "Converted to USDC"; any other deposit reads Customer sent.
     - A returned deposit leaves a direct payment's rows.
-    - Money booked first on another option keeps the customer's rows; the sum's note then names no other chain.
+    - Money booked first on another option keeps the customer's rows.
     - Once 1Click delivered, "USDC arrives on Base" follows with its Base transaction until the scan books the deposit.
   - Held money is the customer's, not the owner's problem: no notice, no warning color (D-118).
     - Hovering or tapping the status badge shows one sentence per held amount: how much, why, and who handles any return.
@@ -1130,7 +1129,8 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - Change turns into "Confirm change". Only a second press starts over; leaving the button cancels. A payer who
       already sent can't switch by accident.
     - Under the address, one row: "Waiting for payment…" with a pulsing dot, and Check status on its right.
-    - What a check found, and when the next check is allowed, take their own line below. The button never moves.
+    - While resting after an empty check, the button shows the cooldown ("Check (5m)") with no extra line below.
+    - Errors or unreadable networks still show on their own line below; the button never moves.
     - Money a check found turns the row into "Payment found - 0.10 USDC" with an explorer link and "Recording it now.
       Don't pay again." underneath.
       - No Check status then; while that answer shows, Change goes too, so a payer can't switch options and pay twice.
@@ -1145,7 +1145,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - Once the whole amount is seen on time, a soft box leads the panel: a shield icon, "Nothing more to do" and one line.
       - It never shows while part is still due, even when no address shows (a part payment being checked).
       - Money sent after the close is held and pays nothing, so it never counts toward that amount.
-      - The line is "Don't send again. You can close this page; it keeps updating if you stay."
+      - The line is "Don't send again. You can close this page."
       - No Paying with row follows: the first step names the token and its network.
     - Then the steps, as the kit `Timeline`: one sentence each, read top to bottom.
       - "We received your payment": the token's logo, the amount, the network and the time, one step per transfer.
@@ -1219,21 +1219,21 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
       - A changed amount shows a warning strip "The price changed" with both amounts and Understood; the QR waits.
       - The same amount shows "New address. Send only to this one."
     - Once 1Click saw the deposit: "Nothing more to do", then four steps and Powered by NEAR Intents (R-243).
-      - "We received your payment": the payer's token logo, amount, chain and time, with the origin transaction.
+      - "We received your payment": the payer's token logo, amount, chain and time, with every origin transaction.
       - "Converting to USDC" draws the payer's token and USDC on Base with an arrow between them.
-        - Its line says "NEAR Intents is exchanging it." A short deposit shows only where the money is held.
+        - Its line says "NEAR Intents is exchanging it."
       - "Converted to USDC": the USDC logo, the amount that arrived on Base, the time and its transaction.
-        - A returned part shows under it with the refund address: 1Click names no refund transaction.
       - "Base is confirming the transfer" shows the block line and the filling ring, as a direct payment.
       - Once final but not booked it says what the direct box says, such as "Awaiting confirmation."
       - The payer's chain links to a known explorer, else to 1Click's own https link.
-      - Less than needed keeps the steps; its line says NEAR Intents holds the money, then returns it (Q-19).
+      - A short deposit waits for the remaining amount in the second step, with the deadline and refund address.
         - No "Nothing more to do" box then: the invoice is still unpaid.
+        - The originating tab shows a verified top-up QR and address for the exact shortfall before the deadline (D-124).
+      - An overpayment or returned part shows under the timeline with the amount and refund address.
       - The box also stays away once the checkout closed, was canceled or is in review.
         - Past the deadline it says the money goes back to the refund address.
-      - Refunded and failed leave one line above Pay with, with the quote ID for support, and the invoice can be paid
-        again.
-    - The receipt adds a Paid with row: the payer's token logo, the amount sent and its chain.
+      - Refunded and failed leave one line above Pay with, naming the returned amount, refund address and quote ID.
+    - The receipt adds Paid with (token logo, amount and chain) and Refunded (token logo, amount, refund address linking to the refund tx when available) or an overpayment note.
   - Receipt email, once money is seen and once paid:
     - The panel's last row is "Email me a receipt" with a mail icon.
     - Pressing it opens the optional field there, with Send inside its row and no hint line (R-82).
@@ -1320,7 +1320,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - A closed or canceled invoice ends on Checkout closed or Canceled, marked with a lock.
     - Done is a check, now an accent ring, next an empty circle; each step shows its short date.
     - Pay page opened shows how many times instead: "Once" or "3 times".
-  - Details says the times: when the checkout closes ("Checkout closed" once past) and, once canceled, Canceled on.
+  - Details says the times: Created, Paid, Checkout closes ("Checkout closed" once past) and, once canceled, Canceled on.
   - Its progress and every transaction show once, on its payment page: View payment opens it.
   - Motion: the page fades in over its placeholder, and a new state fades in the amount card. Polling moves nothing.
   - While it loads, placeholders keep the page's shape: the header and its buttons, the amount card, then each panel.

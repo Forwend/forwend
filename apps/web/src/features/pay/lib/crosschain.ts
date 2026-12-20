@@ -11,6 +11,7 @@ import {
 import { PAY_COPY } from "@/features/pay/constants/pay-copy";
 import { withOption } from "@/features/pay/lib/pay";
 import { checkedReceiveAddress } from "@/features/pay/lib/receive-address";
+import type { CrossChain } from "@/features/pay/types/crosschain";
 import { apiError } from "@/shared/api/api-error";
 import { CROSS_CHAIN_TARGET } from "@/shared/constants/chains";
 import { blockchainName, isCrossChainTarget } from "@/shared/lib/chains";
@@ -118,6 +119,7 @@ export async function verifyQuote(
   ask: QuoteAsk,
   key = crossChainKey(),
   now = Date.now(),
+  options?: { allowExpiredPrice?: boolean },
 ): Promise<boolean> {
   const answer = record(signed);
   const request = record(answer?.quoteRequest);
@@ -146,8 +148,9 @@ export async function verifyQuote(
     !quote.depositMemo;
   const signedAt = typeof answer.timestamp === "string" ? Date.parse(answer.timestamp) : NaN;
   const addressUntil = typeof quote.deadline === "string" ? Date.parse(quote.deadline) : NaN;
-  const fresh =
-    now - signedAt <= QUOTE_PRICE_WINDOW_MS && addressUntil >= now + QUOTE_ADDRESS_LEAST_MS;
+  const fresh = options?.allowExpiredPrice
+    ? now < addressUntil
+    : now - signedAt <= QUOTE_PRICE_WINDOW_MS && addressUntil >= now + QUOTE_ADDRESS_LEAST_MS;
   if (!asked || !fresh) return false;
   try {
     const publicKey = await crypto.subtle.importKey(
@@ -192,6 +195,30 @@ export function signedDeposit(
     refundFee: units(quote.refundFee) ?? 0n,
     send: sendUnits(amountIn, decimals, usdPerToken(usd, amountIn, decimals)),
   };
+}
+
+export interface CrossChainAmounts {
+  needed: bigint;
+  deposited: bigint;
+  shortfall: bigint;
+  overpaid: bigint;
+  refunded: bigint;
+}
+
+/** Shortfall, overpayment and refund figures for a cross-chain payment, in the origin token's base units. */
+export function crossChainAmounts(c: CrossChain): CrossChainAmounts {
+  const quote = signedDeposit(c.signed, c.decimals);
+  const amountIn = BigInt(c.amountIn);
+  const needed = quote && quote.send > amountIn ? quote.send : amountIn;
+  const deposited = BigInt(c.deposited ?? "0");
+  const refunded = BigInt(c.refunded ?? "0");
+  const shortfall = needed > deposited ? needed - deposited : 0n;
+  const overpaid = deposited > needed ? deposited - needed : 0n;
+  return { needed, deposited, shortfall, overpaid, refunded };
+}
+
+export function sameRefundAddress(a: string, b: string): boolean {
+  return /^0x[0-9a-fA-F]{40}$/.test(b) ? a.toLowerCase() === b.toLowerCase() : a === b;
 }
 
 /** At or under the refund fee, 1Click's spec doesn't say a refund is sent at all. */

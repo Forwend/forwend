@@ -30,7 +30,6 @@ import { MarkIcon } from "@/shared/components/chains/token-mark";
 import {
   BLOCKCHAIN_ICONS,
   CHAINS,
-  CROSS_CHAIN_STATUSES,
   CROSS_CHAIN_TARGET,
   CROSS_CHAIN_TOKEN_ICONS,
   TOKEN_ICONS,
@@ -42,11 +41,16 @@ import {
   API_SETTLEMENT_STATUSES,
 } from "@/shared/constants/payment-state";
 import {
+  baseDepositHashes,
   blockchainName,
   blockchainTxLink,
   chainLogo,
   chainName,
+  crossChainDeliveryTx,
+  crossChainRefundTx,
   iconOf,
+  isCrossChainTarget,
+  tokenLogo,
 } from "@/shared/lib/chains";
 import { timeNear } from "@/shared/lib/dates";
 
@@ -139,6 +143,9 @@ function onAt(place: string, when: string | null) {
 function rowOf(step: JourneyStep, payment: PaymentDetail): Row {
   const at = (iso: string) => timeNear(iso, payment.createdAt);
   const upcoming = step.state === TIMELINE_STATES.upcoming;
+  const baseHashes = baseDepositHashes(
+    payment.options.filter((option) => isCrossChainTarget(option)).flatMap((o) => o.deposits),
+  );
   switch (step.kind) {
     case JOURNEY_KINDS.created:
       return {
@@ -155,10 +162,7 @@ function rowOf(step: JourneyStep, payment: PaymentDetail): Row {
         sub: at(payment.closesAt),
       };
     case JOURNEY_KINDS.awaiting: {
-      const delivered =
-        step.cross?.status === CROSS_CHAIN_STATUSES.success
-          ? step.cross.destinationTxs[0]?.hash
-          : undefined;
+      const delivered = step.cross ? crossChainDeliveryTx(step.cross, baseHashes)?.hash : undefined;
       return {
         node: <span className={`${DOT} border border-line-strong bg-surface`} />,
         title: step.cross ? COPY.journey.awaitingBase : COPY.journey.awaiting,
@@ -167,7 +171,6 @@ function rowOf(step: JourneyStep, payment: PaymentDetail): Row {
     }
     case JOURNEY_KINDS.origin: {
       const c = step.cross;
-      const tx = c.originTxs[0];
       return {
         node: (
           <span className="rounded-pill bg-surface ring-4 ring-surface">
@@ -175,6 +178,7 @@ function rowOf(step: JourneyStep, payment: PaymentDetail): Row {
               token={iconOf(CROSS_CHAIN_TOKEN_ICONS, c.symbol)}
               chain={iconOf(BLOCKCHAIN_ICONS, c.blockchain)}
               letter={c.symbol.slice(0, 1)}
+              logo={tokenLogo(c.coingeckoId, c.symbol)}
               chainLogo={chainLogo(c.blockchain)}
             />
           </span>
@@ -188,10 +192,18 @@ function rowOf(step: JourneyStep, payment: PaymentDetail): Row {
             symbol={c.symbol}
           />
         ),
-        tx: tx ? <TxLink hash={tx.hash} link={blockchainTxLink(c.blockchain, tx)} /> : null,
+        tx:
+          c.originTxs.length > 0 ? (
+            <span className="flex flex-col items-end gap-0.5">
+              {c.originTxs.map((tx) => (
+                <TxLink key={tx.hash} hash={tx.hash} link={blockchainTxLink(c.blockchain, tx)} />
+              ))}
+            </span>
+          ) : null,
       };
     }
-    case JOURNEY_KINDS.surplus:
+    case JOURNEY_KINDS.surplus: {
+      const refundTx = crossChainRefundTx(step.cross, baseHashes);
       return {
         quiet: true,
         node: (
@@ -210,7 +222,11 @@ function rowOf(step: JourneyStep, payment: PaymentDetail): Row {
             />
           </>
         ),
+        tx: refundTx ? (
+          <TxLink hash={refundTx.hash} link={blockchainTxLink(step.cross.blockchain, refundTx)} />
+        ) : null,
       };
+    }
     case JOURNEY_KINDS.converting:
       return {
         quiet: true,
@@ -357,6 +373,7 @@ function OptionMark({ option }: { option: PaymentOption }) {
         token={TOKEN_ICONS[option.symbol]}
         chain={CHAINS[option.chainId]?.icon}
         letter={option.symbol.slice(0, 1)}
+        logo={tokenLogo(null, option.symbol)}
       />
     </span>
   );

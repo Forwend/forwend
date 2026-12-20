@@ -237,7 +237,7 @@ func TestWorkerFollowsAQuoteFromDepositToConversion(t *testing.T) {
 		t.Fatalf("public transactions %v %v", origin, destination)
 	}
 	owner := e.call(t, "GET", "/v1/profiles/"+e.aliceProfile+"/invoices/"+main, "did:privy:alice", "", "")
-	if c, want := owner.body["crossChain"], (map[string]any{"blockchain": "tron", "symbol": "USDT", "decimals": float64(6),
+	if c, want := owner.body["crossChain"], (map[string]any{"blockchain": "tron", "symbol": "USDT", "coingeckoId": nil, "decimals": float64(6),
 		"amountIn": "101120000", "deposited": "101120000", "status": "SUCCESS"}); !reflect.DeepEqual(c, want) {
 		t.Fatalf("owner crossChain %v, want %v", c, want)
 	}

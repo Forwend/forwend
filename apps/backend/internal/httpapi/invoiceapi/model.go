@@ -211,12 +211,13 @@ func toRevisionJSON(r *invoice.Revision) *revisionJSON {
 
 // crossChainJSON is a NEAR Intents payment as the owner's details show it.
 type crossChainJSON struct {
-	Blockchain string  `json:"blockchain"`
-	Symbol     string  `json:"symbol"`
-	Decimals   int     `json:"decimals"`
-	AmountIn   string  `json:"amountIn"`
-	Deposited  *string `json:"deposited"`
-	Status     string  `json:"status"`
+	Blockchain  string  `json:"blockchain"`
+	Symbol      string  `json:"symbol"`
+	CoingeckoID *string `json:"coingeckoId"`
+	Decimals    int     `json:"decimals"`
+	AmountIn    string  `json:"amountIn"`
+	Deposited   *string `json:"deposited"`
+	Status      string  `json:"status"`
 }
 
 type viewsJSON struct {
@@ -314,7 +315,8 @@ func toOwnerInvoiceJSON(inv invoice.Invoice) ownerInvoiceJSON {
 		out.Store = &storeJSON{StoreID: inv.StoreID, Name: inv.StoreName}
 	}
 	if c := inv.CrossChain; c != nil {
-		out.CrossChain = &crossChainJSON{Blockchain: c.Blockchain, Symbol: c.Symbol, Decimals: c.Decimals,
+		out.CrossChain = &crossChainJSON{Blockchain: c.Blockchain, Symbol: c.Symbol,
+			CoingeckoID: httpio.OrNull(c.CoingeckoID), Decimals: c.Decimals,
 			AmountIn: c.AmountIn.String(), Deposited: paymentio.Units(c.Deposited), Status: c.Status}
 	}
 	for _, o := range inv.Options {

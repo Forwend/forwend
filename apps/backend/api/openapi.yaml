@@ -4335,6 +4335,7 @@ components:
       properties:
         blockchain: { type: string }
         symbol: { type: string }
+        coingeckoId: { type: [string, "null"] }
         decimals: { type: integer }
         amountIn: { $ref: "#/components/schemas/Uint256" }
         status:

@@ -417,7 +417,6 @@ export const INVOICE_COPY = {
     until: (date: string) => `The link works until ${date}.`,
     rest: "The same link takes the rest.",
     arriving: "A payment is on its way.",
-    paid: (date: string) => `Paid ${date}.`,
     closed: (date: string) => `The checkout closed ${date}.`,
     canceled: "The pay link takes no payments.",
   },
@@ -466,6 +465,8 @@ export const INVOICE_COPY = {
       "Stopped for a manual check. The money stays at the invoice's address until Forwend resolves it",
   } satisfies Record<SettlementWaitKind, (network: string, seconds: number, at: string) => string>,
   checkStatus: "Check status",
+  checkWaiting: (left: string) => `Check (${left})`,
+  checkStatusWaiting: (left: string) => `Check status (${left})`,
   recheck: (r: Recheck, network: string, money: (units: bigint) => string) => {
     const missing = BigInt(r.onChain) - BigInt(r.recorded);
     if (r.rescanning && missing > 0n) return `Found ${money(missing)}. Recording it now.`;
@@ -520,6 +521,7 @@ export const INVOICE_COPY = {
   expires: "Checkout closes",
   closed: "Checkout closed",
   created: "Created",
+  paidOn: "Paid",
   note: "Note",
   pdfs: "Documents",
   pdf: {

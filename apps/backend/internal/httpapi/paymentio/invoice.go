@@ -119,6 +119,7 @@ type publicCrossChain struct {
 	AssetID        string          `json:"assetId"`
 	Blockchain     string          `json:"blockchain"`
 	Symbol         string          `json:"symbol"`
+	CoingeckoID    *string         `json:"coingeckoId"`
 	Decimals       int             `json:"decimals"`
 	RefundTo       string          `json:"refundTo"`
 	AmountIn       string          `json:"amountIn"`
@@ -307,7 +308,7 @@ func toPublicCrossChain(c *invoice.CrossChainPayment) *publicCrossChain {
 		return httpio.OrNullTime(*t)
 	}
 	out := &publicCrossChain{QuoteID: c.QuoteID, AssetID: c.Asset, Blockchain: c.Blockchain, Symbol: c.Symbol,
-		Decimals: c.Decimals, RefundTo: c.RefundTo, AmountIn: c.AmountIn.String(), Status: c.Status,
+		CoingeckoID: httpio.OrNull(c.CoingeckoID), Decimals: c.Decimals, RefundTo: c.RefundTo, AmountIn: c.AmountIn.String(), Status: c.Status,
 		Deposited: Units(c.Deposited), Delivered: Units(c.Delivered), Refunded: Units(c.Refunded), OriginTxs: c.OriginTxs,
 		ShownUntil: c.ShownUntil.Format(time.RFC3339), Deadline: c.Deadline.Format(time.RFC3339),
 		DepositSeenAt: at(c.DepositSeenAt), ConvertedAt: at(c.ConvertedAt), Signed: c.Signed}

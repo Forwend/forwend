@@ -119,7 +119,9 @@ export function InvoiceActions({
               <>
                 <MenuItem disabled={recheck.resting || recheck.busy} onSelect={recheck.check}>
                   <RefreshCw aria-hidden className="size-[var(--fw-icon-sm)]" />
-                  {COPY.checkStatus}
+                  {recheck.resting && recheck.waitLabel
+                    ? COPY.checkStatusWaiting(recheck.waitLabel)
+                    : COPY.checkStatus}
                 </MenuItem>
                 <MenuSeparator />
               </>
@@ -197,7 +199,9 @@ export function InvoiceActions({
                   className="disabled:text-subtle"
                 >
                   <RefreshCw aria-hidden className={ICON} />
-                  {COPY.checkStatus}
+                  {recheck.resting && recheck.waitLabel
+                    ? COPY.checkStatusWaiting(recheck.waitLabel)
+                    : COPY.checkStatus}
                 </RowButton>
               </li>
             ) : null}
