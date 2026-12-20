@@ -192,11 +192,14 @@ func (s *Service) record(ctx context.Context, d delivery, code int, failure stri
 		if err != nil {
 			return fmt.Errorf("record webhook delivery: %w", err)
 		}
-		if _, err := tx.Exec(ctx, `UPDATE webhook_deliveries SET leased_until=NULL
- WHERE endpoint_id=$1 AND event_id=$2 AND leased_until=$3`, d.endpointID, d.eventID, d.leasedUntil); err != nil {
-			return err
+		if tag.RowsAffected() == 0 {
+			if _, err := tx.Exec(ctx, `UPDATE webhook_deliveries SET leased_until = NULL
+				WHERE endpoint_id = $1 AND event_id = $2 AND leased_until = $3`, d.endpointID, d.eventID, d.leasedUntil); err != nil {
+				return err
+			}
+			return nil
 		}
-		if off == "" || tag.RowsAffected() == 0 {
+		if off == "" {
 			return nil
 		}
 		payload, _ := json.Marshal(outbox.Payload{Reason: off})

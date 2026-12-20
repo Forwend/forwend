@@ -126,24 +126,33 @@ func (s *Service) Edit(ctx context.Context, profileID, id string, e Editable) er
 	})
 }
 
-func (s *Service) memo(ctx context.Context, id string) (string, error) {
-	var memo string
-	if err := s.pool.QueryRow(ctx, "SELECT coalesce(memo, '') FROM invoices WHERE id = $1", id).Scan(&memo); err != nil {
-		return "", fmt.Errorf("read invoice %s memo: %w", id, err)
+func readUpdatesFor(ctx context.Context, db paymentReader, ids []string) (map[string][]Update, error) {
+	rows, err := db.Query(ctx, `SELECT invoice_id, at, data->>'field', coalesce(data->>'from', ''), coalesce(data->>'to', '')
+		FROM history_events WHERE invoice_id = ANY($1::text[]) AND kind = $2
+		  AND data->>'field' IN ('reference', 'note', 'dueDate')
+		ORDER BY invoice_id, id DESC`, ids, history.Edited)
+	if err != nil {
+		return nil, fmt.Errorf("read invoice updates: %w", err)
 	}
-	return memo, nil
+	defer rows.Close()
+	out := make(map[string][]Update, len(ids))
+	for rows.Next() {
+		var id string
+		var u Update
+		if err := rows.Scan(&id, &u.At, &u.Field, &u.From, &u.To); err != nil {
+			return nil, fmt.Errorf("read invoice updates: %w", err)
+		}
+		out[id] = append(out[id], u)
+	}
+	return out, rows.Err()
 }
 
-func (s *Service) updates(ctx context.Context, id string) ([]Update, error) {
-	rows, err := s.pool.Query(ctx, `SELECT at, data->>'field', coalesce(data->>'from', ''), coalesce(data->>'to', '')
-		FROM history_events WHERE invoice_id = $1 AND kind = $2 AND data->>'field' IN ('reference', 'note', 'dueDate')
-		ORDER BY id DESC`, id, history.Edited)
-	if err != nil {
-		return nil, fmt.Errorf("read invoice %s updates: %w", id, err)
+func updatesFromHistory(events []HistoryEvent) []Update {
+	var out []Update
+	for _, e := range events {
+		if e.Kind == history.Edited && (e.Field == "reference" || e.Field == "note" || e.Field == "dueDate") {
+			out = append(out, Update{At: e.At, Field: e.Field, From: e.From, To: e.To})
+		}
 	}
-	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Update, error) {
-		var u Update
-		err := row.Scan(&u.At, &u.Field, &u.From, &u.To)
-		return u, err
-	})
+	return out
 }

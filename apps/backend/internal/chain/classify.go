@@ -1,7 +1,6 @@
 package chain
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -59,24 +58,13 @@ const notJSONRPC = "answer is not JSON-RPC"
 
 // outage says why a 200 answer is the endpoint's fault, or ""; a rate limit on one call moves the whole batch.
 func outage(raw []byte) string {
-	type answer struct {
-		Error *struct {
-			Code    int    `json:"code"`
-			Message string `json:"message"`
-		} `json:"error"`
-	}
-	var answers []answer
-	raw = bytes.TrimSpace(raw)
-	if len(raw) > 0 && raw[0] == '[' {
-		if json.Unmarshal(raw, &answers) != nil {
-			return notJSONRPC
-		}
-	} else {
-		var one answer
-		if json.Unmarshal(raw, &one) != nil {
-			return notJSONRPC
-		}
-		answers = []answer{one}
+	answers, _, ok := parseResponses(raw)
+	return outageFrom(answers, ok)
+}
+
+func outageFrom(answers []response, ok bool) string {
+	if !ok {
+		return notJSONRPC
 	}
 	for _, a := range answers {
 		if a.Error != nil && a.Error.Code == -32002 {
@@ -87,6 +75,23 @@ func outage(raw []byte) string {
 		}
 	}
 	return ""
+}
+
+func responsesBatchLimit(answers []response) bool {
+	for _, a := range answers {
+		if a.Error != nil && batchLimit(strings.ToLower(a.Error.Message)) {
+			return true
+		}
+	}
+	return false
+}
+
+func responsesTooLarge(answers []response, isArray bool) bool {
+	return !isArray && len(answers) == 1 && answers[0].Error != nil && tooLarge(strings.ToLower(answers[0].Error.Message))
+}
+
+func responsesAddressLimit(answers []response, isArray bool) bool {
+	return !isArray && len(answers) == 1 && answers[0].Error != nil && addressLimit(strings.ToLower(answers[0].Error.Message))
 }
 
 // rateLimited: 429, -32005 (EIP-1474), -32007 (QuickNode) or the message; Infura's too-many-logs -32005 is tooLarge.

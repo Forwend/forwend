@@ -22,7 +22,7 @@ func Client() *http.Client {
 		Timeout: AttemptTimeout,
 		Transport: &http.Transport{DialContext: dialer.DialContext, ForceAttemptHTTP2: true,
 			TLSHandshakeTimeout: 10 * time.Second, ResponseHeaderTimeout: AttemptTimeout, IdleConnTimeout: time.Minute,
-			MaxResponseHeaderBytes: 64 << 10},
+			MaxIdleConns: 100, MaxIdleConnsPerHost: 16, MaxResponseHeaderBytes: 64 << 10},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 }

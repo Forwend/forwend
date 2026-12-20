@@ -53,12 +53,65 @@ func (s *Service) networkFee(ctx context.Context, chainID uint64) (*big.Rat, err
 	return usd, nil
 }
 
+type feeQuote struct {
+	usd *big.Rat
+	err error
+}
+
+// prefetchFeeQuotes reads network fee quotes before acquiring the profile lock so slow RPCs do not serialize creates.
+func (s *Service) prefetchFeeQuotes(ctx context.Context, chainID uint64, usd *big.Rat) map[uint64]feeQuote {
+	if s.quotes == nil {
+		return nil
+	}
+	var chainIDs []uint64
+	if usd == nil {
+		var watched bool
+		if err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM chains c
+			JOIN chain_cursors cur ON cur.chain_id = c.chain_id
+			WHERE c.chain_id = $1 AND c.enabled)`, chainID).Scan(&watched); err != nil || !watched {
+			return nil
+		}
+		chainIDs = []uint64{chainID}
+	} else {
+		rows, err := s.pool.Query(ctx, `SELECT c.chain_id FROM chains c
+			JOIN chain_cursors cur ON cur.chain_id = c.chain_id
+			WHERE c.enabled AND c.chain_family = 'evm'`)
+		if err != nil {
+			return nil
+		}
+		chainIDs, err = pgx.CollectRows(rows, pgx.RowTo[uint64])
+		if err != nil || len(chainIDs) == 0 {
+			return nil
+		}
+	}
+	quoted := make([]feeQuote, len(chainIDs))
+	var reads sync.WaitGroup
+	for i, id := range chainIDs {
+		reads.Go(func() { quoted[i].usd, quoted[i].err = s.networkFee(ctx, id) })
+	}
+	reads.Wait()
+	out := make(map[uint64]feeQuote, len(chainIDs))
+	for i, id := range chainIDs {
+		out[id] = quoted[i]
+	}
+	return out
+}
+
 // withFees gives each option the highest network fee; payer-chooses drops a network it can't price or carry.
 func (s *Service) withFees(ctx context.Context, options []accepted, chooses, clientPays bool) ([]accepted, error) {
-	// All networks at once, so a slow RPC costs one quoteWait, not one per network.
+	return s.withFeesFrom(ctx, options, chooses, clientPays, nil)
+}
+
+func (s *Service) withFeesFrom(ctx context.Context, options []accepted, chooses, clientPays bool,
+	prefetched map[uint64]feeQuote) ([]accepted, error) {
+	// All uncached networks at once, so a slow RPC costs one quoteWait, not one per network.
 	quotes, errs := make([]*big.Rat, len(options)), make([]error, len(options))
 	var reads sync.WaitGroup
 	for i, o := range options {
+		if q, ok := prefetched[o.chainID]; ok {
+			quotes[i], errs[i] = q.usd, q.err
+			continue
+		}
 		reads.Go(func() { quotes[i], errs[i] = s.networkFee(ctx, o.chainID) })
 	}
 	reads.Wait()

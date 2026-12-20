@@ -775,7 +775,7 @@ func TestDeliverSendsTheTurnedOffEndpoint(t *testing.T) {
 	}
 }
 
-// during runs fn inside Send, while the worker holds the event's row.
+// during runs fn inside Send, while the worker holds a lease on the event's row without an open transaction.
 type during func()
 
 func (fn during) Send(context.Context, email.Message) error { fn(); return nil }
@@ -785,29 +785,22 @@ func TestPayerEmailChangeWaitsForTheReceiptBeingSent(t *testing.T) {
 	pool, id := setup(t, "owner@example.com")
 	exec(t, pool, "UPDATE invoices SET payer_email = 'payer@example.com' WHERE id = $1", id)
 	queue(t, pool, outbox.Receipt, id, nil)
-	changed := make(chan error, 1)
+	var changeErr error
 	send := during(func() {
-		go func() {
-			_, err := invoice.NewService(pool).SetPayerEmail(ctx, payToken, "new@example.com",
-				func() time.Duration { return 0 })
-			changed <- err
-		}()
-		for waiting, start := 0, time.Now(); waiting == 0 && time.Since(start) < 10*time.Second; {
-			if err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'
-				AND datname = current_database()`).Scan(&waiting); err != nil {
-				t.Error(err)
-				return
-			}
+		if count(t, pool, "kind = 'invoice.receipt' AND leased_until > now()") != 1 {
+			t.Error("the receipt is not leased during Send")
 		}
+		_, changeErr = invoice.NewService(pool).SetPayerEmail(ctx, payToken, "new@example.com",
+			func() time.Duration { return 0 })
 	})
 	if err := Deliver(ctx, pool, send, site); err != nil {
 		t.Fatal(err)
 	}
-	if err := <-changed; !errors.Is(err, invoice.ErrReceiptSent) {
-		t.Fatalf("change: %v, want ErrReceiptSent", err)
+	if !errors.Is(changeErr, invoice.ErrReceiptSent) {
+		t.Fatalf("change: %v, want ErrReceiptSent", changeErr)
 	}
-	if count(t, pool, "kind = 'invoice.receipt' AND published_at IS NOT NULL") != 1 {
-		t.Fatalf("the receipt is not marked sent")
+	if count(t, pool, "kind = 'invoice.receipt' AND published_at IS NOT NULL AND leased_until IS NULL") != 1 {
+		t.Fatalf("the receipt is not marked sent with its lease cleared")
 	}
 }
 

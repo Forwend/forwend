@@ -14,6 +14,7 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
 	"github.com/ethereum/go-ethereum/ethclient"
+	"github.com/forwend/forwend/apps/backend/internal/chain"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -43,12 +44,36 @@ type Signer struct {
 	held           func(context.Context) error // checked before each intent
 	users          *userTurns
 	gasCheckedAt   time.Time
+	tempoMu        sync.RWMutex
+	isTempo        map[uint64]bool
 }
 
 func NewSigner(pool *pgxpool.Pool, key *ecdsa.PrivateKey, clients map[uint64]*ethclient.Client) *Signer {
 	return &Signer{pool: pool, key: key, sender: crypto.PubkeyToAddress(key.PublicKey), clients: clients,
 		attemptTimeout: AttemptTimeout, codeWait: CodeWait, replaceAfter: ReplaceAfter, finalWait: FinalWait,
-		receiptPoll: ReceiptPoll, codePoll: CodePoll, users: &userTurns{}}
+		receiptPoll: ReceiptPoll, codePoll: CodePoll, users: &userTurns{}, isTempo: map[uint64]bool{}}
+}
+
+// tempo caches whether chainID has Tempo's fee-manager precompile so CodeAt runs once per chain.
+func (s *Signer) tempo(ctx context.Context, client *ethclient.Client, chainID uint64) (bool, error) {
+	s.tempoMu.RLock()
+	tempo, ok := s.isTempo[chainID]
+	s.tempoMu.RUnlock()
+	if ok {
+		return tempo, nil
+	}
+	code, err := client.CodeAt(ctx, chain.TempoFeeManager, nil)
+	if err != nil {
+		return false, fmt.Errorf("read the fee manager's code: %w", err)
+	}
+	tempo = len(code) > 0
+	s.tempoMu.Lock()
+	if s.isTempo == nil {
+		s.isTempo = map[uint64]bool{}
+	}
+	s.isTempo[chainID] = tempo
+	s.tempoMu.Unlock()
+	return tempo, nil
 }
 
 type intent struct {
@@ -76,7 +101,7 @@ func (s *Signer) Run(ctx context.Context) error {
 		s.gasCheckedAt = time.Now()
 		for id, client := range s.clients {
 			checkCtx, cancel := context.WithTimeout(ctx, s.attemptTimeout) // a hanging RPC must not stall the round
-			err := checkGas(checkCtx, client, id, s.sender, GasAlertSettlements)
+			err := s.checkGas(checkCtx, client, id, GasAlertSettlements)
 			if route, swaps := swapRoutes[id]; swaps && errors.Is(err, errFundIt) {
 				if s.held != nil {
 					if err := s.held(checkCtx); err != nil {
@@ -87,7 +112,7 @@ func (s *Signer) Run(ctx context.Context) error {
 				if buyErr := s.buyGas(checkCtx, client, id, route); buyErr != nil {
 					err = fmt.Errorf("%w; no ether bought: %w", err, buyErr)
 				} else {
-					err = checkGas(checkCtx, client, id, s.sender, GasAlertSettlements)
+					err = s.checkGas(checkCtx, client, id, GasAlertSettlements)
 				}
 			}
 			if errors.Is(err, errFundIt) {

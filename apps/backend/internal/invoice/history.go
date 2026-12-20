@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/forwend/forwend/apps/backend/internal/history"
-	"github.com/jackc/pgx/v5"
 )
 
 type HistoryEvent struct {
@@ -17,15 +16,21 @@ type HistoryEvent struct {
 	history.Data
 }
 
-func (s *Service) history(ctx context.Context, id string) ([]HistoryEvent, error) {
-	rows, err := s.pool.Query(ctx, `SELECT id, kind, actor, at, data FROM history_events WHERE invoice_id = $1
-		ORDER BY id DESC`, id)
+func readHistoryFor(ctx context.Context, db paymentReader, ids []string) (map[string][]HistoryEvent, error) {
+	rows, err := db.Query(ctx, `SELECT invoice_id, id, kind, actor, at, data FROM history_events
+		WHERE invoice_id = ANY($1::text[]) ORDER BY invoice_id, id DESC`, ids)
 	if err != nil {
-		return nil, fmt.Errorf("read invoice %s history: %w", id, err)
+		return nil, fmt.Errorf("read invoice history: %w", err)
 	}
-	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (HistoryEvent, error) {
+	defer rows.Close()
+	out := make(map[string][]HistoryEvent, len(ids))
+	for rows.Next() {
+		var id string
 		var e HistoryEvent
-		err := row.Scan(&e.ID, &e.Kind, &e.Actor, &e.At, &e.Data)
-		return e, err
-	})
+		if err := rows.Scan(&id, &e.ID, &e.Kind, &e.Actor, &e.At, &e.Data); err != nil {
+			return nil, fmt.Errorf("read invoice history: %w", err)
+		}
+		out[id] = append(out[id], e)
+	}
+	return out, rows.Err()
 }

@@ -29,7 +29,7 @@ func (c *Chain) Rescans(ctx context.Context) error {
 	}
 	// A minute before creation: the database's clock and the chain's block times can differ a little.
 	rows, err := c.pool.Query(ctx, `SELECT r.invoice_id, i.receive_address, i.token_contract, `+finalOnlySQL+`,
-		    r.rescan_from_block, floor(extract(epoch FROM i.created_at))::bigint - 60
+		    r.rescan_from_block, i.created_block, floor(extract(epoch FROM i.created_at))::bigint - 60
 		FROM invoice_rechecks r JOIN invoices i ON i.id = r.invoice_id
 		WHERE i.chain_id = $1 AND r.rescan_requested_at IS NOT NULL
           AND (r.rescan_retry_at IS NULL OR r.rescan_retry_at <= now()) ORDER BY r.rescan_requested_at LIMIT $2`,
@@ -38,14 +38,15 @@ func (c *Chain) Rescans(ctx context.Context) error {
 		return fmt.Errorf("read chain %d rescans: %w", c.chainID, err)
 	}
 	type ask struct {
-		id, receive string
-		inv         receiver
-		from        *int64
-		created     int64
+		id, receive  string
+		inv          receiver
+		from         *int64
+		createdBlock *int64
+		created      int64
 	}
 	asks, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (ask, error) {
 		var a ask
-		return a, row.Scan(&a.id, &a.receive, &a.inv.token, &a.inv.finalOnly, &a.from, &a.created)
+		return a, row.Scan(&a.id, &a.receive, &a.inv.token, &a.inv.finalOnly, &a.from, &a.createdBlock, &a.created)
 	})
 	if err != nil {
 		return fmt.Errorf("read chain %d rescans: %w", c.chainID, err)
@@ -54,7 +55,7 @@ func (c *Chain) Rescans(ctx context.Context) error {
 	var failed []error
 	for _, a := range asks {
 		a.inv.invoiceID = a.id
-		if err := c.rescanOne(ctx, a.receive, a.inv, a.from, a.created); err != nil {
+		if err := c.rescanOne(ctx, a.receive, a.inv, a.from, a.createdBlock, a.created); err != nil {
 			failed = append(failed, err)
 			retryCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 			_, retryErr := c.pool.Exec(retryCtx, "UPDATE invoice_rechecks SET rescan_retry_at=now()+interval '1 minute' WHERE invoice_id=$1", a.id)
@@ -65,15 +66,20 @@ func (c *Chain) Rescans(ctx context.Context) error {
 	return errors.Join(failed...)
 }
 
-func (c *Chain) rescanOne(ctx context.Context, receive string, inv receiver, saved *int64, created int64) error {
+func (c *Chain) rescanOne(ctx context.Context, receive string, inv receiver, saved, createdBlock *int64, created int64) error {
 	id := inv.invoiceID
 	var from uint64
 	if saved != nil {
 		from = uint64(*saved)
 	} else {
-		var err error
-		if from, err = c.blockAt(ctx, uint64(max(created, 0))); err != nil {
-			return err
+		if createdBlock != nil && *createdBlock >= 0 {
+			// A small cushion before the cursor at creation covers slight clock/head skew with zero RPC probes.
+			from = uint64(max(*createdBlock-32, 0))
+		} else {
+			var err error
+			if from, err = c.blockAt(ctx, uint64(max(created, 0))); err != nil {
+				return err
+			}
 		}
 		if _, err := c.pool.Exec(ctx, "UPDATE invoice_rechecks SET rescan_from_block=$2 WHERE invoice_id=$1", id, from); err != nil {
 			return fmt.Errorf("save invoice %s rescan start: %w", id, err)
@@ -138,24 +144,77 @@ func (c *Chain) rescan(ctx context.Context, addr common.Address, inv receiver, f
 	return hi + 1, hi >= latest, nil
 }
 
-// blockAt is the first block at or after Unix time t: about log2(latest) header reads, done once per rescan.
+// blockAt is the first block at or after Unix time t, galloping back from the cursor (or latest) before bisecting.
 func (c *Chain) blockAt(ctx context.Context, t uint64) (uint64, error) {
-	latest, err := c.eth.BlockNumber(ctx)
-	if err != nil {
-		return 0, fmt.Errorf("read chain %d latest block: %w", c.chainID, err)
-	}
-	lo, hi := uint64(0), latest
-	for lo < hi {
-		mid := lo + (hi-lo)/2
-		_, headers, err := c.headers(ctx, nil, []uint64{mid})
+	timeOf := func(n uint64) (uint64, error) {
+		_, headers, err := c.headers(ctx, nil, []uint64{n})
 		if err != nil {
 			return 0, err
 		}
-		h, ok := headers[mid]
+		h, ok := headers[n]
 		if !ok {
 			return 0, errors.New("read chain block for a rescan: not found")
 		}
-		if uint64(h.Timestamp) < t {
+		return uint64(h.Timestamp), nil
+	}
+
+	var hi uint64
+	var cursorBlock, cursorTime uint64
+	err := c.pool.QueryRow(ctx, `SELECT last_scanned_block, last_scanned_time FROM chain_cursors WHERE chain_id = $1`,
+		c.chainID).Scan(&cursorBlock, &cursorTime)
+	if err == nil && cursorTime >= t {
+		hi = cursorBlock
+	} else {
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return 0, fmt.Errorf("read chain %d cursor: %w", c.chainID, err)
+		}
+		latest, err := c.eth.BlockNumber(ctx)
+		if err != nil {
+			return 0, fmt.Errorf("read chain %d latest block: %w", c.chainID, err)
+		}
+		if latest == 0 {
+			return 0, nil
+		}
+		at, err := timeOf(latest)
+		if err != nil {
+			return 0, err
+		}
+		if at < t {
+			return latest, nil
+		}
+		hi = latest
+	}
+	if hi == 0 {
+		return 0, nil
+	}
+
+	// Step back in doubling strides until a block is strictly older than t, keeping [lo, hi] narrow and off pruned blocks.
+	lo := uint64(0)
+	for step := uint64(256); ; step *= 2 {
+		var probe uint64
+		if hi > step {
+			probe = hi - step
+		}
+		at, err := timeOf(probe)
+		if err != nil {
+			return 0, err
+		}
+		if at < t {
+			lo = probe + 1
+			break
+		}
+		hi = probe
+		if probe == 0 {
+			return 0, nil
+		}
+	}
+	for lo < hi {
+		mid := lo + (hi-lo)/2
+		at, err := timeOf(mid)
+		if err != nil {
+			return 0, err
+		}
+		if at < t {
 			lo = mid + 1
 		} else {
 			hi = mid

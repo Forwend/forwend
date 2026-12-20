@@ -3,12 +3,15 @@ package balance
 import (
 	"context"
 	"errors"
+	"fmt"
+	"math/big"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/ethereum/go-ethereum/common"
 	"github.com/forwend/forwend/apps/backend/internal/chain"
 	"github.com/forwend/forwend/apps/backend/internal/chaintest"
 )
@@ -136,5 +139,50 @@ func TestReadOutlivesTheRequestThatStartedIt(t *testing.T) {
 	close(release)
 	if v := <-waiting; v != "7" || reads.Load() != 1 {
 		t.Fatalf("the request still waiting got %q after %d reads, want 7 from the one read", v, reads.Load())
+	}
+}
+
+func TestBlockCacheDropsOldGenerationsAndFailedReads(t *testing.T) {
+	bc := newBlockCache(2)
+	b1 := chain.Block{Number: 10, Hash: common.HexToHash("0x1")}
+	b2 := chain.Block{Number: 11, Hash: common.HexToHash("0x2")}
+	b3 := chain.Block{Number: 12, Hash: common.HexToHash("0x3")}
+	reorg := chain.Block{Number: 12, Hash: common.HexToHash("0x3b")}
+
+	// Hard cap per generation bounds entries without failing reads.
+	for i := range 4 {
+		k := balanceKey{token: fmt.Sprintf("0x%d", i), holder: holder}
+		e, gen, owner := bc.lookupOrCreate(1, b1, k)
+		if !owner {
+			t.Fatalf("key %d should miss", i)
+		}
+		bc.finish([]balanceJob{{key: k, entry: e, gen: gen}}, []chain.BalanceResult{{Amount: big.NewInt(int64(i))}}, nil)
+	}
+	if got := len(bc.chains[1].curr.entries); got != 2 {
+		t.Fatalf("generation kept %d entries, want capped at 2", got)
+	}
+
+	// Failed reads are evicted immediately, and advancing heads keeps only curr and prev.
+	k := balanceKey{token: usdc, holder: holder}
+	e, gen, _ := bc.lookupOrCreate(1, b2, k)
+	bc.finish([]balanceJob{{key: k, entry: e, gen: gen}}, []chain.BalanceResult{{Err: errors.New("rpc down")}}, nil)
+	if len(bc.chains[1].curr.entries) != 0 {
+		t.Fatal("failed balance read stayed cached")
+	}
+	for _, blk := range []chain.Block{b2, b3, reorg} {
+		e, gen, owner := bc.lookupOrCreate(1, blk, k)
+		if !owner {
+			t.Fatalf("block %s should miss", blk.Hash)
+		}
+		bc.finish([]balanceJob{{key: k, entry: e, gen: gen}}, []chain.BalanceResult{{Amount: big.NewInt(int64(blk.Number))}}, nil)
+	}
+	if bc.chains[1].curr.hash != reorg.Hash || bc.chains[1].prev.hash != b3.Hash {
+		t.Fatalf("generations: curr=%s prev=%s; want %s and %s", bc.chains[1].curr.hash, bc.chains[1].prev.hash, reorg.Hash, b3.Hash)
+	}
+	if _, _, owner := bc.lookupOrCreate(1, b3, k); owner {
+		t.Fatal("previous generation missed")
+	}
+	if _, g, owner := bc.lookupOrCreate(1, b1, k); !owner || g != nil || bc.chains[1].curr.hash != reorg.Hash {
+		t.Fatal("stale block rotated current generation")
 	}
 }

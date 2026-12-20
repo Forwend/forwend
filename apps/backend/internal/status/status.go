@@ -2,6 +2,7 @@
 package status
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -55,6 +56,12 @@ type Report struct {
 	Components []Component
 }
 
+type inFlight struct {
+	done   chan struct{}
+	report Report
+	err    error
+}
+
 // Service reads the report at most once per CacheFor, so polling it never loads the database.
 type Service struct {
 	pool                 *pgxpool.Pool
@@ -62,8 +69,9 @@ type Service struct {
 	crossChain, webhooks bool
 	CacheFor             time.Duration
 
-	mu     sync.Mutex
-	cached Report
+	mu       sync.Mutex
+	cached   Report
+	inFlight *inFlight
 }
 
 func NewService(pool *pgxpool.Pool, facilitator *x402.Facilitator, crossChain, webhooks bool) *Service {
@@ -73,19 +81,46 @@ func NewService(pool *pgxpool.Pool, facilitator *x402.Facilitator, crossChain, w
 
 func (s *Service) Report(ctx context.Context) (Report, error) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	if !s.cached.UpdatedAt.IsZero() && time.Since(s.cached.UpdatedAt) < s.CacheFor {
-		return s.cached, nil
+	if s.CacheFor > 0 && !s.cached.UpdatedAt.IsZero() && time.Since(s.cached.UpdatedAt) < s.CacheFor {
+		r := s.cached
+		s.mu.Unlock()
+		return r, nil
+	}
+	if f := s.inFlight; f != nil {
+		s.mu.Unlock()
+		select {
+		case <-f.done:
+			return f.report, f.err
+		case <-ctx.Done():
+			return Report{}, ctx.Err()
+		}
 	}
 	// The report is everyone's: a caller that leaves mid-read must not cache its cancelled reads as an outage.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), readFor)
+	f := &inFlight{done: make(chan struct{})}
+	s.inFlight = f
+	s.mu.Unlock()
+	return s.refresh(ctx, f)
+}
+
+func (s *Service) refresh(ctx context.Context, f *inFlight) (Report, error) {
+	readCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), readFor)
 	defer cancel()
-	r, err := s.read(ctx)
-	if err != nil {
-		return Report{}, err
-	}
-	s.cached = r
-	return r, nil
+	var r Report
+	var err error
+	defer func() {
+		s.mu.Lock()
+		f.report, f.err = r, err
+		if err == nil {
+			s.cached = r
+		}
+		if s.inFlight == f {
+			s.inFlight = nil
+		}
+		s.mu.Unlock()
+		close(f.done)
+	}()
+	r, err = s.read(readCtx)
+	return r, err
 }
 
 func (s *Service) read(ctx context.Context) (Report, error) {
@@ -98,37 +133,44 @@ func (s *Service) read(ctx context.Context) (Report, error) {
 		}
 		return r, nil
 	}
-	beats := map[string]time.Duration{}
-	rows, err := s.pool.Query(ctx, `SELECT service, extract(epoch FROM now() - seen_at) FROM service_heartbeats`)
-	if err != nil {
-		return Report{}, fmt.Errorf("read heartbeats: %w", err)
-	}
-	for rows.Next() {
-		var service string
-		var age float64
-		if err := rows.Scan(&service, &age); err != nil {
-			rows.Close()
-			return Report{}, fmt.Errorf("read heartbeats: %w", err)
+	gctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	var (
+		beats       map[string]time.Duration
+		networks    []Network
+		emailDue    *float64
+		tokens      *float64
+		prices      *float64
+		agentState  State
+		errBeats    error
+		errNetworks error
+		errQueues   error
+	)
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		beats, errBeats = s.heartbeats(gctx)
+		if errBeats != nil {
+			cancel()
 		}
-		beats[service] = seconds(age)
-	}
-	if err := rows.Err(); err != nil {
-		return Report{}, fmt.Errorf("read heartbeats: %w", err)
-	}
-	networks, err := s.networks(ctx)
-	if err != nil {
+	})
+	wg.Go(func() {
+		networks, errNetworks = s.networks(gctx)
+		if errNetworks != nil {
+			cancel()
+		}
+	})
+	wg.Go(func() {
+		emailDue, tokens, prices, errQueues = s.queues(gctx)
+		if errQueues != nil {
+			cancel()
+		}
+	})
+	wg.Go(func() {
+		agentState = s.agentPayments(gctx)
+	})
+	wg.Wait()
+	if err := cmp.Or(errBeats, errNetworks, errQueues); err != nil {
 		return Report{}, err
-	}
-	var emailDue, tokens, prices *float64
-	// An email is late when it was due long ago, or has been retrying since long ago; one scheduled later is not.
-	if err := s.pool.QueryRow(ctx, `SELECT
-		    (SELECT extract(epoch FROM now() - min(least(next_attempt_at, CASE WHEN attempts > 0 THEN created_at END)))
-		     FROM outbox_events WHERE published_at IS NULL AND failed_at IS NULL
-		       AND (next_attempt_at <= now() OR attempts > 0)),
-		    (SELECT extract(epoch FROM now() - max(fetched_at)) FROM intents_tokens),
-		    (SELECT extract(epoch FROM now() - max(fetched_at)) FROM coin_prices)`).
-		Scan(&emailDue, &tokens, &prices); err != nil {
-		return Report{}, fmt.Errorf("read queues: %w", err)
 	}
 
 	// Live networks decide, so a test network's RPC never shows merchants a degraded service; test networks
@@ -144,7 +186,7 @@ func (s *Service) read(ctx context.Context) (Report, error) {
 		"api":               {Status: Operational},
 		"payment_detection": detection,
 		"settlement":        {Status: beat(beats, heartbeat.Signer)},
-		"agent_payments":    {Status: s.agentPayments(ctx)},
+		"agent_payments":    {Status: agentState},
 		"cross_chain":       {Status: s.crossChainState(tokens)},
 		"webhooks":          {Status: Off},
 		"email":             {Status: Off},
@@ -173,6 +215,41 @@ func (s *Service) read(ctx context.Context) (Report, error) {
 		r.Status = worst(r.Status, got.Status)
 	}
 	return r, nil
+}
+
+func (s *Service) heartbeats(ctx context.Context) (map[string]time.Duration, error) {
+	beats := map[string]time.Duration{}
+	rows, err := s.pool.Query(ctx, `SELECT service, extract(epoch FROM now() - seen_at) FROM service_heartbeats`)
+	if err != nil {
+		return nil, fmt.Errorf("read heartbeats: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var service string
+		var age float64
+		if err := rows.Scan(&service, &age); err != nil {
+			return nil, fmt.Errorf("read heartbeats: %w", err)
+		}
+		beats[service] = seconds(age)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read heartbeats: %w", err)
+	}
+	return beats, nil
+}
+
+func (s *Service) queues(ctx context.Context) (emailDue, tokens, prices *float64, err error) {
+	// An email is late when it was due long ago, or has been retrying since long ago; one scheduled later is not.
+	if err := s.pool.QueryRow(ctx, `SELECT
+		    (SELECT extract(epoch FROM now() - min(least(next_attempt_at, CASE WHEN attempts > 0 THEN created_at END)))
+		     FROM outbox_events WHERE published_at IS NULL AND failed_at IS NULL
+		       AND (next_attempt_at <= now() OR attempts > 0)),
+		    (SELECT extract(epoch FROM now() - max(fetched_at)) FROM intents_tokens),
+		    (SELECT extract(epoch FROM now() - max(fetched_at)) FROM coin_prices)`).
+		Scan(&emailDue, &tokens, &prices); err != nil {
+		return nil, nil, nil, fmt.Errorf("read queues: %w", err)
+	}
+	return emailDue, tokens, prices, nil
 }
 
 var components = []struct{ id, name string }{

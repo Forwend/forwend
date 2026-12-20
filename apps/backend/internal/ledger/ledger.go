@@ -46,7 +46,7 @@ func Final(status string) bool {
 const DepositKindsSQL = "('deposit', 'reopen', 'chosen')"
 
 // MayHoldMoneySQL is the invoices_money_* partial indexes' predicate: rows that can still owe or hold money.
-const MayHoldMoneySQL = `refund_status IN ('held', 'refund_pending') OR settlement_status <> 'settled' AND payment_status <> 'expired'`
+const MayHoldMoneySQL = `refund_status IN ('held', 'refund_pending') OR (settlement_status <> 'settled' AND payment_status IN ('detected', 'partially_paid', 'paid'))`
 
 func split(amount, owedSoFar, deposit *big.Int, late, final bool) (toCreator, toHeld *big.Int) {
 	toCreator = new(big.Int)

@@ -38,10 +38,10 @@ func (s *Service) SetPayerEmail(ctx context.Context, payToken, email string, all
 		} else if err != nil {
 			return fmt.Errorf("lock invoice %s: %w", id, err)
 		}
-		// Lock the receipt row too: the worker holds it while sending, so a change waits and then sees it sent.
+		// Lock the receipt row too: the worker holds a lease while sending, so a change refuses once leased or sent.
 		var sent bool
-		err = tx.QueryRow(ctx, `SELECT published_at IS NOT NULL FROM outbox_events WHERE invoice_id = $1 AND kind = $2
-			FOR UPDATE`, main, outbox.Receipt).Scan(&sent)
+		err = tx.QueryRow(ctx, `SELECT published_at IS NOT NULL OR coalesce(leased_until > now(), false)
+			FROM outbox_events WHERE invoice_id = $1 AND kind = $2 FOR UPDATE`, main, outbox.Receipt).Scan(&sent)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return fmt.Errorf("read invoice %s receipt: %w", id, err)
 		}
@@ -59,7 +59,8 @@ func (s *Service) SetPayerEmail(ctx context.Context, payToken, email string, all
 			}
 		}
 		// A receipt the worker gave up on, or still retrying, starts again for the new address.
-		if _, err := tx.Exec(ctx, `UPDATE outbox_events SET attempts = 0, failed_at = NULL, next_attempt_at = now()
+		if _, err := tx.Exec(ctx, `UPDATE outbox_events SET attempts = 0, failed_at = NULL, leased_until = NULL,
+			next_attempt_at = now()
 			WHERE invoice_id = $1 AND kind = $2 AND published_at IS NULL`, main, outbox.Receipt); err != nil {
 			return fmt.Errorf("restart invoice %s receipt: %w", id, err)
 		}

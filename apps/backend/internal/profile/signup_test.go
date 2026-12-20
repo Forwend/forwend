@@ -107,12 +107,17 @@ func TestSignUpRepairIsBounded(t *testing.T) {
 	}))
 	defer slow.Close()
 	s.wallets = privy.NewClient(privytest.AppID, privytest.AppSecret, slow.URL)
+	start := time.Now()
 	got, _, err := s.SignUp(ctx, alice)
+	elapsed := time.Since(start)
 	if err != nil || len(got) != 3 {
 		t.Fatalf("signup with a slow Privy: %+v, %v; want the three profiles", got, err)
 	}
-	if n := requests.Load(); n > 1 {
-		t.Fatalf("%d Privy requests; wallet repairs must share one budget", n)
+	if elapsed >= 2*RepairBudget {
+		t.Fatalf("repair took %v; wallet repairs must share one %v budget", elapsed, RepairBudget)
+	}
+	if n := requests.Load(); n > 2 {
+		t.Fatalf("%d Privy requests; timed-out wallet repairs must not retry past the budget", n)
 	}
 	for _, p := range got {
 		if p.Kind == Merchant && p.WalletAddress != "" {

@@ -68,25 +68,22 @@ func (s *Service) of(ctx context.Context, profileID string, records bool) (Balan
 		    SELECT i.chain_id, i.token_contract,
 		        CASE WHEN i.payment_status = 'paid' THEN 'settling'
 		            WHEN i.payment_status = 'partially_paid'
-		                AND -coalesce(sum(e.amount) FILTER (WHERE e.account = 'recipient_payable'), 0) < i.amount THEN 'partial'
+		                AND -b.recipient_payable < i.amount THEN 'partial'
 		            ELSE 'confirming' END AS part,
-		        greatest(-coalesce(sum(e.amount) FILTER (WHERE e.account = 'recipient_payable'), 0)
-		            - (i.network_fee + i.platform_fee), 0) AS payable,
-		        -coalesce(sum(e.amount) FILTER (WHERE e.account = 'payer_held'), 0) AS held
-		    FROM invoices i JOIN ledger_transactions x ON x.invoice_id = i.id JOIN ledger_entries e ON e.transaction_id = x.id
-		    WHERE i.profile_id = $1 AND (`+ledger.MayHoldMoneySQL+`) AND e.account IN ('recipient_payable', 'payer_held')
-		    GROUP BY i.id
+		        greatest(-b.recipient_payable - (i.network_fee + i.platform_fee), 0) AS payable,
+		        -b.payer_held AS held
+		    FROM invoices i JOIN invoice_balances b ON b.invoice_id = i.id
+		    WHERE i.profile_id = $1 AND (`+ledger.MayHoldMoneySQL+`)
 		), booked AS (
 		    SELECT chain_id, token_contract, sum(payable) FILTER (WHERE part = 'settling') AS settling,
 		        sum(payable) FILTER (WHERE part = 'confirming') AS confirming,
 		        sum(payable) FILTER (WHERE part = 'partial') AS partial, sum(held) AS held
 		    FROM options GROUP BY chain_id, token_contract
 		), unbooked AS (
-		    -- Not reorged and not booked, written as the predicates of the detected and pending transfer indexes.
-		    SELECT ct.chain_id, ct.token_contract, sum(ct.amount) AS amount
-		    FROM chain_transfers ct JOIN invoices i ON i.id = ct.invoice_id
-		    WHERE i.profile_id = $1 AND (ct.status = 'detected' AND NOT ct.booked OR ct.status = 'confirmed' AND NOT ct.booked)
-		    GROUP BY ct.chain_id, ct.token_contract
+		    SELECT t.chain_id, t.token_contract, sum(t.amount) AS amount
+		    FROM chain_transfers t
+		    WHERE t.profile_id = $1 AND NOT t.booked AND t.status <> 'reorged'
+		    GROUP BY t.chain_id, t.token_contract
 		)
 		SELECT `+tokenColumns+`, coalesce(b.settling, 0)::text,
 		    (coalesce(u.amount, 0) + coalesce(b.confirming, 0))::text, coalesce(b.partial, 0)::text,

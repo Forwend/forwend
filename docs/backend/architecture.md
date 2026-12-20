@@ -172,13 +172,12 @@ Redis is the next step when more than a few replicas run: the balance cache in `
 and the limit buckets in `internal/httpapi/mid` would move to it. Nothing else in the api keeps state between requests.
 
 - Balance reads (`balance.ChainReader`): a chain's confirmed head is read once per 3 s (`headTTL`) for every
-  request, then `balanceOf` once per chain, token, wallet and that block. Requests asking for the same key meanwhile
-  wait for the one read. A balance is always the one at the block it is read at, at most
-  3 s behind the chain's. Values are kept 1 min (`balanceTTL`): a balance at a block hash never changes, so this
-  only frees memory. A failed read is not kept: the requests waiting for it get the error and the next request reads
-  again. The read keeps the deadline of the request that started it but not its cancel, so one closed tab does not
-  fail the others. `/balance-history` reads through the same cache, so a dashboard poll of both routes costs one
-  `balanceOf` per token. The worker reads balances through the selected provider at the watcher's recorded head, read once per chain round.
+  request, then `balanceOf` once per chain, token, wallet and that block. Concurrent misses at one block hash coalesce
+  into a JSON-RPC batch; callers asking for the same key wait on one read. Only the current and prior block generations
+  stay in memory (`blockCache`, capped per generation), so advancing heads drop old blocks immediately. A failed read is
+  not kept: waiting callers get the error and the next call reads again. The read keeps the caller deadline without its
+  cancel, so one closed tab does not fail others. `/balance-history` reads through the same cache. The worker reads
+  balances through the selected provider at the watcher's recorded head, pre-fetched in batches per chain round.
   - The api's head is the node's tag, or the worker's recorded head (`ledger.Head`) when that is higher.
   - So on Arbitrum the wallet shows a settle once In wallet does, not when `safe` reaches it.
 - The RPC pool keeps up to 100 idle connections per host (`internal/outbound`).
@@ -191,10 +190,9 @@ and the limit buckets in `internal/httpapi/mid` would move to it. Nothing else i
     - Compiling took 0.40 s of a 0.43 s payment link list; no measured dashboard route got slower without it.
   - Each api replica, the worker and the signer also open a 2-connection pool for the RPC budget.
   - The worker and the signer each hold one more connection for their lock.
-  - Keep every process's connections under Postgres `max_connections` (100 by default).
-    - `infra/docker-compose.yml` keeps the default. Local and CI Postgres allow 300, since parallel tests peak near 150.
-  - At 20 each, one api, worker, signer and webhooks use 22 + 23 + 23 + 20 = 88.
-  - A second api replica would make 110. Lower each replica's pool first (12 each: 94), or raise `max_connections`.
+  - Keep every process's connections under Postgres `max_connections` (`infra/docker-compose.yml` sets 200; local and CI allow 300).
+  - Compose sets per-service pools (`api`: 20, `worker`: 10, `signer`: 6, `webhooks`: 8), using 22 + 13 + 9 + 8 = 52 connections total.
+  - That leaves headroom for rolling deploys, `cmd/ops`, and extra api replicas.
 - Rate limits per user; public routes are limited at the edge: [api.md](api.md#rate-limits). On 429 the web waits and backs off.
 
 ## Load test
@@ -426,9 +424,13 @@ Rules:
 - **Append-only**: UPDATE, DELETE and TRUNCATE on the ledger tables raise an error. The triggers are `ENABLE ALWAYS`, so
   `session_replication_role = replica` does not skip them. The table owner can still drop them: in deployment the
   app and signer roles must not own the tables and get only `SELECT, INSERT` on the ledger.
-- Balances are `SUM` over entries of the invoices that can still owe or hold money (`ledger.MayHoldMoneySQL`).
-  - A partial index (`invoices_money_profile`) finds those invoices, so the read doesn't grow with settled history.
-  - Add a stored balance with a version column when that gets slow.
+- Dashboard and attention balance reads use `invoice_balances`, kept exact in `NUMERIC(78,0)` by an `ENABLE ALWAYS`
+  `AFTER INSERT` trigger on append-only `ledger_entries`.
+  - A tightened partial index (`invoices_money_profile`) tracks only rows with held money or unsettled active payments (`ledger.MayHoldMoneySQL`).
+  - Ledger booking and settlement continue reading `ledger_entries` directly.
+- Public link page views increment `payment_link_visits` instead of locking `payment_links`, avoiding contention with `Pay`.
+- `outbox_events.leased_until` leases email deliveries so Resend HTTP calls run outside Postgres transactions.
+- `rpc_budgets` is `UNLOGGED`, and `chain.Budget` grows local time-window leases adaptively under sustained load while reserving exact cost when idle.
 
 ## Privy
 

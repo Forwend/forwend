@@ -53,6 +53,63 @@ func (s *Service) CrossChain(ctx context.Context, profileID string) (bool, error
 	return !off, nil
 }
 
+// TokensWithCrossChain reads the profile's enabled token switches and cross-chain setting in one query.
+func (s *Service) TokensWithCrossChain(ctx context.Context, profileID string) ([]TokenSwitch, bool, error) {
+	rows, err := s.pool.Query(ctx, `SELECT NOT p.crosschain_off, tc.chain_id, tc.contract, tc.symbol, tc.decimals, tc.name,
+		    tc.chain_id IS NOT NULL AND NOT EXISTS (
+		        SELECT 1 FROM profile_tokens_off o
+		        WHERE o.profile_id = p.id AND o.chain_id = tc.chain_id AND o.token_contract = tc.contract)
+		FROM profiles p
+		LEFT JOIN (
+		    SELECT t.chain_id, t.contract, t.symbol, t.decimals, c.name, c.livemode
+		    FROM tokens t JOIN chains c ON c.chain_id = t.chain_id
+		    WHERE t.enabled AND c.enabled
+		) tc ON tc.livemode = p.livemode
+		WHERE p.id = $1
+		ORDER BY tc.chain_id, tc.symbol, tc.contract`, profileID)
+	if err != nil {
+		return nil, false, fmt.Errorf("list tokens: %w", err)
+	}
+	defer rows.Close()
+	var (
+		list       []TokenSwitch
+		crossChain bool
+		found      bool
+	)
+	for rows.Next() {
+		var (
+			cc       bool
+			chainID  *uint64
+			token    *string
+			symbol   *string
+			decimals *int
+			network  *string
+			on       bool
+		)
+		if err := rows.Scan(&cc, &chainID, &token, &symbol, &decimals, &network, &on); err != nil {
+			return nil, false, fmt.Errorf("list tokens: %w", err)
+		}
+		found = true
+		crossChain = cc
+		if chainID != nil {
+			list = append(list, TokenSwitch{
+				TokenPair: TokenPair{ChainID: *chainID, Token: *token},
+				Symbol:    *symbol,
+				Decimals:  *decimals,
+				Network:   *network,
+				On:        on,
+			})
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, false, fmt.Errorf("list tokens: %w", err)
+	}
+	if !found {
+		return nil, false, fmt.Errorf("read cross-chain switch: %w", pgx.ErrNoRows)
+	}
+	return list, crossChain, nil
+}
+
 // SetCrossChain applies to new quotes; an open quote still finishes.
 func (s *Service) SetCrossChain(ctx context.Context, profileID string, on bool) error {
 	if _, err := s.pool.Exec(ctx, "UPDATE profiles SET crosschain_off = $2 WHERE id = $1", profileID, !on); err != nil {

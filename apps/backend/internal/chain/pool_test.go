@@ -526,19 +526,36 @@ func TestHTTPBatchLimitDoesNotRestProvider(t *testing.T) {
 func rpcServer(t *testing.T, answer func(w http.ResponseWriter, id json.RawMessage, method string, params []json.RawMessage)) (*httptest.Server, *atomic.Int32) {
 	t.Helper()
 	var calls atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var request struct {
-			ID     json.RawMessage
-			Method string
-			Params []json.RawMessage
-		}
-		_ = json.NewDecoder(r.Body).Decode(&request)
-		if request.Method == "eth_chainId" {
-			fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"result":"0x7a69"}`, request.ID)
+	type call struct {
+		ID     json.RawMessage
+		Method string
+		Params []json.RawMessage
+	}
+	handle := func(w http.ResponseWriter, req call) {
+		if req.Method == "eth_chainId" {
+			fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"result":"0x7a69"}`, req.ID)
 			return
 		}
 		calls.Add(1)
-		answer(w, request.ID, request.Method, request.Params)
+		answer(w, req.ID, req.Method, req.Params)
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		if bytes.HasPrefix(bytes.TrimSpace(body), []byte("[")) {
+			var batch []call
+			_ = json.Unmarshal(body, &batch)
+			var parts []string
+			for _, req := range batch {
+				rec := httptest.NewRecorder()
+				handle(rec, req)
+				parts = append(parts, rec.Body.String())
+			}
+			fmt.Fprint(w, "["+strings.Join(parts, ",")+"]")
+			return
+		}
+		var req call
+		_ = json.Unmarshal(body, &req)
+		handle(w, req)
 	}))
 	t.Cleanup(server.Close)
 	return server, &calls

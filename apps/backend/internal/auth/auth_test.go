@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -214,4 +215,29 @@ func TestOnlyAccessTokensAreAccepted(t *testing.T) {
 			t.Errorf("%s: got %v, want 401", name, err)
 		}
 	}
+}
+
+func TestVerifyConcurrentReads(t *testing.T) {
+	ctx := context.Background()
+	p := authtest.NewPrivy(t)
+	p.AddKey(t, "key-2")
+	v := newVerifier(t, p)
+	tok1 := authtest.Sign(t, p.Key("key-1"), "key-1", claims())
+	tok2 := authtest.Sign(t, p.Key("key-2"), "", claims())
+	var wg sync.WaitGroup
+	for range 16 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for range 50 {
+				if _, err := v.Verify(ctx, tok1); err != nil {
+					t.Error(err)
+				}
+				if _, err := v.Verify(ctx, tok2); err != nil {
+					t.Error(err)
+				}
+			}
+		}()
+	}
+	wg.Wait()
 }

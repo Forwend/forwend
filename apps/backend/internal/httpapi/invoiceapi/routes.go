@@ -35,6 +35,7 @@ func Routes(mux *http.ServeMux, g mid.Guards, invoices *invoice.Service, profile
 	rechecks := mid.NewBuckets(RecheckRate, RecheckBurst)
 	owners := mid.NewBuckets(RecheckOwnerRate, RecheckOwnerBurst)
 	emails := mid.NewBuckets(PayerEmailAllRate, PayerEmailAllBurst)
+	pdfs := newPDFCache(pdfCacheBytes)
 	mux.Handle("POST /v1/profiles/{profileId}/invoices", g.Can(auth.InvoicesWrite)(createInvoice(invoices)))
 	mux.Handle("GET /v1/profiles/{profileId}/invoices", g.Can(auth.InvoicesRead)(listInvoices(invoices)))
 	mux.Handle("GET /v1/profiles/{profileId}/fees", g.Can(auth.InvoicesRead)(getFees(invoices)))
@@ -66,6 +67,6 @@ func Routes(mux *http.ServeMux, g mid.Guards, invoices *invoice.Service, profile
 	mux.Handle("POST /v1/invoices/{payToken}/views", mid.Limit(mid.NewBuckets(ViewRate, ViewBurst), perInvoice,
 		countView(invoices)))
 	mux.Handle("POST /v1/reminders/{token}/stop", stopReminders(invoices))
-	mux.Handle("GET /v1/invoices/{payToken}/invoice.pdf", invoicePDF(invoices, profiles, webURL))
-	mux.Handle("GET /v1/invoices/{payToken}/receipt.pdf", receiptPDF(invoices, profiles, webURL))
+	mux.Handle("GET /v1/invoices/{payToken}/invoice.pdf", invoicePDF(invoices, profiles, webURL, pdfs))
+	mux.Handle("GET /v1/invoices/{payToken}/receipt.pdf", receiptPDF(invoices, profiles, webURL, pdfs))
 }

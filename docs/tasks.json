@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "nextId": 531,
+  "nextId": 534,
   "tasks": [
     {
       "id": "F332",
@@ -479,6 +479,213 @@
         "branch": "test/f530-tests-e2e-only",
         "base": "main"
       }
+    },
+    {
+      "id": "F531",
+      "type": "perf",
+      "behavior": "Backend SQL hot paths, worker/watcher/signer RPC loops, and HTTP API/PDF/logo paths eliminate O(N) scans, N+1 queries, redundant RPCs, and memory leaks while preserving exact API and money-safety behavior.",
+      "acceptance": [
+        "PostgreSQL hot paths (/payments/attention, /payments/reconciliation, /payments/movements, /owed, /invoices, /activity, /balances, /events, /transactions, payment links, invoice lines) use indexed candidate and projection reads without changing money rules or API outputs.",
+        "Worker, watcher, signer, webhooks, and RPC client eliminate redundant I/O, repeated halving storms, lock-held RPC/HTTP calls, and unbounded cache leaks.",
+        "HTTP API, auth, PDF, logo, compression, rate limiter, CSV exports, and Docker/Postgres pools eliminate N+1 storms, redundant TTF/PNG/gzip work, and memory leaks.",
+        "Backend unit/integration tests (-race), backend-e2e money-loop gate, docs-check, and structure-check pass."
+      ],
+      "dependsOn": [],
+      "state": "verified",
+      "verification": [
+        "backend",
+        "backend-e2e",
+        "docs-check",
+        "structure-check"
+      ],
+      "refs": [
+        "D-72",
+        "R-133",
+        "R-148",
+        "R-182"
+      ],
+      "keep": [
+        "packages/contracts/src/*",
+        "packages/contracts/deployments.json",
+        "apps/web/*"
+      ],
+      "review": true,
+      "notes": [
+        "2026-12-20 review pass by reviewer: Two independent reviewers audited migrations 00138/00139, ledger/invoice SQL projections, watcher/settlement/chain/balance/activity/link, auth/API/PDF/logo/streaming/webhooks/notify, and Docker/CI; all 8 initial blockers (historical reconciliation balance source, signer overStuck/direct-send safety, invoice_lines_sum invariant, R-137 revocation before rate limit, deferred cache headers, streamed CSV/PDF abort semantics, maphash rate-limiter sharding, and #which-tests-to-keep compliance) were fixed and re-verified clean with all 11 harness checks passing."
+      ],
+      "blockedReason": null,
+      "evidence": {
+        "version": 3,
+        "status": "passed",
+        "at": "2026-12-20T15:41:30Z",
+        "checks": [
+          {
+            "id": "harness",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": ""
+          },
+          {
+            "id": "docs-check",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": ""
+          },
+          {
+            "id": "structure-check",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.3,
+            "log": ""
+          },
+          {
+            "id": "lint",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.3,
+            "log": ""
+          },
+          {
+            "id": "typecheck",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.1,
+            "log": ""
+          },
+          {
+            "id": "unit",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 69.1,
+            "log": ""
+          },
+          {
+            "id": "build",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 5.4,
+            "log": ""
+          },
+          {
+            "id": "e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 29.5,
+            "log": ""
+          },
+          {
+            "id": "backend",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 48.4,
+            "log": ""
+          },
+          {
+            "id": "backend-e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 16.1,
+            "log": ""
+          },
+          {
+            "id": "keep",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": ""
+          }
+        ],
+        "taskHash": "c3dfce00a7c1f15d",
+        "filesHash": "1463eb83caeee8b5",
+        "proof": {
+          "1": "backend: all 30 Go packages pass -race including migration rollback/reapply, invoice/activity/ledger/balance index-plan tests, and payment attention/reconciliation/movements tests",
+          "2": "backend-e2e: all 5 end-to-end money-loop gate tests pass alongside watcher, settlement, chain, balance, webhook, notify, and worker -race tests",
+          "3": "backend: httpapi/tests, mid, document, auth, apikey, profile, and docs-check/structure-check pass",
+          "4": "e2e: full unit, build, backend, backend-e2e, web-e2e, lint, typecheck, docs-check, and structure-check pass"
+        },
+        "review": {
+          "result": "pass",
+          "by": "reviewer",
+          "summary": "Two independent reviewers audited migrations 00138/00139, ledger/invoice SQL projections, watcher/settlement/chain/balance/activity/link, auth/API/PDF/logo/streaming/webhooks/notify, and Docker/CI; all 8 initial blockers (historical reconciliation balance source, signer overStuck/direct-send safety, invoice_lines_sum invariant, R-137 revocation before rate limit, deferred cache headers, streamed CSV/PDF abort semantics, maphash rate-limiter sharding, and #which-tests-to-keep compliance) were fixed and re-verified clean with all 11 harness checks passing.",
+          "at": "2026-12-20T15:45:43Z",
+          "filesHash": "1463eb83caeee8b5"
+        }
+      },
+      "branch": "perf/f531-backend-sql-hot",
+      "baseCommit": "af71c5ce9f625b03558643c29d83f149391ae36b",
+      "failedVerifies": 0
+    },
+    {
+      "id": "F532",
+      "type": "perf",
+      "behavior": "Web app, shared UI package, and SDKs eliminate barrel bundle bloat, permanent ghost polling, 1s checkout QR re-renders, coarse cache storms, and SDK buffering/copy inefficiencies while preserving checkout security invariants.",
+      "acceptance": [
+        "Next.js optimizes @forwend/ui-web imports, defers DOCS_PAGES out of /privacy, /terms, and initial /docs chunks (server CodeBlock, fixed DocsSearch), lazy-loads AppShell sheets and CrossChainPay, and trims landing ArtCanvas/SVG/font/unused kit image overhead.",
+        "SetupGuide persists closed state and stops ghost-polling completed profiles, multi-page InvoicesTable pauses polling, duplicate /transactions and finalized detail polls stop, saveProfileMode and mutations use scoped RTK Query invalidation, and WaitingStoreProvider stops leaking unresolved promises.",
+        "/pay and /embed stop 1s full-page QrCode re-encoding and closed Sheet rendering, DataTable/TransactionsTable/BalanceChart avoid dual DOM trees and pointermove spline recomputation, and proxy.ts validates embed origins before fetching.",
+        "SDKs (packages/node, packages/react, apps/example-merchant) deduplicate x402 requirements misses, cap Express response buffering, stream verifyWebhook HMAC without payload copies, add retry jitter with sideEffects:false, and stop reloading the checkout iframe on title/height prop changes."
+      ],
+      "dependsOn": [],
+      "state": "not_started",
+      "verification": [
+        "lint",
+        "typecheck",
+        "web-build",
+        "web-e2e",
+        "browser-packages",
+        "structure-check",
+        "docs-check"
+      ],
+      "refs": [
+        "R-11",
+        "R-45",
+        "D-47",
+        "R-182"
+      ],
+      "keep": [
+        "packages/contracts/*",
+        "apps/backend/*"
+      ],
+      "review": true,
+      "notes": [],
+      "blockedReason": null,
+      "evidence": null
+    },
+    {
+      "id": "F533",
+      "type": "perf",
+      "behavior": "Production v3 InvoiceReceiverFactory and InvoiceReceiver cut per-invoice deploy and settle gas by >50% on EVM and Tempo for the Safe production deployment without disturbing existing v1/v1.1/v2 factories.",
+      "acceptance": [
+        "v3 InvoiceReceiver uses ReentrancyGuardTransient (EIP-1153), immutable refundAuthority, and removes duplicate factory.deployedAt STATICCALLs and clone-arg decodes in settle and refund.",
+        "v3 InvoiceReceiverFactory drops redundant receiverOf storage, packs settled with deployedAt, adds atomic deployAndSettle(terms), and shrinks clone bytecode (compact packed CWIA or 45-byte EIP-1167) with updated receive-address vectors.",
+        "Backend address.Known, signer deployAndSettle path, and web checkout factory list keep v1/v1.1/v2 intact alongside v3, and Foundry unit/fuzz/invariant/symbolic tests plus backend-e2e pass."
+      ],
+      "dependsOn": [],
+      "state": "not_started",
+      "verification": [
+        "contracts",
+        "symbolic",
+        "backend",
+        "backend-e2e",
+        "docs-check",
+        "structure-check"
+      ],
+      "refs": [
+        "R-226",
+        "D-118",
+        "R-182"
+      ],
+      "keep": [
+        "Existing v1/v1.1/v2 entries in packages/contracts/deployments.json and apps/backend/internal/address/address.go"
+      ],
+      "review": true,
+      "notes": [
+        "2026-12-20 Queued for the Safe production deployment so v2 stays undisturbed until production contracts deploy."
+      ],
+      "blockedReason": null,
+      "evidence": null
     }
   ],
   "lastWrapup": {

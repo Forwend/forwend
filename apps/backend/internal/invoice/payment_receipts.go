@@ -17,8 +17,7 @@ type PaymentReceipt struct {
 func readPaymentReceipts(ctx context.Context, db paymentReader, ids []string) (map[string][]PaymentReceipt, error) {
 	rows, err := db.Query(ctx, `SELECT coalesce(i.main_id,i.id),i.id,i.chain_id,i.token_contract,t.symbol,t.decimals,
  sum(d.amount)::text,coalesce(sum(d.amount) FILTER (WHERE NOT d.booked),0)::text,
- (SELECT -coalesce(sum(e.amount),0) FROM ledger_transactions l JOIN ledger_entries e ON e.transaction_id=l.id
-   WHERE l.invoice_id=i.id AND e.account='payer_held')::text
+ coalesce((SELECT -b.payer_held FROM invoice_balances b WHERE b.invoice_id = i.id), 0)::text
  FROM invoices i JOIN chain_transfers d ON d.invoice_id=i.id AND d.status<>'reorged'
  JOIN tokens t ON t.chain_id=i.chain_id AND t.contract=i.token_contract
  WHERE i.id=ANY($1::text[]) OR i.main_id=ANY($1::text[])

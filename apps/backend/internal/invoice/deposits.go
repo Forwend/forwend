@@ -100,6 +100,38 @@ func readDeposits(ctx context.Context, db paymentReader, id string, head finalit
 	return out, err
 }
 
+func readDepositsFor(ctx context.Context, db paymentReader, ids []string, heads map[uint64]finality.Block) (map[string][]Deposit, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	rows, err := db.Query(ctx, `SELECT t.invoice_id, i.chain_id, t.tx_hash, t.log_index, t.from_address, t.amount::text,
+ t.block_number, t.block_time, t.status, coalesce(t.detected_finalized_block, 0), `+DepositPaidSQL+`,
+ t.block_time > i.closes_at
+ FROM chain_transfers t JOIN invoices i ON i.id = t.invoice_id
+ WHERE t.invoice_id = ANY($1::text[]) AND t.status <> 'reorged'
+ ORDER BY t.invoice_id, t.block_number, t.log_index`, ids)
+	if err != nil {
+		return nil, fmt.Errorf("read deposits: %w", err)
+	}
+	defer rows.Close()
+	out := make(map[string][]Deposit, len(ids))
+	for rows.Next() {
+		var id string
+		var chainID uint64
+		var d Deposit
+		var amount string
+		var paid *string
+		var blockTime, seenFinalized uint64
+		if err := rows.Scan(&id, &chainID, &d.TxHash, &d.LogIndex, &d.From, &amount, &d.BlockNumber, &blockTime, &d.Status,
+			&seenFinalized, &paid, &d.Late); err != nil {
+			return nil, fmt.Errorf("read deposits: %w", err)
+		}
+		finishDeposit(&d, amount, paid, blockTime, seenFinalized, heads[chainID])
+		out[id] = append(out[id], d)
+	}
+	return out, rows.Err()
+}
+
 func collectDeposits(rows pgx.Rows, id string, head finality.Block) ([]Deposit, error) {
 	defer rows.Close()
 	out := []Deposit{}
@@ -112,20 +144,24 @@ func collectDeposits(rows pgx.Rows, id string, head finality.Block) ([]Deposit, 
 			&seenFinalized, &paid, &d.Late); err != nil {
 			return nil, fmt.Errorf("read invoice %s deposits: %w", id, err)
 		}
-		d.Amount, _ = new(big.Int).SetString(amount, 10)
-		if paid != nil {
-			d.Paid, _ = new(big.Int).SetString(*paid, 10)
-		}
-		d.BlockTime = time.Unix(int64(blockTime), 0).UTC()
-		if d.Status != "confirmed" {
-			d.Progress = finality.ProgressOf(finality.Block{Number: d.BlockNumber, Time: blockTime}, head)
-			d.BlocksTotal = d.BlocksLeft
-			// Past the head and still detected, as an option of 10,000 USD or more waits for finalized: no count.
-			if d.BlocksLeft > 0 && seenFinalized > 0 && seenFinalized < d.BlockNumber {
-				d.BlocksTotal = max(d.BlocksLeft, d.BlockNumber-seenFinalized)
-			}
-		}
+		finishDeposit(&d, amount, paid, blockTime, seenFinalized, head)
 		out = append(out, d)
 	}
 	return out, rows.Err()
+}
+
+func finishDeposit(d *Deposit, amount string, paid *string, blockTime, seenFinalized uint64, head finality.Block) {
+	d.Amount, _ = new(big.Int).SetString(amount, 10)
+	if paid != nil {
+		d.Paid, _ = new(big.Int).SetString(*paid, 10)
+	}
+	d.BlockTime = time.Unix(int64(blockTime), 0).UTC()
+	if d.Status != "confirmed" {
+		d.Progress = finality.ProgressOf(finality.Block{Number: d.BlockNumber, Time: blockTime}, head)
+		d.BlocksTotal = d.BlocksLeft
+		// Past the head and still detected, as an option of 10,000 USD or more waits for finalized: no count.
+		if d.BlocksLeft > 0 && seenFinalized > 0 && seenFinalized < d.BlockNumber {
+			d.BlocksTotal = max(d.BlocksLeft, d.BlockNumber-seenFinalized)
+		}
+	}
 }

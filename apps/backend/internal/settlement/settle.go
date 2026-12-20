@@ -60,13 +60,6 @@ func (s *Signer) settle(ctx context.Context, id int64, release func()) error {
 	if !ok {
 		return fmt.Errorf("no RPC for chain %d", in.chainID)
 	}
-	got, err := client.ChainID(ctx)
-	if err != nil {
-		return fmt.Errorf("read RPC chain id: %w", err)
-	}
-	if got.Uint64() != in.chainID {
-		return fmt.Errorf("RPC for chain %d answers chain %d", in.chainID, got)
-	}
 	if in.status == "sent" {
 		// Already signed: finish it whatever changed since; it may be on the chain.
 		return s.reconcile(ctx, client, in)
@@ -145,11 +138,11 @@ func (s *Signer) settle(ctx context.Context, id int64, release func()) error {
 			"limit", SponsoredPerDay)
 		// The owner hears it once a day: their paid money waits, and past the deadline only the Safe can settle it.
 		if _, err := s.pool.Exec(ctx, `INSERT INTO outbox_events (kind, invoice_id, payload)
-			SELECT $2, $1, '{}' WHERE NOT EXISTS (SELECT 1 FROM outbox_events e JOIN invoices i ON i.id = e.invoice_id
+			SELECT '`+outbox.SettleWaiting+`', $1, '{}' WHERE NOT EXISTS (SELECT 1 FROM outbox_events e JOIN invoices i ON i.id = e.invoice_id
 			    JOIN profiles p ON p.id = i.profile_id
-			    WHERE e.kind = $2 AND e.created_at > now() - interval '24 hours'
+			    WHERE e.kind = '`+outbox.SettleWaiting+`' AND e.created_at > now() - interval '24 hours'
 			      AND p.user_id = (SELECT p.user_id FROM invoices i JOIN profiles p ON p.id = i.profile_id WHERE i.id = $1))`,
-			in.invoiceID, outbox.SettleWaiting); err != nil {
+			in.invoiceID); err != nil {
 			return fmt.Errorf("tell the owner settlements wait: %w", err)
 		}
 		return s.postpone(ctx, in, waitCap, "the user's sponsored settlements for 24 hours are used up")
@@ -158,12 +151,14 @@ func (s *Signer) settle(ctx context.Context, id int64, release func()) error {
 	receive := common.HexToAddress(in.receive)
 	var after uint64      // the executor's next nonce after a deploy sent in this attempt
 	var deployed *big.Int // that deploy's block
+	direct := false       // true only when deploy just mined at its signed nonce, so mined >= after is known
 	if !st.Deployed {
 		data, _ := address.Call([20]byte(factory), "deploy", terms)
 		tx, err := s.sign(ctx, client, in.chainID, factory, data, 0, 0, nil)
 		if err != nil {
 			return err
 		}
+		signedNonce := tx.Nonce()
 		if tx, err = s.overStuck(ctx, client, in.chainID, tx); err != nil {
 			return err
 		}
@@ -175,19 +170,19 @@ func (s *Signer) settle(ctx context.Context, id int64, release func()) error {
 		if err != nil || r == nil || r.Status != types.ReceiptStatusSuccessful {
 			return fmt.Errorf("deploy receiver %s: receipt %v, %w", in.receive, r, err)
 		}
-		after, deployed = tx.Nonce()+1, r.BlockNumber
-	}
-	if err := s.awaitCode(ctx, client, receive, deployed); err != nil {
-		return err
+		after, deployed, direct = tx.Nonce()+1, r.BlockNumber, tx.Nonce() == signedNonce
+		if err := s.awaitCode(ctx, client, receive, deployed); err != nil {
+			return err
+		}
 	}
 
 	floor := uint64(SettleGasFloor)
-	if token, err := feeToken(ctx, client, s.sender); err != nil {
+	if tempo, err := s.tempo(ctx, client, in.chainID); err != nil {
 		return err
-	} else if token != (common.Address{}) {
+	} else if tempo {
 		floor = TempoSettleGasFloor
 	}
-	tx, err := s.sign(ctx, client, in.chainID, receive, settleSelector, after, floor, deployed)
+	tx, err := s.signTx(ctx, client, in.chainID, receive, settleSelector, after, direct, floor, deployed)
 	if err != nil {
 		return err
 	}
@@ -213,7 +208,24 @@ func (s *Signer) settle(ctx context.Context, id int64, release func()) error {
 	}
 	sender, nonce, hash := strings.ToLower(s.sender.Hex()), int64(tx.Nonce()), tx.Hash().Hex()
 	in.status, in.rawTx, in.sender, in.nonce, in.txHash, in.signedAt = "sent", raw, &sender, &nonce, &hash, time.Now()
-	return s.reconcile(ctx, client, in)
+	if !direct {
+		return s.reconcile(ctx, client, in)
+	}
+	// Deploy just mined at the previous nonce, so mined >= nonce: send and await directly.
+	if err := client.SendTransaction(ctx, tx); err != nil {
+		return s.reconcile(ctx, client, in)
+	}
+	if s.stopAfter == "send" {
+		return errStopped
+	}
+	r, err := s.await(ctx, client, tx.Hash())
+	if err != nil || r == nil {
+		return err
+	}
+	if !settledBy(r, receive) {
+		return s.reconcile(ctx, client, in)
+	}
+	return s.confirmIfFinal(ctx, client, in, r)
 }
 
 func check(in intent) (address.Terms, string) {
@@ -231,25 +243,36 @@ func check(in intent) (address.Terms, string) {
 	return terms, ""
 }
 
-// sign trusts the gas estimate above minGas; the nonce is at least after and the last sent settle's, as nodes lag.
+// sign signs at the executor's next nonce (at least after), reading pending and saved nonces.
 func (s *Signer) sign(ctx context.Context, client *ethclient.Client, chainID uint64, to common.Address, data []byte,
 	after, minGas uint64, block *big.Int) (*types.Transaction, error) {
-	nonce, err := client.PendingNonceAt(ctx, s.sender)
-	if err != nil {
-		return nil, fmt.Errorf("read executor nonce: %w", err)
+	return s.signTx(ctx, client, chainID, to, data, after, false, minGas, block)
+}
+
+// signTx trusts the gas estimate above minGas; when exactNonce is true it reuses after directly, else reads pending and saved.
+func (s *Signer) signTx(ctx context.Context, client *ethclient.Client, chainID uint64, to common.Address, data []byte,
+	after uint64, exactNonce bool, minGas uint64, block *big.Int) (*types.Transaction, error) {
+	nonce := after
+	if !exactNonce {
+		var err error
+		nonce, err = client.PendingNonceAt(ctx, s.sender)
+		if err != nil {
+			return nil, fmt.Errorf("read executor nonce: %w", err)
+		}
+		var saved *int64
+		if err := s.pool.QueryRow(ctx, `SELECT max(si.nonce) FROM settlement_intents si JOIN invoices i ON i.id = si.invoice_id
+			WHERE i.chain_id = $1 AND si.sender = $2 AND si.status = 'sent'`,
+			int64(chainID), strings.ToLower(s.sender.Hex())).Scan(&saved); err != nil {
+			return nil, fmt.Errorf("read the last saved settle nonce: %w", err)
+		}
+		if saved != nil {
+			nonce = max(nonce, uint64(*saved)+1)
+		}
+		nonce = max(nonce, after)
 	}
-	var saved *int64
-	if err := s.pool.QueryRow(ctx, `SELECT max(si.nonce) FROM settlement_intents si JOIN invoices i ON i.id = si.invoice_id
-		WHERE i.chain_id = $1 AND si.sender = $2 AND si.status = 'sent'`,
-		int64(chainID), strings.ToLower(s.sender.Hex())).Scan(&saved); err != nil {
-		return nil, fmt.Errorf("read the last saved settle nonce: %w", err)
-	}
-	if saved != nil {
-		after = max(after, uint64(*saved)+1)
-	}
-	nonce = max(nonce, after)
 	msg := ethereum.CallMsg{From: s.sender, To: &to, Data: data}
 	var gas uint64
+	var err error
 	if block != nil {
 		// At the deploy's block a node that answers has seen the receiver's code; on Arbitrum it adds L1 data gas.
 		gas, err = client.EstimateGasAtBlock(ctx, msg, block)
@@ -333,6 +356,9 @@ func (s *Signer) overStuck(ctx context.Context, client *ethclient.Client, chainI
 	mined, err := client.NonceAt(ctx, s.sender, nil)
 	if err != nil {
 		return nil, fmt.Errorf("read executor nonce: %w", err)
+	}
+	if tx.Nonce() <= mined {
+		return tx, nil
 	}
 	pending, err := client.PendingNonceAt(ctx, s.sender)
 	if err != nil || pending <= mined {

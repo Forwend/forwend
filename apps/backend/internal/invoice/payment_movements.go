@@ -62,7 +62,7 @@ type MovementPage struct {
 
 func paymentScope(profileID string, q MovementQuery) ([]any, string, error) {
 	q.PaymentQuery.Cursor = ""
-	args, where, err := paymentWhere(profileID, q.PaymentQuery)
+	cte, args, where, err := paymentWhere(profileID, q.PaymentQuery)
 	if err != nil {
 		return nil, "", err
 	}
@@ -72,29 +72,49 @@ func paymentScope(profileID string, q MovementQuery) ([]any, string, error) {
 			return nil, "", ErrPaymentNotFound
 		}
 		args = append(args, id)
-		where += fmt.Sprintf(" AND id = $%d", len(args))
+		where += fmt.Sprintf(" AND invoices.id = $%d", len(args))
 	}
-	return args, `payment_scope AS (SELECT invoices.id,invoices.store_id,coalesce((SELECT name FROM stores s WHERE s.id = invoices.store_id),'') AS store_name,
+	prefix := ""
+	if cte != "" {
+		prefix = cte + ", "
+	}
+	return args, prefix + `payment_scope AS (SELECT invoices.id,invoices.store_id,coalesce(invoice_store.name,'') AS store_name,
    CASE WHEN invoices.link_id IS NOT NULL THEN 'payment_link' ELSE invoices.purpose END AS source,
-   (SELECT livemode FROM chains WHERE chain_id = invoices.chain_id) AS livemode,invoices.document_kind,invoices.number,coalesce(invoices.reference,'') AS reference,coalesce(invoices.title,'') AS title
-   FROM ` + invoicesCurrent + ` WHERE ` + where + `)`, nil
+   invoice_chain.livemode,invoices.document_kind,invoices.number,coalesce(invoices.reference,'') AS reference,coalesce(invoices.title,'') AS title
+   FROM ` + invoicesWithMeta + ` WHERE ` + where + `)`, nil
 }
 
-const paymentMovementIndex = `, movement_index AS (
+type movementBounds struct {
+	from, to, cursorAt int
+}
+
+func movementIndexSQL(b movementBounds) string {
+	lower, upper := "$"+strconv.Itoa(b.from), "$"+strconv.Itoa(b.to)
+	cursor := func(col string) string {
+		if b.cursorAt == 0 {
+			return ""
+		}
+		return " AND " + col + " <= $" + strconv.Itoa(b.cursorAt)
+	}
+	return `, movement_index AS (
  SELECT 'ledger:' || t.id::text AS id,t.id AS row_id,'ledger' AS source_type,t.created_at AS recorded_at
  FROM ledger_transactions t JOIN invoices i ON i.id = t.invoice_id JOIN payment_scope p ON p.id = coalesce(i.main_id,i.id)
+ WHERE t.profile_id = $1 AND t.created_at >= ` + lower + ` AND t.created_at < ` + upper + cursor("t.created_at") + `
  UNION ALL
  SELECT 'deposit:' || d.id::text,d.id,'deposit',d.created_at FROM chain_transfers d
  JOIN invoices i ON i.id = d.invoice_id JOIN payment_scope p ON p.id = coalesce(i.main_id,i.id)
- WHERE NOT d.booked AND d.status <> 'reorged'
+ WHERE d.profile_id = $1 AND NOT d.booked AND d.status <> 'reorged'
+   AND d.created_at >= ` + lower + ` AND d.created_at < ` + upper + cursor("d.created_at") + `
  UNION ALL
  SELECT 'outflow:' || o.id::text,o.id,'outflow',o.created_at FROM receiver_outflows o
  JOIN invoices i ON i.id = o.invoice_id JOIN payment_scope p ON p.id = coalesce(i.main_id,i.id)
- WHERE o.ledger_transaction_id IS NULL
+ WHERE o.ledger_transaction_id IS NULL AND i.profile_id = $1
+   AND o.created_at >= ` + lower + ` AND o.created_at < ` + upper + cursor("o.created_at") + `
  )`
+}
 
-func selectedMovementsSQL(scope, where string) string {
-	return "WITH " + scope + paymentMovementIndex + ", selected_movements AS (SELECT * FROM movement_index WHERE " + where + " ORDER BY recorded_at DESC,id DESC LIMIT $2)"
+func selectedMovementsSQL(scope string, b movementBounds, where string) string {
+	return "WITH " + scope + movementIndexSQL(b) + ", selected_movements AS MATERIALIZED (SELECT * FROM movement_index WHERE " + where + " ORDER BY recorded_at DESC,id DESC LIMIT $2)"
 }
 
 const paymentMovementRows = `, journal AS (
@@ -153,21 +173,23 @@ const movementColumns = `id,state,recorded_at,payment_id,option_id,store_id,stor
   FROM crosschain_quotes q WHERE q.option_id = movements.option_id AND EXISTS (SELECT 1
       FROM jsonb_array_elements(q.destination_txs) d WHERE lower(d->>'hash') = movements.tx_hash) LIMIT 1)`
 
-func movementWhere(q MovementQuery, args []any) ([]any, string, error) {
+func movementWhere(q MovementQuery, args []any) ([]any, movementBounds, string, error) {
 	if !q.From.Before(q.To) {
-		return nil, "", fmt.Errorf("%w: from must be before to", ErrInvalid)
+		return nil, movementBounds{}, "", fmt.Errorf("%w: from must be before to", ErrInvalid)
 	}
 	args = append(args, q.From, q.To)
-	where := fmt.Sprintf("recorded_at >= $%d AND recorded_at < $%d", len(args)-1, len(args))
+	b := movementBounds{from: len(args) - 1, to: len(args)}
+	where := fmt.Sprintf("recorded_at >= $%d AND recorded_at < $%d", b.from, b.to)
 	if q.After != "" {
 		at, id, err := decodeMovementCursor(q.After)
 		if err != nil {
-			return nil, "", err
+			return nil, movementBounds{}, "", err
 		}
 		args = append(args, at, id)
-		where += fmt.Sprintf(" AND (recorded_at,id) < ($%d,$%d)", len(args)-1, len(args))
+		b.cursorAt = len(args) - 1
+		where += fmt.Sprintf(" AND (recorded_at,id) < ($%d,$%d)", b.cursorAt, len(args))
 	}
-	return args, where, nil
+	return args, b, where, nil
 }
 
 func (s *Service) PaymentMovements(ctx context.Context, profileID string, q MovementQuery) (MovementPage, error) {
@@ -176,7 +198,7 @@ func (s *Service) PaymentMovements(ctx context.Context, profileID string, q Move
 		return MovementPage{}, err
 	}
 	scopeArgs := args
-	args, where, err := movementWhere(q, args)
+	args, bounds, where, err := movementWhere(q, args)
 	if err != nil {
 		return MovementPage{}, err
 	}
@@ -199,7 +221,7 @@ func (s *Service) PaymentMovements(ctx context.Context, profileID string, q Move
 	if err := tx.QueryRow(ctx, "SELECT transaction_timestamp()").Scan(&result.SnapshotAt); err != nil {
 		return MovementPage{}, err
 	}
-	rows, err := tx.Query(ctx, selectedMovementsSQL(scope, where)+paymentMovementRows+" SELECT "+movementColumns+" FROM movements ORDER BY recorded_at DESC,id DESC", args...)
+	rows, err := tx.Query(ctx, selectedMovementsSQL(scope, bounds, where)+paymentMovementRows+" SELECT "+movementColumns+" FROM movements ORDER BY recorded_at DESC,id DESC", args...)
 	if err != nil {
 		return MovementPage{}, err
 	}
@@ -216,15 +238,19 @@ func (s *Service) PaymentMovements(ctx context.Context, profileID string, q Move
 }
 
 func scanPaymentMovement(row pgx.CollectableRow) (PaymentMovement, error) {
+	return scanPaymentMovementFrom(row)
+}
+
+func scanPaymentMovementFrom(row pgx.CollectableRow, prefix ...any) (PaymentMovement, error) {
 	var movement PaymentMovement
 	var source, booked, receiver, payable, held *string
 	var blockTime *int64
 	var paidWith []string
-	err := row.Scan(&movement.ID, &movement.State, &movement.RecordedAt, &movement.PaymentID, &movement.OptionID, &movement.StoreID, &movement.StoreName,
+	dest := append(prefix, &movement.ID, &movement.State, &movement.RecordedAt, &movement.PaymentID, &movement.OptionID, &movement.StoreID, &movement.StoreName,
 		&movement.Source, &movement.Livemode, &movement.DocumentKind, &movement.Number, &movement.Reference, &movement.Title, &movement.ChainID, &movement.Network, &movement.Token, &movement.Symbol, &movement.Decimals,
 		&movement.Kind, &source, &booked, &receiver, &payable, &held, &movement.TxHash, &movement.LogIndex, &movement.TransferLogIndex, &movement.BlockHash, &movement.BlockNumber, &blockTime,
 		&movement.From, &movement.To, &movement.Status, &movement.Verified, &movement.VerifiedBlock, &movement.VerifiedHash, &movement.PolicyException, &movement.ReconciliationError, &paidWith)
-	if err != nil {
+	if err := row.Scan(dest...); err != nil {
 		return PaymentMovement{}, err
 	}
 	if len(paidWith) == 5 {
@@ -262,63 +288,102 @@ func decodeMovementCursor(cursor string) (time.Time, string, error) {
 }
 
 func (s *Service) ExportPaymentMovements(ctx context.Context, profileID string, q MovementQuery, write func(PaymentMovement) error) (time.Time, error) {
+	var at time.Time
+	err := s.ExportPaymentMovementsStream(ctx, profileID, q, func(snapshot time.Time, _ int) error {
+		at = snapshot
+		return nil
+	}, write)
+	if err != nil {
+		return time.Time{}, err
+	}
+	return at, nil
+}
+
+// ExportPaymentMovementsStream validates the row cap before invoking begin(at, count), then streams rows in one query.
+func (s *Service) ExportPaymentMovementsStream(ctx context.Context, profileID string, q MovementQuery,
+	begin func(at time.Time, count int) error, row func(PaymentMovement) error) error {
 	if q.After != "" {
-		return time.Time{}, fmt.Errorf("%w: exports use a period, not a cursor", ErrInvalid)
+		return fmt.Errorf("%w: exports use a period, not a cursor", ErrInvalid)
 	}
 	args, scope, err := paymentScope(profileID, q)
 	if err != nil {
-		return time.Time{}, err
+		return err
 	}
 	args[1] = MaxPaymentExportRows + 1
 	scopeArgs := args
-	args, where, err := movementWhere(q, args)
+	args, bounds, where, err := movementWhere(q, args)
 	if err != nil {
-		return time.Time{}, err
+		return err
 	}
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {
-		return time.Time{}, err
+		return err
 	}
 	defer tx.Rollback(ctx)
 	if q.PaymentID != "" {
 		var exists bool
 		if err := tx.QueryRow(ctx, "WITH "+scope+" SELECT EXISTS (SELECT 1 FROM payment_scope) AND $2::int > 0", scopeArgs...).Scan(&exists); err != nil {
-			return time.Time{}, err
+			return err
 		}
 		if !exists {
-			return time.Time{}, ErrPaymentNotFound
+			return ErrPaymentNotFound
 		}
 	}
 	var at time.Time
 	if err := tx.QueryRow(ctx, "SELECT transaction_timestamp()").Scan(&at); err != nil {
-		return time.Time{}, err
+		return err
 	}
-	prefix := selectedMovementsSQL(scope, where)
+	prefix := selectedMovementsSQL(scope, bounds, where)
+	rows, err := tx.Query(ctx, prefix+paymentMovementRows+" SELECT count(*) OVER (), "+movementColumns+" FROM movements ORDER BY recorded_at DESC,id DESC", args...)
+	if err != nil {
+		return err
+	}
+	if !rows.Next() {
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		if begin != nil {
+			if err := begin(at, 0); err != nil {
+				return err
+			}
+		}
+		return tx.Commit(ctx)
+	}
 	var count int
-	if err := tx.QueryRow(ctx, prefix+" SELECT count(*) FROM selected_movements", args...).Scan(&count); err != nil {
-		return time.Time{}, err
+	first, err := scanPaymentMovementFrom(rows, &count)
+	if err != nil {
+		rows.Close()
+		return err
 	}
 	if count > MaxPaymentExportRows {
-		return time.Time{}, ErrTooManyMovements
+		rows.Close()
+		return ErrTooManyMovements
 	}
-	rows, err := tx.Query(ctx, prefix+paymentMovementRows+" SELECT "+movementColumns+" FROM movements ORDER BY recorded_at DESC,id DESC", args...)
-	if err != nil {
-		return time.Time{}, err
+	if begin != nil {
+		if err := begin(at, count); err != nil {
+			rows.Close()
+			return err
+		}
+	}
+	if err := row(first); err != nil {
+		rows.Close()
+		return err
 	}
 	for rows.Next() {
-		movement, err := scanPaymentMovement(rows)
+		movement, err := scanPaymentMovementFrom(rows, &count)
 		if err != nil {
 			rows.Close()
-			return time.Time{}, err
+			return err
 		}
-		if err := write(movement); err != nil {
+		if err := row(movement); err != nil {
 			rows.Close()
-			return time.Time{}, err
+			return err
 		}
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
-		return time.Time{}, err
+		return err
 	}
-	return at, tx.Commit(ctx)
+	return tx.Commit(ctx)
 }

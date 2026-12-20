@@ -3,6 +3,7 @@ package webhook
 
 import (
 	"context"
+	"crypto/cipher"
 	"errors"
 	"time"
 
@@ -58,10 +59,16 @@ type queryer interface {
 }
 
 type Service struct {
-	pool *pgxpool.Pool
-	key  []byte // WEBHOOK_SECRET_KEY; nil leaves webhooks off
+	pool   *pgxpool.Pool
+	key    []byte // WEBHOOK_SECRET_KEY; nil leaves webhooks off
+	gcm    cipher.AEAD
+	gcmErr error
 }
 
 func NewService(pool *pgxpool.Pool, key []byte) *Service {
-	return &Service{pool: pool, key: key}
+	s := &Service{pool: pool, key: key}
+	if key != nil {
+		s.gcm, s.gcmErr = newAEAD(key)
+	}
+	return s
 }

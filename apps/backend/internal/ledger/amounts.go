@@ -109,10 +109,7 @@ func SettleWaitsSQL(invoiceID string) string {
 }
 
 func negativeBalancesSQL(invoiceID string) string {
-	return `EXISTS (SELECT e.account FROM ledger_entries e JOIN ledger_transactions t ON t.id = e.transaction_id
-  WHERE t.invoice_id = ` + invoiceID + ` GROUP BY e.account
-  HAVING (e.account = 'receiver' AND sum(e.amount) < 0)
-      OR (e.account IN ('payer_held','recipient_payable') AND sum(e.amount) > 0))`
+	return `EXISTS (SELECT 1 FROM invoice_balances b WHERE b.invoice_id = ` + invoiceID + ` AND (b.receiver < 0 OR b.recipient_payable > 0 OR b.payer_held > 0))`
 }
 
 // reconciliationReviewSQL: what an operator must look at, as opposed to work the next round does.
@@ -124,9 +121,12 @@ func reconciliationReviewSQL(invoiceID string) string {
 
 // OwedSQL is what the owner is owed on option, an SQL id; no settlement runs before the amount is all in.
 func OwedSQL(option string) string {
-	return `(SELECT -coalesce(sum(owed_e.amount), 0) FROM ledger_entries owed_e
-		JOIN ledger_transactions owed_t ON owed_t.id = owed_e.transaction_id
-		WHERE owed_t.invoice_id = ` + option + ` AND owed_e.account = 'recipient_payable')`
+	return `coalesce((SELECT -b.recipient_payable FROM invoice_balances b WHERE b.invoice_id = ` + option + `), 0)`
+}
+
+// HasHeldSQL is true when option holds booked money for the payer.
+func HasHeldSQL(option string) string {
+	return `EXISTS (SELECT 1 FROM invoice_balances b WHERE b.invoice_id = ` + option + ` AND b.payer_held < 0)`
 }
 
 // OwedNotPaid lists invoices owed in full, last booked before after, yet not paid: the balance check keeps failing.

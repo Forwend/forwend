@@ -21,6 +21,12 @@ const (
 	socketBatch = 50
 )
 
+// wire pairs a WebSocket connection with its own write lock so s.mu is never held across blocking TCP writes.
+type wire struct {
+	*websocket.Conn
+	writeMu sync.Mutex
+}
+
 // socket is one shared WebSocket connection; each call gets a connection-unique id, whatever ids callers chose.
 type socket struct {
 	url    string // secret: never log or return
@@ -28,7 +34,7 @@ type socket struct {
 	limit  int // bytes in one answer, over all its frames
 
 	mu      sync.Mutex
-	conn    *websocket.Conn
+	conn    *wire
 	dialing chan struct{} // closed when the dial in progress ends
 	usedAt  time.Time
 	lastID  uint64
@@ -61,12 +67,12 @@ func (s *socket) send(ctx context.Context, body []byte) ([]byte, int, http.Heade
 	if err != nil {
 		return nil, 0, nil, socketLost{"invalid request"}
 	}
-	conn, status, header, err := s.connect(ctx)
-	if conn == nil {
+	w, status, header, err := s.connect(ctx)
+	if w == nil {
 		return nil, status, header, err
 	}
 	s.mu.Lock()
-	if s.conn != conn {
+	if s.conn != w {
 		s.mu.Unlock()
 		return nil, 0, nil, socketLost{"connection lost"}
 	}
@@ -76,19 +82,37 @@ func (s *socket) send(ctx context.Context, body []byte) ([]byte, int, http.Heade
 		x.ids[s.lastID], call["id"] = call["id"], json.RawMessage(strconv.FormatUint(s.lastID, 10))
 		s.waiting[s.lastID] = x
 	}
+	s.usedAt = time.Now()
+	s.mu.Unlock()
+
 	out := encode(calls, batch)
+	w.writeMu.Lock()
+	if ctx.Err() != nil {
+		w.writeMu.Unlock()
+		s.mu.Lock()
+		for id := range x.ids {
+			delete(s.waiting, id)
+		}
+		if errors.Is(context.Cause(ctx), errAttemptTimeout) {
+			s.dropLocked(w)
+		}
+		s.mu.Unlock()
+		return nil, 0, nil, socketLost{"no answer in time"}
+	}
 	deadline, ok := ctx.Deadline()
 	if !ok {
 		deadline = time.Now().Add(attemptTimeout)
 	}
-	_ = conn.SetWriteDeadline(deadline)
-	s.usedAt = time.Now()
-	if err := conn.WriteMessage(websocket.TextMessage, out); err != nil {
-		s.dropLocked(conn)
+	_ = w.SetWriteDeadline(deadline)
+	writeErr := w.WriteMessage(websocket.TextMessage, out)
+	w.writeMu.Unlock()
+	if writeErr != nil {
+		s.mu.Lock()
+		s.dropLocked(w)
 		s.mu.Unlock()
 		return nil, 0, nil, socketLost{"connection lost"}
 	}
-	s.mu.Unlock()
+
 	select {
 	case raw, ok := <-x.answer:
 		if !ok {
@@ -102,7 +126,7 @@ func (s *socket) send(ctx context.Context, body []byte) ([]byte, int, http.Heade
 		}
 		// No answer within the attempt: the connection may be stalled, so the next request gets a new one.
 		if errors.Is(context.Cause(ctx), errAttemptTimeout) {
-			s.dropLocked(conn)
+			s.dropLocked(w)
 		}
 		s.mu.Unlock()
 		return nil, 0, nil, socketLost{"no answer in time"}
@@ -110,13 +134,13 @@ func (s *socket) send(ctx context.Context, body []byte) ([]byte, int, http.Heade
 }
 
 // connect returns the live connection or dials one outside the lock, so waiting requests keep their deadlines.
-func (s *socket) connect(ctx context.Context) (*websocket.Conn, int, http.Header, error) {
+func (s *socket) connect(ctx context.Context) (*wire, int, http.Header, error) {
 	for {
 		s.mu.Lock()
 		if s.conn != nil && time.Since(s.usedAt) < socketIdle {
-			conn := s.conn
+			w := s.conn
 			s.mu.Unlock()
-			return conn, 0, nil, nil
+			return w, 0, nil, nil
 		}
 		if wait := s.dialing; wait != nil {
 			s.mu.Unlock()
@@ -133,34 +157,36 @@ func (s *socket) connect(ctx context.Context) (*websocket.Conn, int, http.Header
 		s.dialing = make(chan struct{})
 		s.mu.Unlock()
 		conn, res, err := s.dialer.DialContext(ctx, s.url, nil)
+		var w *wire
 		s.mu.Lock()
 		close(s.dialing)
 		s.dialing = nil
 		if err == nil {
 			conn.SetReadLimit(int64(s.limit))
-			s.conn, s.usedAt = conn, time.Now()
-			go s.read(conn)
+			w = &wire{Conn: conn}
+			s.conn, s.usedAt = w, time.Now()
+			go s.read(w)
 		}
 		s.mu.Unlock()
 		if err != nil && res != nil {
 			return nil, res.StatusCode, res.Header, nil
 		}
-		return conn, 0, nil, err
+		return w, 0, nil, err
 	}
 }
 
-func (s *socket) read(conn *websocket.Conn) {
+func (s *socket) read(w *wire) {
 	for {
-		kind, raw, err := conn.ReadMessage()
+		kind, raw, err := w.ReadMessage()
 		if err == nil && kind != websocket.TextMessage {
 			err = errors.New("not a text frame")
 		}
 		if err == nil {
-			err = s.deliver(conn, raw)
+			err = s.deliver(w, raw)
 		}
 		if err != nil {
 			s.mu.Lock()
-			s.dropLocked(conn)
+			s.dropLocked(w)
 			s.mu.Unlock()
 			return
 		}
@@ -168,7 +194,7 @@ func (s *socket) read(conn *websocket.Conn) {
 }
 
 // deliver answers a request once all its calls are; an id-less error with several waiting drops the connection.
-func (s *socket) deliver(conn *websocket.Conn, raw []byte) error {
+func (s *socket) deliver(w *wire, raw []byte) error {
 	answers, batch, err := messages(raw)
 	if err != nil {
 		return err
@@ -178,7 +204,7 @@ func (s *socket) deliver(conn *websocket.Conn, raw []byte) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.conn != conn {
+	if s.conn != w {
 		return nil
 	}
 	counted := map[*exchange]bool{}
@@ -207,11 +233,11 @@ func (s *socket) deliver(conn *websocket.Conn, raw []byte) error {
 			continue
 		}
 		var x *exchange
-		for _, w := range s.waiting {
-			if x != nil && w != x {
+		for _, waiting := range s.waiting {
+			if x != nil && waiting != x {
 				return errors.New("unattributable answer")
 			}
-			x = w
+			x = waiting
 		}
 		if x == nil {
 			continue
@@ -227,12 +253,12 @@ func (s *socket) deliver(conn *websocket.Conn, raw []byte) error {
 	return nil
 }
 
-// dropLocked closes conn if it is still the current connection, and fails every request waiting on it.
-func (s *socket) dropLocked(conn *websocket.Conn) {
-	if s.conn != conn {
+// dropLocked closes w if it is still the current connection, and fails every request waiting on it.
+func (s *socket) dropLocked(w *wire) {
+	if s.conn != w {
 		return
 	}
-	conn.Close()
+	w.Close()
 	s.conn = nil
 	for _, x := range s.waiting {
 		for id := range x.ids {

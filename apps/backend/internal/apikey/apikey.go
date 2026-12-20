@@ -3,6 +3,7 @@ package apikey
 
 import (
 	"errors"
+	"sync"
 	"time"
 
 	"github.com/forwend/forwend/apps/backend/internal/auth"
@@ -39,8 +40,11 @@ type Key struct {
 
 type Service struct {
 	pool *pgxpool.Pool
+
+	touchMu   sync.Mutex
+	lastTouch map[string]time.Time
 }
 
 func NewService(pool *pgxpool.Pool) *Service {
-	return &Service{pool: pool}
+	return &Service{pool: pool, lastTouch: map[string]time.Time{}}
 }

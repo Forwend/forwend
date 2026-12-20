@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"codeberg.org/go-pdf/fpdf"
@@ -130,33 +131,58 @@ func (d doc) hairline(c [3]int) {
 	d.Line(margin, d.GetY(), margin+width, d.GetY())
 }
 
+type logoOp struct {
+	move bool
+	p    [6]float64
+}
+
+var (
+	logoOpsOnce sync.Once
+	logoOps     []logoOp
+)
+
+func parsedLogoOps() []logoOp {
+	logoOpsOnce.Do(func() {
+		f := strings.FieldsFunc(logoPath, func(r rune) bool { return r == ' ' || r == ',' || r == '\n' })
+		num := func(i int) float64 { v, _ := strconv.ParseFloat(f[i], 64); return v }
+		for i := 0; i < len(f); {
+			switch f[i] {
+			case "M":
+				logoOps = append(logoOps, logoOp{move: true, p: [6]float64{num(i + 1), num(i + 2)}})
+				i += 3
+			case "C":
+				i++
+				for i+5 < len(f) && f[i] != "M" && f[i] != "C" {
+					logoOps = append(logoOps, logoOp{p: [6]float64{
+						num(i), num(i + 1), num(i + 2), num(i + 3), num(i + 4), num(i + 5),
+					}})
+					i += 6
+				}
+			default:
+				i++
+			}
+		}
+	})
+	return logoOps
+}
+
 // logo draws the mark from its SVG path, which has only absolute M and C commands.
 func (d doc) logo(x, y, size float64) {
 	const minX, minY, box = 117.2, 11.5, 1812.6
-	f := strings.FieldsFunc(logoPath, func(r rune) bool { return r == ' ' || r == ',' || r == '\n' })
-	num := func(i int) float64 { v, _ := strconv.ParseFloat(f[i], 64); return v }
-	px := func(i int) (float64, float64) {
-		return x + (num(i)-minX)*size/box, y + (num(i+1)-minY)*size/box
+	pt := func(vx, vy float64) (float64, float64) {
+		return x + (vx-minX)*size/box, y + (vy-minY)*size/box
 	}
-	for i := 0; i < len(f); {
-		switch f[i] {
-		case "M":
+	for i, op := range parsedLogoOps() {
+		if op.move {
 			if i > 0 {
 				d.ClosePath()
 			}
-			d.MoveTo(px(i + 1))
-			i += 3
-		case "C":
-			i++
-			for i+5 < len(f) && f[i] != "M" && f[i] != "C" {
-				x1, y1 := px(i)
-				x2, y2 := px(i + 2)
-				x3, y3 := px(i + 4)
-				d.CurveBezierCubicTo(x1, y1, x2, y2, x3, y3)
-				i += 6
-			}
-		default:
-			i++
+			d.MoveTo(pt(op.p[0], op.p[1]))
+		} else {
+			x1, y1 := pt(op.p[0], op.p[1])
+			x2, y2 := pt(op.p[2], op.p[3])
+			x3, y3 := pt(op.p[4], op.p[5])
+			d.CurveBezierCubicTo(x1, y1, x2, y2, x3, y3)
 		}
 	}
 	d.ClosePath()

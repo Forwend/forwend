@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/forwend/forwend/apps/backend/internal/auth"
@@ -16,66 +18,101 @@ var RepairBudget = 5 * time.Second
 
 // SignUp is idempotent except for retrying failed wallets; only the personal profile's wallet must succeed.
 func (s *Service) SignUp(ctx context.Context, privyUserID string) (profiles []Profile, created bool, err error) {
-	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, "INSERT INTO users (privy_user_id, welcome) VALUES ($1, true) ON CONFLICT DO NOTHING",
-			privyUserID); err != nil {
-			return fmt.Errorf("insert user: %w", err)
-		}
-		tag, err := tx.Exec(ctx, `INSERT INTO profiles (user_id, kind) SELECT id, $2 FROM users WHERE privy_user_id = $1
-			ON CONFLICT (user_id) WHERE kind = 'personal' DO NOTHING`, privyUserID, Personal)
-		if err != nil {
-			return fmt.Errorf("insert personal profile: %w", err)
-		}
-		created = tag.RowsAffected() == 1
-		return nil
-	})
-	if err != nil {
-		return nil, false, err
-	}
-	profiles, err = s.List(ctx, privyUserID)
-	if err != nil {
-		return nil, false, err
-	}
-	repaired := false
-	repairCtx, cancel := context.WithTimeout(ctx, RepairBudget)
-	defer cancel()
-	for _, p := range profiles {
-		// Only the owner makes a profile's wallet.
-		if p.WalletAddress != "" || p.Role != string(auth.Owner) {
-			continue
-		}
-		walletCtx := repairCtx
-		if p.Kind == Personal {
-			walletCtx = ctx // the personal wallet must exist; it has privy.Timeout of its own
-		}
-		if err := s.ensureWallet(walletCtx, privyUserID, p.ID); err != nil {
-			if p.Kind == Personal {
-				return nil, false, err
-			}
-			slog.Warn("make profile wallet", "profile", p.ID, "err", err)
-			continue
-		}
-		repaired = true
-	}
-	if repaired {
-		profiles, err = s.List(ctx, privyUserID)
-	}
-	s.storeLoginEmail(repairCtx, privyUserID)
+	profiles, _, created, err = s.signUp(ctx, privyUserID)
 	return profiles, created, err
 }
 
-// Only Privy's verified login email, never one a request names, so nobody can point notifications elsewhere.
-func (s *Service) storeLoginEmail(ctx context.Context, privyUserID string) {
-	var unread bool
-	if err := s.pool.QueryRow(ctx, "SELECT login_email IS NULL FROM users WHERE privy_user_id = $1",
-		privyUserID).Scan(&unread); err != nil || !unread {
-		return
-	}
-	address, err := s.wallets.LoginEmail(ctx, privyUserID)
+func (s *Service) signUp(ctx context.Context, privyUserID string) (profiles []Profile, onboardedAt *time.Time,
+	created bool, err error) {
+	state, err := s.listUser(ctx, privyUserID)
 	if err != nil {
-		slog.Warn("read login email", "err", err)
-		return
+		return nil, nil, false, err
 	}
+	if !state.hasPersonal {
+		err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+			if _, err := tx.Exec(ctx, "INSERT INTO users (privy_user_id, welcome) VALUES ($1, true) ON CONFLICT DO NOTHING",
+				privyUserID); err != nil {
+				return fmt.Errorf("insert user: %w", err)
+			}
+			tag, err := tx.Exec(ctx, `INSERT INTO profiles (user_id, kind) SELECT id, $2 FROM users WHERE privy_user_id = $1
+				ON CONFLICT (user_id) WHERE kind = 'personal' DO NOTHING`, privyUserID, Personal)
+			if err != nil {
+				return fmt.Errorf("insert personal profile: %w", err)
+			}
+			created = tag.RowsAffected() == 1
+			return nil
+		})
+		if err != nil {
+			return nil, nil, false, err
+		}
+		state, err = s.listUser(ctx, privyUserID)
+		if err != nil {
+			return nil, nil, false, err
+		}
+	}
+	var missing []Profile
+	for _, p := range state.profiles {
+		// Only the owner makes a profile's wallet.
+		if p.WalletAddress == "" && p.Role == string(auth.Owner) {
+			missing = append(missing, p)
+		}
+	}
+	if len(missing) > 0 || state.needEmail {
+		repairCtx, cancel := context.WithTimeout(ctx, RepairBudget)
+		defer cancel()
+		var (
+			wg          sync.WaitGroup
+			repaired    atomic.Bool
+			personalErr error
+			loginEmail  string
+			emailRead   bool
+		)
+		for _, p := range missing {
+			walletCtx := repairCtx
+			if p.Kind == Personal {
+				walletCtx = ctx // the personal wallet must exist; it has privy.Timeout of its own
+			}
+			wg.Go(func() {
+				if err := s.ensureWallet(walletCtx, privyUserID, p.ID); err != nil {
+					if p.Kind == Personal {
+						personalErr = err
+						return
+					}
+					slog.Warn("make profile wallet", "profile", p.ID, "err", err)
+					return
+				}
+				repaired.Store(true)
+			})
+		}
+		if state.needEmail {
+			wg.Go(func() {
+				address, err := s.wallets.LoginEmail(repairCtx, privyUserID)
+				if err != nil {
+					slog.Warn("read login email", "err", err)
+					return
+				}
+				loginEmail, emailRead = address, true
+			})
+		}
+		wg.Wait()
+		if personalErr != nil {
+			return nil, nil, false, personalErr
+		}
+		if emailRead {
+			s.saveLoginEmail(ctx, privyUserID, loginEmail)
+		}
+		if repaired.Load() {
+			state, err = s.listUser(ctx, privyUserID)
+			if err != nil {
+				return nil, nil, false, err
+			}
+		}
+	}
+	return state.profiles, state.onboardedAt, created, nil
+}
+
+// Only Privy's verified login email, never one a request names, so nobody can point notifications elsewhere.
+func (s *Service) saveLoginEmail(ctx context.Context, privyUserID, address string) {
 	if len(address) > 254 || (address != "" && len(address) < 3) {
 		address = ""
 	}

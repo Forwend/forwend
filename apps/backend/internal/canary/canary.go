@@ -26,6 +26,9 @@ import (
 
 const timeout = 30 * time.Second
 
+// predictBatch caps JSON-RPC eth_call batch size per provider request.
+const predictBatch = 25
+
 // The pay page hides the address 5 minutes before the close (CLOSE_EARLY_MS in apps/web); one more for the run.
 const payPageCloses = 6 * time.Minute
 
@@ -69,15 +72,25 @@ type payPage struct {
 	Error      string
 }
 
+type apiResult struct {
+	inv apiInvoice
+	err error
+}
+
+type predictResult struct {
+	addr string
+	err  error
+}
+
 // Check returns one alert per difference or failed read; none means every address matched.
 func Check(ctx context.Context, c config.Canary, lines []string) []string {
 	var alerts []string
+	httpClient := outbound.Client(c.AllowLoopback)
+	defer httpClient.CloseIdleConnections()
 	rpcs := map[uint64][2]*rpc.Client{}
 	for chainID, urls := range c.RPCURLs {
 		var pair [2]*rpc.Client
 		for i, u := range urls {
-			httpClient := outbound.Client(c.AllowLoopback)
-			defer httpClient.CloseIdleConnections()
 			cl, err := rpc.DialOptions(ctx, u, rpc.WithHTTPClient(httpClient))
 			if err != nil {
 				alerts = append(alerts, fmt.Sprintf("chain %d rpc %d: %v", chainID, i+1, redact(err)))
@@ -120,19 +133,21 @@ func Check(ctx context.Context, c config.Canary, lines []string) []string {
 	if err != nil {
 		alerts = append(alerts, fmt.Sprintf("pay page script: %v", err))
 	}
-	for _, t := range invoices {
+	predicted := predictAll(ctx, c, rpcs, invoices)
+	apiCache := map[string]apiResult{}
+	for idx, t := range invoices {
 		page, ok := pages[t.page()]
 		if !ok {
 			page.Error = "no result from the page script"
 		}
 		ictx, cancel := context.WithTimeout(ctx, timeout)
-		receive, err := checkInvoice(ictx, c, rpcs, t, page)
+		receive, err := checkInvoice(ictx, c, rpcs, apiCache, t, predicted[idx], page)
 		if err != nil {
 			alerts = append(alerts, fmt.Sprintf("invoice %s: %v", t.ID, err))
 		}
 		for _, q := range quotes[t.ID] {
 			if err == nil {
-				if err := checkQuote(ictx, c, t, receive, q); err != nil {
+				if err := checkQuote(ictx, httpClient, c, t, receive, q); err != nil {
 					alerts = append(alerts, fmt.Sprintf("invoice %s quote %s: %v", t.ID, q.DepositAddress, err))
 				}
 			}
@@ -140,6 +155,78 @@ func Check(ctx context.Context, c config.Canary, lines []string) []string {
 		cancel()
 	}
 	return alerts
+}
+
+// predictAll batches factory.predict eth_calls per (chain, rpc) to avoid sequential round-trips across many options.
+func predictAll(ctx context.Context, c config.Canary, rpcs map[uint64][2]*rpc.Client, invoices []terms) [][2]predictResult {
+	results := make([][2]predictResult, len(invoices))
+	byChain := map[uint64][]int{}
+	for idx, t := range invoices {
+		if !c.FactoryFees && (t.NetworkFee != "0" || t.PlatformFee != "0") {
+			continue
+		}
+		byChain[t.ChainID] = append(byChain[t.ChainID], idx)
+	}
+	for chainID, indices := range byChain {
+		pair, ok := rpcs[chainID]
+		if !ok {
+			continue
+		}
+		for i, cl := range pair {
+			if cl == nil {
+				continue
+			}
+			for offset := 0; offset < len(indices); offset += predictBatch {
+				chunk := indices[offset:min(offset+predictBatch, len(indices))]
+				bctx, cancel := context.WithTimeout(ctx, timeout)
+				if len(chunk) == 1 {
+					idx := chunk[0]
+					var out hexutil.Bytes
+					err := cl.CallContext(bctx, &out, "eth_call",
+						map[string]any{"to": c.Factory, "data": hexutil.Bytes(invoices[idx].predictCall(c.FactoryFees))}, "latest")
+					results[idx][i] = decodePredict(i+1, out, err)
+				} else {
+					outs := make([]hexutil.Bytes, len(chunk))
+					batch := make([]rpc.BatchElem, len(chunk))
+					for j, idx := range chunk {
+						batch[j] = rpc.BatchElem{
+							Method: "eth_call",
+							Args:   []any{map[string]any{"to": c.Factory, "data": hexutil.Bytes(invoices[idx].predictCall(c.FactoryFees))}, "latest"},
+							Result: &outs[j],
+						}
+					}
+					err := cl.BatchCallContext(bctx, batch)
+					if err != nil && bctx.Err() == nil {
+						for j, idx := range chunk {
+							var out hexutil.Bytes
+							callErr := cl.CallContext(bctx, &out, "eth_call", batch[j].Args...)
+							results[idx][i] = decodePredict(i+1, out, callErr)
+						}
+					} else {
+						for j, idx := range chunk {
+							callErr := err
+							if callErr == nil {
+								callErr = batch[j].Error
+							}
+							results[idx][i] = decodePredict(i+1, outs[j], callErr)
+						}
+					}
+				}
+				cancel()
+			}
+		}
+	}
+	return results
+}
+
+func decodePredict(rpcNum int, out hexutil.Bytes, err error) predictResult {
+	if err != nil {
+		return predictResult{err: fmt.Errorf("rpc %d predict: %w", rpcNum, redact(err))}
+	}
+	if len(out) != 32 {
+		return predictResult{err: fmt.Errorf("rpc %d predict: %d bytes, want 32", rpcNum, len(out))}
+	}
+	return predictResult{addr: strings.ToLower(common.BytesToAddress(out).Hex())}
 }
 
 func checkFactory(ctx context.Context, c config.Canary, cl *rpc.Client, chainID uint64) error {
@@ -163,14 +250,20 @@ func checkFactory(ctx context.Context, c config.Canary, cl *rpc.Client, chainID 
 }
 
 // checkInvoice returns the receive address the factory predicts, once the api and the pay page show that one.
-func checkInvoice(ctx context.Context, c config.Canary, rpcs map[uint64][2]*rpc.Client, t terms, page payPage) (string, error) {
+func checkInvoice(ctx context.Context, c config.Canary, rpcs map[uint64][2]*rpc.Client, apiCache map[string]apiResult,
+	t terms, pred [2]predictResult, page payPage) (string, error) {
 	if !c.FactoryFees && (t.NetworkFee != "0" || t.PlatformFee != "0") {
 		return "", errors.New("the terms carry fees, but the factory's terms have none")
 	}
-	api, err := readAPI(ctx, c.APIURL+"/v1/invoices/"+t.PayToken)
-	if err != nil {
-		return "", fmt.Errorf("api: %w", err)
+	cached, ok := apiCache[t.PayToken]
+	if !ok {
+		cached.inv, cached.err = readAPI(ctx, c.APIURL+"/v1/invoices/"+t.PayToken)
+		apiCache[t.PayToken] = cached
 	}
+	if cached.err != nil {
+		return "", fmt.Errorf("api: %w", cached.err)
+	}
+	api := cached.inv
 	if want := crypto.Keccak256Hash(common.FromHex(t.PayToken)).Hex(); api.InvoiceID != want {
 		return "", fmt.Errorf("api invoiceId %s, want %s", api.InvoiceID, want)
 	}
@@ -198,17 +291,12 @@ func checkInvoice(ctx context.Context, c config.Canary, rpcs map[uint64][2]*rpc.
 		if cl == nil {
 			return "", fmt.Errorf("rpc %d unavailable", i+1)
 		}
-		var out hexutil.Bytes
-		err := cl.CallContext(ctx, &out, "eth_call", map[string]any{"to": c.Factory, "data": hexutil.Bytes(t.predictCall(c.FactoryFees))},
-			"latest")
-		if err != nil {
-			return "", fmt.Errorf("rpc %d predict: %w", i+1, redact(err))
+		if pred[i].err != nil {
+			return "", pred[i].err
 		}
-		if len(out) != 32 {
-			return "", fmt.Errorf("rpc %d predict: %d bytes, want 32", i+1, len(out))
-		}
-		got[i] = strings.ToLower(common.BytesToAddress(out).Hex())
+		got[i] = pred[i].addr
 		if t.ClosesAt < t.ExpiresAt {
+			var out hexutil.Bytes
 			data := append(crypto.Keccak256([]byte("deployedAt(address)"))[:4], common.LeftPadBytes(common.HexToAddress(got[i]).Bytes(), 32)...)
 			if err := cl.CallContext(ctx, &out, "eth_call", map[string]any{"to": c.Factory, "data": hexutil.Bytes(data)}, "finalized"); err != nil {
 				return "", fmt.Errorf("rpc %d deploy time: %w", i+1, redact(err))

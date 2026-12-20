@@ -121,23 +121,36 @@ func TestStaleAndUnsupportedFinalizedNodesFailOver(t *testing.T) {
 		t.Run(fault, func(t *testing.T) {
 			bad := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				raw, _ := io.ReadAll(r.Body)
-				var req struct {
-					ID     json.RawMessage
-					Method string
-					Params []json.RawMessage
-				}
-				_ = json.Unmarshal(raw, &req)
-				if req.Method == "eth_getBlockByNumber" && len(req.Params) > 0 {
-					if fault == "stale" && string(req.Params[0]) == `"latest"` {
-						fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"result":{"number":"0x1","timestamp":"0x1","hash":"0x%s"}}`, req.ID, strings.Repeat("a", 64))
-						return
+				handle := func(one []byte) []byte {
+					var req struct {
+						ID     json.RawMessage
+						Method string
+						Params []json.RawMessage
 					}
-					if fault == "no-finalized" && string(req.Params[0]) == `"finalized"` {
-						fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"result":null}`, req.ID)
-						return
+					_ = json.Unmarshal(one, &req)
+					if req.Method == "eth_getBlockByNumber" && len(req.Params) > 0 {
+						if fault == "stale" && string(req.Params[0]) == `"latest"` {
+							return fmt.Appendf(nil, `{"jsonrpc":"2.0","id":%s,"result":{"number":"0x1","timestamp":"0x1","hash":"0x%s"}}`, req.ID, strings.Repeat("a", 64))
+						}
+						if fault == "no-finalized" && string(req.Params[0]) == `"finalized"` {
+							return fmt.Appendf(nil, `{"jsonrpc":"2.0","id":%s,"result":null}`, req.ID)
+						}
 					}
+					rec := httptest.NewRecorder()
+					forward(t, rec, a.URL, one)
+					return rec.Body.Bytes()
 				}
-				forward(t, w, a.URL, raw)
+				if bytes.HasPrefix(bytes.TrimSpace(raw), []byte("[")) {
+					var batch []json.RawMessage
+					_ = json.Unmarshal(raw, &batch)
+					parts := make([][]byte, len(batch))
+					for i, item := range batch {
+						parts[i] = handle(item)
+					}
+					_, _ = w.Write(append(append([]byte("["), bytes.Join(parts, []byte(","))...), ']'))
+					return
+				}
+				_, _ = w.Write(handle(raw))
 			}))
 			defer bad.Close()
 			spec := testSpec(chaintest.ChainID, bad.URL, a.URL, localhost(a.URL))

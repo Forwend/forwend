@@ -51,10 +51,8 @@ var (
 // PaymentStateSQL: a checkout's expire-cancel reads expired; overpaid is paid with money held for the payer.
 var PaymentStateSQL = `CASE WHEN invoices.payment_status = 'canceled' AND invoices.purpose <> 'checkout' THEN 'canceled'
  WHEN invoices.payment_status = 'paid' AND EXISTS (SELECT 1 FROM invoices held_option
-   JOIN ledger_transactions held_journal ON held_journal.invoice_id = held_option.id
-   JOIN ledger_entries held_entry ON held_entry.transaction_id = held_journal.id AND held_entry.account = 'payer_held'
-   WHERE held_option.id = invoices.id OR held_option.main_id = invoices.id
-   GROUP BY held_option.id HAVING sum(held_entry.amount) < 0) THEN 'overpaid'
+   WHERE coalesce(held_option.main_id, held_option.id) = invoices.id
+     AND ` + ledger.HasHeldSQL("held_option.id") + `) THEN 'overpaid'
  WHEN invoices.payment_status = 'paid' THEN 'paid'
  WHEN invoices.payment_status IN ('expired', 'expired_partially_paid', 'canceled') OR ` + ClosedSQL + ` THEN 'expired'
  WHEN invoices.payment_status = 'detected' OR ` + ConfirmingSQL + ` THEN 'confirming'
@@ -122,12 +120,16 @@ func (s *Service) Payments(ctx context.Context, profileID string, q PaymentQuery
 }
 
 func readPaymentPage(ctx context.Context, db paymentReader, profileID string, q PaymentQuery) (Page, error) {
-	args, where, err := paymentWhere(profileID, q)
+	cte, args, where, err := paymentWhere(profileID, q)
 	if err != nil {
 		return Page{}, err
 	}
-	rows, err := db.Query(ctx, "SELECT "+invoiceColumns+" FROM "+invoicesCurrent+" WHERE "+where+
-		" ORDER BY created_at DESC, id DESC LIMIT $2", args...)
+	prefix := ""
+	if cte != "" {
+		prefix = "WITH " + cte + " "
+	}
+	rows, err := db.Query(ctx, prefix+"SELECT "+invoiceColumns+" FROM "+invoicesWithMeta+" WHERE "+where+
+		" ORDER BY invoices.created_at DESC, invoices.id DESC LIMIT $2", args...)
 	if err != nil {
 		return Page{}, fmt.Errorf("list payments: %w", err)
 	}
@@ -174,9 +176,8 @@ func readPaymentPage(ctx context.Context, db paymentReader, profileID string, q 
 	return page, nil
 }
 
-// Must stay the expression of the invoices_payment_search trigram index.
-const paymentSearchText = `(coalesce(reference,'') || ' ' || coalesce(title,'') || ' ' || coalesce(client_name,'') || ' ' || coalesce(client_email,'') || ' ' || id
-	|| ' ' || coalesce('INV-' || lpad(number::text, greatest(length(number::text), 4), '0'), '') || ' ' || main_receive_address)`
+const paymentSearchText = `(coalesce(invoices.reference,'') || ' ' || coalesce(invoices.title,'') || ' ' || coalesce(invoices.client_name,'') || ' ' || coalesce(invoices.client_email,'') || ' ' || invoices.id
+	|| ' ' || coalesce('INV-' || lpad(invoices.number::text, greatest(length(invoices.number::text), 4), '0'), '') || ' ' || invoices.main_receive_address)`
 
 // A whole tx hash or receive address also finds deposits, returns and other options via (chain_id, ...) indexes.
 var fullHex = regexp.MustCompile(`^0x([0-9a-f]{40}|[0-9a-f]{64})$`)
@@ -187,15 +188,19 @@ const hexMatchSQL = `SELECT coalesce(o.main_id,o.id) FROM chains c JOIN invoices
  UNION ALL SELECT coalesce(o.main_id,o.id) FROM chains c JOIN receiver_outflows f ON f.chain_id=c.chain_id JOIN invoices o ON o.id=f.invoice_id
    WHERE f.tx_hash=$%[1]d`
 
-func paymentWhere(profileID string, q PaymentQuery) ([]any, string, error) {
+func paymentWhere(profileID string, q PaymentQuery) (string, []any, string, error) {
 	if q.Limit < 1 || q.Limit > MaxLimit {
-		return nil, "", fmt.Errorf("%w: limit must be 1 to %d", ErrInvalid, MaxLimit)
+		return "", nil, "", fmt.Errorf("%w: limit must be 1 to %d", ErrInvalid, MaxLimit)
 	}
 	args := []any{profileID, q.Limit + 1}
-	where := "profile_id = $1"
+	where := "invoices.profile_id = $1"
 	if q.Search.Like != nil {
-		args = append(args, q.Search.Like, q.Search.Amount)
-		match := fmt.Sprintf("%s ILIKE $%d OR amount=$%d::numeric * 10::numeric ^ (SELECT decimals FROM tokens WHERE chain_id=invoices.chain_id AND contract=invoices.token_contract)", paymentSearchText, len(args)-1, len(args))
+		args = append(args, *q.Search.Like)
+		match := fmt.Sprintf("(%s ILIKE $%d AND %s ILIKE $%d)", mainSearchText, len(args), paymentSearchText, len(args))
+		if q.Search.Amount != nil {
+			args = append(args, *q.Search.Amount)
+			match += fmt.Sprintf(" OR invoices.amount = $%d::numeric * 10::numeric ^ invoice_token.decimals", len(args))
+		}
 		if hex := strings.ToLower(strings.Trim(*q.Search.Like, "%")); fullHex.MatchString(hex) {
 			args = append(args, hex)
 			match += " OR invoices.id = ANY(ARRAY(" + fmt.Sprintf(hexMatchSQL, len(args)) + "))"
@@ -204,65 +209,65 @@ func paymentWhere(profileID string, q PaymentQuery) ([]any, string, error) {
 	}
 	if q.Reference != "" {
 		args = append(args, q.Reference)
-		where += fmt.Sprintf(" AND reference = $%d", len(args))
+		where += fmt.Sprintf(" AND invoices.reference = $%d", len(args))
 	}
 
 	if q.Cursor != "" {
 		if len(q.Cursor) > 256 {
-			return nil, "", fmt.Errorf("%w: cursor is not one this API returned", ErrInvalid)
+			return "", nil, "", fmt.Errorf("%w: cursor is not one this API returned", ErrInvalid)
 		}
 		raw, err := base64.RawURLEncoding.DecodeString(q.Cursor)
 		at, id, ok := strings.Cut(string(raw), "|")
 		before, parseErr := time.Parse(time.RFC3339Nano, at)
 		if err != nil || parseErr != nil || !ok || len(id) != 66 ||
 			!strings.HasPrefix(id, "0x") || strings.Trim(id[2:], "0123456789abcdef") != "" {
-			return nil, "", fmt.Errorf("%w: cursor is not one this API returned", ErrInvalid)
+			return "", nil, "", fmt.Errorf("%w: cursor is not one this API returned", ErrInvalid)
 		}
 		args = append(args, before, id)
-		where += fmt.Sprintf(" AND (created_at,id) < ($%d,$%d)", len(args)-1, len(args))
+		where += fmt.Sprintf(" AND (invoices.created_at, invoices.id) < ($%d, $%d)", len(args)-1, len(args))
 	}
 	if q.StoreID != "" {
 		var id pgtype.UUID
 		if id.Scan(q.StoreID) != nil {
-			return nil, "", fmt.Errorf("%w: storeId must be a UUID", ErrInvalid)
+			return "", nil, "", fmt.Errorf("%w: storeId must be a UUID", ErrInvalid)
 		}
 		args = append(args, id)
-		where += fmt.Sprintf(" AND store_id = $%d", len(args))
+		where += fmt.Sprintf(" AND invoices.store_id = $%d", len(args))
 	}
 	if q.LinkID != "" {
 		var id pgtype.UUID
 		if id.Scan(q.LinkID) != nil {
-			return nil, "", fmt.Errorf("%w: linkId must be a UUID", ErrInvalid)
+			return "", nil, "", fmt.Errorf("%w: linkId must be a UUID", ErrInvalid)
 		}
 		args = append(args, id)
-		where += fmt.Sprintf(" AND link_id = $%d", len(args))
+		where += fmt.Sprintf(" AND invoices.link_id = $%d", len(args))
 	}
 	if q.Stores != nil {
 		args = append(args, q.Stores)
-		where += fmt.Sprintf(" AND store_id = ANY($%d::uuid[])", len(args))
+		where += fmt.Sprintf(" AND invoices.store_id = ANY($%d::uuid[])", len(args))
 	}
 	if q.Livemode != nil {
 		args = append(args, *q.Livemode)
-		where += fmt.Sprintf(" AND (SELECT livemode FROM chains c WHERE c.chain_id = invoices.chain_id) = $%d", len(args))
+		where += fmt.Sprintf(" AND invoice_chain.livemode = $%d", len(args))
 	}
 	if q.Purpose != "" {
 		args = append(args, q.Purpose)
-		where += fmt.Sprintf(" AND purpose = $%d", len(args))
+		where += fmt.Sprintf(" AND invoices.purpose = $%d", len(args))
 	}
 	if q.Source != "" {
 		switch q.Source {
 		case SourcePaymentLink:
-			where += " AND link_id IS NOT NULL"
+			where += " AND invoices.link_id IS NOT NULL"
 		case SourceInvoice, SourceCheckout, SourceRequest:
 			args = append(args, string(q.Source))
-			where += fmt.Sprintf(" AND purpose = $%d AND link_id IS NULL", len(args))
+			where += fmt.Sprintf(" AND invoices.purpose = $%d AND invoices.link_id IS NULL", len(args))
 		default:
-			return nil, "", fmt.Errorf("%w: source must be invoice, checkout, payment_link or request", ErrInvalid)
+			return "", nil, "", fmt.Errorf("%w: source must be invoice, checkout, payment_link or request", ErrInvalid)
 		}
 	}
 	if q.Status != "" {
 		if !slices.Contains(StatusFilters, q.Status) {
-			return nil, "", fmt.Errorf("%w: invalid status", ErrInvalid)
+			return "", nil, "", fmt.Errorf("%w: invalid status", ErrInvalid)
 		}
 		args = append(args, q.Status)
 		where += fmt.Sprintf(" AND %s AND ($%d = 'paid' AND invoices.payment_status = 'paid' OR %s = $%d)",
@@ -273,9 +278,9 @@ func paymentWhere(profileID string, q PaymentQuery) ([]any, string, error) {
 		allowed          []string
 		columns          map[string]string
 	}{
-		{"payment_status", "payment_status", q.PaymentStatus, []string{ledger.Open, ledger.Detected, ledger.PartiallyPaid, ledger.Paid, ledger.Expired, ledger.ExpiredPartiallyPaid, ledger.Canceled}, nil},
-		{"settlement_status", "settlement_status", q.SettlementStatus, []string{"none", "pending", "settled"}, nil},
-		{"refund_status", "refund_status", q.RefundStatus, []string{"none", "held", "refund_pending", "refunded"}, nil},
+		{"payment_status", "invoices.payment_status", q.PaymentStatus, []string{ledger.Open, ledger.Detected, ledger.PartiallyPaid, ledger.Paid, ledger.Expired, ledger.ExpiredPartiallyPaid, ledger.Canceled}, nil},
+		{"settlement_status", "invoices.settlement_status", q.SettlementStatus, []string{"none", "pending", "settled"}, nil},
+		{"refund_status", "invoices.refund_status", q.RefundStatus, []string{"none", "held", "refund_pending", "refunded"}, nil},
 		{"state", PaymentStateSQL, q.State, PaymentStates, PaymentStateColumnsSQL},
 		{"wallet", WalletSQL, q.Wallet, WalletStates, walletColumnsSQL},
 	} {
@@ -283,7 +288,7 @@ func paymentWhere(profileID string, q PaymentQuery) ([]any, string, error) {
 			continue
 		}
 		if !slices.Contains(filter.allowed, filter.value) {
-			return nil, "", fmt.Errorf("%w: invalid %s", ErrInvalid, filter.name)
+			return "", nil, "", fmt.Errorf("%w: invalid %s", ErrInvalid, filter.name)
 		}
 		if filter.columns != nil {
 			where += " AND " + filter.columns[filter.value]
@@ -291,9 +296,11 @@ func paymentWhere(profileID string, q PaymentQuery) ([]any, string, error) {
 		args = append(args, filter.value)
 		where += fmt.Sprintf(" AND %s = $%d", filter.sql, len(args))
 	}
+	var cte string
 	if q.Attention {
 		args = append(args, int64(SettlementAttentionAfter/time.Second))
-		where += " AND (" + paymentAttentionSQL(fmt.Sprintf("$%d", len(args))) + ")"
+		cte = attentionIDsCTE("$1", fmt.Sprintf("$%d", len(args)))
+		where += " AND invoices.id IN (SELECT main_id FROM attention_ids)"
 	}
-	return args, where, nil
+	return cte, args, where, nil
 }

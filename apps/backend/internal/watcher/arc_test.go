@@ -223,7 +223,10 @@ func TestReceiverEventsAreReadInPartsWhenEveryEndpointRefusesTheList(t *testing.
 		var req struct {
 			ID     json.RawMessage
 			Method string
-			Params []struct{ Address []common.Address }
+			Params []struct {
+				Address []common.Address
+				Topics  [][]common.Hash
+			}
 		}
 		_ = json.NewDecoder(r.Body).Decode(&req)
 		if req.Method == "eth_chainId" {
@@ -231,6 +234,10 @@ func TestReceiverEventsAreReadInPartsWhenEveryEndpointRefusesTheList(t *testing.
 			return
 		}
 		asked = append(asked, len(req.Params[0].Address))
+		if len(req.Params[0].Address) == 0 {
+			fmt.Fprintf(w, `{"jsonrpc":"2.0","error":{"code":-32602,"message":"address is required"},"id":%s}`, req.ID)
+			return
+		}
 		if len(req.Params[0].Address) > 2 {
 			w.WriteHeader(http.StatusForbidden)
 			fmt.Fprintf(w, `{"jsonrpc":"2.0","error":{"code":-32602,"message":"A maximum of 2 addresses is allowed."},"id":%s}`, req.ID)
@@ -256,8 +263,80 @@ func TestReceiverEventsAreReadInPartsWhenEveryEndpointRefusesTheList(t *testing.
 	for i := range 5 {
 		receivers[common.BigToAddress(big.NewInt(int64(0xb0+i)))] = receiver{invoiceID: fmt.Sprintf("0x%02x", i), token: hexutil.Encode(arcUSDC[:])}
 	}
-	logs, err := NewChain(nil, 5042002, r.Client).outflowLogs(t.Context(), 1, 10, receivers)
+	c := NewChain(nil, 5042002, r.Client)
+	logs, err := c.outflowLogs(t.Context(), 1, 10, receivers)
 	if err != nil || len(logs) != 5 {
 		t.Fatalf("%d receiver events, %v; want all 5 read in parts (asked %v)", len(logs), err, asked)
+	}
+	if c.addressLimit != 2 {
+		t.Fatalf("persisted addressLimit = %d, want 2", c.addressLimit)
+	}
+}
+
+func TestReceiverEventsUseAddresslessThenInvoiceIdTopics(t *testing.T) {
+	receivers := map[common.Address]receiver{}
+	var allLogs []types.Log
+	for i := range 5 {
+		addr := common.BigToAddress(big.NewInt(int64(0xb0 + i)))
+		id := fmt.Sprintf("0x%064x", i+1)
+		receivers[addr] = receiver{invoiceID: id, token: hexutil.Encode(arcUSDC[:])}
+		l := arcLog(arcPayer, addr, byte(i+1), uint(i), big.NewInt(1))
+		l.Topics[0] = SettledTopic
+		l.Topics[1] = common.HexToHash(id)
+		allLogs = append(allLogs, l)
+	}
+	spoof := arcLog(arcPayer, common.HexToAddress("0xdead"), 9, 9, big.NewInt(1))
+	spoof.Topics[0] = SettledTopic
+	spoof.Topics[1] = common.HexToHash(fmt.Sprintf("0x%064x", 1))
+
+	for _, tooLargeOnBroad := range []bool{false, true} {
+		var calls int
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			var req struct {
+				ID     json.RawMessage
+				Method string
+				Params []struct {
+					Address []common.Address
+					Topics  [][]common.Hash
+				}
+			}
+			_ = json.NewDecoder(r.Body).Decode(&req)
+			if req.Method == "eth_chainId" {
+				fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"result":"0x4cef52"}`, req.ID)
+				return
+			}
+			calls++
+			q := req.Params[0]
+			if len(q.Address) != 0 {
+				t.Errorf("unexpected address filter %v", q.Address)
+			}
+			if tooLargeOnBroad && len(q.Topics) < 2 {
+				fmt.Fprintf(w, `{"jsonrpc":"2.0","error":{"code":-32005,"message":"query returned more than 10000 results"},"id":%s}`, req.ID)
+				return
+			}
+			var matching []types.Log
+			for _, l := range append(slices.Clone(allLogs), spoof) {
+				if len(q.Topics) < 2 || slices.Contains(q.Topics[1], l.Topics[1]) {
+					matching = append(matching, l)
+				}
+			}
+			out, _ := json.Marshal(matching)
+			fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"result":%s}`, req.ID, out)
+		}))
+		t.Cleanup(server.Close)
+		cl, err := rpc.Dial(server.URL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(cl.Close)
+		logs, err := NewChain(nil, 5042002, cl).outflowLogs(t.Context(), 1, 10, receivers)
+		wantCalls := 1
+		if tooLargeOnBroad {
+			wantCalls = 2
+		}
+		if err != nil || len(logs) != 5 || calls != wantCalls {
+			t.Fatalf("tooLargeOnBroad=%v: got %d logs in %d calls (%v), want 5 logs in %d calls",
+				tooLargeOnBroad, len(logs), calls, err, wantCalls)
+		}
 	}
 }

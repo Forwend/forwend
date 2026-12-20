@@ -45,8 +45,8 @@ func TestTransfersReadSendsThroughTheirIndex(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	if !strings.Contains(plans, "sends_wallet ") {
-		t.Fatalf("transfers don't read sends through sends_wallet:\n%s", plans)
+	if !strings.Contains(plans, "sends_tx") || !strings.Contains(plans, "sends_unsigned_approved") {
+		t.Fatalf("transfers don't read sends through sends_tx and sends_unsigned_approved:\n%s", plans)
 	}
 }
 

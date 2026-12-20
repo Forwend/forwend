@@ -1,7 +1,6 @@
 package invoiceapi
 
 import (
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -399,25 +398,31 @@ func listWebhookEvents(invoices *invoice.Service, hooks *webhook.Service) http.H
 			return
 		}
 		out := struct {
-			Items      []json.RawMessage `json:"items"`
-			NextCursor *string           `json:"nextCursor"`
-		}{Items: []json.RawMessage{}, NextCursor: httpio.OrNull(page.NextCursor)}
-		read := map[string]invoice.Invoice{}
-		for _, e := range page.Events {
-			inv, ok := read[e.InvoiceID]
-			if !ok {
-				if inv, err = invoices.GetOfProfile(r.Context(), profileID, e.InvoiceID); err != nil {
-					httpio.WriteError(w, r, err)
-					return
+			Items      []webhookEventJSON `json:"items"`
+			NextCursor *string            `json:"nextCursor"`
+		}{Items: make([]webhookEventJSON, 0, len(page.Events)), NextCursor: httpio.OrNull(page.NextCursor)}
+		if len(page.Events) > 0 {
+			seen := make(map[string]struct{}, len(page.Events))
+			ids := make([]string, 0, len(page.Events))
+			for _, e := range page.Events {
+				if _, ok := seen[e.InvoiceID]; !ok {
+					seen[e.InvoiceID] = struct{}{}
+					ids = append(ids, e.InvoiceID)
 				}
-				read[e.InvoiceID] = inv
 			}
-			body, err := EventBody(e, inv)
+			byID, err := invoices.GetManyOfProfile(r.Context(), profileID, ids)
 			if err != nil {
 				httpio.WriteError(w, r, err)
 				return
 			}
-			out.Items = append(out.Items, body)
+			for _, e := range page.Events {
+				inv, ok := byID[e.InvoiceID]
+				if !ok {
+					httpio.WriteError(w, r, invoice.ErrNotFound)
+					return
+				}
+				out.Items = append(out.Items, toWebhookEventJSON(e, inv))
+			}
 		}
 		httpio.WriteJSON(w, http.StatusOK, out)
 	}

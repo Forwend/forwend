@@ -62,7 +62,32 @@ func PaidWith(sent *big.Int, decimals int, symbol, blockchain string) string {
 
 // Decimal writes base units exactly, with every decimal: 1250000 at 6 decimals is 1.250000.
 func Decimal(n *big.Int, decimals int) string {
-	return new(big.Rat).SetFrac(n, new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(decimals)), nil)).FloatString(decimals)
+	s := n.String()
+	if decimals <= 0 {
+		return s
+	}
+	sign := ""
+	if strings.HasPrefix(s, "-") {
+		sign, s = "-", s[1:]
+	}
+	var b strings.Builder
+	if len(s) <= decimals {
+		b.Grow(len(sign) + 2 + decimals)
+		b.WriteString(sign)
+		b.WriteString("0.")
+		for range decimals - len(s) {
+			b.WriteByte('0')
+		}
+		b.WriteString(s)
+		return b.String()
+	}
+	split := len(s) - decimals
+	b.Grow(len(sign) + len(s) + 1)
+	b.WriteString(sign)
+	b.WriteString(s[:split])
+	b.WriteByte('.')
+	b.WriteString(s[split:])
+	return b.String()
 }
 
 // Amount writes base units exactly, with at least 2 decimals when the token has them: 1,250.00 USDC.

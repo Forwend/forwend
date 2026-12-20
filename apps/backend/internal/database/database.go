@@ -18,6 +18,8 @@ func Open(ctx context.Context, url string) (*pgxpool.Pool, error) {
 	}
 	// Compiling a query (JIT) costs more than these short queries run: 0.40 s of a 0.43 s payment link list.
 	config.ConnConfig.RuntimeParams["jit"] = "off"
+	// Reclaim connections left idle inside an abandoned transaction before they hold locks or block vacuum.
+	config.ConnConfig.RuntimeParams["idle_in_transaction_session_timeout"] = "60000"
 	pool, err := pgxpool.NewWithConfig(ctx, config)
 	if err != nil {
 		return nil, fmt.Errorf("open Postgres pool: %w", err)

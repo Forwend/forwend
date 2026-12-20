@@ -56,19 +56,23 @@ func (s *Service) PaymentDetails(ctx context.Context, profileID, id string, q Pa
 		return PaymentDetails{}, ErrPaymentNotFound
 	}
 	q.Limit, q.Cursor = 1, ""
-	args, where, err := paymentWhere(profileID, q)
+	cte, args, where, err := paymentWhere(profileID, q)
 	if err != nil {
 		return PaymentDetails{}, err
 	}
 	args = append(args, id)
-	where += fmt.Sprintf(" AND id = $%d", len(args))
+	where += fmt.Sprintf(" AND invoices.id = $%d", len(args))
+	prefix := ""
+	if cte != "" {
+		prefix = "WITH " + cte + " "
+	}
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {
 		return PaymentDetails{}, err
 	}
 	defer tx.Rollback(ctx)
 	result := PaymentDetails{}
-	result.Invoice, err = scanInvoice(tx.QueryRow(ctx, "SELECT "+invoiceColumns+" FROM "+invoicesCurrent+" WHERE "+where+" LIMIT $2", args...))
+	result.Invoice, err = scanInvoice(tx.QueryRow(ctx, prefix+"SELECT "+invoiceColumns+" FROM "+invoicesWithMeta+" WHERE "+where+" LIMIT $2", args...))
 	if errors.Is(err, ErrNotFound) {
 		return PaymentDetails{}, ErrPaymentNotFound
 	}

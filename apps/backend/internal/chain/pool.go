@@ -1,6 +1,7 @@
 package chain
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -10,6 +11,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"net/http"
+	"strconv"
 	"sync"
 	"time"
 
@@ -37,7 +39,8 @@ type endpoint struct {
 	budgetGroup string
 	sock        *socket // a wss endpoint; nil for https
 	checkedAt   time.Time
-	probing     bool
+	probing     bool // exclusive initial/recovery probe
+	rechecking  bool // routine periodic re-check while healthy endpoint stays serving
 
 	checked   bool
 	wrong     bool // serves another chain: never used
@@ -147,7 +150,7 @@ func (p *pool) try(ctx context.Context, r request, header http.Header, body []by
 		return refused, nil, nil
 	}
 	for len(tried) < len(p.endpoints) {
-		e, at, probe, err := p.pick(ctx, r, tried)
+		e, at, kind, err := p.pick(ctx, r, tried)
 		if err != nil {
 			var pending probePending
 			if errors.As(err, &pending) {
@@ -165,21 +168,25 @@ func (p *pool) try(ctx context.Context, r request, header http.Header, body []by
 		}
 		tried[e] = true
 		if err = sleepUntil(ctx, at); err != nil {
-			p.release(e, probe)
+			p.release(e, kind)
 			return nil, nil, err
 		}
 		if p.resting(e) {
-			p.release(e, probe)
+			p.release(e, kind)
 			continue
 		}
-		res, err := p.send(ctx, e, header, body, probe)
+		res, err := p.send(ctx, e, r, header, body, kind)
+		// send always clears e.rechecking once its periodic check finishes, before post runs.
+		if kind == probeRecheck {
+			kind = probeNone
+		}
 		var budgetErr budgetError
 		if errors.As(err, &budgetErr) {
-			p.release(e, probe)
+			p.release(e, kind)
 			return nil, nil, err
 		}
 		if ctx.Err() != nil {
-			p.release(e, probe)
+			p.release(e, kind)
 			return nil, nil, ctx.Err()
 		}
 		var size refusal
@@ -189,14 +196,14 @@ func (p *pool) try(ctx context.Context, r request, header http.Header, body []by
 			} else {
 				p.refused(e, r, size)
 			}
-			p.done(e, nil, probe)
+			p.done(e, nil, kind)
 			if refused != nil {
 				refused.Body.Close()
 			}
 			refused, refusedMissing = size.res, size.missing
 			continue
 		}
-		p.done(e, err, probe)
+		p.done(e, err, kind)
 		if ctx.Err() != nil {
 			return nil, nil, ctx.Err()
 		}
@@ -246,6 +253,14 @@ func (p *pool) refused(e *endpoint, r request, size refusal) {
 		"addresses", e.refusedAddresses)
 }
 
+type probeKind uint8
+
+const (
+	probeNone probeKind = iota
+	probeInitial
+	probeRecheck
+)
+
 type probePending struct{ done <-chan struct{} }
 
 func (probePending) Error() string { return "RPC health probe pending" }
@@ -257,18 +272,22 @@ func (p *pool) changedLocked() {
 	p.changed = make(chan struct{})
 }
 
-func (p *pool) release(e *endpoint, probe bool) {
-	if !probe {
-		return
+func (p *pool) release(e *endpoint, kind probeKind) {
+	switch kind {
+	case probeInitial:
+		p.mu.Lock()
+		e.probing = false
+		p.changedLocked()
+		p.mu.Unlock()
+	case probeRecheck:
+		p.mu.Lock()
+		e.rechecking = false
+		p.mu.Unlock()
 	}
-	p.mu.Lock()
-	e.probing = false
-	p.changedLocked()
-	p.mu.Unlock()
 }
 
 // pick prefers an endpoint not known to refuse the size, then a private one, then the soonest expected answer.
-func (p *pool) pick(ctx context.Context, r request, tried map[*endpoint]bool) (*endpoint, time.Time, bool, error) {
+func (p *pool) pick(ctx context.Context, r request, tried map[*endpoint]bool) (*endpoint, time.Time, probeKind, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	now := time.Now()
@@ -309,26 +328,32 @@ func (p *pool) pick(ctx context.Context, r request, tried map[*endpoint]bool) (*
 	}
 	if best != nil {
 		best.next = bestAt.Add(time.Duration(r.calls) * p.perCall)
-		if !best.checked || best.failures > 0 || now.Sub(best.checkedAt) >= healthInterval {
+		switch {
+		case !best.checked || best.failures > 0:
 			best.probing = true
+			return best, bestAt, probeInitial, nil
+		case now.Sub(best.checkedAt) >= healthInterval && !best.rechecking:
+			best.rechecking = true
+			return best, bestAt, probeRecheck, nil
+		default:
+			return best, bestAt, probeNone, nil
 		}
-		return best, bestAt, best.probing, nil
 	}
 	if late {
-		return nil, time.Time{}, false, context.DeadlineExceeded
+		return nil, time.Time{}, probeNone, context.DeadlineExceeded
 	}
 	if pending {
 		if p.changed == nil {
 			p.changed = make(chan struct{})
 		}
-		return nil, time.Time{}, false, probePending{p.changed}
+		return nil, time.Time{}, probeNone, probePending{p.changed}
 	}
-	return nil, time.Time{}, false, fmt.Errorf("chain %d: %w", p.chainID, ErrUnavailable)
+	return nil, time.Time{}, probeNone, fmt.Errorf("chain %d: %w", p.chainID, ErrUnavailable)
 }
 
-func (p *pool) done(e *endpoint, failure error, probe bool) {
+func (p *pool) done(e *endpoint, failure error, kind probeKind) {
 	p.mu.Lock()
-	if probe {
+	if kind == probeInitial {
 		e.probing = false
 		p.changedLocked()
 	}
@@ -409,17 +434,114 @@ func restFor(failures int, jitter float64) time.Duration {
 	return d/2 + time.Duration(jitter*float64(d/2))
 }
 
-func (p *pool) send(ctx context.Context, e *endpoint, header http.Header, body []byte, probe bool) (*http.Response, error) {
-	if probe {
+func (p *pool) send(ctx context.Context, e *endpoint, r request, header http.Header, body []byte, kind probeKind) (*http.Response, error) {
+	switch kind {
+	case probeInitial:
 		if err := p.check(ctx, e, header); err != nil {
 			return nil, err
 		}
+	case probeRecheck:
+		if err := p.checkRecheck(ctx, e, header); err != nil {
+			return nil, err
+		}
 	}
+	return p.post(ctx, e, r, header, body)
+}
 
-	return p.post(ctx, e, header, body)
+func (p *pool) checkRecheck(ctx context.Context, e *endpoint, header http.Header) error {
+	defer func() {
+		p.mu.Lock()
+		e.rechecking = false
+		p.mu.Unlock()
+	}()
+	return p.check(ctx, e, header)
+}
+
+type probeHeader struct {
+	Number    *hexutil.Uint64
+	Timestamp *hexutil.Uint64
+	Hash      string
 }
 
 func (p *pool) check(ctx context.Context, e *endpoint, header http.Header) error {
+	if p.maxHeadAge == 0 {
+		return p.checkSequential(ctx, e, header, nil)
+	}
+	tags := []string{"latest", "finalized"}
+	if p.confirmTag == "safe" {
+		tags = []string{"safe", "latest", "finalized"} // before latest: a block made between the reads can't fail it
+	}
+	p.mu.Lock()
+	skipBatch := e.refuses(request{calls: 1 + len(tags)}, time.Now())
+	p.mu.Unlock()
+	if skipBatch {
+		return p.checkSequential(ctx, e, header, tags)
+	}
+	return p.checkBatched(ctx, e, header, tags)
+}
+
+func (p *pool) checkBatched(ctx context.Context, e *endpoint, header http.Header, tags []string) error {
+	var buf bytes.Buffer
+	buf.WriteString(`[{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}`)
+	for i, tag := range tags {
+		fmt.Fprintf(&buf, `,{"jsonrpc":"2.0","id":%d,"method":"eth_getBlockByNumber","params":[%q,false]}`, i+2, tag)
+	}
+	buf.WriteByte(']')
+	batchBody := buf.Bytes()
+	r, err := parseRequest(batchBody)
+	if err != nil {
+		return err
+	}
+	res, err := p.post(ctx, e, r, header, batchBody)
+	var size refusal
+	if errors.As(err, &size) {
+		size.res.Body.Close()
+		if size.batch {
+			p.refused(e, r, size)
+			return p.checkSequential(ctx, e, header, tags)
+		}
+		return fmt.Errorf("%s: health check refused", e.name)
+	}
+	if err != nil {
+		return err
+	}
+	var answers []response
+	err = json.NewDecoder(res.Body).Decode(&answers)
+	res.Body.Close()
+	if err != nil {
+		return fmt.Errorf("%s: invalid health check batch", e.name)
+	}
+	byID := make(map[string]response, len(answers))
+	for _, a := range answers {
+		byID[string(a.ID)] = a
+	}
+	chainAnswer, ok := byID["1"]
+	var chainID *hexutil.Uint64
+	if !ok || chainAnswer.Error != nil || json.Unmarshal(chainAnswer.Result, &chainID) != nil || chainID == nil {
+		return fmt.Errorf("%s: no chain ID", e.name)
+	}
+	if uint64(*chainID) != p.chainID {
+		p.mu.Lock()
+		e.wrong = true
+		p.mu.Unlock()
+		return lasting{fmt.Errorf("%s: wrong chain", e.name)}
+	}
+	var safe uint64
+	for i, tag := range tags {
+		a, ok := byID[strconv.Itoa(i+2)]
+		var head *probeHeader
+		if !ok || a.Error != nil || json.Unmarshal(a.Result, &head) != nil {
+			return fmt.Errorf("%s: required %s header unavailable", e.name, tag)
+		}
+		if err := p.validateProbeHeader(e, tag, head, &safe); err != nil {
+			return err
+		}
+	}
+	p.markChecked(e)
+	return nil
+}
+
+func (p *pool) checkSequential(ctx context.Context, e *endpoint, header http.Header, tags []string) error {
 	res, err := p.probe(ctx, e, header, []byte(`{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}`))
 	if err != nil {
 		return err
@@ -435,51 +557,60 @@ func (p *pool) check(ctx context.Context, e *endpoint, header http.Header) error
 		p.mu.Unlock()
 		return lasting{fmt.Errorf("%s: wrong chain", e.name)}
 	}
-	if p.maxHeadAge > 0 {
-		tags := []string{"latest", "finalized"}
-		if p.confirmTag == "safe" {
-			tags = append([]string{"safe"}, tags...) // before latest: a block made between the reads can't fail it
+	var safe uint64
+	for _, tag := range tags {
+		body := fmt.Appendf(nil, `{"jsonrpc":"2.0","id":1,"method":"eth_getBlockByNumber","params":[%q,false]}`, tag)
+		res, err := p.probe(ctx, e, header, body)
+		if err != nil {
+			return err
 		}
-		var safe uint64
-		for _, tag := range tags {
-			body := fmt.Appendf(nil, `{"jsonrpc":"2.0","id":1,"method":"eth_getBlockByNumber","params":[%q,false]}`, tag)
-			res, err := p.probe(ctx, e, header, body)
-			if err != nil {
-				return err
-			}
-			var head struct {
-				Result *struct {
-					Number    *hexutil.Uint64
-					Timestamp *hexutil.Uint64
-					Hash      string
-				}
-			}
-			err = json.NewDecoder(res.Body).Decode(&head)
-			res.Body.Close()
-			if err != nil || head.Result == nil || head.Result.Number == nil || head.Result.Timestamp == nil || len(head.Result.Hash) != 66 {
-				return fmt.Errorf("%s: required %s header unavailable", e.name, tag)
-			}
-			if tag == "latest" && time.Since(time.Unix(int64(*head.Result.Timestamp), 0)) > p.maxHeadAge {
-				return fmt.Errorf("%s: stale latest head", e.name)
-			}
-			switch {
-			case tag == "safe":
-				safe = uint64(*head.Result.Number)
-			// A node that names its latest block safe would confirm blocks that can still be undone.
-			case tag == "latest" && p.confirmTag == "safe" && safe >= uint64(*head.Result.Number):
-				return fmt.Errorf("%s: safe head not below latest", e.name)
-			}
+		var head struct{ Result *probeHeader }
+		err = json.NewDecoder(res.Body).Decode(&head)
+		res.Body.Close()
+		if err != nil {
+			return fmt.Errorf("%s: required %s header unavailable", e.name, tag)
+		}
+		if err := p.validateProbeHeader(e, tag, head.Result, &safe); err != nil {
+			return err
 		}
 	}
-	p.mu.Lock()
-	e.checked, e.checkedAt = true, time.Now()
-	p.mu.Unlock()
+	p.markChecked(e)
 	return nil
+}
+
+func (p *pool) validateProbeHeader(e *endpoint, tag string, head *probeHeader, safe *uint64) error {
+	if head == nil || head.Number == nil || head.Timestamp == nil || len(head.Hash) != 66 {
+		return fmt.Errorf("%s: required %s header unavailable", e.name, tag)
+	}
+	if tag == "latest" && time.Since(time.Unix(int64(*head.Timestamp), 0)) > p.maxHeadAge {
+		return fmt.Errorf("%s: stale latest head", e.name)
+	}
+	switch {
+	case tag == "safe":
+		*safe = uint64(*head.Number)
+	// A node that names its latest block safe would confirm blocks that can still be undone.
+	case tag == "latest" && p.confirmTag == "safe" && *safe >= uint64(*head.Number):
+		return fmt.Errorf("%s: safe head not below latest", e.name)
+	}
+	return nil
+}
+
+func (p *pool) markChecked(e *endpoint) {
+	p.mu.Lock()
+	now := time.Now()
+	if !e.restUntil.After(now) {
+		e.checked, e.checkedAt = true, now
+	}
+	p.mu.Unlock()
 }
 
 // probe sends one health check. A refusal or a missing block is a failed check: the endpoint can't serve the chain's head.
 func (p *pool) probe(ctx context.Context, e *endpoint, header http.Header, body []byte) (*http.Response, error) {
-	res, err := p.post(ctx, e, header, body)
+	r, err := parseRequest(body)
+	if err != nil {
+		return nil, err
+	}
+	res, err := p.post(ctx, e, r, header, body)
 	var size refusal
 	if errors.As(err, &size) {
 		size.res.Body.Close()

@@ -19,9 +19,12 @@ import (
 
 // A link's paid count is its invoices paid or settled. One record reads its usage once, not once per count.
 const linkColumns = `l.id::text, coalesce(l.store_id::text, ''), l.slug, l.title, coalesce(l.amount_cents, 0),
-	coalesce(l.min_cents, 0), coalesce(l.max_cents, 0), l.ends_at, coalesce(l.max_payments, 0), l.active, l.visits,
+	coalesce(l.min_cents, 0), coalesce(l.max_cents, 0), l.ends_at, coalesce(l.max_payments, 0), l.active,
+	coalesce(pv.visits, 0),
 	(SELECT (paid, reserved) FROM payment_link_usage u WHERE u.link_id = l.id),
 	l.created_at, l.updated_at, l.livemode, l.revision, coalesce(l.fees_paid_by, '')`
+
+const linkFrom = `payment_links l LEFT JOIN payment_link_visits pv ON pv.link_id = l.id`
 
 // fields must follow linkColumns' order.
 func (l *Link) fields() []any {
@@ -51,19 +54,31 @@ func (s *Service) List(ctx context.Context, profileID string, stores []string, l
 	if limit < 1 || limit > MaxLimit {
 		return Page{}, fmt.Errorf("%w: limit must be 1 to %d", ErrInvalid, MaxLimit)
 	}
-	args := []any{profileID, stores, live}
-	where := "l.profile_id = $1 AND ($2::uuid[] IS NULL OR l.store_id = ANY($2)) AND ($3::boolean IS NULL OR l.livemode = $3)"
+	args := []any{profileID}
+	arg := func(v any) string {
+		args = append(args, v)
+		return fmt.Sprintf("$%d", len(args))
+	}
+	where := "l.profile_id = $1"
+	if stores != nil {
+		where += " AND l.store_id = ANY(" + arg(stores) + "::uuid[])"
+	}
+	if live != nil {
+		where += " AND l.livemode = " + arg(*live)
+	}
 	if cursor != "" {
 		at, id, err := decodeCursor(cursor)
 		if err != nil {
 			return Page{}, err
 		}
-		args = append(args, at, id)
-		where += " AND (l.created_at < $4 OR l.created_at = $4 AND l.id > $5)"
+		atArg, idArg := arg(at), arg(id)
+		where += " AND l.created_at <= " + atArg + " AND (l.created_at < " + atArg + " OR l.id > " + idArg + ")"
 	}
-	args = append(args, limit+1)
-	rows, err := s.pool.Query(ctx, `SELECT `+linkColumns+` FROM payment_links l WHERE `+where+`
-		ORDER BY l.created_at DESC, l.id LIMIT $`+strconv.Itoa(len(args)), args...)
+	limitArg := arg(limit + 1)
+	// Cut the page before joining visits and reading usage so only this page's links are counted.
+	rows, err := s.pool.Query(ctx, `SELECT `+linkColumns+` FROM (
+		SELECT * FROM payment_links l WHERE `+where+` ORDER BY l.created_at DESC, l.id LIMIT `+limitArg+`
+	) l LEFT JOIN payment_link_visits pv ON pv.link_id = l.id ORDER BY l.created_at DESC, l.id`, args...)
 	if err != nil {
 		return Page{}, fmt.Errorf("list payment links: %w", err)
 	}
@@ -113,7 +128,7 @@ func (s *Service) Get(ctx context.Context, profileID, id string) (Link, error) {
 	if !lowercaseUUID.MatchString(id) {
 		return Link{}, ErrNotFound
 	}
-	rows, err := s.pool.Query(ctx, `SELECT `+linkColumns+` FROM payment_links l WHERE l.id = $1 AND l.profile_id = $2`,
+	rows, err := s.pool.Query(ctx, `SELECT `+linkColumns+` FROM `+linkFrom+` WHERE l.id = $1 AND l.profile_id = $2`,
 		id, profileID)
 	if err != nil {
 		return Link{}, fmt.Errorf("read payment link: %w", err)

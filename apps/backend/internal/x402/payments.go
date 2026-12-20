@@ -125,13 +125,15 @@ func (s *Service) Pay(ctx context.Context, c Caller, key string, r PayRequest) (
 	if err := s.facilitator.verify(ctx, checked, o.Requirements); err != nil {
 		return Payment{}, false, err
 	}
-	var id string
+	var id, store string
+	var createdAt time.Time
+	payer, payTo := strings.ToLower(a.From), strings.ToLower(o.PayTo)
 	err = s.pool.QueryRow(ctx, `INSERT INTO x402_payments (profile_id, store_id, livemode, chain_id, token_contract, payer,
 		    pay_to, amount, nonce, resource, description, payload, requirements, status, idempotency_key, request_hash)
 		VALUES ($1, nullif($2, '')::uuid, $3, $4, $5, $6, $7, $8::numeric, $9, $10, $11, $12, $13, 'verified', $14, $15)
-		RETURNING id::text`, c.ProfileID, c.Store, c.Live, o.chainID, o.token, strings.ToLower(a.From),
-		strings.ToLower(o.PayTo), o.Amount, strings.ToLower(a.Nonce), r.Resource.URL, r.Resource.Description, checked,
-		o.Requirements, key, hash[:]).Scan(&id)
+		RETURNING id::text, created_at, coalesce(store_id::text, '')`, c.ProfileID, c.Store, c.Live, o.chainID, o.token,
+		payer, payTo, o.Amount, strings.ToLower(a.Nonce), r.Resource.URL, r.Resource.Description, checked,
+		o.Requirements, key, hash[:]).Scan(&id, &createdAt, &store)
 	// A retry of this request beside the first breaks both unique rules, and Postgres may name either.
 	var unique *pgconn.PgError
 	if errors.As(err, &unique) && unique.Code == "23505" {
@@ -143,8 +145,25 @@ func (s *Service) Pay(ctx context.Context, c Caller, key string, r PayRequest) (
 	if err != nil {
 		return Payment{}, false, fmt.Errorf("record agent payment: %w", err)
 	}
-	p, err := s.get(ctx, s.pool, c, id)
-	return p, false, err
+	if c.Stores != nil && !slices.Contains(c.Stores, store) {
+		return Payment{}, false, ErrNotFound
+	}
+	amount, _ := new(big.Int).SetString(o.Amount, 10)
+	return Payment{
+		ID:        id,
+		Status:    Verified,
+		ChainID:   o.chainID,
+		Token:     o.token,
+		Symbol:    o.symbol,
+		Decimals:  o.decimals,
+		Amount:    amount,
+		Payer:     payer,
+		PayTo:     payTo,
+		Resource:  Resource{URL: r.Resource.URL, Description: r.Resource.Description},
+		Store:     store,
+		Live:      c.Live,
+		CreatedAt: createdAt,
+	}, false, nil
 }
 
 func (s *Service) replay(ctx context.Context, c Caller, key string, hash []byte) (Payment, error) {
