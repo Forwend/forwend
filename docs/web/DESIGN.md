@@ -1227,8 +1227,8 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
       - "Base is confirming the transfer" shows the block line and the filling ring, as a direct payment.
       - Once final but not booked it says what the direct box says, such as "Awaiting confirmation."
       - The payer's chain links to a known explorer, else to 1Click's own https link.
-      - A short deposit shows received vs needed amounts, a progress bar, what is left and the deadline.
-        - No "Nothing more to do" box then: the invoice is still unpaid, and the second step waits for the rest.
+      - A short deposit waits for the remaining amount in the second step, with the deadline and refund address.
+        - No "Nothing more to do" box then: the invoice is still unpaid.
         - The originating tab shows a verified top-up QR and address for the exact shortfall before the deadline (D-124).
       - An overpayment or returned part shows under the timeline with the amount and refund address.
       - The box also stays away once the checkout closed, was canceled or is in review.

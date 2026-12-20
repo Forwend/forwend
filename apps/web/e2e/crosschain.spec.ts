@@ -594,9 +594,10 @@ test.describe("pay with another token (R-236 to R-238)", () => {
     await expect(
       page.getByRole("list", { name: "Payment progress" }).getByRole("listitem"),
     ).toHaveCount(4);
-    await expect(page.getByText("Received 1,250.88 USDT of 1,263.00 USDT")).toBeVisible();
-    await expect(page.getByText("12.12 USDT left")).toBeVisible();
     await expect(page.getByText("Waiting for 12.12 USDT more")).toBeVisible();
+    await expect(
+      page.getByText(/Holds 1,250\.88 USDT until .* then returns it to TJRabP/),
+    ).toBeVisible();
     await expect(
       page
         .getByRole("status")
@@ -618,6 +619,7 @@ test.describe("pay with another token (R-236 to R-238)", () => {
     await expect(page.locator("[data-money]").filter({ hasText: "USDT" })).toHaveText(
       /^12\.12\s*USDT$/,
     );
+    await expect(covers(page, "Refunds go to")).toHaveText(/^TJRabP/);
   });
 
   test("an overpaid cross-chain payment names the extra before refund and the exact refunded amount after", async ({

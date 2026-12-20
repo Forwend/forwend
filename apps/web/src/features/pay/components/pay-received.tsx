@@ -80,14 +80,6 @@ export function PayReceived({
       </h2>
       {/* Only once the whole amount came on time: a part payment may still owe the rest. */}
       {lead && seenInFull(invoice) ? <NothingMore /> : null}
-      {pay.state === PAY_STATES.partial && pay.remaining > 0n ? (
-        <DirectPartialSummary
-          received={pay.received}
-          total={BigInt(invoice.amount)}
-          remaining={pay.remaining}
-          money={money}
-        />
-      ) : null}
       {last.line ? <LiveLine>{last.line}</LiveLine> : null}
       {invoice.depositSummary && invoice.depositSummary.count > invoice.deposits.length ? (
         <p className="text-xs text-muted">{INVOICE_COPY.depositPreview}</p>
@@ -103,37 +95,5 @@ export function PayReceived({
         />
       ) : null}
     </section>
-  );
-}
-
-function DirectPartialSummary({
-  received,
-  total,
-  remaining,
-  money,
-}: {
-  received: bigint;
-  total: bigint;
-  remaining: bigint;
-  money: (units: bigint) => string;
-}) {
-  const share = total > 0n ? Math.min(100, Number((received * 1000n) / total) / 10) : 0;
-  return (
-    <div className="flex flex-col gap-2 rounded-md bg-surface-2 px-3.5 py-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <span className="font-medium text-ink tabular-nums">
-          {COPY.partialReceivedOf(money(received), money(total))}
-        </span>
-        <span className="font-medium text-warning tabular-nums">
-          {COPY.partialLeft(money(remaining))}
-        </span>
-      </div>
-      <span aria-hidden className="block h-1.5 w-full overflow-hidden rounded-pill bg-line">
-        <span
-          className="block h-full origin-left rounded-pill bg-accent"
-          style={{ width: `${share}%` }}
-        />
-      </span>
-    </div>
   );
 }

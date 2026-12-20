@@ -121,9 +121,6 @@ export const PAY_COPY = {
   backTo: (host: string) => `Back to ${host}`,
   creator: "the recipient",
   overpaid: (extra: string) => `Overpaid by ${extra}`,
-  partialTitle: "Partial payment",
-  partialLeft: (left: string) => `${left} left`,
-  partialReceivedOf: (received: string, total: string) => `Received ${received} of ${total}`,
   late: (late: string) => `${late} arrived after the checkout closed`,
   replaced: (number: string) => `This invoice was replaced by ${number}. Pay that one instead.`,
   openReplacement: (number: string) => `Open ${number}`,
@@ -245,17 +242,13 @@ export const PAY_COPY = {
     overpaidPending: "NEAR Intents returns unused extra to",
     overpaidLessFee: "less the refund fee.",
     topUpDeadline: "Top up by",
-    topUpHint: (remaining: string, time: string, deposited: string) =>
-      `Send ${remaining} more by ${time} to complete conversion, or wait and NEAR Intents returns ${deposited} to`,
-    incompleteWithAmounts: (remaining: string, time: string, deposited: string) =>
-      `${remaining} more needed by ${time} to complete conversion, or NEAR Intents returns ${deposited} to`,
     incompleteStep: (time: string) => `Holds received amount until ${time}.`,
-    incompleteStepLate: "Returning to your refund address.",
+    incompleteHoldsTo: (deposited: string, time: string) =>
+      `Holds ${deposited} until ${time}, then returns it to`,
+    incompleteReturningTo: (deposited: string) => `Returning ${deposited} to`,
     incomplete: (time: string) =>
       `Less than needed arrived. NEAR Intents holds it until ${time}, then returns it to your refund address.`,
     incompleteLate: "Less than needed arrived. NEAR Intents returns it to your refund address.",
-    incompleteReturning: (deposited: string) =>
-      `Less than needed arrived. NEAR Intents is returning ${deposited} to`,
     refunded: "NEAR Intents returned the money to your refund address.",
     refundedAmount: (amount: string) => `NEAR Intents returned ${amount} to`,
     failed: "The conversion failed. NEAR Intents returns the money to your refund address.",

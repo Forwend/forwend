@@ -1,7 +1,7 @@
 "use client";
 
 import { TIMELINE_STATES, Timeline, type TimelineEntry, TruncatedAddress } from "@forwend/ui-web";
-import { ArrowRight, TriangleAlert, Undo2 } from "lucide-react";
+import { ArrowRight, Undo2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { PublicInvoice } from "@/features/invoices/types/invoices";
 import {
@@ -135,11 +135,25 @@ export function CrossChainProgress({
     line: onBase ? stateLine : PAY_COPY.updatesItself,
   });
   const converting = held ? shortDepositLine(crossChain, now) : COPY.converting;
-  const convertingStep = held
-    ? beforeDeadline
-      ? COPY.incompleteStep(timeOfDay(crossChain.deadline))
-      : COPY.incompleteStepLate
-    : COPY.converting;
+  const deadline = timeOfDay(crossChain.deadline);
+  const receivedText = amountText(amounts.deposited, crossChain);
+  const convertingStep = held ? (
+    topUp && canTopUp ? (
+      COPY.incompleteStep(deadline)
+    ) : beforeDeadline ? (
+      <>
+        {COPY.incompleteHoldsTo(receivedText, deadline)}{" "}
+        <TruncatedAddress address={crossChain.refundTo} className="text-xs text-ink" />.
+      </>
+    ) : (
+      <>
+        {COPY.incompleteReturningTo(receivedText)}{" "}
+        <TruncatedAddress address={crossChain.refundTo} className="text-xs text-ink" />.
+      </>
+    )
+  ) : (
+    COPY.converting
+  );
   const steps: TimelineEntry[] = [
     {
       id: "received",
@@ -223,12 +237,6 @@ export function CrossChainProgress({
       </h2>
       {topUp && canTopUp ? (
         <div className={`flex flex-col gap-4 border-b border-line p-4 sm:p-5 ${FADE_IN}`}>
-          <PartialCard
-            crossChain={crossChain}
-            amounts={amounts}
-            beforeDeadline={beforeDeadline}
-            topUp
-          />
           <SendAddress
             address={topUp.depositAddress}
             amount={amounts.shortfall}
@@ -238,7 +246,7 @@ export function CrossChainProgress({
           <AmountRows
             className="border-t border-line pt-3"
             rows={[
-              { term: COPY.topUpDeadline, value: timeOfDay(crossChain.deadline) },
+              { term: COPY.topUpDeadline, value: deadline },
               {
                 term: COPY.refundsTo,
                 value: <TruncatedAddress address={crossChain.refundTo} className="text-xs" />,
@@ -250,14 +258,6 @@ export function CrossChainProgress({
       <div className="flex flex-col gap-4 p-4 sm:p-5">
         {/* A short deposit pays nothing: the payer still owes the invoice. */}
         {calm && !held ? <NothingMore /> : null}
-        {held && !topUp ? (
-          <PartialCard
-            crossChain={crossChain}
-            amounts={amounts}
-            beforeDeadline={beforeDeadline}
-            topUp={false}
-          />
-        ) : null}
         <LiveLine>{last.line ?? converting}</LiveLine>
         <Timeline label={PAY_COPY.progress} entries={steps} />
         {!held && (amounts.refunded > 0n || amounts.overpaid > 0n) ? (
@@ -266,64 +266,6 @@ export function CrossChainProgress({
         <PoweredByNearIntents />
       </div>
     </section>
-  );
-}
-
-function PartialCard({
-  crossChain,
-  amounts,
-  beforeDeadline,
-  topUp,
-}: {
-  crossChain: CrossChain;
-  amounts: ReturnType<typeof crossChainAmounts>;
-  beforeDeadline: boolean;
-  topUp: boolean;
-}) {
-  const receivedText = amountText(amounts.deposited, crossChain);
-  const neededText = amountText(amounts.needed, crossChain);
-  const shortfallText = amountText(amounts.shortfall, crossChain);
-  const deadline = timeOfDay(crossChain.deadline);
-  return (
-    <div className="flex flex-col gap-2.5 rounded-md bg-surface-2 px-3.5 py-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="flex items-center gap-2 text-sm font-semibold text-ink">
-          <TriangleAlert aria-hidden className="size-[var(--fw-icon-sm)] shrink-0 text-warning" />
-          {PAY_COPY.partialTitle}
-        </span>
-        {amounts.shortfall > 0n && beforeDeadline ? (
-          <span className="text-sm font-medium text-warning tabular-nums">
-            {PAY_COPY.partialLeft(shortfallText)}
-          </span>
-        ) : null}
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <span aria-hidden className="block h-1.5 w-full overflow-hidden rounded-pill bg-line">
-          <span
-            className="block h-full origin-left rounded-pill bg-warning"
-            style={{ width: `${amounts.share}%` }}
-          />
-        </span>
-        <p className="text-xs font-medium text-ink tabular-nums">
-          {PAY_COPY.partialReceivedOf(receivedText, neededText)}
-        </p>
-      </div>
-      <p className="text-xs leading-relaxed text-muted">
-        {beforeDeadline && amounts.shortfall > 0n ? (
-          <>
-            {topUp
-              ? COPY.topUpHint(shortfallText, deadline, receivedText)
-              : COPY.incompleteWithAmounts(shortfallText, deadline, receivedText)}{" "}
-            <TruncatedAddress address={crossChain.refundTo} className="text-xs text-ink" />.
-          </>
-        ) : (
-          <>
-            {COPY.incompleteReturning(receivedText)}{" "}
-            <TruncatedAddress address={crossChain.refundTo} className="text-xs text-ink" />.
-          </>
-        )}
-      </p>
-    </div>
   );
 }
 

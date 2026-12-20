@@ -203,7 +203,6 @@ export interface CrossChainAmounts {
   shortfall: bigint;
   overpaid: bigint;
   refunded: bigint;
-  share: number;
 }
 
 /** Shortfall, overpayment and refund figures for a cross-chain payment, in the origin token's base units. */
@@ -215,8 +214,7 @@ export function crossChainAmounts(c: CrossChain): CrossChainAmounts {
   const refunded = BigInt(c.refunded ?? "0");
   const shortfall = needed > deposited ? needed - deposited : 0n;
   const overpaid = deposited > needed ? deposited - needed : 0n;
-  const share = needed > 0n ? Math.min(100, Number((deposited * 1000n) / needed) / 10) : 0;
-  return { needed, deposited, shortfall, overpaid, refunded, share };
+  return { needed, deposited, shortfall, overpaid, refunded };
 }
 
 export function sameRefundAddress(a: string, b: string): boolean {
