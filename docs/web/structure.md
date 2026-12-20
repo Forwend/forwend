@@ -72,8 +72,9 @@ So do failed requests, profile API paths, URL parameters, motion classes, list h
 
 The landing lives in `screens/landing/`: one file per section, copy and sample data in `constants/`, the art drawing in `lib/`.
 Its styles sit in `landing.css`, with shared root rules in `site-root.css`, scoped under `.ss`.
-Sign-in imports the landing's root, bar and art from `screens/landing/` and adds `screens/sign-in/sign-in.css`.
-The site bar and the landscape page in `shared/components/` serve the 404 page and onboarding.
+Sign-in, the 404 page and route error pages share `SignInFrame` (`screens/sign-in/sign-in.css`), importing the landing's
+root, bar and art from `screens/landing/`.
+The site bar in `shared/components/` serves onboarding.
 
 ## Requests, services and hooks
 

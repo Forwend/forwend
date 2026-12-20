@@ -1,8 +1,6 @@
 "use client";
 
-import { BigAmount, buttonClasses, cx, PAYMENT_STATUS, type PaymentStatus } from "@forwend/ui-web";
-import { ChevronRight } from "lucide-react";
-import Link from "next/link";
+import { BigAmount, cx, PAYMENT_STATUS, type PaymentStatus } from "@forwend/ui-web";
 import { CheckStatusNote } from "@/features/invoices/components/check-status";
 import { InvoiceAmount } from "@/features/invoices/components/invoice-amount";
 import {
@@ -10,7 +8,7 @@ import {
   type MoneyTerm,
 } from "@/features/invoices/components/invoice-money-line";
 import { InvoiceSteps } from "@/features/invoices/components/invoice-steps";
-import { AMOUNT_BODY, ICON, PHONE_ROW } from "@/features/invoices/constants/invoice-detail";
+import { AMOUNT_BODY } from "@/features/invoices/constants/invoice-detail";
 import { INVOICE_COPY as COPY } from "@/features/invoices/constants/invoices-copy";
 import type { CheckStatusState } from "@/features/invoices/hooks/use-check-status";
 import { daysUntilDue, optionFees, type overpaid } from "@/features/invoices/lib/invoices";
@@ -22,7 +20,7 @@ import { MONEY_COPY } from "@/shared/constants/money-copy";
 import { FADE_IN } from "@/shared/constants/motion";
 import { API_PAYMENT_STATUSES } from "@/shared/constants/payment-state";
 import { chainName } from "@/shared/lib/chains";
-import { formatDueDateShort, shortDate, timeOfDay } from "@/shared/lib/dates";
+import { shortDate, timeOfDay } from "@/shared/lib/dates";
 import { amountText, exactAmount } from "@/shared/lib/money";
 
 const AMOUNT = "max-w-full flex-wrap text-4xl [overflow-wrap:anywhere] sm:text-5xl";
@@ -36,7 +34,6 @@ export interface InvoiceAmountPanelProps {
   over: ReturnType<typeof overpaid>;
   recheck: CheckStatusState | null;
   steps: readonly RecordStep[];
-  paymentHref: string;
 }
 
 /** The amount that matters now, one sentence on where it stands, and the money as one sum. */
@@ -49,7 +46,6 @@ export function InvoiceAmountPanel({
   over,
   recheck,
   steps,
-  paymentHref,
 }: InvoiceAmountPanelProps) {
   const amount = BigInt(invoice.amount);
   const paidAt = invoice.paidAt;
@@ -81,7 +77,7 @@ export function InvoiceAmountPanel({
               ? COPY.amountDue
               : COPY.amount;
   const figure = paidAt && settled && fees ? fees.net : owing ? amount - received : amount;
-  const due = invoice.dueDate ? formatDueDateShort(invoice.dueDate, new Date()) : null;
+  // Due date already lives in Details; only state facts not shown there belong here.
   const sentence: readonly [string, string | null] | null = canceled
     ? [COPY.say.canceled, null]
     : paidAt
@@ -94,14 +90,10 @@ export function InvoiceAmountPanel({
               COPY.say.until(shortDate(invoice.closesAt)),
             ]
           : owing
-            ? due
-              ? [COPY.say.due(due), COPY.say.rest]
-              : [COPY.say.rest, null]
+            ? [COPY.say.rest, null]
             : status === PAYMENT_STATUS.detected || status === PAYMENT_STATUS.confirming
               ? [COPY.say.arriving, null]
-              : due
-                ? [COPY.say.due(due), null]
-                : null;
+              : null;
   // A fee of 0 is no term.
   const returnTx = shown?.amounts?.lastReturnTxHash;
   const feeTerms: MoneyTerm[] = fees
@@ -189,16 +181,6 @@ export function InvoiceAmountPanel({
             </p>
           ) : null}
           {recheck ? <CheckStatusNote status={recheck} className="mt-2" /> : null}
-          {paidAt ? null : (
-            <div className="mt-3 max-lg:hidden">
-              <Link
-                href={paymentHref}
-                className={cx(buttonClasses({ variant: "ghost", size: "sm" }), "-ml-3 self-start")}
-              >
-                {COPY.viewPayment}
-              </Link>
-            </div>
-          )}
         </div>
         {owing ? (
           <div className="flex w-full flex-col gap-2">
@@ -210,15 +192,6 @@ export function InvoiceAmountPanel({
         ) : null}
       </div>
       <InvoiceSteps steps={steps} className="border-t border-line px-6 py-5 max-lg:hidden" />
-      {paidAt ? null : (
-        <Link
-          href={paymentHref}
-          className={`${PHONE_ROW} text-ink outline-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus`}
-        >
-          {COPY.viewPayment}
-          <ChevronRight aria-hidden className={`${ICON} text-muted`} />
-        </Link>
-      )}
     </section>
   );
 }

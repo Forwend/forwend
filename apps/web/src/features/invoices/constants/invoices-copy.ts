@@ -412,7 +412,6 @@ export const INVOICE_COPY = {
   confirmation: "Payment confirmation",
   billedTo: (name: string) => `Billed to ${name}`,
   say: {
-    due: (date: string) => `Due ${date}.`,
     late: (days: number) =>
       `${days === 1 ? "1 day" : `${days.toLocaleString("en-US")} days`} late.`,
     until: (date: string) => `The link works until ${date}.`,
