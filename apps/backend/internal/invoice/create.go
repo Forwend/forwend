@@ -34,7 +34,7 @@ type accepted struct {
 	amount                  *big.Int
 	scale                   int // 0 for a fixed invoice, the token's decimals for USD
 	decimals                int
-	createdBlock            int64
+	createdBlock            *int64
 	networkFee, platformFee *big.Int // amount includes them when the client pays
 }
 
@@ -378,13 +378,15 @@ func (s *Service) accepted(ctx context.Context, tx pgx.Tx, chainID uint64, token
 		var family, symbol string
 		var decimals int
 		var live bool
-		var scannedBlock *int64
+		var scannedBlock, freshBlock *int64
 		err := tx.QueryRow(ctx, `
-			SELECT c.chain_family, c.livemode, t.symbol, t.decimals, cur.last_scanned_block
+			SELECT c.chain_family, c.livemode, t.symbol, t.decimals, cur.last_scanned_block,
+			       CASE WHEN cur.last_scanned_time >= floor(extract(epoch FROM now()))::bigint - 300
+			            THEN cur.last_scanned_block END
 			FROM chains c JOIN tokens t ON t.chain_id = c.chain_id
 			LEFT JOIN chain_cursors cur ON cur.chain_id = c.chain_id
 			WHERE c.chain_id = $1 AND c.enabled AND t.contract = $2 AND t.enabled`, chainID, token).Scan(&family, &live,
-			&symbol, &decimals, &scannedBlock)
+			&symbol, &decimals, &scannedBlock, &freshBlock)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, fmt.Errorf("%w: token is not enabled on this chain", ErrInvalid)
 		}
@@ -399,11 +401,13 @@ func (s *Service) accepted(ctx context.Context, tx pgx.Tx, chainID uint64, token
 			return nil, fmt.Errorf("%w: amount must be at least 1.00 %s", ErrInvalid, symbol)
 		}
 		return []accepted{{chainID: chainID, family: family, token: token, live: live, amount: amount, decimals: decimals,
-			createdBlock: *scannedBlock}}, nil
+			createdBlock: freshBlock}}, nil
 	}
 	// An unscanned chain is left out: a payment before its first scan would never be seen.
 	rows, err := tx.Query(ctx, `
-		SELECT c.chain_id, c.chain_family, c.livemode, t.contract, t.symbol, t.decimals, cur.last_scanned_block
+		SELECT c.chain_id, c.chain_family, c.livemode, t.contract, t.symbol, t.decimals,
+		       CASE WHEN cur.last_scanned_time >= floor(extract(epoch FROM now()))::bigint - 300
+		            THEN cur.last_scanned_block END
 		FROM chains c JOIN tokens t ON t.chain_id = c.chain_id
 		JOIN chain_cursors cur ON cur.chain_id = c.chain_id
 		WHERE c.enabled AND t.enabled AND c.chain_family = 'evm'

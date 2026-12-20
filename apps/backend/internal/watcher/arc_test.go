@@ -235,7 +235,7 @@ func TestReceiverEventsAreReadInPartsWhenEveryEndpointRefusesTheList(t *testing.
 		}
 		asked = append(asked, len(req.Params[0].Address))
 		if len(req.Params[0].Address) == 0 {
-			fmt.Fprintf(w, `{"jsonrpc":"2.0","error":{"code":-32602,"message":"address is required"},"id":%s}`, req.ID)
+			fmt.Fprintf(w, `{"jsonrpc":"2.0","error":{"code":-32701,"message":"Please specify an address in your request"},"id":%s}`, req.ID)
 			return
 		}
 		if len(req.Params[0].Address) > 2 {

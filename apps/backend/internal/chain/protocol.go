@@ -68,8 +68,11 @@ func parseRequest(body []byte) (request, error) {
 			r.blocks = uint64(filter.ToBlock-filter.FromBlock) + 1
 		}
 		var addresses []string
+		var single string
 		if json.Unmarshal(filter.Address, &addresses) == nil {
 			r.addresses = len(addresses)
+		} else if json.Unmarshal(filter.Address, &single) == nil && single != "" {
+			r.addresses = 1
 		}
 	}
 	return r, nil

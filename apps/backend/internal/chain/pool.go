@@ -48,13 +48,14 @@ type endpoint struct {
 	restUntil time.Time
 	next      time.Time // pacing: the earliest start of its next request
 
-	latency          time.Duration
-	failRate         float64
-	usedAt           time.Time
-	refusedBlocks    uint64
-	refusedCalls     int
-	refusedAddresses int
-	refusedAt        time.Time
+	latency            time.Duration
+	failRate           float64
+	usedAt             time.Time
+	refusedBlocks      uint64
+	refusedCalls       int
+	refusedAddresses   int
+	refusedAddressless bool
+	refusedAt          time.Time
 }
 
 // cost is the expected answer time once the endpoint is free; an unmeasured one costs nothing, so it gets measured.
@@ -74,7 +75,8 @@ func (e *endpoint) refuses(r request, now time.Time) bool {
 	}
 	return r.blocks > 0 && e.refusedBlocks > 0 && r.blocks >= e.refusedBlocks ||
 		r.calls > 1 && e.refusedCalls > 0 && r.calls >= e.refusedCalls ||
-		r.addresses > 1 && e.refusedAddresses > 0 && r.addresses >= e.refusedAddresses
+		r.addresses > 1 && e.refusedAddresses > 0 && r.addresses >= e.refusedAddresses ||
+		r.blocks > 0 && r.addresses == 0 && e.refusedAddressless
 }
 
 type pool struct {
@@ -222,10 +224,11 @@ func (p *pool) try(ctx context.Context, r request, header http.Header, body []by
 
 // refusal is an answer refusing the request's size or lacking its block: the endpoint works, another may answer.
 type refusal struct {
-	res       *http.Response
-	batch     bool
-	addresses bool
-	missing   bool
+	res         *http.Response
+	batch       bool
+	addresses   bool
+	addressless bool
+	missing     bool
 }
 
 func (refusal) Error() string { return "request size refused" }
@@ -235,22 +238,24 @@ func (p *pool) refused(e *endpoint, r request, size refusal) {
 	defer p.mu.Unlock()
 	now := time.Now()
 	if now.Sub(e.refusedAt) > refusalMemory {
-		e.refusedBlocks, e.refusedCalls, e.refusedAddresses = 0, 0, 0
+		e.refusedBlocks, e.refusedCalls, e.refusedAddresses, e.refusedAddressless = 0, 0, 0, false
 	}
 	// A refused single block is its result size, as with log spam: no endpoint does better, so nothing is learned.
 	switch {
+	case size.addressless && !e.refusedAddressless:
+		e.refusedAddressless = true
 	case size.batch && (e.refusedCalls == 0 || r.calls < e.refusedCalls):
 		e.refusedCalls = r.calls
 	case size.addresses && (e.refusedAddresses == 0 || r.addresses < e.refusedAddresses):
 		e.refusedAddresses = r.addresses
-	case !size.batch && !size.addresses && r.blocks > 1 && (e.refusedBlocks == 0 || r.blocks < e.refusedBlocks):
+	case !size.batch && !size.addresses && !size.addressless && r.blocks > 1 && (e.refusedBlocks == 0 || r.blocks < e.refusedBlocks):
 		e.refusedBlocks = r.blocks
 	default:
 		return
 	}
 	e.refusedAt = now
 	slog.Info("RPC refuses a request size", "chain", p.chainID, "rpc", e.name, "blocks", e.refusedBlocks, "calls", e.refusedCalls,
-		"addresses", e.refusedAddresses)
+		"addresses", e.refusedAddresses, "addressless", e.refusedAddressless)
 }
 
 type probeKind uint8

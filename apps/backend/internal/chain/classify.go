@@ -14,7 +14,7 @@ const missing = "block or state not available"
 
 func lacksData(m string) bool {
 	for _, lacks := range []string{"header not found", "unknown block", "block not found", "missing trie node", "historical state",
-		"state not available", "state is not available", "pruned"} {
+		"state not available", "state is not available", "pruned", "archive requests require"} {
 		if strings.Contains(m, lacks) {
 			return true
 		}
@@ -24,6 +24,9 @@ func lacksData(m string) bool {
 
 // tooManyAddresses is the safe message for a log query refused for the number of contracts it names.
 const tooManyAddresses = "too many addresses"
+
+// addressRequired is the safe message for an eth_getLogs refused because it omitted contract addresses.
+const addressRequired = "address required"
 
 func safeMessage(code int, message string) string {
 	m := strings.ToLower(message)
@@ -38,6 +41,9 @@ func safeMessage(code int, message string) string {
 	}
 	if addressLimit(m) {
 		return tooManyAddresses
+	}
+	if addressRequiredErr(code, m) {
+		return addressRequired
 	}
 	if rateLimited(code, m) {
 		return "rate limited"
@@ -94,6 +100,20 @@ func responsesAddressLimit(answers []response, isArray bool) bool {
 	return !isArray && len(answers) == 1 && answers[0].Error != nil && addressLimit(strings.ToLower(answers[0].Error.Message))
 }
 
+func responsesAddressRequired(answers []response, isArray bool) bool {
+	return !isArray && len(answers) == 1 && answers[0].Error != nil &&
+		addressRequiredErr(answers[0].Error.Code, strings.ToLower(answers[0].Error.Message))
+}
+
+func responsesMissing(answers []response) bool {
+	for _, a := range answers {
+		if a.Error != nil && lacksData(strings.ToLower(a.Error.Message)) {
+			return true
+		}
+	}
+	return false
+}
+
 // rateLimited: 429, -32005 (EIP-1474), -32007 (QuickNode) or the message; Infura's too-many-logs -32005 is tooLarge.
 func rateLimited(code int, message string) bool {
 	m := strings.ToLower(message)
@@ -115,6 +135,29 @@ func addressLimit(m string) bool {
 	return strings.Contains(m, "address") && !strings.Contains(m, "rate") && !tooLarge(m) &&
 		(strings.Contains(m, "maximum") || strings.Contains(m, "too many") || strings.Contains(m, "limit") ||
 			strings.Contains(m, "exceed"))
+}
+
+// addressRequiredErr reports an eth_getLogs refused for omitting contract addresses (e.g. PublicNode -32701).
+func addressRequiredErr(code int, m string) bool {
+	return code == -32701 || (strings.Contains(m, "address") && !strings.Contains(m, "rate") && !tooLarge(m) &&
+		(strings.Contains(m, "specify") || strings.Contains(m, "required") || strings.Contains(m, "requires")))
+}
+
+// AddressRequired reports an eth_getLogs answer refused because no contract address was given.
+func AddressRequired(err error) bool {
+	var status rpc.HTTPError
+	if errors.As(err, &status) {
+		var answer struct {
+			Error *struct {
+				Code    int
+				Message string
+			}
+		}
+		return json.Unmarshal(status.Body, &answer) == nil && answer.Error != nil &&
+			addressRequiredErr(answer.Error.Code, strings.ToLower(answer.Error.Message))
+	}
+	var e rpc.Error
+	return errors.As(err, &e) && (e.Error() == addressRequired || addressRequiredErr(e.ErrorCode(), strings.ToLower(e.Error())))
 }
 
 // Missing reports an answer that no endpoint has the block or state asked for (see missing), from the pool or a provider.

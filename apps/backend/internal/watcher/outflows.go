@@ -49,35 +49,42 @@ func (c *Chain) outflowLogs(ctx context.Context, lo, hi uint64, invoices map[com
 	sigs := []common.Hash{SettledTopic, feesPaidTopic, refundedTopic, RecoveredTopic}
 
 	// Try one addressless query first; spoofed contracts are dropped by watchedLogs and again in outflows.
-	found, err := c.filterLogs(ctx, ethereum.FilterQuery{FromBlock: from, ToBlock: to, Topics: [][]common.Hash{sigs}})
-	if err == nil {
-		return watchedLogs(found, invoices), nil
-	}
-	if !canFallbackOutflow(err) {
-		return nil, fmt.Errorf("read chain %d receiver events %d-%d: %w", c.chainID, lo, hi, err)
-	}
-
-	// Every receiver event indexes invoiceId as Topic[1]: chunking by invoiceId avoids provider address caps.
-	ids := make([]common.Hash, 0, len(invoices))
-	for _, inv := range invoices {
-		ids = append(ids, common.HexToHash(inv.invoiceID))
-	}
-	var out []types.Log
-	var topicErr error
-	for _, idPart := range parts(ids) {
-		part, err := c.filterLogs(ctx, ethereum.FilterQuery{FromBlock: from, ToBlock: to,
-			Topics: [][]common.Hash{sigs, idPart}})
-		if err != nil {
-			topicErr = err
-			break
+	if !c.addressRequired {
+		found, err := c.filterLogs(ctx, ethereum.FilterQuery{FromBlock: from, ToBlock: to, Topics: [][]common.Hash{sigs}})
+		if err == nil {
+			return watchedLogs(found, invoices), nil
 		}
-		out = append(out, part...)
-	}
-	if topicErr == nil {
-		return watchedLogs(out, invoices), nil
-	}
-	if !canFallbackOutflow(topicErr) {
-		return nil, fmt.Errorf("read chain %d receiver events %d-%d: %w", c.chainID, lo, hi, topicErr)
+		if chain.AddressRequired(err) {
+			c.addressRequired = true
+		} else {
+			if !canFallbackOutflow(err) {
+				return nil, fmt.Errorf("read chain %d receiver events %d-%d: %w", c.chainID, lo, hi, err)
+			}
+			// Every receiver event indexes invoiceId as Topic[1]: chunking by invoiceId avoids provider address caps.
+			ids := make([]common.Hash, 0, len(invoices))
+			for _, inv := range invoices {
+				ids = append(ids, common.HexToHash(inv.invoiceID))
+			}
+			var out []types.Log
+			var topicErr error
+			for _, idPart := range parts(ids) {
+				part, err := c.filterLogs(ctx, ethereum.FilterQuery{FromBlock: from, ToBlock: to,
+					Topics: [][]common.Hash{sigs, idPart}})
+				if err != nil {
+					topicErr = err
+					break
+				}
+				out = append(out, part...)
+			}
+			if topicErr == nil {
+				return watchedLogs(out, invoices), nil
+			}
+			if chain.AddressRequired(topicErr) {
+				c.addressRequired = true
+			} else if !canFallbackOutflow(topicErr) {
+				return nil, fmt.Errorf("read chain %d receiver events %d-%d: %w", c.chainID, lo, hi, topicErr)
+			}
+		}
 	}
 
 	// Fall back to address chunking for endpoints that require addresses, keeping any learned cap on Chain.
@@ -85,7 +92,7 @@ func (c *Chain) outflowLogs(ctx context.Context, lo, hi uint64, invoices map[com
 	for addr := range invoices {
 		addresses = append(addresses, addr)
 	}
-	out = nil
+	var out []types.Log
 	size := topicLimit
 	if c.addressLimit > 0 && c.addressLimit < size {
 		size = c.addressLimit
@@ -122,7 +129,7 @@ func canFallbackOutflow(err error) bool {
 	if err == nil || chain.Missing(err) {
 		return false
 	}
-	if chain.TooLarge(err) || chain.AddressesTooMany(err) {
+	if chain.TooLarge(err) || chain.AddressesTooMany(err) || chain.AddressRequired(err) {
 		return true
 	}
 	var rpcErr rpc.Error

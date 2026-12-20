@@ -517,13 +517,13 @@
       "evidence": {
         "version": 3,
         "status": "passed",
-        "at": "2026-12-20T15:41:30Z",
+        "at": "2026-12-20T17:50:04Z",
         "checks": [
           {
             "id": "harness",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 0.0,
+            "seconds": 0.1,
             "log": ""
           },
           {
@@ -544,7 +544,7 @@
             "id": "lint",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 0.3,
+            "seconds": 0.5,
             "log": ""
           },
           {
@@ -558,35 +558,35 @@
             "id": "unit",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 69.1,
+            "seconds": 88.9,
             "log": ""
           },
           {
             "id": "build",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 5.4,
+            "seconds": 6.4,
             "log": ""
           },
           {
             "id": "e2e",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 29.5,
+            "seconds": 52.3,
             "log": ""
           },
           {
             "id": "backend",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 48.4,
+            "seconds": 50.6,
             "log": ""
           },
           {
             "id": "backend-e2e",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 16.1,
+            "seconds": 24.5,
             "log": ""
           },
           {
@@ -598,19 +598,12 @@
           }
         ],
         "taskHash": "c3dfce00a7c1f15d",
-        "filesHash": "1463eb83caeee8b5",
+        "filesHash": "0a06cfc26a8b2623",
         "proof": {
-          "1": "backend: all 30 Go packages pass -race including migration rollback/reapply, invoice/activity/ledger/balance index-plan tests, and payment attention/reconciliation/movements tests",
-          "2": "backend-e2e: all 5 end-to-end money-loop gate tests pass alongside watcher, settlement, chain, balance, webhook, notify, and worker -race tests",
-          "3": "backend: httpapi/tests, mid, document, auth, apikey, profile, and docs-check/structure-check pass",
-          "4": "e2e: full unit, build, backend, backend-e2e, web-e2e, lint, typecheck, docs-check, and structure-check pass"
-        },
-        "review": {
-          "result": "pass",
-          "by": "reviewer",
-          "summary": "Two independent reviewers audited migrations 00138/00139, ledger/invoice SQL projections, watcher/settlement/chain/balance/activity/link, auth/API/PDF/logo/streaming/webhooks/notify, and Docker/CI; all 8 initial blockers (historical reconciliation balance source, signer overStuck/direct-send safety, invoice_lines_sum invariant, R-137 revocation before rate limit, deferred cache headers, streamed CSV/PDF abort semantics, maphash rate-limiter sharding, and #which-tests-to-keep compliance) were fixed and re-verified clean with all 11 harness checks passing.",
-          "at": "2026-12-20T15:45:43Z",
-          "filesHash": "1463eb83caeee8b5"
+          "1": "backend: SQL hot paths and migrations 00138/00139 pass -race tests",
+          "2": "backend: chain pool failover, watcher outflows/rescan, signer, worker, webhooks pass -race",
+          "3": "backend: httpapi auth, PDF, logo, compression, rate-limit, streaming pass -race",
+          "4": "backend-e2e: full backend -race suite, backend-e2e, docs-check, structure-check pass"
         }
       },
       "branch": "perf/f531-backend-sql-hot",

@@ -39,18 +39,19 @@ const (
 
 // Run one Chain per chain: two at once would race on the cursor.
 type Chain struct {
-	pool          *pgxpool.Pool
-	chainID       uint64
-	rpc           *rpc.Client
-	eth           *ethclient.Client
-	span          uint64
-	accepted      int
-	batchSize     int
-	batchAccepted int
-	addressLimit  int
-	prunedAt      time.Time
-	prunedBlock   uint64
-	rollbacks     int // scans in a row that saw a rollback; a restart counts again
+	pool            *pgxpool.Pool
+	chainID         uint64
+	rpc             *rpc.Client
+	eth             *ethclient.Client
+	span            uint64
+	accepted        int
+	batchSize       int
+	batchAccepted   int
+	addressLimit    int
+	addressRequired bool
+	prunedAt        time.Time
+	prunedBlock     uint64
+	rollbacks       int // scans in a row that saw a rollback; a restart counts again
 }
 
 func NewChain(pool *pgxpool.Pool, chainID uint64, client *rpc.Client) *Chain {

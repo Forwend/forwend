@@ -823,6 +823,59 @@ func TestAddressLimitGoesToTheNextEndpoint(t *testing.T) {
 	}
 }
 
+func TestAddressRequiredGoesToTheNextEndpoint(t *testing.T) {
+	strict, strictCalls := rpcServer(t, func(w http.ResponseWriter, id json.RawMessage, _ string, params []json.RawMessage) {
+		var filter struct{ Address []string }
+		_ = json.Unmarshal(params[0], &filter)
+		if len(filter.Address) == 0 {
+			fmt.Fprintf(w, `{"jsonrpc":"2.0","error":{"code":-32701,"message":"Please specify an address in your request"},"id":%s}`, id)
+			return
+		}
+		fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"result":[]}`, id)
+	})
+	open, openCalls := rpcServer(t, func(w http.ResponseWriter, id json.RawMessage, _ string, _ []json.RawMessage) {
+		fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"result":[]}`, id)
+	})
+	r := newRPCs(t, strict.URL, localhost(open.URL))
+	for i := range 3 {
+		var logs []any
+		if err := r.Client.CallContext(t.Context(), &logs, "eth_getLogs", map[string]any{"fromBlock": "0x1", "toBlock": "0x2"}); err != nil {
+			t.Fatalf("query %d: %v; want failover to the endpoint that allows addressless eth_getLogs", i, err)
+		}
+	}
+	if strictCalls.Load() != 1 || openCalls.Load() != 3 {
+		t.Fatalf("strict asked %d times, open %d; want the refusal remembered", strictCalls.Load(), openCalls.Load())
+	}
+	if failures, until := health(r, r.pool.endpoints[0]); failures != 0 || until.After(time.Now()) {
+		t.Fatalf("an addressless refusal rested the endpoint: %d failures", failures)
+	}
+	now := time.Now()
+	if e := r.pool.endpoints[0]; !e.refuses(request{blocks: 2}, now) || e.refuses(request{blocks: 2, addresses: 1}, now) {
+		t.Fatal("want only addressless log queries routed away from the strict endpoint")
+	}
+}
+
+func TestForbiddenArchiveRefusalCountsAsMissingWithoutResting(t *testing.T) {
+	pruned, _ := rpcServer(t, func(w http.ResponseWriter, id json.RawMessage, _ string, _ []json.RawMessage) {
+		fmt.Fprintf(w, `{"jsonrpc":"2.0","error":{"code":4444,"message":"pruned history unavailable"},"id":%s}`, id)
+	})
+	archive403, _ := rpcServer(t, func(w http.ResponseWriter, id json.RawMessage, _ string, _ []json.RawMessage) {
+		w.WriteHeader(http.StatusForbidden)
+		fmt.Fprintf(w, `{"jsonrpc":"2.0","error":{"code":-32602,"message":"Archive requests require a personal token"},"id":%s}`, id)
+	})
+	r := newRPCs(t, pruned.URL, localhost(archive403.URL))
+	var logs []any
+	err := r.Client.CallContext(t.Context(), &logs, "eth_getLogs", map[string]any{
+		"fromBlock": "0x1", "toBlock": "0x2", "address": []string{"0x0000000000000000000000000000000000000001"},
+	})
+	if !Missing(err) {
+		t.Fatalf("got %v; want Missing when every endpoint reports pruned/archive unavailable", err)
+	}
+	if failures, until := health(r, r.pool.endpoints[1]); failures != 0 || until.After(time.Now()) {
+		t.Fatalf("archive 403 rested the endpoint: %d failures", failures)
+	}
+}
+
 func TestFasterEndpointIsPreferredOverTheConfiguredOrder(t *testing.T) {
 	answer := func(delay time.Duration) func(http.ResponseWriter, json.RawMessage, string, []json.RawMessage) {
 		return func(w http.ResponseWriter, id json.RawMessage, _ string, _ []json.RawMessage) {

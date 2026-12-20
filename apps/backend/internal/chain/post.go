@@ -36,11 +36,23 @@ func (p *pool) post(ctx context.Context, e *endpoint, r request, header http.Hea
 	hasBatchLimit := ok && responsesBatchLimit(answers)
 	hasTooLarge := ok && responsesTooLarge(answers, isArray)
 	hasAddressLimit := ok && responsesAddressLimit(answers, isArray)
+	hasAddressRequired := ok && responsesAddressRequired(answers, isArray)
+	// PublicNode refuses addressless eth_getLogs with -32701: try other endpoints before falling back to address chunks.
+	if r.blocks > 0 && r.addresses == 0 && hasAddressRequired {
+		p.measured(e, took)
+		return nil, refusal{res: answer(http.StatusBadRequest,
+			fmt.Appendf(nil, `{"jsonrpc":"2.0","id":null,"error":{"code":-32602,"message":%q}}`, addressRequired)), addressless: true}
+	}
 	// PublicNode refuses more than 10 addresses with HTTP 403 over HTTPS: a refusal of this query, not of the endpoint.
 	if r.addresses > 1 && hasAddressLimit {
 		p.measured(e, took)
 		return nil, refusal{res: answer(http.StatusBadRequest,
 			fmt.Appendf(nil, `{"jsonrpc":"2.0","id":null,"error":{"code":-32005,"message":%q}}`, tooManyAddresses)), addresses: true}
+	}
+	// PublicNode refuses pruned/archive reads with HTTP 403: missing history on this endpoint, not a dead endpoint.
+	if status == http.StatusForbidden && ok && responsesMissing(answers) {
+		p.measured(e, took)
+		return nil, refusal{res: answer(http.StatusOK, missingBody(r)), missing: true}
 	}
 	statusBatchLimit := (status == http.StatusBadRequest || status == http.StatusRequestEntityTooLarge ||
 		status == http.StatusInternalServerError) && hasBatchLimit
@@ -130,6 +142,32 @@ func answer(status int, body []byte) *http.Response {
 	header.Set("Content-Type", "application/json")
 	return &http.Response{StatusCode: status, Status: fmt.Sprintf("%d %s", status, http.StatusText(status)), Header: header,
 		Body: io.NopCloser(bytes.NewReader(body)), ContentLength: int64(len(body))}
+}
+
+func missingBody(r request) []byte {
+	one := func(id []byte) []byte {
+		if len(id) == 0 {
+			id = []byte("null")
+		}
+		return fmt.Appendf(nil, `{"jsonrpc":"2.0","id":%s,"error":{"code":-32602,"message":%q}}`, id, missing)
+	}
+	if !r.batch {
+		var id []byte
+		if len(r.ids) == 1 {
+			id = r.ids[0]
+		}
+		return one(id)
+	}
+	var b bytes.Buffer
+	b.WriteByte('[')
+	for i, id := range r.ids {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		b.Write(one(id))
+	}
+	b.WriteByte(']')
+	return b.Bytes()
 }
 
 type retryAfter struct {

@@ -72,10 +72,19 @@ func (c *Chain) rescanOne(ctx context.Context, receive string, inv receiver, sav
 	if saved != nil {
 		from = uint64(*saved)
 	} else {
+		useCreated := false
 		if createdBlock != nil && *createdBlock >= 0 {
-			// A small cushion before the cursor at creation covers slight clock/head skew with zero RPC probes.
-			from = uint64(max(*createdBlock-32, 0))
-		} else {
+			// Guard against stale cursors recorded before the chain caught up: verify the block isn't far older than created.
+			b := uint64(*createdBlock)
+			_, hdrs, herr := c.headers(ctx, nil, []uint64{b})
+			if herr == nil {
+				if h, ok := hdrs[b]; ok && uint64(h.Timestamp)+300 >= uint64(max(created, 0)) {
+					from = uint64(max(*createdBlock-32, 0))
+					useCreated = true
+				}
+			}
+		}
+		if !useCreated {
 			var err error
 			if from, err = c.blockAt(ctx, uint64(max(created, 0))); err != nil {
 				return err
