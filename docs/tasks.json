@@ -491,7 +491,7 @@
         "Backend unit/integration tests (-race), backend-e2e money-loop gate, docs-check, and structure-check pass."
       ],
       "dependsOn": [],
-      "state": "verified",
+      "state": "passing",
       "verification": [
         "backend",
         "backend-e2e",
@@ -612,11 +612,18 @@
           "summary": "Four-way adversarial audit plus fresh final merge review verified watcher pruned-history and address-cap TTL, notify lease deadlines and shutdown persistence, socket/worker disabled-chain refcounting, RPC pool refusal/429/batch fallback, reauth/fees/balance/migrations/auth fixes, Option 5 editorial PDFs, and updated docs/tests.",
           "at": "2026-12-20T20:35:52Z",
           "filesHash": "56251fd437cc23c2"
-        }
+        },
+        "commit": "b7da22f1",
+        "doneAt": "2026-12-20T20:37:16Z"
       },
       "branch": "perf/f531-backend-sql-hot",
       "baseCommit": "af71c5ce9f625b03558643c29d83f149391ae36b",
-      "failedVerifies": 0
+      "failedVerifies": 0,
+      "delivery": {
+        "mode": "pr",
+        "branch": "perf/f531-backend-sql-hot",
+        "base": "main"
+      }
     },
     {
       "id": "F532",
