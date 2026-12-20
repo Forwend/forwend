@@ -491,7 +491,7 @@
         "SDKs (packages/node, packages/react, apps/example-merchant) deduplicate x402 requirements misses, cap Express response buffering, stream verifyWebhook HMAC without payload copies, add retry jitter with sideEffects:false, and stop reloading the checkout iframe on title/height prop changes."
       ],
       "dependsOn": [],
-      "state": "verified",
+      "state": "passing",
       "verification": [
         "lint",
         "typecheck",
@@ -620,11 +620,18 @@
           "summary": "Four-way adversarial audit plus fresh independent final merge review verified Next.js bundle/docs/landing splits, polling and scoped RTK Query invalidation, checkout QR/Sheet/DataTable/proxy optimizations, SDK x402/webhook/iframe hardening, stacked swipeable Toast with separate hover/focus tracking, editorial InvoiceDocument previews, pay-status explorer link, and updated DESIGN.md/rules.md.",
           "at": "2026-12-20T20:55:42Z",
           "filesHash": "05f4fae780cee8e0"
-        }
+        },
+        "commit": "cb20de00",
+        "doneAt": "2026-12-20T20:56:44Z"
       },
       "branch": "perf/f532-web-app-shared",
       "baseCommit": "3c7da1ca61a944e06ff942c4e996e9bf9338b30e",
-      "failedVerifies": 0
+      "failedVerifies": 0,
+      "delivery": {
+        "mode": "pr",
+        "branch": "perf/f532-web-app-shared",
+        "base": "main"
+      }
     },
     {
       "id": "F533",
