@@ -83,8 +83,8 @@ Read only the sections your change touches. Any new control also needs
   - A range of light olive ridges, drawn in code, runs edge to edge at the foot on every screen.
   - It shrinks on short screens, so the page never scrolls and the form and Terms line stay clear.
   - Decorative art does not receive pointer input.
-- The 404 page keeps the older layout (`LandscapePage`): the floating bar, the landscape strip and one centered column.
-  - A large 404 in the display face leads, then the heading, one line, and a full-width Back to Forwend.
+- The 404 and route error pages reuse `SignInFrame`: the same bar, topographic lines, centered column and olive ridges.
+  - The 404 leads with a large 404 in the display face, the heading, one line, and a full-width Back to Forwend.
 
 ## Type and color
 
@@ -865,7 +865,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - The main actions wait in a bar above the tab bar, by state.
     - Copy link and Share while it takes money; Reopen checkout and New invoice once closed part paid.
     - New invoice once closed or canceled; View payment and Receipt PDF once paid.
-  - Until paid, View payment is the amount card's last row, with a chevron.
+  - Until paid, View payment sits in the More actions sheet.
   - Details are statement rows, the term on the left and its value on the right; a note stacks under its term.
 - Notifications: one switch row, Payment emails, with the address under it (see Controls).
 - First run (R-50): while `/v1/me` has no `onboardedAt`, `/app/onboarding` shows standalone steps instead of the shell.
@@ -1292,10 +1292,10 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
 - The invoice page (R-60) uses few words and says each fact once.
   - The header: the file tile, the number, the status badges (the confirming count while confirming).
   - One quiet line under it: "<title>" and "Billed to <client>".
-  - At its right, the next step, then Edit (R-127) and one More actions menu.
+  - At its right, the next step, View payment, then Edit (R-127) and one More actions menu.
     - While the checkout can take money: Show QR code and Open pay page as outlined icon buttons, then Copy link (lime).
     - Show QR code opens a sheet with the pay link's QR. The page never prints the link itself.
-    - Once paid: View payment and Receipt PDF. Closed or canceled: the next step (R-77).
+    - Once paid: View payment and Receipt PDF. Closed or canceled: the next step (R-77), then View payment.
     - The menu: Check status while the checkout can take money (R-55), then Revise and Cancel while it can be canceled.
     - Duplicate always (New invoice filled from this one, R-91). Cancel is in the danger color and asks first.
   - The page uses the full content width.
@@ -1304,7 +1304,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - The money's label names the figure: Amount due, Still due, In your wallet, Not paid, or Amount.
   - The figure is the page's one large type (`BigAmount`). A canceled invoice's figure is faded.
   - Under it the token mark with "USDC on Base", or "Client picks the token".
-  - Then one sentence: a bold part and at most one short quiet part ("3 days late. The link works until Jan 5.").
+  - When the state adds a fact beyond Details, one sentence follows ("3 days late. The link works until Jan 5.").
   - The money line (R-228) is a ruled statement: "Client pays", then each fee with a minus, then "You receive".
     - The fees are Network fee and Platform fee.
     - Each term is a row, the term left and the amount right; the result is bold under a rule.
@@ -1315,7 +1315,6 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - A fee of 0 is no term. A line that would only repeat the figure is left out.
     - Partly paid, a bar that fills once and "Received X of Y" take its place. Canceled, there is none.
   - One quiet line says why paid money still waits to reach the wallet (R-54), and one what Check status found.
-  - Until paid, View payment follows them.
   - The card's foot is the record as one step row: Created, Emailed, Pay page opened, Paid, then In your wallet.
     - The steps share the width; the last takes its own width, so the row ends at the card's edge.
     - A closed or canceled invoice ends on Checkout closed or Canceled, marked with a lock.
@@ -1525,8 +1524,8 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - A row that opens a page keeps its chevron at its end, and an icon-only Back button keeps its arrow.
 
 - Apply the saved theme, otherwise the system choice, before first paint using `data-theme` on `<html>`.
-  A part can force its theme with its own `data-theme`: invoice paper, logo boxes, the landing and sign-in
-  stay light. Use the theme variant for theme-only differences.
+  A part can force its theme with its own `data-theme`: invoice paper, logo boxes, the landing, sign-in and
+  error pages stay light. Use the theme variant for theme-only differences.
   - The `dark:` variant follows the nearest `data-theme`, so it stays off inside a part forced light.
 - A loading button shows only a centered spinner, at its own size and colors, and keeps its accessible name.
 - Status changes keep row geometry stable. Labels accompany status colors. Mark all demonstration data as Sample.

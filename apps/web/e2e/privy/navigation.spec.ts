@@ -449,9 +449,9 @@ test("the owner's invoice page names the next step of every exception", async ({
   body = { ...OPEN_INVOICE, expiresAt: closedAt, closesAt: closedAt, closed: true, deposits: [] };
   await open();
   await expect(main.getByRole("region", { name: "Details" })).toContainText("Checkout closed");
-  // R-77: the next step sits in the header; View payment stays in the amount card.
+  // R-77: the next step and View payment sit in the header.
   await expect(header.getByRole("link", { name: "New invoice" })).toBeVisible();
-  await expect(main.getByRole("link", { name: "View payment" })).toBeVisible();
+  await expect(header.getByRole("link", { name: "View payment" })).toBeVisible();
   await header.getByRole("button", { name: "More actions" }).click();
   await expect(page.getByRole("menuitem")).toHaveText(["Duplicate"]);
   await page.keyboard.press("Escape");

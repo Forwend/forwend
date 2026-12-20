@@ -245,7 +245,6 @@ function InvoicePage({
             over={over}
             recheck={payLink ? recheck : null}
             steps={steps}
-            paymentHref={paymentHref}
           />
           {payLink ? <InvoicePayLinkPhone payToken={payLink} /> : null}
           <InvoiceTimeline steps={steps} className="lg:hidden" />

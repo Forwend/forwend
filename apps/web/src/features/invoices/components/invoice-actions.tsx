@@ -16,7 +16,7 @@ import {
   TONES,
   useToast,
 } from "@forwend/ui-web";
-import { Ban, CopyPlus, Ellipsis, FilePen, Pencil, RefreshCw } from "lucide-react";
+import { ArrowLeftRight, Ban, CopyPlus, Ellipsis, FilePen, Pencil, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useCancelInvoiceMutation } from "@/features/invoices/api/invoices-api";
@@ -35,6 +35,7 @@ export interface InvoiceActionsProps {
   invoiceId: string;
   number: string;
   noun: string;
+  paymentHref?: string | null; // shown in the phone sheet until paid (paid puts it in the bottom bar)
   recheck: CheckStatusState | null;
   cancelable: boolean;
   onCanceled: () => void;
@@ -47,6 +48,7 @@ export function InvoiceActions({
   invoiceId,
   number,
   noun,
+  paymentHref = null,
   recheck,
   cancelable,
   onCanceled,
@@ -168,6 +170,14 @@ export function InvoiceActions({
         </IconButton>
         <Sheet open={sheet} onOpenChange={setSheet} title={number || COPY.moreActions}>
           <ul className="flex flex-col">
+            {paymentHref ? (
+              <li>
+                <Link href={paymentHref} onClick={() => setSheet(false)} className={ROW}>
+                  <ArrowLeftRight aria-hidden className={ICON} />
+                  {COPY.viewPayment}
+                </Link>
+              </li>
+            ) : null}
             {openEdit ? (
               <li>
                 <RowButton onClick={() => pick(openEdit)}>

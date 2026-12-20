@@ -15,9 +15,7 @@ export const TILE =
 
 // The figure on the left, its breakdown beside it from large screens.
 export const AMOUNT_BODY =
-  "grid gap-5 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,19rem)] lg:items-end";
-export const PHONE_ROW =
-  "flex min-h-12 items-center justify-between gap-3 border-t border-line px-4 text-sm font-medium sm:px-6 lg:hidden";
+  "grid gap-5 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,19rem)] lg:items-center";
 
 // Phones read the panels in ORDER; large screens put the client and details in a side column.
 export const GRID =

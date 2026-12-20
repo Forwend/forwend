@@ -1,5 +1,5 @@
 import { Skeleton } from "@forwend/ui-web";
-import { ChevronRight, FileText } from "lucide-react";
+import { FileText } from "lucide-react";
 import type { ReactNode } from "react";
 import {
   AMOUNT_BODY,
@@ -7,10 +7,8 @@ import {
   HEADER,
   HEADER_MORE,
   HEADER_TITLE,
-  ICON,
   MAIN_COLUMN,
   ORDER,
-  PHONE_ROW,
   SIDE_COLUMN,
   TILE,
   TITLE,
@@ -44,6 +42,7 @@ export function InvoiceDetailSkeleton({ back, request }: { back: ReactNode; requ
         {back}
         <div aria-hidden className={`${HEADER_MORE} flex gap-2`}>
           <Skeleton className="h-10 w-28 max-lg:hidden" />
+          <Skeleton className="h-10 w-32 max-lg:hidden" />
           <Skeleton className="h-10 w-20 max-lg:hidden" />
           <Skeleton className="size-10" />
         </div>
@@ -69,17 +68,12 @@ export function InvoiceDetailSkeleton({ back, request }: { back: ReactNode; requ
                   <Skeleton className="size-6 rounded-pill" />
                   <LineSkeleton size="text-sm" className="w-28" />
                 </span>
-                <LineSkeleton size="mt-4 text-sm sm:text-base" className="w-60 max-w-full" />
               </div>
               <Skeleton className="h-32 w-full" />
             </div>
             <div className="grid auto-cols-fr grid-flow-col gap-4 border-t border-line px-6 py-5 max-lg:hidden">
               {markers(4)}
             </div>
-            <p className={`${PHONE_ROW} text-ink`}>
-              {COPY.viewPayment}
-              <ChevronRight className={`${ICON} text-muted`} />
-            </p>
           </div>
           <div className="fw-panel lg:hidden">
             {title(COPY.progressTitle)}

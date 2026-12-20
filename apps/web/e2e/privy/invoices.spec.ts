@@ -363,7 +363,7 @@ test("a merchant creates an invoice, finds it in the list and opens its detail w
     }).format(new Date(`${due}T00:00:00Z`));
     await expect(page.getByRole("heading", { level: 1, name: invoice.number })).toBeVisible();
     await expect(page.getByText(title).filter({ visible: true })).toBeVisible();
-    // The amount and View payment sit in the amount card, under the header.
+    // View payment sits in the header; the amount sits in the amount card under it.
     const invoicePage = page.getByRole("main");
     await expect(invoicePage).toContainText("12.50 USDC");
     await expect(

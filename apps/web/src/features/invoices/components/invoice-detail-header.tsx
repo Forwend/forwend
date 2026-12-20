@@ -87,7 +87,7 @@ export function InvoiceDetailHeader({
   return (
     <header className={HEADER}>
       {back}
-      <div className={`${HEADER_MORE} flex items-center gap-2`}>
+      <div className={`${HEADER_MORE} flex flex-wrap items-center justify-end gap-2`}>
         {payLink ? (
           <div className="flex items-center gap-2 max-lg:hidden">
             <InvoicePayLinkActions payToken={payLink} />
@@ -136,12 +136,21 @@ export function InvoiceDetailHeader({
             </Link>
             {receiptLink(cx(buttonClasses({ variant: "secondary" }), "h-11 flex-1"))}
           </div>
-        ) : null}
+        ) : (
+          <Link
+            href={paymentHref}
+            className={cx(buttonClasses({ variant: "secondary" }), "max-lg:hidden")}
+          >
+            <ArrowLeftRight aria-hidden className={ICON} />
+            {COPY.viewPayment}
+          </Link>
+        )}
         <InvoiceActions
           profileId={profileId}
           invoiceId={invoice.invoiceId}
           number={number}
           noun={noun}
+          paymentHref={paidAt ? null : paymentHref}
           recheck={recheck}
           cancelable={beforePayment}
           onCanceled={onCanceled}
