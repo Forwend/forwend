@@ -245,6 +245,7 @@ type hookCrossChainJSON struct {
 	AssetID        string          `json:"assetId"`
 	Blockchain     string          `json:"blockchain"`
 	Symbol         string          `json:"symbol"`
+	CoingeckoID    *string         `json:"coingeckoId"`
 	Decimals       int             `json:"decimals"`
 	DepositAddress string          `json:"depositAddress"`
 	RefundTo       string          `json:"refundTo"`
@@ -483,7 +484,8 @@ func toHookCrossChainJSON(c *invoice.CrossChainPayment) *hookCrossChainJSON {
 		return httpio.OrNullTime(*t)
 	}
 	return &hookCrossChainJSON{Provider: "near_intents", QuoteID: c.QuoteID, AssetID: c.Asset, Blockchain: c.Blockchain,
-		Symbol: c.Symbol, Decimals: c.Decimals, DepositAddress: c.DepositAddress, RefundTo: c.RefundTo,
+		Symbol: c.Symbol, CoingeckoID: httpio.OrNull(c.CoingeckoID), Decimals: c.Decimals,
+		DepositAddress: c.DepositAddress, RefundTo: c.RefundTo,
 		AmountIn: c.AmountIn.String(), MinAmountIn: c.MinAmountIn.String(), AmountOut: c.AmountOut.String(),
 		Status: c.Status, Deposited: amount(c.Deposited), Delivered: amount(c.Delivered), Refunded: amount(c.Refunded),
 		RefundReason: httpio.OrNull(c.RefundReason), OriginTxs: c.OriginTxs, DestinationTxs: c.DestinationTxs,

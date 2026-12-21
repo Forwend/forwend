@@ -327,7 +327,8 @@ func (c *Chain) confirmedHead(ctx context.Context, judged, also []uint64, final 
 	return h, nil
 }
 
-// halts counts a scan that saw a rollback; HaltAfter in a row halt the chain until an operator clears it.
+// halts counts a scan that saw a rollback; HaltAfter in a row halt the chain until ClearHalt or an
+// operator clears it.
 func (c *Chain) halts(ctx context.Context, recordedHash *string, err error) error {
 	var seen rollback
 	if !errors.As(err, &seen) {

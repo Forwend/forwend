@@ -4364,8 +4364,8 @@ components:
         chain; 1Click delivered exactly amountOut of the option's USDC on Base. amountIn, deposited and refunded are in
         the token's base units; deposited, delivered and refunded are null until 1Click says. Paid still comes only
         from the Base balance (R-119).
-      required: [provider, quoteId, assetId, blockchain, symbol, decimals, depositAddress, refundTo, amountIn, minAmountIn,
-        amountOut, status, deposited, delivered, refunded, refundReason, originTxs, destinationTxs, shownUntil, deadline,
+      required: [provider, quoteId, assetId, blockchain, symbol, coingeckoId, decimals, depositAddress, refundTo, amountIn,
+        minAmountIn, amountOut, status, deposited, delivered, refunded, refundReason, originTxs, destinationTxs, shownUntil, deadline,
         createdAt, depositSeenAt, convertedAt, signed]
       properties:
         provider: { type: string, enum: [near_intents] }
@@ -4373,6 +4373,7 @@ components:
         assetId: { type: string }
         blockchain: { type: string }
         symbol: { type: string }
+        coingeckoId: { type: [string, "null"], description: "The token's CoinGecko id, for its logo and price." }
         decimals: { type: integer }
         depositAddress: { type: string }
         refundTo: { type: string }

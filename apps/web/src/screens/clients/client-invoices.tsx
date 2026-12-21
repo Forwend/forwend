@@ -13,6 +13,7 @@ import type { InvoiceSummary } from "@/features/invoices/types/invoices";
 import { useGetProfileTokensQuery } from "@/features/profiles/api/profiles-api";
 import { DataTable, DataTableSkeleton } from "@/shared/components/data-table";
 import { LoadError } from "@/shared/components/load-error";
+import { LIVE_QUERY } from "@/shared/config/refresh";
 import { APP_ROUTES } from "@/shared/config/routes";
 import { SEARCH_PARAM } from "@/shared/constants/search";
 import { formatDueDate, formatDueDateShort } from "@/shared/lib/dates";
@@ -29,7 +30,7 @@ export interface ClientInvoicesProps {
 // Invoices keep their own copy of the client, so this searches them by its email or name.
 export function ClientInvoices({ profileId, client }: ClientInvoicesProps) {
   const search = apiSearch(client.email ?? client.name) ?? "";
-  const list = useGetInvoicesInfiniteQuery({ profileId, q: search });
+  const list = useGetInvoicesInfiniteQuery({ profileId, q: search }, LIVE_QUERY);
   const tokens = useGetProfileTokensQuery(profileId);
   const rows = list.currentData?.pages[0]?.items ?? [];
   const all = `${APP_ROUTES.invoices}${withParam("", SEARCH_PARAM, search)}`;

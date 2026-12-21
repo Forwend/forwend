@@ -58,7 +58,6 @@ Rules that protect the contracts. Read before touching invoices, the watcher, th
 - Recovery sweeps read every block again later, so a log one RPC answer missed is still found.
   - Some finalized blocks may be kept by no RPC any more (R-191).
     - Arc's PublicNode and Blockdaemon nodes served logs 13 hours old but not 47 hours old.
-    - thirdweb on Arc (migration 94) served logs 170 hours old.
   - Only when every endpoint serving the chain answers that it lacks them does the sweep move on, to the oldest kept block.
     - It logs an `ALERT` with the skipped range. An endpoint that failed or rests may hold them, so the sweep waits then.
   - The fast scan read those blocks once. To read them again, add an endpoint with full history.
@@ -416,6 +415,9 @@ Limits:
   - A pending or lost settle answer keeps the payment settling until the chain shows the transfer or the expiry.
 - A rollback below the confirmed head halts that chain ([halt](architecture.md#confirmed-head-and-halt)).
   - Webhooks and emails already sent are not recalled; an operator corrects the books.
+  - A rollback that dropped nothing recorded ends its own halt once `finalized` has decided the fork (R-264).
+    - It checks 200,000 blocks, about 11 hours on Base and 14 on Arbitrum. A deeper dropped row would go unseen.
+    - That needs Ethereum to stop finalizing for that long, then to roll back as far. This risk is accepted.
   - It halts after 20 fast scans in a row see it, a minute or more. Until then:
     - scans record nothing, and the signer settles nothing: its reads at the dropped hash fail;
     - the ledger still books rows recorded before, where it reads no chain state: partial, late and held money;

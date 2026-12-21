@@ -9,12 +9,14 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ethereum/go-ethereum"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/ethclient"
 	"github.com/forwend/forwend/apps/backend/internal/address"
 	"github.com/forwend/forwend/apps/backend/internal/chaintest"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func dial(t *testing.T, a *chaintest.Anvil) *ethclient.Client {
@@ -215,5 +217,46 @@ func TestSupportRecoversWrongTokenAndWrongChainMoney(t *testing.T) {
 	}
 	if got := held(s); got != 2000000 {
 		t.Fatalf("receive address on the chain without a factory holds %d", got)
+	}
+}
+
+func TestAStrayIsReleasedHoweverLongItsRecoversTakeToRead(t *testing.T) {
+	t.Parallel()
+	e := setup(t)
+	ctx := t.Context()
+	_, receive := e.create(t, 7)
+	other := e.anvil.DeployToken()
+	e.anvil.Mint(other, "5000000")
+	hash := e.anvil.Transfer(other, receive, "2000000")
+	e.anvil.Mine(2)
+	proxy := e.anvil.Proxy()
+	slow, err := ethclient.Dial(proxy.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(slow.Close)
+	clients := map[uint64]*ethclient.Client{e.chainID: slow}
+	strays, err := FindStrays(ctx, e.pool, clients, hash)
+	if err != nil || len(strays) != 1 {
+		t.Fatalf("strays %+v, %v", strays, err)
+	}
+	if _, err := PlanRecovery(ctx, e.pool, slow, slow, strays[0], nil); err != nil {
+		t.Fatal(err)
+	}
+	proxy.Fail(func(c chaintest.Call) chaintest.Fault {
+		if c.Method == "eth_getLogs" {
+			time.Sleep(500 * time.Millisecond)
+		}
+		return chaintest.Forward
+	})
+	config := e.pool.Config()
+	config.ConnConfig.RuntimeParams["idle_in_transaction_session_timeout"] = "100"
+	pool, err := pgxpool.NewWithConfig(ctx, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	if n, err := ReleaseRecovery(ctx, pool, clients, hash); err != nil || n != 1 {
+		t.Fatalf("release: %d, %v", n, err)
 	}
 }

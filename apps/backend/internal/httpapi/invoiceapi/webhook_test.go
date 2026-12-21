@@ -149,6 +149,7 @@ var webhookKeys = []string{
 	"data.invoice.crossChain.amountOut",
 	"data.invoice.crossChain.assetId",
 	"data.invoice.crossChain.blockchain",
+	"data.invoice.crossChain.coingeckoId",
 	"data.invoice.crossChain.convertedAt",
 	"data.invoice.crossChain.createdAt",
 	"data.invoice.crossChain.deadline",

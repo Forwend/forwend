@@ -169,10 +169,11 @@ func pays(ctx context.Context, client *ethclient.Client, p Payment, a Authorizat
 	return false, nil
 }
 
-// usedIn is the transaction whose AuthorizationUsed or AuthorizationCanceled log spent the nonce. The use lies
-// between the payment's verify, less a clock margin, and validBefore (or head for a cancel), so only those blocks are searched.
+// usedIn is the transaction whose AuthorizationUsed or AuthorizationCanceled log spent the nonce. A use lies between
+// the payment's verify, less a clock margin, and validBefore: only those few blocks are read first, as providers refuse
+// a long range. A cancel can also come later, up to head.
 func usedIn(ctx context.Context, client *ethclient.Client, p Payment, a Authorization,
-	head *types.Header) (common.Hash, bool, error) {
+	head *types.Header) (tx common.Hash, canceled bool, err error) {
 	from, err := blockAt(ctx, client, head, uint64(p.CreatedAt.Add(-2*time.Minute).Unix()))
 	if err != nil {
 		return common.Hash{}, false, err
@@ -182,30 +183,20 @@ func usedIn(ctx context.Context, client *ethclient.Client, p Payment, a Authoriz
 	if err != nil {
 		return common.Hash{}, false, err
 	}
-	// cancelAuthorization can run after validBefore too, so include up to head when searching cancels.
-	top := head.Number.Uint64()
-	if to > top {
-		to = top
-	}
-	logs, err := client.FilterLogs(ctx, ethereum.FilterQuery{FromBlock: new(big.Int).SetUint64(from),
-		ToBlock: new(big.Int).SetUint64(top), Addresses: []common.Address{common.HexToAddress(p.Token)},
+	query := ethereum.FilterQuery{Addresses: []common.Address{common.HexToAddress(p.Token)},
 		Topics: [][]common.Hash{{authorizationUsed, authorizationCanceled},
-			{common.BytesToHash(common.HexToAddress(a.From).Bytes())},
-			{common.HexToHash(a.Nonce)}}})
+			{common.BytesToHash(common.HexToAddress(a.From).Bytes())}, {common.HexToHash(a.Nonce)}}}
+	top := head.Number.Uint64()
+	query.FromBlock, query.ToBlock = new(big.Int).SetUint64(from), new(big.Int).SetUint64(min(to, top))
+	logs, err := client.FilterLogs(ctx, query)
+	if err == nil && len(logs) == 0 && to < top {
+		query.FromBlock, query.ToBlock = new(big.Int).SetUint64(to+1), head.Number
+		logs, err = client.FilterLogs(ctx, query)
+	}
 	if err != nil || len(logs) == 0 {
 		return common.Hash{}, false, err
 	}
-	for _, l := range logs {
-		if len(l.Topics) > 0 && l.Topics[0] == authorizationUsed && l.BlockNumber <= to {
-			return l.TxHash, false, nil
-		}
-	}
-	for _, l := range logs {
-		if len(l.Topics) > 0 && l.Topics[0] == authorizationCanceled {
-			return l.TxHash, true, nil
-		}
-	}
-	return common.Hash{}, false, nil
+	return logs[0].TxHash, logs[0].Topics[0] == authorizationCanceled, nil
 }
 
 // blockAt is the first block at or below head whose time is at least t, or head's number + 1 when none is. It steps

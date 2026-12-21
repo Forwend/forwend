@@ -241,6 +241,14 @@ func TestWorkerFollowsAQuoteFromDepositToConversion(t *testing.T) {
 		"amountIn": "101120000", "deposited": "101120000", "status": "SUCCESS"}); !reflect.DeepEqual(c, want) {
 		t.Fatalf("owner crossChain %v, want %v", c, want)
 	}
+
+	e.exec(t, `UPDATE intents_tokens SET coingecko_id = 'tether' WHERE asset_id = $1`, tronUSDT)
+	events := e.call(t, "GET", "/v1/profiles/"+e.aliceProfile+"/webhook-events?type=invoice.paid", "did:privy:alice", "", "")
+	if items, _ := events.body["items"].([]any); len(items) != 1 {
+		t.Fatalf("webhook events: %d %v", events.status, events.body)
+	} else if c := items[0].(map[string]any)["data"].(map[string]any)["invoice"].(map[string]any)["crossChain"].(map[string]any); c["coingeckoId"] != "tether" {
+		t.Fatalf("webhook crossChain %v, want tether's id", c)
+	}
 }
 
 func TestWorkerStopsAQuoteNobodyPaidAndRecordsAFailure(t *testing.T) {

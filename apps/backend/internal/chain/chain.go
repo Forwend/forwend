@@ -74,7 +74,8 @@ func hostOf(raw string) string {
 	return u.Host
 }
 
-// ErrHalted: the chain rolled back below the head the watcher recorded; booking and settling wait for an operator.
+// ErrHalted: the chain rolled back below the head the watcher recorded; booking and settling wait
+// until the halt is cleared.
 var ErrHalted = errors.New("chain halted: it rolled back below its confirmed head")
 
 // Enabled leaves out halted chains, so the worker and the signer stop their jobs as for a disabled chain.

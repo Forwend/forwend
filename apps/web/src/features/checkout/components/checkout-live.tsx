@@ -27,7 +27,7 @@ import type { PaymentDeposit, PaymentDetail } from "@/features/payments/types/pa
 import { APP_ROUTES } from "@/shared/config/routes";
 import { MONEY_COPY } from "@/shared/constants/money-copy";
 import { API_DEPOSIT_STATUSES } from "@/shared/constants/payment-state";
-import { chainName, crossChainActive } from "@/shared/lib/chains";
+import { chainName, crossChainActive, crossChainMoving } from "@/shared/lib/chains";
 import { formatUsd, usdCents } from "@/shared/lib/money";
 
 const POLL_MS = 3_000;
@@ -61,12 +61,11 @@ export function CheckoutLive({ profileId, session, amountUsd, onNewSale }: Check
   const payment = read.currentData ?? session.payment;
   const status = paymentDisplayStatus(payment);
   const done = DONE.has(status);
-  // Once 1Click has seen an origin deposit and is converting it, hide the QR so a second scan cannot double-pay.
-  const crossConverting = Boolean(
-    read.currentData?.crossChain &&
-      read.currentData.crossChain.depositSeenAt !== null &&
-      crossChainActive(read.currentData.crossChain),
-  );
+  const cross = read.currentData?.crossChain;
+  // Once 1Click has seen an origin deposit, hide the QR until its USDC is recorded on Base, so a second scan cannot double-pay.
+  const crossConverting =
+    Boolean(cross?.depositSeenAt) &&
+    (status === PAYMENT_STATUS.open ? crossChainMoving(cross) : crossChainActive(cross));
   const url = payment.hostedUrl ?? "";
   const [copied, copy] = useCopy(url);
   const paid = status === PAYMENT_STATUS.paid || status === PAYMENT_STATUS.overpaid;

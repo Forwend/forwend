@@ -1010,8 +1010,8 @@ R-19 and R-42; the full schema is in openapi.yaml.
   - That deadline is the settle deadline, or 30 days after an early receiver deploy if sooner.
   - Confirmed refunds or settlements prevent reopening. Every movement of the option must be booked first.
   - Missing evidence returns 409 `payment_reconciliation_pending`; any other refusal is 409 `invoice_not_reopenable`.
-  - So does a halted chain ([halt](architecture.md#confirmed-head-and-halt)): 409 `payment_reconciliation_pending` until an
-    operator clears it.
+  - So does a halted chain ([halt](architecture.md#confirmed-head-and-halt)): 409 `payment_reconciliation_pending` until the
+    halt is cleared.
   - Its checkout opens again until a day before that deadline, at the same address and terms.
   - It locks the rows the ledger locks, in its order.
   - `ledger.Reopen` books the reopen ([invoice states](architecture.md#invoice-states)).

@@ -274,76 +274,89 @@ func TestRecheckLeavesInvoicesPastTheWatchWindow(t *testing.T) {
 	}
 }
 
-func TestWorkerDisabledChainsAndActiveBorrows(t *testing.T) {
+func TestTickClosesADisabledChainsClients(t *testing.T) {
 	ctx := t.Context()
 	a := chaintest.Start(t)
-	url := databasetest.Migrated(t, database.Migrate)
-	pool, err := database.Open(ctx, url)
+	pool, err := database.Open(ctx, databasetest.Migrated(t, database.Migrate))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	const offChain = uint64(31338)
 	if _, err := pool.Exec(ctx, `INSERT INTO chains (chain_id, chain_family, name, enabled)
-		VALUES ($1, 'evm', 'anvil', true), ($2, 'evm', 'off', false)`, chaintest.ChainID, offChain); err != nil {
+		VALUES ($1, 'evm', 'anvil', true)`, chaintest.ChainID); err != nil {
 		t.Fatal(err)
 	}
-	specFor := func(id uint64) chain.Spec {
-		return chain.Spec{ChainID: id, AllowLoopback: true, Endpoints: []chain.Endpoint{{
-			ID: "rpc-0", Provider: "provider-0", Role: chain.Primary, Tier: chain.Public, URL: a.URL, BudgetGroup: "budget-0",
-		}}}
-	}
-	w := New(pool, map[uint64]chain.Spec{chaintest.ChainID: specFor(chaintest.ChainID), offChain: specFor(offChain)}, 1000, nil)
+	w := New(pool, map[uint64]chain.Spec{chaintest.ChainID: {ChainID: chaintest.ChainID, AllowLoopback: true,
+		Endpoints: []chain.Endpoint{{ID: "rpc-0", Provider: "provider-0", Role: chain.Primary, Tier: chain.Public,
+			URL: a.URL, BudgetGroup: "budget-0"}}}}, 1000, nil)
 	t.Cleanup(w.Close)
-
-	// SyncEnabled populates disabled across all specs before any borrow occurs.
-	if err := w.SyncEnabled(ctx); err != nil {
-		t.Fatal(err)
+	tick := func() int {
+		w.Round(ctx)
+		w.historical.Wait()
+		return len(w.chains)
 	}
-	if _, _, err := w.BorrowClient(offChain); err == nil {
-		t.Fatal("BorrowClient succeeded for a disabled chain")
-	}
-	w.mu.Lock()
-	_, createdDisabled := w.chains[offChain]
-	w.mu.Unlock()
-	if createdDisabled {
-		t.Fatal("BorrowClient created an RPC pool for a disabled chain")
-	}
-
-	// Borrow an enabled chain, then disable it in Postgres while the borrow is held.
-	client, release, err := w.BorrowClient(chaintest.ChainID)
-	if err != nil {
-		t.Fatal(err)
+	if got := tick(); got != 1 {
+		t.Fatalf("an enabled chain has %d clients, want 1", got)
 	}
 	if _, err := pool.Exec(ctx, "UPDATE chains SET enabled = false WHERE chain_id = $1", chaintest.ChainID); err != nil {
 		t.Fatal(err)
 	}
-	w.Tick(ctx)
-	w.jobs.Wait()
+	if got := tick(); got != 0 {
+		t.Fatalf("a disabled chain keeps %d clients, want 0", got)
+	}
+}
+
+func TestDepositMadeWhileAChainWasHaltedIsBookedAfterTheHaltClears(t *testing.T) {
+	ctx := context.Background()
+	a := chaintest.Start(t)
+	token := a.DeployToken()
+	a.Mint(token, "100000000")
+	pool, err := database.Open(ctx, databasetest.Migrated(t, database.Migrate))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	if _, err := pool.Exec(ctx, `
+		WITH c AS (INSERT INTO chains (chain_id, chain_family, name, enabled, confirm_tag)
+		           VALUES ($1, 'evm', 'anvil', true, 'safe')),
+		     tk AS (INSERT INTO tokens (chain_id, chain_family, contract, symbol, decimals, enabled)
+		            VALUES ($1, 'evm', $2, 'USDC', 6, true)),
+		     u AS (INSERT INTO users (privy_user_id) VALUES ('did:privy:alice') RETURNING id),
+		     p AS (INSERT INTO profiles (user_id, kind) SELECT id, 'freelancer' FROM u RETURNING id)
+		INSERT INTO invoices (id, profile_id, chain_id, chain_family, token_contract, amount, expires_at, settle_deadline,
+		    recipient_address, receive_method, factory_address, receive_address, idempotency_key, request_hash)
+		SELECT '0x' || repeat('01', 32), id, $1, 'evm', $2, 5000000, 1800000000, 1800086400,
+		    '0x1111111111111111111111111111111111111111', 'evm_create2', '0x2222222222222222222222222222222222222222',
+		    $3, 'key-1', decode(repeat('00', 32), 'hex') FROM p`, chaintest.ChainID, token, receive); err != nil {
+		t.Fatal(err)
+	}
+	w := New(pool, map[uint64]chain.Spec{chaintest.ChainID: {ChainID: chaintest.ChainID, AllowLoopback: true,
+		Endpoints: []chain.Endpoint{{ID: "rpc-0", Provider: "provider-0", Role: chain.Primary, Tier: chain.Private,
+			Priority: 0, URL: a.URL, BudgetGroup: "budget-0"}}}}, 1000, nil)
+	defer w.Close()
+	w.Round(ctx)
 	w.historical.Wait()
-	w.Tick(ctx)
-
-	// New borrows must be rejected while the existing borrowed client stays open.
-	if _, _, err := w.BorrowClient(chaintest.ChainID); err == nil {
-		t.Fatal("BorrowClient succeeded after chain was disabled")
+	if _, err := pool.Exec(ctx, `UPDATE chain_cursors SET halted_at = now(), last_finalized_hash = '0x' || repeat('ee', 32)`); err != nil {
+		t.Fatal(err)
 	}
-	if _, err := client.BlockNumber(ctx); err != nil {
-		t.Fatalf("borrowed client failed before release: %v", err)
+	a.Transfer(token, receive, "5000000")
+	a.Mine(5)
+	status := func() (status string) {
+		t.Helper()
+		if err := pool.QueryRow(ctx, "SELECT payment_status FROM invoices").Scan(&status); err != nil {
+			t.Fatal(err)
+		}
+		return status
 	}
-	w.mu.Lock()
-	_, stillOpen := w.chains[chaintest.ChainID]
-	w.mu.Unlock()
-	if !stillOpen {
-		t.Fatal("Tick closed RPC pool while a borrow was still active")
+	w.alertedAt = time.Time{}
+	w.haltCheckEvery = 10 * time.Millisecond
+	w.Round(ctx) // the first round after the halt alerts, starts the check and closes the chain's jobs
+	if got := status(); got != "open" {
+		t.Fatalf("invoice %s on a halted chain, want open", got)
 	}
-
-	// After release, the next Tick closes and removes the disabled chain's pool.
-	release()
-	w.Tick(ctx)
-	w.mu.Lock()
-	_, afterRelease := w.chains[chaintest.ChainID]
-	w.mu.Unlock()
-	if afterRelease {
-		t.Fatal("Tick did not close disabled chain's RPC pool after borrow released")
+	w.halts.Wait()
+	w.Round(ctx)
+	if got := status(); got != "paid" {
+		t.Fatalf("invoice %s after the halt cleared, want paid", got)
 	}
 }
