@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"sync"
+	"slices"
 	"time"
 
 	"github.com/ethereum/go-ethereum/ethclient"
@@ -16,9 +16,14 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+// RescanTimeout bounds each history job. A recovery round makes about five paced calls, each waiting up to 2 s for the
+// budget its provider's other chains share.
 const RescanTimeout = 30 * time.Second
 
 const RoundTimeout = 2 * time.Minute
+
+// haltCheckTimeout is long because a busy chain has many blocks to check; nothing waits for that job.
+const haltCheckTimeout = time.Hour
 
 // LockKey is the worker's advisory lock: two workers would race on the chain cursors.
 const LockKey int64 = 0x666f7277656e6401 // "forwend" 1
@@ -33,77 +38,24 @@ type Worker struct {
 	pool       *pgxpool.Pool
 	specs      map[uint64]chain.Spec
 	rate       float64
-	mu         sync.Mutex
 	chains     map[uint64]*chainState
-	disabled   map[uint64]bool
-	borrows    map[uint64]int
 	jobs       chain.Jobs
 	historical chain.Jobs
+	halts      chain.Jobs
 	budget     *chain.Budget
 	alertedAt  time.Time
+	// haltCheckEvery spaces the checks that must all agree before a halt ends.
+	haltCheckEvery time.Duration
 }
 
 func New(pool *pgxpool.Pool, specs map[uint64]chain.Spec, rate float64, budget *chain.Budget) *Worker {
 	return &Worker{budget: budget, pool: pool, specs: specs, rate: rate, chains: map[uint64]*chainState{},
-		disabled: map[uint64]bool{}, borrows: map[uint64]int{}}
-}
-
-func (w *Worker) syncDisabledLocked(ids []uint64) map[uint64]bool {
-	enabled := make(map[uint64]bool, len(ids))
-	for _, id := range ids {
-		enabled[id] = true
-	}
-	for id := range w.specs {
-		if enabled[id] {
-			delete(w.disabled, id)
-		} else {
-			w.disabled[id] = true
-		}
-	}
-	return enabled
-}
-
-// SyncEnabled initializes disabled chains from the database before background callers borrow clients.
-func (w *Worker) SyncEnabled(ctx context.Context) error {
-	ids, err := chain.Enabled(ctx, w.pool)
-	if err != nil {
-		return err
-	}
-	w.mu.Lock()
-	w.syncDisabledLocked(ids)
-	w.mu.Unlock()
-	return nil
-}
-
-// BorrowClient returns the shared RPC client and a release func; Tick defers closing the pool until released.
-func (w *Worker) BorrowClient(chainID uint64) (*ethclient.Client, func(), error) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if w.disabled[chainID] {
-		return nil, nil, fmt.Errorf("chain %d is disabled", chainID)
-	}
-	cs, err := w.ensureChainLocked(chainID)
-	if err != nil {
-		return nil, nil, err
-	}
-	w.borrows[chainID]++
-	var once sync.Once
-	release := func() {
-		once.Do(func() {
-			w.mu.Lock()
-			w.borrows[chainID]--
-			if w.borrows[chainID] == 0 {
-				delete(w.borrows, chainID)
-			}
-			w.mu.Unlock()
-		})
-	}
-	return cs.client, release, nil
+		haltCheckEvery: 3 * time.Second}
 }
 
 var errUnknownChain = errors.New("enabled chain is not in the chain list")
 
-func (w *Worker) ensureChainLocked(id uint64) (*chainState, error) {
+func (w *Worker) ensureChain(id uint64) (*chainState, error) {
 	if cs, ok := w.chains[id]; ok {
 		return cs, nil
 	}
@@ -143,32 +95,21 @@ func (w *Worker) Tick(ctx context.Context) {
 			slog.Error("worker alerts", "err", err)
 		}
 	}
-	w.mu.Lock()
-	enabled := w.syncDisabledLocked(ids)
-	var toClose []chain.RPCs
 	for id, cs := range w.chains {
-		if !enabled[id] {
-			w.disabled[id] = true
+		if !slices.Contains(ids, id) {
 			w.jobs.Cancel(id)
 			w.historical.Cancel(id)
-			if w.jobs.Idle(id) && w.historical.Idle(id) && w.borrows[id] == 0 {
-				toClose = append(toClose, cs.rpcs)
+			if w.jobs.Idle(id) && w.historical.Idle(id) {
+				cs.rpcs.Close()
 				delete(w.chains, id)
 			}
 		}
-	}
-	w.mu.Unlock()
-	for _, r := range toClose {
-		r.Close()
 	}
 	for _, id := range ids {
 		if !w.jobs.Idle(id) {
 			continue
 		}
-		w.mu.Lock()
-		delete(w.disabled, id)
-		cs, err := w.ensureChainLocked(id)
-		w.mu.Unlock()
+		cs, err := w.ensureChain(id)
 		if errors.Is(err, errUnknownChain) {
 			slog.Error("enabled chain is not in the chain list", "chain", id)
 			continue
@@ -194,7 +135,7 @@ func (w *Worker) Tick(ctx context.Context) {
 				slog.Error("worker rescans", "chain", id, "err", chain.Redact(rescanErr))
 			}
 			cancelRescan()
-			recoveryCtx, cancelRecovery := context.WithTimeout(ctx, 10*time.Second)
+			recoveryCtx, cancelRecovery := context.WithTimeout(ctx, RescanTimeout)
 			if recoveryErr := cs.history.Recover(recoveryCtx); recoveryErr != nil {
 				slog.Error("worker recovery", "chain", id, "err", chain.Redact(recoveryErr))
 			}
@@ -203,11 +144,32 @@ func (w *Worker) Tick(ctx context.Context) {
 	}
 }
 
+// clearHalt checks in the background whether a halted chain can go on. Its job and clients are its own: Tick cancels a
+// halted chain's other jobs and closes their clients.
+func (w *Worker) clearHalt(ctx context.Context, id uint64) {
+	spec, known := w.specs[id]
+	if !known {
+		return
+	}
+	w.halts.Start(ctx, id, func(ctx context.Context) {
+		r, err := chain.NewRPCs(spec, w.rate, w.budget)
+		if err != nil {
+			slog.Error("pick RPCs", "chain", id, "err", chain.Redact(err))
+			return
+		}
+		defer r.Close()
+		ctx, cancel := context.WithTimeout(ctx, haltCheckTimeout)
+		defer cancel()
+		if err := watcher.NewChain(w.pool, id, r.Client).ClearHalt(ctx, w.haltCheckEvery); err != nil {
+			slog.Error("worker halt check", "chain", id, "err", chain.Redact(err))
+		}
+	})
+}
+
 func (w *Worker) Close() {
 	w.jobs.Close()
 	w.historical.Close()
-	w.mu.Lock()
-	defer w.mu.Unlock()
+	w.halts.Close()
 	for id, cs := range w.chains {
 		cs.rpcs.Close()
 		delete(w.chains, id)

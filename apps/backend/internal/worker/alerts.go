@@ -42,6 +42,7 @@ func (w *Worker) alert(ctx context.Context) error {
 		if halted != nil {
 			slog.Error("ALERT chain halted: it rolled back below its confirmed head", "chain", id, "since", *halted,
 				"next", "follow the halt runbook in docs/backend/architecture.md#confirmed-head-and-halt")
+			w.clearHalt(ctx, uint64(id))
 		}
 		if behind > int64(StalledAfter/time.Second) {
 			slog.Error("ALERT chain scan stalled: its confirmed head is far behind the clock", "chain", id,

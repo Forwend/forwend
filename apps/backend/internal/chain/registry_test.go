@@ -36,7 +36,7 @@ func TestDatabaseEndpointConfiguration(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := specs[84532]
-	if s.Name != "base-sepolia" || s.ConfirmTag != "safe" || len(s.Endpoints) != 5 || ordered(s.Endpoints)[0].ID != "private-a" {
+	if s.Name != "base-sepolia" || s.ConfirmTag != "safe" || len(s.Endpoints) != 4 || ordered(s.Endpoints)[0].ID != "private-a" {
 		t.Fatal("registry lost chain or endpoint priority")
 	}
 	for _, e := range s.Endpoints {
@@ -84,7 +84,7 @@ func TestMainnetChainsStartOffInLiveMode(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	mainnets := map[uint64]int{8453: 3, 42161: 3, 5042: 4, 4217: 4}
+	mainnets := map[uint64]int{8453: 2, 42161: 2, 5042: 3, 4217: 4}
 	var off int
 	if err := db.QueryRow(ctx, `SELECT count(*) FROM chains
  WHERE chain_id IN (8453, 42161, 5042, 4217) AND livemode AND NOT enabled`).Scan(&off); err != nil || off != 4 {

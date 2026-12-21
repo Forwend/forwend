@@ -309,10 +309,120 @@ test("merchant separates payment, held funds, delivery and store records", async
   await context.close();
 });
 
+test("the balance report refreshes when the owner comes back to the tab", async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 1000 },
+    storageState: session,
+  });
+  const page = await context.newPage();
+  await mockPayments(page);
+  let scanCurrent = false;
+  await page.route("**/payments/reconciliation?*", (route) =>
+    route.fulfill({
+      json: { ...report, assets: report.assets.map((asset) => ({ ...asset, scanCurrent })) },
+    }),
+  );
+  await page.goto("/app/payments?view=reconciliation");
+  const row = page.getByRole("main").getByRole("row").filter({ hasText: "Sample shop" });
+  await expect(row).toContainText("Still checking");
+  scanCurrent = true;
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(row).toContainText("Verified");
+  await context.close();
+});
+
+test("a sale paid from another chain hides its QR code until the money reaches Base", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 1000 },
+    storageState: session,
+  });
+  const page = await context.newPage();
+  await mockPayments(page);
+  const sale = {
+    ...payment,
+    optionLocked: false,
+    optionCount: 2,
+    paymentStatus: "open",
+    settlementStatus: "none",
+    closesAt: new Date(Date.now() + 3_600_000).toISOString(),
+    amounts: { ...amounts, payable: "0", held: "0" },
+    receipts: [],
+  };
+  const option = detail.options[0];
+  let crossStatus: string | null = null;
+  let paid = false;
+  await page.route(`/api/v1/profiles/${PROFILE}/checkout-sessions`, (route) =>
+    route.fulfill({ json: { sessionId: sale.paymentId, payment: sale } }),
+  );
+  await page.route(`**/payments/${payment.paymentId}?view=summary`, (route) =>
+    route.fulfill({
+      json: {
+        ...detail,
+        ...sale,
+        paymentStatus: paid ? "paid" : "open",
+        problems: [],
+        options: [
+          {
+            ...option,
+            settlementStatus: "none",
+            amounts: sale.amounts,
+            settlement: null,
+            deposits: [],
+          },
+        ],
+        crossChain: crossStatus && {
+          blockchain: "sol",
+          symbol: "SOL",
+          coingeckoId: "solana",
+          decimals: 9,
+          amountIn: "10000000",
+          status: crossStatus,
+          deposited: "10000000",
+          refunded: null,
+          originTxs: [],
+          destinationTxs: [],
+          depositSeenAt: AT,
+          convertedAt: crossStatus === "SUCCESS" ? AT : null,
+        },
+      },
+    }),
+  );
+  await page.goto("/app/checkout");
+  const main = page.getByRole("main");
+  await main.getByLabel("Amount to charge").fill("2.00");
+  await main.getByRole("button", { name: "Show QR code" }).click();
+  const qr = main.getByRole("img", { name: "Scan to pay" });
+  const cancel = main.getByRole("button", { name: "Cancel sale" });
+  await expect(qr).toBeVisible();
+  await expect(cancel).toBeVisible();
+  crossStatus = "PROCESSING";
+  await expect(main.getByText("Payment seen", { exact: true })).toBeVisible();
+  await expect(qr).toHaveCount(0);
+  crossStatus = "SUCCESS";
+  // Two reads: the first may have started before the change.
+  await page.waitForResponse(/view=summary/);
+  await page.waitForResponse(/view=summary/);
+  await expect(main.getByText("Payment seen", { exact: true })).toBeVisible();
+  await expect(qr).toHaveCount(0);
+  await expect(cancel).toHaveCount(0);
+  // A returned payment can be paid again.
+  crossStatus = "REFUNDED";
+  await expect(qr).toBeVisible();
+  paid = true;
+  await expect(main.getByText("You can hand over the order.", { exact: true })).toBeVisible();
+  await context.close();
+});
+
 test("failed store loading blocks invoice creation until an explicit retry succeeds", async ({
   browser,
 }) => {
-  const context = await browser.newContext({ storageState: session });
+  const context = await browser.newContext({
+    // The form goes in steps, with Continue, only on a phone.
+    viewport: { width: 390, height: 844 },
+    storageState: session,
+  });
   const page = await context.newPage();
   await mockApi(page);
   let failed = true;
@@ -808,7 +918,7 @@ test("payment detail tracks settlement finality and keeps its transaction link",
   const state = transfer.locator("[data-status]").filter({ visible: true });
   await expect(state).toHaveText("Confirming");
   await expect(
-    transfer.getByRole("button", { name: "375 blocks remaining · About 13 min left" }),
+    transfer.getByRole("button", { name: "375 blocks remaining. About 13 min left" }),
   ).toBeVisible();
   await expect(page.getByText("Outgoing transfer not yet confirmed")).toHaveCount(0);
   await expect(page.getByText("Settlement delayed", { exact: true })).toHaveCount(0);
@@ -829,7 +939,7 @@ test("payment detail tracks settlement finality and keeps its transaction link",
   await page.reload();
   await expect(state).toHaveText("Confirming");
   await expect(
-    transfer.getByRole("button", { name: "125 blocks remaining · About 5 min left" }),
+    transfer.getByRole("button", { name: "125 blocks remaining. About 5 min left" }),
   ).toBeVisible();
   blocksLeft = 0;
   await page.reload();

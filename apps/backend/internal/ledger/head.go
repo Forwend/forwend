@@ -39,8 +39,8 @@ func Head(ctx context.Context, db rowQuerier, chainID uint64) (chain.Block, erro
 	return head, nil
 }
 
-// NotHalted is chain.ErrHalted while invoice's chain is halted: what was booked there may be wrong until an operator
-// clears it.
+// NotHalted is chain.ErrHalted while invoice's chain is halted: what was booked there may be wrong until the halt
+// is cleared.
 func NotHalted(ctx context.Context, db rowQuerier, invoiceID string) error {
 	var halted bool
 	if err := db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM invoices i JOIN chain_cursors c ON c.chain_id = i.chain_id

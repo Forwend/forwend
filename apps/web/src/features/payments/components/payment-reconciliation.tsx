@@ -27,6 +27,7 @@ import { TokenMark } from "@/shared/components/chains/token-mark";
 import { LoadError } from "@/shared/components/load-error";
 import { NoMatch } from "@/shared/components/no-match";
 import { LineSkeleton } from "@/shared/components/rows-skeleton";
+import { SLOW_LIVE_QUERY } from "@/shared/config/refresh";
 import { tokenMatches } from "@/shared/lib/chains";
 import { foldText } from "@/shared/lib/search";
 
@@ -51,12 +52,10 @@ export interface PaymentReconciliationProps {
 export function PaymentReconciliation({ profileId, filters }: PaymentReconciliationProps) {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const report = useGetPaymentReconciliationQuery({
-    profileId,
-    filters,
-    from: from || undefined,
-    to: to || undefined,
-  });
+  const report = useGetPaymentReconciliationQuery(
+    { profileId, filters, from: from || undefined, to: to || undefined },
+    SLOW_LIVE_QUERY,
+  );
   const data = report.currentData;
   const [query, setQuery] = useState("");
   const [only, setOnly] = useState<string>(ALL);
@@ -118,6 +117,14 @@ export function PaymentReconciliation({ profileId, filters }: PaymentReconciliat
             ]}
           />
         </div>
+      ) : null}
+      {report.isError && data ? (
+        <LoadError
+          inline
+          message={COPY.failed}
+          onRetry={() => void report.refetch()}
+          retrying={report.isFetching}
+        />
       ) : null}
       <div className="fw-panel flex min-h-72 flex-col overflow-hidden">
         {report.isError && !data ? (

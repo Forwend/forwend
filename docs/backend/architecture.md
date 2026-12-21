@@ -430,7 +430,7 @@ Rules:
   - Ledger booking and settlement continue reading `ledger_entries` directly.
 - Public link page views increment `payment_link_visits` instead of locking `payment_links`, avoiding contention with `Pay`.
 - `outbox_events.leased_until` leases email deliveries so Resend HTTP calls run outside Postgres transactions.
-- `rpc_budgets` is `UNLOGGED`, and `chain.Budget` grows local time-window leases adaptively under sustained load while reserving exact cost when idle.
+- `rpc_budgets` is `UNLOGGED`, and `chain.Budget` reserves the exact cost of each request in it.
 
 ## Privy
 
@@ -600,13 +600,29 @@ The watcher alone picks the head that money decisions trust (R-259).
   - its payments choose no option of a payer-chooses invoice;
   - `ledger.Reopen` and `ops return` refuse its invoices;
   - the worker logs `ALERT chain halted` every 5 minutes.
+- With each of those alerts, unless a check still runs, the worker checks whether the halt can end by itself (R-264, `watcher.ClearHalt`).
+  - The chain's own `finalized` head must have passed the recorded head, so the fork is decided.
+  - The block of every row confirmed in the last 200,000 blocks must still be on the chain.
+    - One kept block isn't enough. The new fork's rows are confirmed too, until its head passes the recorded one.
+  - `watcher.HaltAfter` (20) checks in a row, 3 seconds or more apart, must agree. Any other answer or error keeps the halt.
+    - With many blocks to check they are further apart, as they cost RPC budget. One try takes at most an hour.
+    - One answer isn't enough: a node still on the dropped fork would show a dropped block as kept.
+  - Then nothing recorded was dropped, and it clears the halt. The next scans read on from the same cursor.
+    - Recovery reads the 200,000 blocks below the recorded head again.
+    - The new fork may hold deposits there, deeper than the scan's own overlap.
+    - `cleared_at` stays as it was: no row was reviewed.
+  - A dropped row logs `ALERT the rollback dropped a confirmed row; the halt stays`.
+  - A chain that confirms at `finalized` broke finality itself, so its halt always waits for an operator.
 - Recovery, Check status rescans and `ops deposit` confirm only at or below the recorded head.
   - A deposit above it goes in `detected`, and the next fast scan confirms it.
   - `ops deposit` records nothing then and says to try later, as it does while any of the transaction's deposits waits.
 
-To clear a halt, with no restart:
+To clear a halt that stays, with no restart:
 
-1. Find the last block both forks share: the highest recorded block whose hash the chain still shows at its height.
+1. Find `:common`, the block above which something recorded was dropped. The fork itself can be lower.
+   - Take every confirmed row of the last 200,000 blocks whose hash the chain no longer shows at its height.
+   - `:common` is just below the lowest of them. With none, it is the recorded head minus 200,000.
+   - Don't take the highest row that still matches: it can be on the new fork only, above a dropped one.
 2. List what was confirmed above it:
    ```sql
    SELECT id, invoice_id, tx_hash, block_number, block_hash, booked FROM chain_transfers
@@ -630,7 +646,13 @@ To clear a halt, with no restart:
    - Otherwise the choice can't change: a trigger keeps `chosen_id` once set.
    - Return the other options' held money with `ops return`, and tell the owner the chosen option is unpaid.
 6. Clear the halt:
-   `UPDATE chain_cursors SET halted_at = NULL, last_finalized_hash = NULL, cleared_at = now() WHERE chain_id = :chain;`
+   ```sql
+   UPDATE chain_recoveries r SET target_block = greatest(r.target_block, c.last_finalized_block),
+     next_block = least(r.next_block, :common, greatest(c.last_finalized_block - 200000, 0))
+     FROM chain_cursors c WHERE c.chain_id = r.chain_id AND r.chain_id = :chain;
+   UPDATE chain_cursors SET halted_at = NULL, last_finalized_hash = NULL, cleared_at = now() WHERE chain_id = :chain;
+   ```
+   - The first statement makes recovery read the new fork from well below where it began.
    - The next fast scan records the head and its hash again. Until then, money decisions wait.
    - The worker and the signer take the chain up again in their next round.
    - A row confirmed before `cleared_at` was checked: its transaction mined again, at any log index, is skipped.
@@ -798,7 +820,7 @@ Refused intents (`status = 'refused'`) also carry their reason; waiting ones are
   - Only a refund authority recovery deploys a receiver of an unpaid option early.
   - A deploy after the close can't end the window sooner: the settle grace is at most 7 days.
   - Not while a refund is under way: `refund_status` must be `held`.
-  - Not while the chain is halted: `ledger.Reopen` refuses until an operator clears it.
+  - Not while the chain is halted: `ledger.Reopen` refuses until the halt is cleared.
   - `reopen` ledger transactions move `payer_held`, up to the amount, back to `recipient_payable`.
   - First the money the expiry moved, then each deposit's held part in chain order.
   - Each deposit's part names its transfer, so readers see which deposits paid the creator.

@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/forwend/forwend/apps/backend/internal/balance"
 	"github.com/forwend/forwend/apps/backend/internal/chain"
 	"github.com/forwend/forwend/apps/backend/internal/config"
 	"github.com/forwend/forwend/apps/backend/internal/database"
@@ -75,12 +76,12 @@ func run() error {
 
 	w := worker.New(pool, specs, cfg.Chains.RPCRate, budget)
 	defer w.Close()
-	if err := w.SyncEnabled(ctx); err != nil {
-		return err
-	}
 	sender, site := notify.FromConfig(cfg.Email)
 	invoices := invoice.NewService(pool)
-	fees := settlement.NewBorrowedQuotes(w.BorrowClient)
+	// Not the worker's clients: it closes a halted chain's, and invoices are still made on that chain.
+	quotes := balance.NewChainReader(specs, cfg.Chains.RPCRate, budget)
+	defer quotes.Close()
+	fees := settlement.NewQuotes(quotes.Client)
 	invoices.SetPricing(invoice.Pricing{Quotes: fees, Plan: invoice.FeePlan(cfg.Fees)})
 	rates := &ecb.Keeper{Pool: pool, Client: &http.Client{Timeout: 30 * time.Second}, URL: cfg.RatesURL}
 	prices := &price.Keeper{Pool: pool, URL: cfg.Prices.URL, Key: cfg.Prices.Key, Every: cfg.Prices.Every,

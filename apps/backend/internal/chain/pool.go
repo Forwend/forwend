@@ -144,6 +144,7 @@ func (p *pool) echo(header http.Header, body []byte, r request, sent *endpoint) 
 func (p *pool) try(ctx context.Context, r request, header http.Header, body []byte, tried map[*endpoint]bool) (*http.Response, *endpoint, error) {
 	var refused *http.Response
 	refusedMissing, missed := false, 0
+	var full error // the budget error of an endpoint left out for its full group
 	// A miss is the answer only when every endpoint gave it: one that failed or rests may hold the data.
 	answer := func() (*http.Response, *endpoint, error) {
 		if refusedMissing && missed < p.serving() {
@@ -167,6 +168,9 @@ func (p *pool) try(ctx context.Context, r request, header http.Header, body []by
 			if refused != nil && errors.Is(err, ErrUnavailable) {
 				return answer()
 			}
+			if full != nil && errors.Is(err, ErrUnavailable) {
+				return nil, nil, full
+			}
 			return nil, nil, err
 		}
 		tried[e] = true
@@ -186,6 +190,10 @@ func (p *pool) try(ctx context.Context, r request, header http.Header, body []by
 		var budgetErr budgetError
 		if errors.As(err, &budgetErr) {
 			p.release(e, kind)
+			if errors.Is(err, errBudgetFull) {
+				full = err
+				continue
+			}
 			return nil, nil, err
 		}
 		if ctx.Err() != nil {
@@ -223,6 +231,9 @@ func (p *pool) try(ctx context.Context, r request, header http.Header, body []by
 	}
 	if refused != nil {
 		return answer()
+	}
+	if full != nil {
+		return nil, nil, full
 	}
 	return nil, nil, fmt.Errorf("chain %d: %w", p.chainID, ErrUnavailable)
 }
@@ -321,7 +332,8 @@ func (p *pool) pick(ctx context.Context, r request, tried map[*endpoint]bool) (*
 			late = true
 			continue
 		}
-		refuses, public, cost := e.refuses(r, now), e.tier == Public, at.Sub(now)+e.cost(now)
+		refuses, public := e.refuses(r, now), e.tier == Public
+		cost := at.Sub(now) + p.budget.queue(e.budgetGroup, now) + e.cost(now)
 		better := best == nil
 		switch {
 		case better:

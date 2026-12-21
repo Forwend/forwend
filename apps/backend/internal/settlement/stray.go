@@ -244,6 +244,10 @@ func ReleaseRecovery(ctx context.Context, db *pgxpool.Pool, clients map[uint64]*
 	var released int64
 	kept := false
 	err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
+		// The recovers are read from the chain under the locks, 2,000 blocks a call: minutes for an old transfer.
+		if _, err := tx.Exec(ctx, "SET LOCAL idle_in_transaction_session_timeout = 0"); err != nil {
+			return fmt.Errorf("lock releases: %w", err)
+		}
 		// One release at a time: two at once could each count the other's lock.
 		if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtext('stray_recoveries'))"); err != nil {
 			return fmt.Errorf("lock releases: %w", err)

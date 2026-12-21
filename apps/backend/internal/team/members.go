@@ -137,10 +137,6 @@ func (s *Service) SetMember(ctx context.Context, profileID, userID, privyUserID 
 }
 
 func (s *Service) RemoveMember(ctx context.Context, profileID, userID, actorPrivyUserID string) (ToRoll, error) {
-	return s.removeMember(ctx, profileID, userID, actorPrivyUserID)
-}
-
-func (s *Service) removeMember(ctx context.Context, profileID, userID, actorPrivyUserID string) (ToRoll, error) {
 	if !lowercaseUUID.MatchString(userID) {
 		return ToRoll{}, ErrMemberNotFound
 	}
@@ -183,6 +179,6 @@ func (s *Service) Leave(ctx context.Context, profileID, privyUserID string) erro
 		Scan(&userID); err != nil {
 		return fmt.Errorf("read user: %w", err)
 	}
-	_, err := s.removeMember(ctx, profileID, userID, "")
+	_, err := s.RemoveMember(ctx, profileID, userID, "")
 	return err
 }

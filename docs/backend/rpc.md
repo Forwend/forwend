@@ -12,6 +12,9 @@
 - Migration 94 adds thirdweb for Base, Arbitrum and Arc, in its own budget group.
   - Without a key it takes logs over up to 1000 blocks and batches of up to 25 calls; larger ones are refused.
   - It turns off Tenderly, whose 100-call batches get a rate limit, and PublicNode's WSS, which answers part of a batch.
+- Migration 140 turns the keyless thirdweb endpoints off on every chain.
+  - From the server, one health check batch gets HTTP 429 with a 300-second `Retry-After`, so they never served.
+  - To use thirdweb again, add it as a [private endpoint](#adding-a-private-endpoint) with a key.
 - Migration 105 adds the four mainnets, live mode and switched off (R-220).
   - Their public endpoints come from chainlist.org, a list of chain RPCs.
   - Each passed the migration 92 checks, with 1000-block logs and 25-call batches.
@@ -61,7 +64,10 @@ VALUES
 - Each request goes to the best eligible endpoint, chosen in this order:
   - one not known to refuse the request's size;
   - a private endpoint before a public one;
-  - the soonest expected answer: its pacing wait plus its measured answer time.
+  - the soonest expected answer: its pacing wait, its budget group's queue and its measured answer time.
+- A group whose next budget slot leaves under 1 second before the caller's deadline is skipped for the next endpoint.
+  - The endpoint stays healthy. Endpoints in one group share its queue, so only another group adds capacity.
+  - Each request reserves exactly its own cost: units reserved ahead and not used would hold up every other caller.
 - The answer time is a moving average, raised by the endpoint's recent failure share.
 - An endpoint without a usable answer for 10 minutes is measured again: it costs nothing until it answers.
 - Priority and endpoint ID break ties, so they only order endpoints not yet measured.

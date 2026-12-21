@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "nextId": 534,
+  "nextId": 535,
   "tasks": [
     {
       "id": "F332",
@@ -666,6 +666,132 @@
       ],
       "blockedReason": null,
       "evidence": null
+    },
+    {
+      "id": "F534",
+      "type": "fix",
+      "behavior": "Payments and settlement recover from an empty chain rollback, and the audited backend and web bugs are fixed",
+      "acceptance": [
+        "A halted safe-head chain whose rollback dropped no recorded row resumes by itself, and a deposit made during the halt is booked",
+        "A halt that dropped a confirmed row, or on a finalized-head chain, stays until an operator clears it",
+        "Backend audit fixes keep every API contract, ledger and settlement test passing",
+        "Web and package audit fixes keep lint, types and browser tests passing"
+      ],
+      "dependsOn": [],
+      "state": "passing",
+      "verification": [
+        "unit"
+      ],
+      "refs": [
+        "R-264",
+        "R-259",
+        "D-45"
+      ],
+      "keep": [
+        "packages/contracts/*"
+      ],
+      "review": true,
+      "notes": [
+        "2026-12-21 review pass by independent reviewer: Four rounds. Rounds 1-3 found: one stale answer could end a halt, a new-fork row could hide a dropped one, deep deposits were not read again, a full budget group blocked a free provider, the runbook SQL started too high. Each was reproduced, fixed and re-checked. Round 4: pass, two minor load notes, no money risk."
+      ],
+      "blockedReason": null,
+      "evidence": {
+        "version": 3,
+        "status": "passed",
+        "at": "2026-12-21T20:42:26Z",
+        "checks": [
+          {
+            "id": "harness",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.1,
+            "log": ""
+          },
+          {
+            "id": "docs-check",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": ""
+          },
+          {
+            "id": "structure-check",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.2,
+            "log": ""
+          },
+          {
+            "id": "lint",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.4,
+            "log": ""
+          },
+          {
+            "id": "typecheck",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.1,
+            "log": ""
+          },
+          {
+            "id": "unit",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": "",
+            "cached": true
+          },
+          {
+            "id": "backend-e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 14.3,
+            "log": ""
+          },
+          {
+            "id": "web-e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": "",
+            "cached": true
+          },
+          {
+            "id": "keep",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": ""
+          }
+        ],
+        "taskHash": "3bc9ca9828f93e4d",
+        "filesHash": "86ed78216afa1fcd",
+        "proof": {
+          "1": "unit",
+          "2": "unit",
+          "3": "unit",
+          "4": "web-e2e"
+        },
+        "review": {
+          "result": "pass",
+          "by": "independent reviewer",
+          "summary": "Four rounds. Rounds 1-3 found: one stale answer could end a halt, a new-fork row could hide a dropped one, deep deposits were not read again, a full budget group blocked a free provider, the runbook SQL started too high. Each was reproduced, fixed and re-checked. Round 4: pass, two minor load notes, no money risk.",
+          "at": "2026-12-21T20:50:16Z",
+          "filesHash": "86ed78216afa1fcd"
+        },
+        "commit": "f25583d4",
+        "doneAt": "2026-12-21T20:52:56Z"
+      },
+      "branch": "fix/f534-payments-settlement-recover",
+      "baseCommit": "8f17270e80566cd5879eb67df29630e04fbdc39d",
+      "failedVerifies": 0,
+      "delivery": {
+        "mode": "pr",
+        "branch": "fix/f534-payments-settlement-recover",
+        "base": "main"
+      }
     }
   ],
   "lastWrapup": {

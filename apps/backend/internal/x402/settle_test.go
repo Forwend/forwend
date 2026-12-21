@@ -174,6 +174,48 @@ func TestALostSettleAnswerIsReadFromTheChain(t *testing.T) {
 	}
 }
 
+func TestALostSettleAnswerIsStillFoundDaysLater(t *testing.T) {
+	t.Parallel()
+	e := newChainEnv(t)
+	proxy := e.anvil.Proxy()
+	client, err := ethclient.Dial(proxy.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(client.Close)
+	f, err := x402.NewFacilitator(e.facilitator.URL, "", "", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.service = x402.NewService(e.pool, f, func(uint64) (*ethclient.Client, error) { return client, nil })
+	e.facilitator.OnSettle = func(a x402.Authorization, sig string) (int, *x402.SettleResponse) {
+		e.send(a, sig)
+		return http.StatusBadGateway, nil
+	}
+	ctx := context.Background()
+	id, _ := e.pay(t, "one")
+	if _, err := e.service.Settle(ctx, e.caller, id); !errors.Is(err, x402.ErrUnavailable) {
+		t.Fatalf("lost answer: %v", err)
+	}
+	e.anvil.Mine(1)
+	e.anvil.Wait(x402.MaxTimeoutSeconds + 1)
+	e.anvil.Mine(2500)
+	// Providers refuse a log query over their block range.
+	proxy.Fail(func(c chaintest.Call) chaintest.Fault {
+		var q []struct{ FromBlock, ToBlock hexutil.Uint64 }
+		if c.Method == "eth_getLogs" {
+			raw, _ := json.Marshal(c.Params)
+			if json.Unmarshal(raw, &q) != nil || q[0].ToBlock-q[0].FromBlock >= 2000 {
+				return chaintest.TooManyResults
+			}
+		}
+		return chaintest.Forward
+	})
+	if p, err := e.service.Settle(ctx, e.caller, id); err != nil || p.Status != x402.Settled || len(p.TxHash) != 66 {
+		t.Fatalf("settle days after a lost answer: %+v %v", p, err)
+	}
+}
+
 func TestANonceSpentElsewhereNeverSettles(t *testing.T) {
 	t.Parallel()
 	e := newChainEnv(t)
