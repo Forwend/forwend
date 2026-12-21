@@ -586,7 +586,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - Picking a store sets the close to its default, unless a due date or the owner set one.
   - The return link's hint names the store's origins. The invoice list adds the store after the title.
 - Payments (R-166, R-177) is the merchant's list of every customer payment: invoices, checkouts and link purchases.
-  - All payments, Issues and Reconciliation use the segmented control; Export sits at the row's end.
+  - All payments, Issues and Balance report use the segmented control; Export sits at the row's end.
   - One toolbar row: the search (order, invoice, customer or amount), then Status, Source and, with two or more
     stores, Store as select menus. Every filter stays in the URL.
   - `settlementStatus=pending` shows paid payments still moving to the wallet, under a line with Show all payments.
@@ -688,16 +688,26 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - An allocation row never implies another token transfer.
   - Unused pending history creates no merchant warning. Conflicting evidence shows a short explanation and the required action.
   - Transactions lists every transfer of the wallet, across all stores.
-  - Reconciliation follows recorded UTC periods; opening, changes and closing remain separate per store and token.
-    - One row per token and store: Asset, Store, Status (a dot and Verified, Still checking or Needs review), the
-      closing balance of each account, and Moved to wallet in the period. It shows no read time.
-    - Once there is a row, a search and a status segmented control with counts show. Rows show 20 at a time.
+  - Balance report says where the merchant's money is, in the words a merchant uses. Periods are recorded UTC days.
+    - It answers first: "Everything adds up", or what is in the way and what it means for the money.
+      - A network whose scan is behind reads "Base is delayed". An unexpected transfer links to Issues.
+      - It covers every payment, except under a link or moving-payments filter, which the view names.
+      - Export on this view uses the same filters. The search and filters of the other views reach neither.
+    - Two or more tokens with money get USD totals, each stablecoin at $1. Received leads; the rest stay quiet beside it.
+    - One row per token and store: Token, Store, Status, then Received, Sent to your wallet, Not sent yet and Held.
+      - Received and Sent cover the period; Not sent yet and Held are what is there at its end.
+      - Store shows only when the report has two or more. A tablet row keeps Received and Sent, a phone row Received; the details hold the rest.
+      - Status is a dot and Up to date, Confirming, Checking, Delayed or Unexpected transfer.
+    - A row's details are a sum the reader can check. It is start, received, less fees, returns and sent, then what is left.
+      - Every line shows the same number of decimals, enough for the exact amounts, so the lines add up on screen.
+      - Lines at zero are left out, except Received and Sent. A single row starts open.
+      - Beside it, only what is still open is said, in sentences. Block numbers and checks at zero never show.
+    - One filter row sits above the table: the search, the period, which has no title, and the status control.
+    - The search shows from six rows on, and the status control when rows differ. Rows show 20 at a time.
+    - Tokens with no money moved and nothing open fold away. The status counts cover only the tokens left after that and the search.
     - While it loads, the column titles show over four rows of cell placeholders.
-    - A row is Verified only while its network's scan is current; a lagging scan reads Still checking and the breakdown says so.
-    - A row's button opens its breakdown: each account's opening, changes and closing, then the checks.
+    - Another period dims the report until it arrives.
     - The period is one `DateRangePicker`, as on both exports (Payments, Transactions).
-    - Built for thousands of tokens: tokens with nothing in them fold away, and rows show 20 at a time.
-    - The status counts cover only the tokens left after the search and the folding.
   - Export uses the list's filters and the same period field as Transactions; invalid or unresolved filters disable it.
   - Invoices name a customer by name or email; business tax fields are optional, and personal requests keep a shorter form.
   - Failed store, billing or token loads show explicit retry actions; empty acceptance never restores disabled tokens.

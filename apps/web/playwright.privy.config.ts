@@ -40,6 +40,8 @@ export default defineConfig({
       cwd: "../backend",
       env: {
         ...backend,
+        // parseEnv leaves the reference to the app id in this value as it is.
+        PRIVY_JWKS_URL: `https://auth.privy.io/api/v1/apps/${backend.PRIVY_APP_ID}/jwks.json`,
         API_ADDR: `${apiURL.hostname}:${apiURL.port}`,
         API_USER_BURST: "1000", // every test signs in as the one test account
         API_CODES_PER_HOUR: "1000", // the dev database keeps the hour's codes across runs

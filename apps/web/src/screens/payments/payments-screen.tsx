@@ -49,14 +49,15 @@ export function PaymentsScreen() {
   const storeId = params.get(PAYMENT_PARAMS.storeId) || undefined;
   const linkId = params.get(PAYMENT_PARAMS.linkId) || undefined;
   const moving = params.get(PAYMENT_PARAMS.settlementStatus) === API_SETTLEMENT_STATUSES.pending;
-  const filters: PaymentFilters = {
-    q: list.apiQuery,
-    state: list.apiFilter,
-    source,
-    storeId,
+  const named: PaymentFilters = {
     linkId,
     settlementStatus: moving ? API_SETTLEMENT_STATUSES.pending : undefined,
   };
+  // The report has no toolbar: a filter it doesn't show would make "Everything adds up" and its export untrue.
+  const filters: PaymentFilters =
+    view === PAYMENT_VIEWS.reconciliation
+      ? named
+      : { q: list.apiQuery, state: list.apiFilter, source, storeId, ...named };
   const set = (name: string, value: string) => setParam(name, value === ALL ? "" : value);
   const showAll = () => {
     set(PAYMENT_PARAMS.linkId, "");

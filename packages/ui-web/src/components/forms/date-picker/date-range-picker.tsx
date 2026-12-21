@@ -17,6 +17,7 @@ export interface DateRange {
 
 export interface DateRangePickerProps {
   label: string;
+  hideLabel?: boolean;
   value: DateRange;
   onChange: (range: DateRange) => void;
   note?: string;
@@ -57,6 +58,7 @@ function shown({ from, to }: DateRange): string | null {
 /** One field for a period: a preset, or two months where the second press ends the range. */
 export function DateRangePicker({
   label,
+  hideLabel,
   value,
   onChange,
   note,
@@ -79,7 +81,10 @@ export function DateRangePicker({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <span id={`${id}-label`} className="text-sm font-medium text-ink">
+      <span
+        id={`${id}-label`}
+        className={cx("text-sm font-medium text-ink", hideLabel && "sr-only")}
+      >
         {label}
       </span>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: catches Escape from the trigger and the popover inside */}
