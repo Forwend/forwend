@@ -29,7 +29,7 @@ import { WaitingStoreProvider } from "@/providers/waiting-store-provider";
 import { AppHeader } from "@/screens/app-shell/app-header";
 import { AppSidebar } from "@/screens/app-shell/app-sidebar";
 import { useCollapsedSidebar } from "@/screens/app-shell/hooks/use-collapsed-sidebar";
-import { useShellOutline } from "@/screens/app-shell/hooks/use-shell-outline";
+import { clearShellOutline, useShellOutline } from "@/screens/app-shell/hooks/use-shell-outline";
 import { firstPage, pageAllowed } from "@/screens/app-shell/lib/app-nav";
 import { PhoneTabBar } from "@/screens/app-shell/phone-tab-bar";
 import type { ShellOutline } from "@/screens/app-shell/types/shell-outline";
@@ -145,6 +145,7 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
   }, [active, allowed, router]);
 
   const signOut = useCallback(async () => {
+    clearShellOutline();
     await logout();
     router.replace(APP_ROUTES.signIn);
   }, [logout, router]);
@@ -270,7 +271,9 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
                 {SHELL_COPY.loading}
               </p>
             )}
-            {live && money ? <PaymentToasts profileId={live.profile.profileId} /> : null}
+            {live && money ? (
+              <PaymentToasts profileId={live.profile.profileId} livemode={live.profile.livemode} />
+            ) : null}
             <AppSidebar
               pathname={pathname}
               email={email}

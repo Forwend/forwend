@@ -21,7 +21,6 @@ import {
   useLastSteps,
 } from "@/features/pay/components/pay-progress";
 import { SendAddress } from "@/features/pay/components/send-address";
-import { OriginMark, PayTokenMark } from "@/features/pay/components/token-marks";
 import { AmountRows } from "@/features/pay/components/you-send";
 import { PAY_COPY } from "@/features/pay/constants/pay-copy";
 import {
@@ -33,6 +32,7 @@ import {
 import { readAsked } from "@/features/pay/lib/tab-memory";
 import type { CrossChain } from "@/features/pay/types/crosschain";
 import { PoweredByNearIntents } from "@/shared/components/chains/near-intents";
+import { CrossChainIcon, TokenIcon } from "@/shared/components/chains/token-mark";
 import { CROSS_CHAIN_STATUSES, CROSS_CHAIN_TARGET } from "@/shared/constants/chains";
 import { ENTER, FADE_IN } from "@/shared/constants/motion";
 import {
@@ -42,6 +42,7 @@ import {
   chainName,
   crossChainDeliveryTx,
   crossChainRefundTx,
+  isCrossChainTarget,
 } from "@/shared/lib/chains";
 import { timeNear, timeOfDay } from "@/shared/lib/dates";
 import { amountText } from "@/shared/lib/money";
@@ -77,7 +78,14 @@ export function CrossChainProgress({
 }: CrossChainProgressProps) {
   const chain = blockchainName(crossChain.blockchain);
   const base = chainName(CROSS_CHAIN_TARGET.chainId);
-  const baseDeposits = [...invoice.deposits, ...invoice.options.flatMap((o) => o.deposits)];
+  const baseOption = invoice.options.find(isCrossChainTarget);
+  const baseDeposits = (
+    baseOption?.deposits.length
+      ? baseOption.deposits
+      : isCrossChainTarget(invoice)
+        ? invoice.deposits
+        : []
+  ).filter((d) => !d.late);
   const baseHashes = baseDepositHashes(baseDeposits);
   const onBase = baseDeposits.length > 0;
   const converted = onBase || Boolean(crossChain.convertedAt);
@@ -117,7 +125,7 @@ export function CrossChainProgress({
         refundTo: asked.refundTo,
       },
       undefined,
-      now,
+      Date.now(),
       { allowExpiredPrice: true },
     ).then((ok) => {
       if (current) setTopUp(ok ? signedDeposit(crossChain.signed, crossChain.decimals) : null);
@@ -134,17 +142,26 @@ export function CrossChainProgress({
     crossChain.decimals,
     receive,
     due,
-    now,
   ]);
 
   const today = new Date(now).toISOString();
   const time = (at: string | null) => (at ? timeNear(at, today) : null);
-  const originMark = <OriginMark crossChain={crossChain} />;
-  const targetMark = (
-    <PayTokenMark chainId={CROSS_CHAIN_TARGET.chainId} symbol={CROSS_CHAIN_TARGET.symbol} />
+  const originMark = (
+    <CrossChainIcon
+      small
+      blockchain={crossChain.blockchain}
+      symbol={crossChain.symbol}
+      coingeckoId={crossChain.coingeckoId}
+    />
   );
+  const targetMark = (
+    <TokenIcon small chainId={CROSS_CHAIN_TARGET.chainId} symbol={CROSS_CHAIN_TARGET.symbol} />
+  );
+  const baseInvoice = baseOption
+    ? { ...invoice, deposits: baseDeposits, options: [{ ...baseOption, deposits: baseDeposits }] }
+    : invoice;
   const last = useLastSteps({
-    invoice,
+    invoice: baseInvoice,
     network: base,
     payee,
     readAt,
@@ -373,7 +390,8 @@ function shortDepositLine(c: CrossChain, now: number): string {
 }
 
 export function CrossChainEnded({ crossChain }: { crossChain: CrossChain }) {
-  const returned = BigInt(crossChain.refunded ?? crossChain.deposited ?? "0");
+  const refunded = BigInt(crossChain.refunded ?? "0");
+  const returned = refunded > 0n ? refunded : BigInt(crossChain.deposited ?? "0");
   const isRefunded = crossChain.status === CROSS_CHAIN_STATUSES.refunded;
   const refundTx = crossChainRefundTx(crossChain, new Set());
   return (
@@ -382,7 +400,12 @@ export function CrossChainEnded({ crossChain }: { crossChain: CrossChain }) {
       className="flex items-start gap-3 border-b border-line px-4 py-3 text-sm sm:px-5"
     >
       <span className="mt-0.5">
-        <OriginMark crossChain={crossChain} />
+        <CrossChainIcon
+          small
+          blockchain={crossChain.blockchain}
+          symbol={crossChain.symbol}
+          coingeckoId={crossChain.coingeckoId}
+        />
       </span>
       <div className="flex min-w-0 flex-col gap-1">
         <span className="text-ink">

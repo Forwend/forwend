@@ -304,7 +304,7 @@ func TestWorkerDisabledChainsAndActiveBorrows(t *testing.T) {
 		t.Fatal("BorrowClient succeeded for a disabled chain")
 	}
 	w.mu.Lock()
-	_, createdDisabled := w.rpcs[offChain]
+	_, createdDisabled := w.chains[offChain]
 	w.mu.Unlock()
 	if createdDisabled {
 		t.Fatal("BorrowClient created an RPC pool for a disabled chain")
@@ -331,7 +331,7 @@ func TestWorkerDisabledChainsAndActiveBorrows(t *testing.T) {
 		t.Fatalf("borrowed client failed before release: %v", err)
 	}
 	w.mu.Lock()
-	_, stillOpen := w.rpcs[chaintest.ChainID]
+	_, stillOpen := w.chains[chaintest.ChainID]
 	w.mu.Unlock()
 	if !stillOpen {
 		t.Fatal("Tick closed RPC pool while a borrow was still active")
@@ -341,7 +341,7 @@ func TestWorkerDisabledChainsAndActiveBorrows(t *testing.T) {
 	release()
 	w.Tick(ctx)
 	w.mu.Lock()
-	_, afterRelease := w.rpcs[chaintest.ChainID]
+	_, afterRelease := w.chains[chaintest.ChainID]
 	w.mu.Unlock()
 	if afterRelease {
 		t.Fatal("Tick did not close disabled chain's RPC pool after borrow released")

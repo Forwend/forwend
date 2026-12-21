@@ -23,6 +23,10 @@ export function FreshSignInProvider({ register, children }: FreshSignInProviderP
   const [fallback, setFallback] = useState<{ answer: FreshSignInAnswer; asked: number } | null>(
     null,
   );
+  const pendingFallback = useRef<FreshSignInAnswer | null>(null);
+  pendingFallback.current = fallback?.answer ?? null;
+  // Unmounting while a fallback prompt is open must resolve it, or module-level withFreshSignIn deadlocks.
+  useEffect(() => () => pendingFallback.current?.(false), []);
   useEffect(
     () =>
       register(

@@ -16,6 +16,35 @@ const jobsUrl = (profileId: string) => profilePath(profileId, "jobs");
 const jobUrl = (profileId: string, jobId: string) =>
   `${jobsUrl(profileId)}/${encodeURIComponent(jobId)}`;
 
+const jobTags = (profileId: string, jobId: string) => [
+  { type: JOBS_TAG, id: profileId } as const,
+  { type: JOBS_TAG, id: jobId } as const,
+];
+
+const jobListOrDetailTags = (
+  _result: Job | undefined,
+  error: unknown,
+  { profileId, jobId }: { profileId: string; jobId: string },
+) => (error ? jobTags(profileId, jobId) : [{ type: JOBS_TAG, id: profileId } as const]);
+
+async function upsertJob(
+  { profileId, jobId }: { profileId: string; jobId: string },
+  {
+    dispatch,
+    queryFulfilled,
+  }: {
+    dispatch: (action: never) => unknown;
+    queryFulfilled: Promise<{ data: Job }>;
+  },
+) {
+  try {
+    const { data } = await queryFulfilled;
+    dispatch(jobsApi.util.upsertQueryData("getJob", { profileId, jobId }, data) as never);
+  } catch {
+    // Shown by the dialog.
+  }
+}
+
 export const jobsApi = apiSlice
   .enhanceEndpoints({ addTagTypes: [JOBS_TAG, PUBLIC_JOB_TAG] })
   .injectEndpoints({
@@ -88,21 +117,8 @@ export const jobsApi = apiSlice
           body: { deliveryLink },
         }),
         responseSchema: jobSchema,
-        async onQueryStarted({ profileId, jobId }, { dispatch, queryFulfilled }) {
-          try {
-            const { data } = await queryFulfilled;
-            dispatch(jobsApi.util.upsertQueryData("getJob", { profileId, jobId }, data));
-          } catch {
-            // Shown by the dialog.
-          }
-        },
-        invalidatesTags: (_result, error, { profileId, jobId }) =>
-          error
-            ? [
-                { type: JOBS_TAG, id: profileId },
-                { type: JOBS_TAG, id: jobId },
-              ]
-            : [{ type: JOBS_TAG, id: profileId }],
+        onQueryStarted: upsertJob,
+        invalidatesTags: jobListOrDetailTags,
       }),
       proposeChange: build.mutation<
         Job,
@@ -120,31 +136,15 @@ export const jobsApi = apiSlice
           body,
         }),
         responseSchema: jobSchema,
-        async onQueryStarted({ profileId, jobId }, { dispatch, queryFulfilled }) {
-          try {
-            const { data } = await queryFulfilled;
-            dispatch(jobsApi.util.upsertQueryData("getJob", { profileId, jobId }, data));
-          } catch {
-            // Shown by the dialog.
-          }
-        },
-        invalidatesTags: (_result, error, { profileId, jobId }) =>
-          error
-            ? [
-                { type: JOBS_TAG, id: profileId },
-                { type: JOBS_TAG, id: jobId },
-              ]
-            : [{ type: JOBS_TAG, id: profileId }],
+        onQueryStarted: upsertJob,
+        invalidatesTags: jobListOrDetailTags,
       }),
       withdrawChange: build.mutation<void, { profileId: string; jobId: string; position: number }>({
         query: ({ profileId, jobId, position }) => ({
           url: `${jobUrl(profileId, jobId)}/payments/${position}`,
           method: "DELETE",
         }),
-        invalidatesTags: (_result, _error, { profileId, jobId }) => [
-          { type: JOBS_TAG, id: profileId },
-          { type: JOBS_TAG, id: jobId },
-        ],
+        invalidatesTags: (_result, _error, { profileId, jobId }) => jobTags(profileId, jobId),
       }),
       acceptChange: build.mutation<
         void,
@@ -159,10 +159,7 @@ export const jobsApi = apiSlice
       }),
       deleteJob: build.mutation<void, { profileId: string; jobId: string }>({
         query: ({ profileId, jobId }) => ({ url: jobUrl(profileId, jobId), method: "DELETE" }),
-        invalidatesTags: (_result, _error, { profileId, jobId }) => [
-          { type: JOBS_TAG, id: profileId },
-          { type: JOBS_TAG, id: jobId },
-        ],
+        invalidatesTags: (_result, _error, { profileId, jobId }) => jobTags(profileId, jobId),
       }),
     }),
   });

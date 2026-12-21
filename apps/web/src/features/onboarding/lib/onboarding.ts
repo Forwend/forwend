@@ -136,11 +136,12 @@ export function visibleSteps(
   return shown.some((s) => !s.done) ? shown : null;
 }
 
-const dismissalKey = (profileId: string) => `forwend:checklist:${profileId}`;
+const dismissalKey = (profileId: string, livemode = true) =>
+  `forwend:checklist:${profileId}:${livemode ? "live" : "test"}`;
 
-export function readDismissal(profileId: string): ChecklistDismissal {
+export function readDismissal(profileId: string, livemode = true): ChecklistDismissal {
   try {
-    const saved = JSON.parse(localStorage.getItem(dismissalKey(profileId)) ?? "null");
+    const saved = JSON.parse(localStorage.getItem(dismissalKey(profileId, livemode)) ?? "null");
     return {
       closed: saved?.closed === true,
       skipped: Array.isArray(saved?.skipped) ? saved.skipped : [],
@@ -151,9 +152,9 @@ export function readDismissal(profileId: string): ChecklistDismissal {
   }
 }
 
-export function saveDismissal(profileId: string, dismissal: ChecklistDismissal) {
+export function saveDismissal(profileId: string, dismissal: ChecklistDismissal, livemode = true) {
   try {
-    localStorage.setItem(dismissalKey(profileId), JSON.stringify(dismissal));
+    localStorage.setItem(dismissalKey(profileId, livemode), JSON.stringify(dismissal));
   } catch {
     // Storage blocked: the choice lasts for this page view.
   }

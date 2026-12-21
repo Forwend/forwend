@@ -896,6 +896,7 @@ func TestDeliverSkipsSendWhenLeaseMarginIsExhausted(t *testing.T) {
 		t.Fatalf("claimBatch: %d (%v)", len(claimed), err)
 	}
 	claimed[0].leasedUntil = time.Now().Add(sendLeaseMargin - time.Second)
+	claimed[0].localUntil = claimed[0].leasedUntil
 	var called bool
 	sender := sendFn(func(context.Context, email.Message) error {
 		called = true

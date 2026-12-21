@@ -76,31 +76,34 @@ func attachLegacySettlement(ctx context.Context, tx pgx.Tx, invoiceID string) er
 }
 
 // bookOutflow books a settlement as the amount less the fees, and each fee as its own kind.
-func bookOutflow(ctx context.Context, tx pgx.Tx, invoiceID string, m movement, amount *big.Int, shown bool) (bool, error) {
+func bookOutflow(ctx context.Context, tx pgx.Tx, invoiceID string, m movement, amount *big.Int, shown bool) (bool, string, error) {
 	var token, intended, destination, recipient, hash, reason, networkFee, platformFee string
 	if err := tx.QueryRow(ctx, `SELECT o.token_contract, i.token_contract, o.destination, i.recipient_address,
   o.tx_hash, o.reconciliation_error, i.network_fee::text, i.platform_fee::text
   FROM receiver_outflows o JOIN invoices i ON i.id = o.invoice_id WHERE o.id = $1`, m.ID).
 		Scan(&token, &intended, &destination, &recipient, &hash, &reason, &networkFee, &platformFee); err != nil {
-		return false, err
+		return false, "", err
 	}
 	value, _ := new(big.Int).SetString(m.Amount, 10)
 	network, _ := new(big.Int).SetString(networkFee, 10)
 	platform, _ := new(big.Int).SetString(platformFee, 10)
 	want := map[string]*big.Int{"settlement": new(big.Int).Sub(amount, new(big.Int).Add(network, platform)),
 		"network_fee": network, "platform_fee": platform}[m.Kind]
-	if token != intended || (reason == "invalid_terms" || reason == "transfer_evidence_missing") ||
+	if token != intended || reason == "invalid_terms" ||
 		m.Kind == "settlement" && destination != recipient || want != nil && value.Cmp(want) != 0 {
-		return outflowRefusal(ctx, tx, m.ID, "invalid_terms")
+		return false, "invalid_terms", nil
+	}
+	if reason == "transfer_evidence_missing" {
+		return false, "", nil
 	}
 	var predecessor bool
 	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM receiver_outflows WHERE invoice_id = $1
   AND kind <> 'recovery' AND ledger_transaction_id IS NULL AND (block_number, log_index) < ($2,$3))`,
 		invoiceID, m.BlockNumber, m.LogIndex).Scan(&predecessor); err != nil {
-		return false, err
+		return false, "", err
 	}
 	if predecessor {
-		return outflowRefusal(ctx, tx, m.ID, "unresolved_predecessor")
+		return false, "unresolved_predecessor", nil
 	}
 	// A movement found late, after later ones were booked, would take today's balances instead of its own.
 	var later bool
@@ -108,10 +111,10 @@ func bookOutflow(ctx context.Context, tx pgx.Tx, invoiceID string, m movement, a
   AND (block_number, log_index) > ($2,$3)) OR EXISTS (SELECT 1 FROM receiver_outflows WHERE invoice_id = $1
   AND ledger_transaction_id IS NOT NULL AND (block_number, log_index) > ($2,$3))`,
 		invoiceID, m.BlockNumber, m.LogIndex).Scan(&later); err != nil {
-		return false, err
+		return false, "", err
 	}
 	if later {
-		return outflowRefusal(ctx, tx, m.ID, "historical_order")
+		return false, "historical_order", nil
 	}
 	// While the chain holds more than booked, a refund may return a missed deposit: booked now, it would take another
 	// payer's money. It books once that deposit is recorded; a deposit after it in chain order can't be what it returned.
@@ -121,28 +124,28 @@ func bookOutflow(ctx context.Context, tx pgx.Tx, invoiceID string, m movement, a
   AND NOT EXISTS (SELECT 1 FROM chain_transfers WHERE invoice_id = $1 AND status = 'confirmed' AND NOT booked
                   AND (block_number, log_index) > ($2, $3))`,
 			invoiceID, m.BlockNumber, m.LogIndex).Scan(&excess); err != nil {
-			return false, err
+			return false, "", err
 		}
 		if excess {
-			return outflowRefusal(ctx, tx, m.ID, "unrecorded_deposit")
+			return false, "unrecorded_deposit", nil
 		}
 	}
 	// Movements are booked in chain order, so the current balances are the ones just before this movement.
 	receiver, err := accountBalance(ctx, tx, invoiceID, "receiver")
 	if err != nil {
-		return false, err
+		return false, "", err
 	}
 	payable, err := currentPayable(ctx, tx, invoiceID)
 	if err != nil {
-		return false, err
+		return false, "", err
 	}
 	held, err := accountBalance(ctx, tx, invoiceID, "payer_held")
 	if err != nil {
-		return false, err
+		return false, "", err
 	}
 	held.Neg(held)
 	if receiver.Cmp(value) < 0 {
-		return outflowRefusal(ctx, tx, m.ID, "unexplained_outflow")
+		return false, "unexplained_outflow", nil
 	}
 	fromHeld, fromPayable := new(big.Int), new(big.Int)
 	policy := ""
@@ -160,41 +163,41 @@ func bookOutflow(ctx context.Context, tx pgx.Tx, invoiceID string, m movement, a
 		}
 	}
 	if fromHeld.Cmp(held) > 0 || fromPayable.Cmp(payable) > 0 {
-		return outflowRefusal(ctx, tx, m.ID, "unexplained_outflow")
+		return false, "unexplained_outflow", nil
 	}
 	tid, err := book(ctx, tx, invoiceID, m.Kind, nil, new(big.Int).Neg(value),
 		new(big.Int).Neg(fromPayable), new(big.Int).Neg(fromHeld))
 	if err != nil {
-		return false, err
+		return false, "", err
 	}
 	if _, err := tx.Exec(ctx, `UPDATE receiver_outflows SET ledger_transaction_id = $2, reconciliation_error = '',
   policy_exception = nullif($3, '') WHERE id = $1`, m.ID, tid, policy); err != nil {
-		return false, err
+		return false, "", err
 	}
 	if m.Kind == "network_fee" || m.Kind == "platform_fee" {
-		return true, nil
+		return true, "", nil
 	}
 	if m.Kind == "refund" {
 		data := history.Data{Amount: value.String(), TxHash: hash, Reason: policy}
 		if !shown {
 			data.Option = invoiceID
 		}
-		return true, history.Add(ctx, tx, invoiceID, history.Refunded, history.System, data)
+		return true, "", history.Add(ctx, tx, invoiceID, history.Refunded, history.System, data)
 	}
 	if _, err := tx.Exec(ctx, `WITH s AS (UPDATE settlement_intents SET status = 'confirmed', tx_hash = $2,
   reason = NULL, wait = NULL, updated_at = now() WHERE invoice_id = $1)
   UPDATE invoices SET settlement_status = 'settled' WHERE id = $1`, invoiceID, hash); err != nil {
-		return false, err
+		return false, "", err
 	}
 	if !shown || policy != "" {
-		return true, history.Add(ctx, tx, invoiceID, history.ReceiverSettled, history.System,
+		return true, "", history.Add(ctx, tx, invoiceID, history.ReceiverSettled, history.System,
 			history.Data{Amount: value.String(), TxHash: hash, Reason: policy, Option: invoiceID})
 	}
 	// What reached the wallet: the amount less the fees.
 	if err := outbox.Queue(ctx, tx, outbox.Settled, invoiceID, value); err != nil {
-		return false, err
+		return false, "", err
 	}
-	return true, history.Add(ctx, tx, invoiceID, history.Settled, history.System, history.Data{TxHash: hash, Reason: policy})
+	return true, "", history.Add(ctx, tx, invoiceID, history.Settled, history.System, history.Data{TxHash: hash, Reason: policy})
 }
 
 func minInt(a, b *big.Int) *big.Int {

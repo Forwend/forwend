@@ -48,7 +48,7 @@ type ChainReader struct {
 	errs     map[uint64]error // chains whose RPC list can't confirm balances
 	clients  map[uint64]*ethclient.Client
 	tags     map[uint64]string // the block tag of each chain's confirm tag (D-45)
-	heads    *memoryCache
+	heads    *headCache
 	balances *blockCache
 
 	batchMu     sync.Mutex
@@ -68,7 +68,7 @@ func NewChainReader(specs map[uint64]chain.Spec, rate float64, budget *chain.Bud
 		errs:        map[uint64]error{},
 		clients:     map[uint64]*ethclient.Client{},
 		tags:        map[uint64]string{},
-		heads:       newMemoryCache(),
+		heads:       newHeadCache(),
 		balances:    newBlockCache(maxBlockEntries),
 		batches:     map[batchKey]*balanceBatch{},
 		batchWindow: balanceBatchWindow,
@@ -98,30 +98,25 @@ func (c *ChainReader) Client(chainID uint64) (*ethclient.Client, error) {
 }
 
 func (c *ChainReader) head(ctx context.Context, chainID uint64, client *ethclient.Client) (chain.Block, error) {
-	head, err := c.heads.get(ctx, fmt.Sprintf("head/%d", chainID), headTTL,
-		func(ctx context.Context) (any, error) {
-			final, err := chain.Head(ctx, client, c.tags[chainID])
-			if err != nil {
-				return nil, fmt.Errorf("chain %d: read %s block: %w", chainID, c.tags[chainID], err)
-			}
-			if c.Recorded == nil {
-				return final, nil
-			}
-			recorded, err := c.Recorded(ctx, chainID)
-			switch {
-			case errors.Is(err, ledger.ErrNoHead) || errors.Is(err, chain.ErrHalted):
-				return final, nil // nothing recorded to reach, or nothing to trust there
-			case err != nil:
-				return nil, err
-			case recorded.Number > final.Number:
-				return recorded, nil
-			}
+	return c.heads.get(ctx, chainID, headTTL, func(ctx context.Context) (chain.Block, error) {
+		final, err := chain.Head(ctx, client, c.tags[chainID])
+		if err != nil {
+			return chain.Block{}, fmt.Errorf("chain %d: read %s block: %w", chainID, c.tags[chainID], err)
+		}
+		if c.Recorded == nil {
 			return final, nil
-		})
-	if err != nil {
-		return chain.Block{}, err
-	}
-	return head.(chain.Block), nil
+		}
+		recorded, err := c.Recorded(ctx, chainID)
+		switch {
+		case errors.Is(err, ledger.ErrNoHead) || errors.Is(err, chain.ErrHalted):
+			return final, nil // nothing recorded to reach, or nothing to trust there
+		case err != nil:
+			return chain.Block{}, err
+		case recorded.Number > final.Number:
+			return recorded, nil
+		}
+		return final, nil
+	})
 }
 
 // Read is a ledger.BalanceOf at the chain's confirmed head, read once per block, so it always matches its block.
@@ -155,7 +150,7 @@ func (c *ChainReader) Read(ctx context.Context, chainID uint64, token, holder st
 			return nil, 0, e.err
 		}
 		// Each caller gets its own copy: the cached value is shared.
-		return new(big.Int).Set(e.value.(*big.Int)), final.Number, nil
+		return new(big.Int).Set(e.value), final.Number, nil
 	case <-ctx.Done():
 		return nil, 0, ctx.Err()
 	}

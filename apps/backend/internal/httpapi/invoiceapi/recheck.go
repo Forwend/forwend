@@ -23,7 +23,8 @@ func recheckInvoice(invoices *invoice.Service, balances ledger.BalanceOf, rechec
 			httpio.WriteError(w, r, err)
 			return
 		}
-		httpio.WriteJSON(w, http.StatusOK, recheckJSON{OnChain: found.OnChain.String(), Recorded: found.Recorded.String(),
+		httpio.WriteJSON(w, http.StatusOK, recheckJSON{OptionID: httpio.OrNull(found.OptionID),
+			OnChain: found.OnChain.String(), Recorded: found.Recorded.String(),
 			Rescanning: found.Rescanning, NextCheckAt: found.NextAt.Format(time.RFC3339),
 			Unreadable: append([]uint64{}, found.Unreadable...)})
 	}

@@ -46,7 +46,10 @@ func (c *Chain) Rescans(ctx context.Context) error {
 	}
 	asks, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (ask, error) {
 		var a ask
-		return a, row.Scan(&a.id, &a.receive, &a.inv.token, &a.inv.finalOnly, &a.from, &a.createdBlock, &a.created)
+		var token string
+		err := row.Scan(&a.id, &a.receive, &token, &a.inv.finalOnly, &a.from, &a.createdBlock, &a.created)
+		a.inv.token = common.HexToAddress(token)
+		return a, err
 	})
 	if err != nil {
 		return fmt.Errorf("read chain %d rescans: %w", c.chainID, err)

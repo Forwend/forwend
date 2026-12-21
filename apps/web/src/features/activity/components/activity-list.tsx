@@ -11,7 +11,7 @@ import {
 } from "@forwend/ui-web";
 import { ArrowDownLeft, FileText, History } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { useGetActivityInfiniteQuery } from "@/features/activity/api/activity-api";
+import { activityApi, useGetActivityInfiniteQuery } from "@/features/activity/api/activity-api";
 import { ACTIVITY_KINDS } from "@/features/activity/constants/activity";
 import { ACTIVITY_COPY } from "@/features/activity/constants/activity-copy";
 import { activityStatus } from "@/features/activity/lib/activity";
@@ -137,14 +137,15 @@ export function ActivityList(props: ActivityListProps) {
 
 function ProfileActivity({ profileId, emptyAction }: ActivityListProps) {
   const filters = useListFilters("state", STATES, PAYMENT_STATE_FILTERS.all);
+  const queryArg = { profileId, state: filters.apiFilter, q: filters.apiQuery };
   // Polling refetches every loaded page, so only the first page stays live.
-  const [pages, setPages] = useState(1);
-  const list = useGetActivityInfiniteQuery(
-    { profileId, state: filters.apiFilter, q: filters.apiQuery },
-    { ...LIVE_QUERY, pollingInterval: pages > 1 ? 0 : LIVE_QUERY.pollingInterval },
-  );
+  const cached = activityApi.endpoints.getActivity.useInfiniteQueryState(queryArg);
+  const pages = cached.currentData?.pages.length ?? 1;
+  const list = useGetActivityInfiniteQuery(queryArg, {
+    ...LIVE_QUERY,
+    pollingInterval: pages > 1 ? 0 : LIVE_QUERY.pollingInterval,
+  });
   const data = useShownData(filters.key, list.currentData, list.data);
-  if ((data?.pages.length ?? 1) !== pages) setPages(data?.pages.length ?? 1);
   // One transaction can pay two invoices, and one invoice twice: the position completes the key.
   const rows: Row[] = (data?.pages.flatMap((page) => page.items) ?? []).map((item, i) => ({
     item,

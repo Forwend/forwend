@@ -4,12 +4,13 @@ import (
 	"net/http"
 
 	"github.com/forwend/forwend/apps/backend/internal/auth"
+	"github.com/forwend/forwend/apps/backend/internal/httpapi/httpio"
 	"github.com/forwend/forwend/apps/backend/internal/httpapi/mid"
 	"github.com/forwend/forwend/apps/backend/internal/profile"
 )
 
 func Routes(mux *http.ServeMux, g mid.Guards, profiles *profile.Service) {
-	logos := newLogoCache(logoCacheBytes)
+	logos := httpio.NewByteCache(logoCacheBytes)
 	mux.Handle("POST /v1/me", g.SignedIn(signUp(profiles)))
 	mux.Handle("GET /v1/me", g.SignedIn(getMe(profiles)))
 	mux.Handle("POST /v1/me/onboarding", g.SignedIn(onboard(profiles)))

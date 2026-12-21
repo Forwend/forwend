@@ -248,6 +248,7 @@ func TestExpiredWebhookLeaseCannotStartRequest(t *testing.T) {
 		t.Fatalf("claim: %v %v", d, err)
 	}
 	d.leasedUntil = time.Now().Add(-time.Second)
+	d.localUntil = d.leasedUntil
 	if _, err := s.pool.Exec(ctx, "UPDATE webhook_deliveries SET leased_until=$1", d.leasedUntil); err != nil {
 		t.Fatal(err)
 	}

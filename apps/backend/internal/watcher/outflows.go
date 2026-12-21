@@ -179,6 +179,11 @@ func (c *Chain) outflows(ctx context.Context, logs []types.Log, headers map[uint
 			return nil, fmt.Errorf("read chain %d recorded receiver events: %w", c.chainID, err)
 		}
 	}
+	return c.outflowsFrom(ctx, logs, headers, invoices, finalized, recorded)
+}
+
+func (c *Chain) outflowsFrom(ctx context.Context, logs []types.Log, headers map[uint64]header,
+	invoices map[common.Address]receiver, finalized uint64, recorded map[logKey]bool) ([]Outflow, error) {
 	var out []Outflow
 	// A transaction with several events of one receiver, such as a batch of refunds, needs its transfers read once.
 	type transfersOf struct {
@@ -193,7 +198,7 @@ func (c *Chain) outflows(ctx context.Context, logs []types.Log, headers map[uint
 			recorded[logKey{hexutil.Encode(l.BlockHash[:]), uint64(l.Index)}] {
 			continue
 		}
-		key := transfersOf{l.BlockNumber, common.HexToAddress(inv.token), l.Address}
+		key := transfersOf{l.BlockNumber, inv.token, l.Address}
 		transfers, done := read[key]
 		if !done {
 			block := new(big.Int).SetUint64(l.BlockNumber)

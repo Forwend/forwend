@@ -179,24 +179,51 @@ func (s *Service) Process(ctx context.Context, invoiceID string) error {
 	}
 	for _, d := range movements {
 		if d.Kind != "deposit" {
+			wasFinal, wasClosed, wasExpired := final, eventClosed, eventExpired
+			wasOwed := new(big.Int).Set(owed)
+			wasNewlyHeld := new(big.Int).Set(newlyHeld)
+			wasHeldFor := make(map[string]*big.Int, len(heldFor))
+			for k, v := range heldFor {
+				wasHeldFor[k] = new(big.Int).Set(v)
+			}
+			// A refused post-close outflow must not commit an irreversible expiry booking or status change.
+			sp, err := tx.Begin(ctx)
+			if err != nil {
+				return fmt.Errorf("begin invoice %s outflow savepoint: %w", invoiceID, err)
+			}
 			// A movement out after the close settles the close first, so it takes money from the right account.
 			if !final && choice.closedEverywhere && d.BlockTime > closesAt && owed.Sign() == 0 {
 				final, eventClosed = true, true
 			}
 			if !final && d.BlockTime > closesAt && owed.Sign() > 0 && owed.Cmp(amount) < 0 {
-				if _, err := book(ctx, tx, invoiceID, "expiry", nil, new(big.Int), new(big.Int).Neg(owed), owed); err != nil {
+				if _, err := book(ctx, sp, invoiceID, "expiry", nil, new(big.Int), new(big.Int).Neg(owed), owed); err != nil {
+					_ = sp.Rollback(ctx)
 					return err
 				}
 				hold(HeldExpired, owed)
 				owed.SetInt64(0)
 				final, eventExpired = true, true
 			}
-			booked, err := bookOutflow(ctx, tx, invoiceID, d, amount, choice.shown)
+			booked, refusal, err := bookOutflow(ctx, sp, invoiceID, d, amount, choice.shown)
 			if err != nil {
+				_ = sp.Rollback(ctx)
 				return err
 			}
 			if !booked {
+				if err := sp.Rollback(ctx); err != nil {
+					return err
+				}
+				final, eventClosed, eventExpired = wasFinal, wasClosed, wasExpired
+				owed, newlyHeld, heldFor = wasOwed, wasNewlyHeld, wasHeldFor
+				if refusal != "" {
+					if _, err := outflowRefusal(ctx, tx, d.ID, refusal); err != nil {
+						return err
+					}
+				}
 				break
+			}
+			if err := sp.Commit(ctx); err != nil {
+				return err
 			}
 			if d.Kind == "settlement" {
 				final, settledNow = true, true

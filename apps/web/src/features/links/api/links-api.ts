@@ -17,13 +17,11 @@ import type {
   LinksPage,
   PublicLink,
 } from "@/features/links/types/links";
-import { apiSlice, PROFILE_MODE_TAG, profilePath } from "@/shared/api/api-slice";
-
-const LINKS_TAG = "Links";
+import { apiSlice, LINKS_TAG, PROFILE_MODE_TAG, profilePath } from "@/shared/api/api-slice";
 
 const linksUrl = (profileId: string) => profilePath(profileId, "links");
 
-export const linksApi = apiSlice.enhanceEndpoints({ addTagTypes: [LINKS_TAG] }).injectEndpoints({
+export const linksApi = apiSlice.injectEndpoints({
   endpoints: (build) => ({
     listLinks: build.infiniteQuery<LinksPage, string, string | null>({
       infiniteQueryOptions: {
@@ -45,6 +43,7 @@ export const linksApi = apiSlice.enhanceEndpoints({ addTagTypes: [LINKS_TAG] }).
       responseSchema: linkSchema,
       providesTags: (_result, _error, { profileId, linkId }) => [
         { type: LINKS_TAG, id: linkId },
+        { type: LINKS_TAG, id: profileId },
         { type: PROFILE_MODE_TAG, id: profileId },
       ],
     }),

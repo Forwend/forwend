@@ -23,27 +23,44 @@ const RoundTimeout = 2 * time.Minute
 // LockKey is the worker's advisory lock: two workers would race on the chain cursors.
 const LockKey int64 = 0x666f7277656e6401 // "forwend" 1
 
+type chainState struct {
+	rpcs           chain.RPCs
+	watch, history *watcher.Chain
+	client         *ethclient.Client
+}
+
 type Worker struct {
-	pool            *pgxpool.Pool
-	specs           map[uint64]chain.Spec
-	rate            float64
-	mu              sync.Mutex
-	rpcs            map[uint64]chain.RPCs
-	watchers        map[uint64]*watcher.Chain
-	historyWatchers map[uint64]*watcher.Chain
-	balances        map[uint64]*ethclient.Client
-	disabled        map[uint64]bool
-	borrows         map[uint64]int
-	jobs            chain.Jobs
-	historical      chain.Jobs
-	budget          *chain.Budget
-	alertedAt       time.Time
+	pool       *pgxpool.Pool
+	specs      map[uint64]chain.Spec
+	rate       float64
+	mu         sync.Mutex
+	chains     map[uint64]*chainState
+	disabled   map[uint64]bool
+	borrows    map[uint64]int
+	jobs       chain.Jobs
+	historical chain.Jobs
+	budget     *chain.Budget
+	alertedAt  time.Time
 }
 
 func New(pool *pgxpool.Pool, specs map[uint64]chain.Spec, rate float64, budget *chain.Budget) *Worker {
-	return &Worker{budget: budget, pool: pool, specs: specs, rate: rate, rpcs: map[uint64]chain.RPCs{},
-		watchers: map[uint64]*watcher.Chain{}, historyWatchers: map[uint64]*watcher.Chain{},
-		balances: map[uint64]*ethclient.Client{}, disabled: map[uint64]bool{}, borrows: map[uint64]int{}}
+	return &Worker{budget: budget, pool: pool, specs: specs, rate: rate, chains: map[uint64]*chainState{},
+		disabled: map[uint64]bool{}, borrows: map[uint64]int{}}
+}
+
+func (w *Worker) syncDisabledLocked(ids []uint64) map[uint64]bool {
+	enabled := make(map[uint64]bool, len(ids))
+	for _, id := range ids {
+		enabled[id] = true
+	}
+	for id := range w.specs {
+		if enabled[id] {
+			delete(w.disabled, id)
+		} else {
+			w.disabled[id] = true
+		}
+	}
+	return enabled
 }
 
 // SyncEnabled initializes disabled chains from the database before background callers borrow clients.
@@ -52,31 +69,10 @@ func (w *Worker) SyncEnabled(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	enabled := map[uint64]bool{}
-	for _, id := range ids {
-		enabled[id] = true
-	}
 	w.mu.Lock()
-	for id := range w.specs {
-		if enabled[id] {
-			delete(w.disabled, id)
-		} else {
-			w.disabled[id] = true
-		}
-	}
+	w.syncDisabledLocked(ids)
 	w.mu.Unlock()
 	return nil
-}
-
-// Client returns the worker's shared RPC client for chainID, initializing its pool once if needed.
-func (w *Worker) Client(chainID uint64) (*ethclient.Client, error) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if w.disabled[chainID] {
-		return nil, fmt.Errorf("chain %d is disabled", chainID)
-	}
-	_, _, client, err := w.ensureChainLocked(chainID)
-	return client, err
 }
 
 // BorrowClient returns the shared RPC client and a release func; Tick defers closing the pool until released.
@@ -86,7 +82,7 @@ func (w *Worker) BorrowClient(chainID uint64) (*ethclient.Client, func(), error)
 	if w.disabled[chainID] {
 		return nil, nil, fmt.Errorf("chain %d is disabled", chainID)
 	}
-	_, _, client, err := w.ensureChainLocked(chainID)
+	cs, err := w.ensureChainLocked(chainID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -102,28 +98,31 @@ func (w *Worker) BorrowClient(chainID uint64) (*ethclient.Client, func(), error)
 			w.mu.Unlock()
 		})
 	}
-	return client, release, nil
+	return cs.client, release, nil
 }
 
 var errUnknownChain = errors.New("enabled chain is not in the chain list")
 
-func (w *Worker) ensureChainLocked(id uint64) (*watcher.Chain, *watcher.Chain, *ethclient.Client, error) {
-	if watch, ok := w.watchers[id]; ok {
-		return watch, w.historyWatchers[id], w.balances[id], nil
+func (w *Worker) ensureChainLocked(id uint64) (*chainState, error) {
+	if cs, ok := w.chains[id]; ok {
+		return cs, nil
 	}
 	spec, known := w.specs[id]
 	if !known {
-		return nil, nil, nil, fmt.Errorf("chain %d: %w", id, errUnknownChain)
+		return nil, fmt.Errorf("chain %d: %w", id, errUnknownChain)
 	}
 	r, err := chain.NewRPCs(spec, w.rate, w.budget)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, err
 	}
-	watch := watcher.NewChain(w.pool, id, r.Client)
-	historyWatch := watcher.NewChain(w.pool, id, r.Client)
-	client := ethclient.NewClient(r.Client)
-	w.rpcs[id], w.watchers[id], w.historyWatchers[id], w.balances[id] = r, watch, historyWatch, client
-	return watch, historyWatch, client, nil
+	cs := &chainState{
+		rpcs:    r,
+		watch:   watcher.NewChain(w.pool, id, r.Client),
+		history: watcher.NewChain(w.pool, id, r.Client),
+		client:  ethclient.NewClient(r.Client),
+	}
+	w.chains[id] = cs
+	return cs, nil
 }
 
 func (w *Worker) Round(ctx context.Context) {
@@ -144,30 +143,17 @@ func (w *Worker) Tick(ctx context.Context) {
 			slog.Error("worker alerts", "err", err)
 		}
 	}
-	enabled := map[uint64]bool{}
-	for _, id := range ids {
-		enabled[id] = true
-	}
 	w.mu.Lock()
+	enabled := w.syncDisabledLocked(ids)
 	var toClose []chain.RPCs
-	for id := range w.specs {
-		if enabled[id] {
-			delete(w.disabled, id)
-		} else {
-			w.disabled[id] = true
-		}
-	}
-	for id, r := range w.rpcs {
+	for id, cs := range w.chains {
 		if !enabled[id] {
 			w.disabled[id] = true
 			w.jobs.Cancel(id)
 			w.historical.Cancel(id)
 			if w.jobs.Idle(id) && w.historical.Idle(id) && w.borrows[id] == 0 {
-				toClose = append(toClose, r)
-				delete(w.rpcs, id)
-				delete(w.watchers, id)
-				delete(w.historyWatchers, id)
-				delete(w.balances, id)
+				toClose = append(toClose, cs.rpcs)
+				delete(w.chains, id)
 			}
 		}
 	}
@@ -181,7 +167,7 @@ func (w *Worker) Tick(ctx context.Context) {
 		}
 		w.mu.Lock()
 		delete(w.disabled, id)
-		watch, historyWatch, client, err := w.ensureChainLocked(id)
+		cs, err := w.ensureChainLocked(id)
 		w.mu.Unlock()
 		if errors.Is(err, errUnknownChain) {
 			slog.Error("enabled chain is not in the chain list", "chain", id)
@@ -192,12 +178,11 @@ func (w *Worker) Tick(ctx context.Context) {
 			continue
 		}
 		w.jobs.Start(ctx, id, func(ctx context.Context) {
-			book := ledger.NewService(w.pool, ledger.BalanceSnapshot(w.pool, client),
-				ledger.DeployedFrom(w.pool, map[uint64]*ethclient.Client{id: client}))
+			book := ledger.NewChainService(w.pool, id, cs.client)
 			// A hanging RPC must not stop the other chains.
 			chainCtx, cancel := context.WithTimeout(ctx, RoundTimeout)
 			// Recorded money is booked even when this round's scan failed: it only adds rows below its own cursor.
-			err := errors.Join(watch.ScanNew(chainCtx), book.ProcessChain(chainCtx, id))
+			err := errors.Join(cs.watch.ScanNew(chainCtx), book.ProcessChain(chainCtx, id))
 			cancel()
 			if err != nil {
 				slog.Error("worker round", "chain", id, "err", chain.Redact(err))
@@ -205,12 +190,12 @@ func (w *Worker) Tick(ctx context.Context) {
 		})
 		w.historical.Start(ctx, id, func(ctx context.Context) {
 			rescanCtx, cancelRescan := context.WithTimeout(ctx, RescanTimeout)
-			if rescanErr := historyWatch.Rescans(rescanCtx); rescanErr != nil {
+			if rescanErr := cs.history.Rescans(rescanCtx); rescanErr != nil {
 				slog.Error("worker rescans", "chain", id, "err", chain.Redact(rescanErr))
 			}
 			cancelRescan()
 			recoveryCtx, cancelRecovery := context.WithTimeout(ctx, 10*time.Second)
-			if recoveryErr := historyWatch.Recover(recoveryCtx); recoveryErr != nil {
+			if recoveryErr := cs.history.Recover(recoveryCtx); recoveryErr != nil {
 				slog.Error("worker recovery", "chain", id, "err", chain.Redact(recoveryErr))
 			}
 			cancelRecovery()
@@ -223,11 +208,8 @@ func (w *Worker) Close() {
 	w.historical.Close()
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	for id, r := range w.rpcs {
-		r.Close()
-		delete(w.rpcs, id)
-		delete(w.watchers, id)
-		delete(w.historyWatchers, id)
-		delete(w.balances, id)
+	for id, cs := range w.chains {
+		cs.rpcs.Close()
+		delete(w.chains, id)
 	}
 }

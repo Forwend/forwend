@@ -1,11 +1,15 @@
 package invoiceapi
 
 import (
+	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/forwend/forwend/apps/backend/internal/httpapi/httpio"
+	"github.com/forwend/forwend/apps/backend/internal/httpapi/mid"
 	"github.com/forwend/forwend/apps/backend/internal/invoice"
+	"github.com/forwend/forwend/apps/backend/internal/profile"
 )
 
 type feesJSON struct {
@@ -22,10 +26,31 @@ type feeOptionJSON struct {
 func getFees(invoices *invoice.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		chainID, _ := strconv.ParseUint(q.Get("chainId"), 10, 64)
+		var chainID uint64
+		if raw := q.Get("chainId"); raw != "" {
+			var err error
+			if chainID, err = strconv.ParseUint(raw, 10, 64); err != nil {
+				httpio.WriteError(w, r, fmt.Errorf("%w: chainId must be a positive integer", invoice.ErrInvalid))
+				return
+			}
+		}
+		access := mid.ProfileAccess(r)
+		storeID := strings.ToLower(strings.TrimSpace(q.Get("storeId")))
+		if access.Stores != nil {
+			if storeID == "" {
+				if len(access.Stores) == 0 {
+					httpio.WriteError(w, r, profile.ErrStoreNotFound)
+					return
+				}
+				storeID = access.Stores[0]
+			} else if !access.InStores(storeID) {
+				httpio.WriteError(w, r, profile.ErrStoreNotFound)
+				return
+			}
+		}
 		quotes, err := invoices.QuoteFees(r.Context(), r.PathValue("profileId"), invoice.Request{ChainID: chainID,
 			Token: q.Get("token"), Amount: q.Get("amount"), AmountUSD: q.Get("amountUsd"), FeesPaidBy: q.Get("feesPaidBy"),
-			StoreID: q.Get("storeId")})
+			StoreID: storeID, Caller: invoice.Caller{Livemode: access.Livemode}})
 		if err != nil {
 			httpio.WriteError(w, r, err)
 			return

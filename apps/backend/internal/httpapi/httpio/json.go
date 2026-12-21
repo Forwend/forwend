@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math/big"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -22,6 +24,22 @@ func OrNullTime(t time.Time) *string {
 		return nil
 	}
 	return OrNull(t.Format(time.RFC3339))
+}
+
+func OrNullBig(n *big.Int) *string {
+	if n == nil {
+		return nil
+	}
+	s := n.String()
+	return &s
+}
+
+func OrNullTimePtr(t *time.Time, layout string) *string {
+	if t == nil || t.IsZero() {
+		return nil
+	}
+	s := t.UTC().Format(layout)
+	return &s
 }
 
 // Forwend's own invoices use these key prefixes; a caller taking such a key first would block that invoice for good.
@@ -54,7 +72,15 @@ func DecodeJSON(w http.ResponseWriter, r *http.Request, dst any) error {
 }
 
 func WriteJSON(w http.ResponseWriter, status int, v any) {
+	b, err := json.Marshal(v)
+	if err != nil {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		return
+	}
+	b = append(b, '\n')
 	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Length", strconv.Itoa(len(b)))
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(v)
+	_, _ = w.Write(b)
 }

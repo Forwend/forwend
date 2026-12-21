@@ -126,7 +126,7 @@ export function AppSidebar({ pathname, email, collapsed, pending, menu }: AppSid
 
       {collapsed || pending ? null : (
         <div className="px-3 pb-3 empty:hidden">
-          <SetupGuide key={active.profileId} />
+          <SetupGuide key={`${active.profileId}:${active.livemode}`} />
         </div>
       )}
       <div className={`border-t border-line ${collapsed ? "grid place-items-center py-3" : "p-3"}`}>

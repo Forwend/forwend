@@ -764,7 +764,7 @@ func TestOnlyNewFinalCanonicalEventsOfWatchedReceiversAreRecorded(t *testing.T) 
 	if err != nil || len(again) != 1 {
 		t.Fatalf("an event recorded without its transfer was not read again: %+v (%v)", again, err)
 	}
-	again[0].Transfers = []types.Log{{Address: common.HexToAddress(invoices[watched].token), BlockNumber: 5,
+	again[0].Transfers = []types.Log{{Address: invoices[watched].token, BlockNumber: 5,
 		BlockHash: final, TxHash: common.HexToHash("0xfeed"), Index: 0, Data: amount,
 		Topics: []common.Hash{chain.TransferTopic, common.BytesToHash(watched.Bytes()), again[0].Log.Topics[2]}}}
 	if err := pgx.BeginFunc(ctx, e.pool, func(tx pgx.Tx) error { return RecordOutflows(ctx, tx, chaintest.ChainID, again) }); err != nil {

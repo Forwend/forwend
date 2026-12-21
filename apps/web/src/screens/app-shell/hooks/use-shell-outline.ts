@@ -4,6 +4,14 @@ import type { ShellOutline } from "@/screens/app-shell/types/shell-outline";
 
 const OUTLINE_KEY = "forwend:shell-outline";
 
+export function clearShellOutline() {
+  try {
+    localStorage.removeItem(OUTLINE_KEY);
+  } catch {
+    // Storage blocked.
+  }
+}
+
 const subscribe = () => () => {};
 
 function readSaved(): string | null {

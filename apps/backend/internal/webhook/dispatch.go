@@ -60,6 +60,7 @@ func (s *Service) claim(ctx context.Context) (*delivery, error) {
 	if err != nil {
 		return nil, err
 	}
+	d.localUntil = time.Now().Add(lease)
 	if err := tx.QueryRow(ctx, `UPDATE webhook_deliveries SET leased_until=clock_timestamp()+$3*interval '1 second'
  WHERE endpoint_id=$1 AND event_id=$2 RETURNING leased_until`, d.endpointID, d.eventID, int64(lease.Seconds())).Scan(&d.leasedUntil); err != nil {
 		return nil, err

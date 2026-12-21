@@ -74,7 +74,7 @@ export function BalanceChart({
   }, [numbers, top, width, height, pad]);
   const dates =
     count > 2 && !compact ? [0, Math.floor((count - 1) / 2), count - 1] : [0, count - 1];
-  const point = active ?? null;
+  const point = active !== null && active < count ? active : null;
   const pointX = point === null ? 0 : x(point, width);
   const pointY = point === null ? 0 : y(numbers[point] ?? 0);
   const lastX = x(count - 1, width);

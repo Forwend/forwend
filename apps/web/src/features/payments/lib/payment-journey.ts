@@ -40,7 +40,7 @@ function paidThroughIntents(c: PaymentDetail["crossChain"] | undefined): c is Cr
 }
 
 /** The NEAR Intents payment that pays this one, unless money on another option paid it first. */
-export function crossChainOf(payment: PaymentDetail): CrossChainPayment | null {
+function crossChainOf(payment: PaymentDetail): CrossChainPayment | null {
   return paidThroughIntents(payment.crossChain) && crossChainOptionRecorded(payment)
     ? payment.crossChain
     : null;

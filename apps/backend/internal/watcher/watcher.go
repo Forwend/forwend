@@ -187,7 +187,7 @@ func (c *Chain) scanRange(ctx context.Context, from, latest uint64, recovery *re
 	}
 
 	deposits, seen := depositsOf(logs, headers, invoices, finalized, uint64(h.finalized.Number))
-	outflows, err := c.outflows(ctx, outflowLogs, headers, receivers, finalized)
+	outflows, err := c.outflowsFrom(ctx, outflowLogs, headers, receivers, finalized, nil)
 	if err != nil {
 		return errors.Join(readErr, err)
 	}

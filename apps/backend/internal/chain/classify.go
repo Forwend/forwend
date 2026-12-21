@@ -1,9 +1,9 @@
 package chain
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/ethereum/go-ethereum/rpc"
@@ -51,7 +51,7 @@ func safeMessage(code int, message string) string {
 	if rateLimited(code, m) {
 		return "rate limited"
 	}
-	for _, known := range []string{"execution reverted", "already known", "already imported", "nonce too low", "replacement transaction underpriced",
+	for _, known := range []string{"already known", "already imported", "nonce too low", "replacement transaction underpriced",
 		"insufficient funds", "method not found", "method not supported", "transaction underpriced"} {
 		if strings.Contains(m, known) {
 			return known
@@ -62,62 +62,57 @@ func safeMessage(code int, message string) string {
 
 const notJSONRPC = "answer is not JSON-RPC"
 
+// responseFlags holds the single-pass classification of a parsed JSON-RPC response set.
+type responseFlags struct {
+	batchLimit      bool
+	tooLarge        bool
+	addressLimit    bool
+	addressRequired bool
+	missing         bool
+	outage          string
+}
+
+func classifyResponses(answers []response, isArray, ok bool) responseFlags {
+	if !ok {
+		return responseFlags{outage: notJSONRPC}
+	}
+	var f responseFlags
+	single := !isArray && len(answers) == 1
+	for _, a := range answers {
+		if a.Error == nil {
+			continue
+		}
+		code, m := a.Error.Code, strings.ToLower(a.Error.Message)
+		if !f.batchLimit && batchLimit(m) {
+			f.batchLimit = true
+		}
+		if !f.missing && lacksData(m) {
+			f.missing = true
+		}
+		if single {
+			f.tooLarge = tooLarge(m)
+			f.addressLimit = addressLimit(code, m)
+			f.addressRequired = addressRequiredErr(code, m)
+		}
+		if f.outage == "" {
+			if code == -32002 {
+				f.outage = "resource unavailable"
+			} else if rateLimited(code, m) {
+				f.outage = "rate limited"
+			}
+		}
+	}
+	return f
+}
+
 // outage says why a 200 answer is the endpoint's fault, or ""; a rate limit on one call moves the whole batch.
 func outage(raw []byte) string {
-	answers, _, ok := parseResponses(raw)
-	return outageFrom(answers, ok)
+	answers, isArray, ok := parseResponses(raw)
+	return classifyResponses(answers, isArray, ok).outage
 }
 
-func outageFrom(answers []response, ok bool) string {
-	if !ok {
-		return notJSONRPC
-	}
-	for _, a := range answers {
-		if a.Error != nil && a.Error.Code == -32002 {
-			return "resource unavailable"
-		}
-		if a.Error != nil && rateLimited(a.Error.Code, a.Error.Message) {
-			return "rate limited"
-		}
-	}
-	return ""
-}
-
-func responsesBatchLimit(answers []response) bool {
-	for _, a := range answers {
-		if a.Error != nil && batchLimit(strings.ToLower(a.Error.Message)) {
-			return true
-		}
-	}
-	return false
-}
-
-func responsesTooLarge(answers []response, isArray bool) bool {
-	return !isArray && len(answers) == 1 && answers[0].Error != nil && tooLarge(strings.ToLower(answers[0].Error.Message))
-}
-
-func responsesAddressLimit(answers []response, isArray bool) bool {
-	return !isArray && len(answers) == 1 && answers[0].Error != nil &&
-		addressLimit(answers[0].Error.Code, strings.ToLower(answers[0].Error.Message))
-}
-
-func responsesAddressRequired(answers []response, isArray bool) bool {
-	return !isArray && len(answers) == 1 && answers[0].Error != nil &&
-		addressRequiredErr(answers[0].Error.Code, strings.ToLower(answers[0].Error.Message))
-}
-
-func responsesMissing(answers []response) bool {
-	for _, a := range answers {
-		if a.Error != nil && lacksData(strings.ToLower(a.Error.Message)) {
-			return true
-		}
-	}
-	return false
-}
-
-// rateLimited: 429, -32005 (EIP-1474), -32007 (QuickNode) or the message; Infura's too-many-logs -32005 is tooLarge.
-func rateLimited(code int, message string) bool {
-	m := strings.ToLower(message)
+// rateLimited: 429, -32005 (EIP-1474), -32007 (QuickNode) or the lowercased message; Infura's too-many-logs -32005 is tooLarge.
+func rateLimited(code int, m string) bool {
 	if tooLarge(m) {
 		return false
 	}
@@ -150,21 +145,34 @@ func addressRequiredErr(code int, m string) bool {
 		(strings.Contains(m, "specify") || strings.Contains(m, "required") || strings.Contains(m, "requires")))
 }
 
-// AddressRequired reports an eth_getLogs answer refused because no contract address was given.
-func AddressRequired(err error) bool {
+// batchLimit reports a refused batch size or disabled batching, such as "batch size 101 exceeds limit of 100".
+func batchLimit(m string) bool {
+	return strings.Contains(m, "batch") && !strings.Contains(m, "rate") && (strings.Contains(m, "not allowed") ||
+		strings.Contains(m, "not supported") || strings.Contains(m, "unsupported") || strings.Contains(m, "disabled") ||
+		strings.Contains(m, "too large") || strings.Contains(m, "maximum batch") || strings.Contains(m, "exceeds") ||
+		strings.Contains(m, "limit"))
+}
+
+func matchRPCError(err error, httpOK func(int) bool, match func(code int, raw, lower string) bool) bool {
 	var status rpc.HTTPError
 	if errors.As(err, &status) {
-		var answer struct {
-			Error *struct {
-				Code    int
-				Message string
-			}
+		if httpOK != nil && !httpOK(status.StatusCode) {
+			return false
 		}
-		return json.Unmarshal(status.Body, &answer) == nil && answer.Error != nil &&
-			addressRequiredErr(answer.Error.Code, strings.ToLower(answer.Error.Message))
+		answers, _, ok := parseResponses(status.Body)
+		return ok && slices.ContainsFunc(answers, func(a response) bool {
+			return a.Error != nil && match(a.Error.Code, a.Error.Message, strings.ToLower(a.Error.Message))
+		})
 	}
 	var e rpc.Error
-	return errors.As(err, &e) && (e.Error() == addressRequired || addressRequiredErr(e.ErrorCode(), strings.ToLower(e.Error())))
+	return errors.As(err, &e) && match(e.ErrorCode(), e.Error(), strings.ToLower(e.Error()))
+}
+
+// AddressRequired reports an eth_getLogs answer refused because no contract address was given.
+func AddressRequired(err error) bool {
+	return matchRPCError(err, nil, func(code int, raw, m string) bool {
+		return raw == addressRequired || addressRequiredErr(code, m)
+	})
 }
 
 // Missing reports an answer that no endpoint has the block or state asked for (see missing), from the pool or a provider.
@@ -174,62 +182,19 @@ func Missing(err error) bool {
 }
 
 func AddressesTooMany(err error) bool {
-	var status rpc.HTTPError
-	if errors.As(err, &status) {
-		var answer struct {
-			Error *struct {
-				Code    int
-				Message string
-			}
-		}
-		return json.Unmarshal(status.Body, &answer) == nil && answer.Error != nil &&
-			(answer.Error.Message == tooManyAddresses || addressLimit(answer.Error.Code, strings.ToLower(answer.Error.Message)))
-	}
-	var e rpc.Error
-	return errors.As(err, &e) && (e.Error() == tooManyAddresses || addressLimit(e.ErrorCode(), strings.ToLower(e.Error())))
-}
-
-// batchLimit reports a refused batch size or disabled batching, such as "batch size 101 exceeds limit of 100".
-func batchLimit(m string) bool {
-	return strings.Contains(m, "batch") && !strings.Contains(m, "rate") && (strings.Contains(m, "not allowed") ||
-		strings.Contains(m, "not supported") || strings.Contains(m, "unsupported") || strings.Contains(m, "disabled") ||
-		strings.Contains(m, "too large") || strings.Contains(m, "maximum batch") || strings.Contains(m, "exceeds") ||
-		strings.Contains(m, "limit"))
+	return matchRPCError(err, nil, func(code int, raw, m string) bool {
+		return raw == tooManyAddresses || addressLimit(code, m)
+	})
 }
 
 func TooLarge(err error) bool {
-	var status rpc.HTTPError
-	if errors.As(err, &status) && (status.StatusCode == http.StatusBadRequest || status.StatusCode == http.StatusRequestEntityTooLarge) {
-		var answer struct{ Error *struct{ Message string } }
-		return json.Unmarshal(status.Body, &answer) == nil && answer.Error != nil && tooLarge(strings.ToLower(answer.Error.Message))
-	}
-	var e rpc.Error
-	return errors.As(err, &e) && tooLarge(strings.ToLower(e.Error()))
+	return matchRPCError(err, func(s int) bool {
+		return s == http.StatusBadRequest || s == http.StatusRequestEntityTooLarge
+	}, func(_ int, _, m string) bool { return tooLarge(m) })
 }
 
 func BatchTooLarge(err error) bool {
-	limited := func(message string) bool { return batchLimit(strings.ToLower(message)) }
-	var rpcErr rpc.Error
-	if errors.As(err, &rpcErr) {
-		return limited(rpcErr.Error())
-	}
-	var status rpc.HTTPError
-	if !errors.As(err, &status) || (status.StatusCode != 400 && status.StatusCode != 403 && status.StatusCode != 413 && status.StatusCode != 500) {
-		return false
-	}
-	type answer struct{ Error *struct{ Message string } }
-	var answers []answer
-	if json.Unmarshal(status.Body, &answers) != nil {
-		var one answer
-		if json.Unmarshal(status.Body, &one) != nil {
-			return false
-		}
-		answers = []answer{one}
-	}
-	for _, a := range answers {
-		if a.Error != nil && limited(a.Error.Message) {
-			return true
-		}
-	}
-	return false
+	return matchRPCError(err, func(s int) bool {
+		return s == 400 || s == 403 || s == 413 || s == 500
+	}, func(_ int, _, m string) bool { return batchLimit(m) })
 }

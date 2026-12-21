@@ -105,10 +105,20 @@ export function ToastProvider({ children, className }: ToastProviderProps) {
   const [toasts, setToasts] = useState<StoredToast[]>([]);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
+  const [hidden, setHidden] = useState(false);
   const [heights, setHeights] = useState<Record<number, number>>({});
   const lastId = useRef(0);
+  const sectionRef = useRef<HTMLElement>(null);
   const positionsRef = useRef<Record<number, { index: number; offset: number }>>({});
   const expanded = hovered || focused;
+
+  // A toast must not run out while the tab is in the background and nobody can read it.
+  useEffect(() => {
+    const onVisibility = () => setHidden(document.hidden);
+    onVisibility();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
 
   // Newest toast sits at index 0; the same message replaces itself and resets its timer.
   const show = useCallback((toast: ToastMessage) => {
@@ -149,12 +159,6 @@ export function ToastProvider({ children, className }: ToastProviderProps) {
 
   const remove = useCallback((id: number) => {
     setToasts((shown) => shown.filter((t) => t.id !== id));
-    setHeights((prev) => {
-      if (!(id in prev)) return prev;
-      const next = { ...prev };
-      delete next[id];
-      return next;
-    });
   }, []);
 
   const measure = useCallback((id: number, height: number) => {
@@ -177,8 +181,15 @@ export function ToastProvider({ children, className }: ToastProviderProps) {
   });
 
   useEffect(() => {
-    if (toasts.every((t) => t.closing)) {
-      setHovered(false);
+    const allClosing = toasts.every((t) => t.closing);
+    if (allClosing) setHovered(false);
+    // Dismissing a focused toast marks it inert or unmounts it without firing blur on the section.
+    const focusedEl = document.activeElement;
+    if (
+      allClosing ||
+      !sectionRef.current?.contains(focusedEl) ||
+      focusedEl?.closest("[data-closing]")
+    ) {
       setFocused(false);
     }
     const live = new Set(toasts.map((t) => t.id));
@@ -198,6 +209,7 @@ export function ToastProvider({ children, className }: ToastProviderProps) {
     <ShowToast.Provider value={show}>
       {children}
       <section
+        ref={sectionRef}
         aria-label="Notifications"
         onPointerEnter={(event) => {
           if (event.pointerType !== "touch") setHovered(true);
@@ -228,7 +240,7 @@ export function ToastProvider({ children, className }: ToastProviderProps) {
                 frontHeight={frontHeight}
                 ownHeight={heights[item.id] ?? 60}
                 expanded={expanded}
-                paused={expanded}
+                paused={expanded || hidden}
                 onMeasure={measure}
                 onDismiss={dismiss}
                 onRemove={remove}
@@ -266,7 +278,6 @@ function TimedToast({
 }) {
   const { id, closing = false, swiped = false, exitIndex: _i, exitOffset: _o, ...toast } = item;
   const [mounted, setMounted] = useState(false);
-  const [hidden, setHidden] = useState(false);
   const [dragX, setDragX] = useState(0);
   const [dragging, setDragging] = useState(false);
   const left = useRef(TOAST_MS);
@@ -290,23 +301,15 @@ function TimedToast({
     return () => ro.disconnect();
   }, [id, onMeasure]);
 
-  // A toast must not run out while the tab is in the background and nobody can read it.
   useEffect(() => {
-    const onVisibility = () => setHidden(document.hidden);
-    onVisibility();
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => document.removeEventListener("visibilitychange", onVisibility);
-  }, []);
-
-  useEffect(() => {
-    if (paused || dragging || hidden || closing) return;
+    if (paused || dragging || closing) return;
     const started = Date.now();
     const timer = setTimeout(() => onDismiss(id), Math.max(0, left.current));
     return () => {
       clearTimeout(timer);
       left.current -= Date.now() - started;
     };
-  }, [id, paused, dragging, hidden, closing, onDismiss]);
+  }, [id, paused, dragging, closing, onDismiss]);
 
   useEffect(() => {
     if (!closing) return;
@@ -329,24 +332,24 @@ function TimedToast({
     setDragX(dx > 0 ? dx : dx * 0.2);
   };
 
-  const cancelDrag = (event: PointerEvent<HTMLLIElement>) => {
-    if (!dragStart.current) return;
+  const releaseDrag = (event: PointerEvent<HTMLLIElement>) => {
+    const start = dragStart.current;
+    if (!start) return null;
     dragStart.current = null;
     setDragging(false);
-    setDragX(0);
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
+    return start;
+  };
+
+  const cancelDrag = (event: PointerEvent<HTMLLIElement>) => {
+    if (releaseDrag(event)) setDragX(0);
   };
 
   const endDrag = (event: PointerEvent<HTMLLIElement>) => {
-    const start = dragStart.current;
+    const start = releaseDrag(event);
     if (!start) return;
-    dragStart.current = null;
-    setDragging(false);
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
     const dx = event.clientX - start.x;
     const dt = Math.max(1, Date.now() - start.at);
     const velocity = dx / dt;

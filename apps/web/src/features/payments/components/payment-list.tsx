@@ -2,8 +2,9 @@
 import { Button, EmptyState } from "@forwend/ui-web";
 import { ArrowLeftRight, CircleCheck } from "lucide-react";
 import Link from "next/link";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import {
+  paymentsApi,
   useGetPaymentAttentionInfiniteQuery,
   useGetPaymentsInfiniteQuery,
 } from "@/features/payments/api/payments-api";
@@ -43,23 +44,21 @@ export function PaymentList({
   emptyAction,
   head,
 }: PaymentListProps) {
+  const queryArg = { profileId, filters };
   // Polling refetches every loaded page, so the list stays live only while it shows its first page.
-  const [pages, setPages] = useState(1);
+  const cachedAll = paymentsApi.endpoints.getPayments.useInfiniteQueryState(queryArg);
+  const cachedIssues = paymentsApi.endpoints.getPaymentAttention.useInfiniteQueryState(queryArg);
+  const pages = (attention ? cachedIssues : cachedAll).currentData?.pages.length ?? 1;
   const live = { ...LIVE_QUERY, pollingInterval: pages > 1 ? 0 : LIVE_QUERY.pollingInterval };
-  const all = useGetPaymentsInfiniteQuery({ profileId, filters }, { ...live, skip: attention });
-  const issues = useGetPaymentAttentionInfiniteQuery(
-    { profileId, filters },
-    {
-      ...SLOW_LIVE_QUERY,
-      pollingInterval: pages > 1 ? 0 : SLOW_LIVE_QUERY.pollingInterval,
-      skip: !attention,
-    },
-  );
+  const all = useGetPaymentsInfiniteQuery(queryArg, { ...live, skip: attention });
+  const issues = useGetPaymentAttentionInfiniteQuery(queryArg, {
+    ...SLOW_LIVE_QUERY,
+    pollingInterval: pages > 1 ? 0 : SLOW_LIVE_QUERY.pollingInterval,
+    skip: !attention,
+  });
   const list = attention ? issues : all;
   const data = list.currentData ?? (list.isFetching ? list.data : undefined);
   const stale = !list.currentData && Boolean(data);
-  const loaded = data?.pages.length ?? 1;
-  if (loaded !== pages) setPages(loaded);
   const rows = data?.pages.flatMap((page) => page.items) ?? [];
   const endpoints = attention ? issues.currentData?.pages[0] : undefined;
   const none = rows.length === 0 && !filtered && !attention;

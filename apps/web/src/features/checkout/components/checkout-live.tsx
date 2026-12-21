@@ -15,19 +15,19 @@ import {
 } from "@forwend/ui-web";
 import { Check, Clock, Copy, ReceiptText, TriangleAlert } from "lucide-react";
 import Link from "next/link";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { CheckoutActions } from "@/features/checkout/components/checkout-actions";
 import { SaleCard } from "@/features/checkout/components/sale-card";
 import { CHECKOUT_COPY as COPY } from "@/features/checkout/constants/checkout-copy";
 import type { CheckoutSession } from "@/features/checkout/types/checkout";
 import { ConfirmingStatus } from "@/features/invoices/components/invoice-progress";
-import { useGetPaymentQuery } from "@/features/payments/api/payments-api";
+import { paymentsApi, useGetPaymentQuery } from "@/features/payments/api/payments-api";
 import { paymentDisplayStatus, paymentLabel } from "@/features/payments/lib/payments";
 import type { PaymentDeposit, PaymentDetail } from "@/features/payments/types/payments";
 import { APP_ROUTES } from "@/shared/config/routes";
 import { MONEY_COPY } from "@/shared/constants/money-copy";
 import { API_DEPOSIT_STATUSES } from "@/shared/constants/payment-state";
-import { chainName } from "@/shared/lib/chains";
+import { chainName, crossChainActive } from "@/shared/lib/chains";
 import { formatUsd, usdCents } from "@/shared/lib/money";
 
 const POLL_MS = 3_000;
@@ -50,20 +50,28 @@ export interface CheckoutLiveProps {
 }
 
 export function CheckoutLive({ profileId, session, amountUsd, onNewSale }: CheckoutLiveProps) {
-  const [done, setDone] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
-  const read = useGetPaymentQuery(
-    { profileId, paymentId: session.payment.paymentId },
-    { pollingInterval: done ? 0 : POLL_MS, skipPollingIfUnfocused: false },
-  );
+  const queryArg = { profileId, paymentId: session.payment.paymentId };
+  const cached = paymentsApi.endpoints.getPayment.useQueryState(queryArg);
+  const cachedDone = DONE.has(paymentDisplayStatus(cached.currentData ?? session.payment));
+  const read = useGetPaymentQuery(queryArg, {
+    pollingInterval: cachedDone ? 0 : POLL_MS,
+    skipPollingIfUnfocused: false,
+  });
   const payment = read.currentData ?? session.payment;
   const status = paymentDisplayStatus(payment);
-  if (DONE.has(status) !== done) setDone(DONE.has(status));
+  const done = DONE.has(status);
+  // Once 1Click has seen an origin deposit and is converting it, hide the QR so a second scan cannot double-pay.
+  const crossConverting = Boolean(
+    read.currentData?.crossChain &&
+      read.currentData.crossChain.depositSeenAt !== null &&
+      crossChainActive(read.currentData.crossChain),
+  );
   const url = payment.hostedUrl ?? "";
   const [copied, copy] = useCopy(url);
   const paid = status === PAYMENT_STATUS.paid || status === PAYMENT_STATUS.overpaid;
   const partial = status === PAYMENT_STATUS.partiallyPaid;
-  const scan = SCAN.has(status);
+  const scan = SCAN.has(status) && !crossConverting;
   const usd = formatUsd(usdCents(amountUsd));
   const via =
     payment.optionLocked || payment.optionCount === 1
@@ -213,7 +221,7 @@ export function CheckoutLive({ profileId, session, amountUsd, onNewSale }: Check
             <CheckoutActions
               profileId={profileId}
               paymentId={payment.paymentId}
-              cancelable={status === PAYMENT_STATUS.open}
+              cancelable={status === PAYMENT_STATUS.open && !crossConverting}
               sale
               onDone={() => heading.current?.focus()}
             />

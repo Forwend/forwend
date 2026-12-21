@@ -10,11 +10,11 @@ import {
   TxLink,
   useLastSteps,
 } from "@/features/pay/components/pay-progress";
-import { PayTokenMark } from "@/features/pay/components/token-marks";
 import { PAY_STATES } from "@/features/pay/constants/pay";
 import { PAY_COPY as COPY } from "@/features/pay/constants/pay-copy";
 import { payeeName, seenInFull, stateLine } from "@/features/pay/lib/pay";
 import type { PayStatus, PayToken } from "@/features/pay/types/pay";
+import { TokenIcon } from "@/shared/components/chains/token-mark";
 import { ENTER } from "@/shared/constants/motion";
 import { timeNear } from "@/shared/lib/dates";
 import { amountText } from "@/shared/lib/money";
@@ -61,7 +61,7 @@ export function PayReceived({
       aside: <TxLink hash={d.txHash} chainId={invoice.chainId} />,
       description: (
         <Figure
-          mark={<PayTokenMark chainId={invoice.chainId} symbol={token.symbol} />}
+          mark={<TokenIcon small chainId={invoice.chainId} symbol={token.symbol} />}
           amount={money(BigInt(d.amount))}
           rest={COPY.on(network)}
           time={<time dateTime={d.blockTime}>{timeNear(d.blockTime, today)}</time>}

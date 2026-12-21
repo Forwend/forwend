@@ -38,7 +38,6 @@ import { RecordLink } from "@/shared/components/record-link";
 import { LineSkeleton } from "@/shared/components/rows-skeleton";
 import { LIVE_QUERY } from "@/shared/config/refresh";
 import { APP_ROUTES } from "@/shared/config/routes";
-import { CROSS_CHAIN_STATUSES } from "@/shared/constants/chains";
 import { MONEY_COPY } from "@/shared/constants/money-copy";
 import { FADE_IN } from "@/shared/constants/motion";
 import { PANEL_TITLE } from "@/shared/constants/panel";
@@ -49,19 +48,13 @@ import {
   API_SETTLEMENT_STATUSES,
   API_WALLET_STATES,
 } from "@/shared/constants/payment-state";
+import { crossChainActive, crossChainMoving, crossChainRefundPending } from "@/shared/lib/chains";
 import { dateTime } from "@/shared/lib/dates";
 import { walletStateOf } from "@/shared/lib/payment-state";
 
-const CROSS_CHAIN_ACTIVE: readonly string[] = [
-  CROSS_CHAIN_STATUSES.pending,
-  CROSS_CHAIN_STATUSES.knownDeposit,
-  CROSS_CHAIN_STATUSES.incomplete,
-  CROSS_CHAIN_STATUSES.processing,
-];
-const CROSS_CHAIN_MOVING: readonly string[] = [...CROSS_CHAIN_ACTIVE, CROSS_CHAIN_STATUSES.success];
-
 function isPaymentFinal(payment: PaymentDetailType): boolean {
   if (payment.confirming || payment.problems.length > 0) return false;
+  if (crossChainRefundPending(payment.crossChain)) return false;
   if (payment.amounts && BigInt(payment.amounts.held) > 0n) return false;
   if (payment.receipts?.some((r) => BigInt(r.pending) > 0n || BigInt(r.held ?? "0") > 0n)) {
     return false;
@@ -76,7 +69,6 @@ function isPaymentFinal(payment: PaymentDetailType): boolean {
   ) {
     return false;
   }
-  const crossChain = payment.crossChain?.status ?? "";
   if (
     payment.paymentStatus === API_PAYMENT_STATUSES.paid &&
     payment.settlementStatus === API_SETTLEMENT_STATUSES.settled
@@ -84,7 +76,7 @@ function isPaymentFinal(payment: PaymentDetailType): boolean {
     return (
       (!payment.wallet || payment.wallet === API_WALLET_STATES.inWallet) &&
       payment.state !== API_PAYMENT_STATES.overpaid &&
-      !CROSS_CHAIN_ACTIVE.includes(crossChain)
+      !crossChainActive(payment.crossChain)
     );
   }
   return (
@@ -92,7 +84,7 @@ function isPaymentFinal(payment: PaymentDetailType): boolean {
       payment.paymentStatus === API_PAYMENT_STATUSES.expired) &&
     payment.settlementStatus !== API_SETTLEMENT_STATUSES.pending &&
     (!payment.wallet || payment.wallet === API_WALLET_STATES.none) &&
-    !CROSS_CHAIN_MOVING.includes(crossChain)
+    !crossChainMoving(payment.crossChain)
   );
 }
 
@@ -113,7 +105,7 @@ export function PaymentDetail({ profileId, paymentId, actions, notFound }: Payme
   });
   const title = useRef<HTMLHeadingElement>(null);
   const payment = read.currentData;
-  if (!payment && errorStatus(read.error) === HTTP_STATUS.notFound)
+  if (errorStatus(read.error) === HTTP_STATUS.notFound)
     return (
       <div className="flex flex-col gap-3">
         <p className="text-muted">{COPY.notFound}</p>

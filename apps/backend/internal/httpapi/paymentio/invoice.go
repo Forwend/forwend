@@ -113,6 +113,20 @@ type publicRevision struct {
 	PayToken *string `json:"payToken"`
 }
 
+// DestinationTx keeps https explorerUrl when present, omitting empty ones on slim views.
+type DestinationTx struct {
+	Hash        string `json:"hash"`
+	ExplorerURL string `json:"explorerUrl,omitempty"`
+}
+
+func DestinationTxs(in []intents.Tx) []DestinationTx {
+	out := make([]DestinationTx, 0, len(in))
+	for _, t := range in {
+		out = append(out, DestinationTx{Hash: t.Hash, ExplorerURL: t.ExplorerURL})
+	}
+	return out
+}
+
 // publicCrossChain is a payment through NEAR Intents; Signed is 1Click's answer the pay page checks.
 type publicCrossChain struct {
 	QuoteID        string          `json:"quoteId"`
@@ -128,16 +142,12 @@ type publicCrossChain struct {
 	Delivered      *string         `json:"delivered"`
 	Refunded       *string         `json:"refunded"`
 	OriginTxs      []intents.Tx    `json:"originTxs"`
-	DestinationTxs []txHash        `json:"destinationTxs"`
+	DestinationTxs []DestinationTx `json:"destinationTxs"`
 	ShownUntil     string          `json:"shownUntil"`
 	Deadline       string          `json:"deadline"`
 	DepositSeenAt  *string         `json:"depositSeenAt"`
 	ConvertedAt    *string         `json:"convertedAt"`
 	Signed         json.RawMessage `json:"signed"`
-}
-
-type txHash struct {
-	Hash string `json:"hash"`
 }
 
 // InvoiceAmounts is the part of Amounts the invoice pages read.
@@ -301,22 +311,11 @@ func toPublicCrossChain(c *invoice.CrossChainPayment) *publicCrossChain {
 	if c == nil {
 		return nil
 	}
-	at := func(t *time.Time) *string {
-		if t == nil {
-			return nil
-		}
-		return httpio.OrNullTime(*t)
-	}
-	out := &publicCrossChain{QuoteID: c.QuoteID, AssetID: c.Asset, Blockchain: c.Blockchain, Symbol: c.Symbol,
+	return &publicCrossChain{QuoteID: c.QuoteID, AssetID: c.Asset, Blockchain: c.Blockchain, Symbol: c.Symbol,
 		CoingeckoID: httpio.OrNull(c.CoingeckoID), Decimals: c.Decimals, RefundTo: c.RefundTo, AmountIn: c.AmountIn.String(), Status: c.Status,
-		Deposited: Units(c.Deposited), Delivered: Units(c.Delivered), Refunded: Units(c.Refunded), OriginTxs: c.OriginTxs,
+		Deposited: httpio.OrNullBig(c.Deposited), Delivered: httpio.OrNullBig(c.Delivered), Refunded: httpio.OrNullBig(c.Refunded),
+		OriginTxs: c.OriginTxs, DestinationTxs: DestinationTxs(c.DestinationTxs),
 		ShownUntil: c.ShownUntil.Format(time.RFC3339), Deadline: c.Deadline.Format(time.RFC3339),
-		DepositSeenAt: at(c.DepositSeenAt), ConvertedAt: at(c.ConvertedAt), Signed: c.Signed}
-	if c.DestinationTxs != nil {
-		out.DestinationTxs = []txHash{}
-		for _, tx := range c.DestinationTxs {
-			out.DestinationTxs = append(out.DestinationTxs, txHash{Hash: tx.Hash})
-		}
-	}
-	return out
+		DepositSeenAt: httpio.OrNullTimePtr(c.DepositSeenAt, time.RFC3339),
+		ConvertedAt:   httpio.OrNullTimePtr(c.ConvertedAt, time.RFC3339), Signed: c.Signed}
 }

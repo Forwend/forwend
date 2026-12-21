@@ -49,10 +49,7 @@ export function InvoiceDocument(props: InvoiceDocumentProps) {
   const { kind, number, lines, label } = props;
   const pages = documentPages(
     lines.map((line) => rowHeight(line.description)),
-    headHeight(
-      [props.from, props.to].map((party) => (party ? [party.name, ...party.lines] : [])),
-      props.title,
-    ),
+    headHeight([props.from, props.to].map((party) => (party ? [party.name, ...party.lines] : []))),
     tailHeight(props.totals.length, props.note, props.pay.length),
   );
   return (

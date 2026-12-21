@@ -1,7 +1,13 @@
 import { z } from "zod";
 import { storeBodySchema, storeSchema, storesSchema } from "@/features/stores/schemas/stores";
 import type { Store, StoreBody } from "@/features/stores/types/stores";
-import { apiSlice, PROFILE_MODE_TAG, profilePath } from "@/shared/api/api-slice";
+import {
+  AGENT_NETWORKS_TAG,
+  apiSlice,
+  LINKS_TAG,
+  PROFILE_MODE_TAG,
+  profilePath,
+} from "@/shared/api/api-slice";
 
 const STORES_TAG = "Stores";
 
@@ -37,6 +43,8 @@ export const storesApi = apiSlice.enhanceEndpoints({ addTagTypes: [STORES_TAG] }
       invalidatesTags: (_result, _error, { profileId, storeId }) => [
         { type: STORES_TAG, id: profileId },
         { type: STORES_TAG, id: storeId },
+        { type: LINKS_TAG, id: profileId },
+        { type: AGENT_NETWORKS_TAG, id: profileId },
       ],
     }),
     saveStoreLogo: build.mutation<void, { profileId: string; storeId: string; logo: File }>({

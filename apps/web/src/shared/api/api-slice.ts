@@ -11,8 +11,12 @@ export interface ApiExtra {
   waitSignal?: () => AbortSignal;
 }
 
-/** Shared tag invalidated for one profile when its live/developer mode changes. */
+/** Shared tags invalidated across feature APIs for one profile. */
 export const PROFILE_MODE_TAG = "ProfileMode";
+export const INVOICES_TAG = "Invoices";
+export const PAYMENTS_TAG = "Payments";
+export const LINKS_TAG = "Links";
+export const AGENT_NETWORKS_TAG = "AgentNetworks";
 
 export function profilePath(profileId: string, path = ""): string {
   return `/v1/profiles/${encodeURIComponent(profileId)}${path && `/${path}`}`;
@@ -70,6 +74,13 @@ export const apiSlice = createApi({
     );
     console.error(`${info.endpoint}: ${error.schemaName} failed at ${fields.join(", ")}`);
   },
-  tagTypes: ["PendingSends", PROFILE_MODE_TAG],
+  tagTypes: [
+    "PendingSends",
+    PROFILE_MODE_TAG,
+    INVOICES_TAG,
+    PAYMENTS_TAG,
+    LINKS_TAG,
+    AGENT_NETWORKS_TAG,
+  ],
   endpoints: () => ({}),
 });

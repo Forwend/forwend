@@ -15,13 +15,14 @@ import {
   TABLE_CELL_WIDE_CLASSES as WIDE,
 } from "@forwend/ui-web";
 import { Bot } from "lucide-react";
-import { useListAgentPaymentsInfiniteQuery } from "@/features/agents/api/agents-api";
+import { agentsApi, useListAgentPaymentsInfiniteQuery } from "@/features/agents/api/agents-api";
 import { AGENTS_COPY as COPY } from "@/features/agents/constants/agents-copy";
 import { routeAddress } from "@/features/agents/lib/agents";
 import type { AgentPayment } from "@/features/agents/types/agents";
 import { AssetIcon } from "@/shared/components/chains/asset-icon";
 import { ExplorerLink } from "@/shared/components/chains/explorer-link";
 import { LoadError } from "@/shared/components/load-error";
+import { LIVE_QUERY } from "@/shared/config/refresh";
 import { chainName } from "@/shared/lib/chains";
 import { dateTime, shortDate } from "@/shared/lib/dates";
 import { amountText } from "@/shared/lib/money";
@@ -37,7 +38,12 @@ function paidFor(p: AgentPayment): string {
 
 /** The agents' settling and settled payments, newest first. */
 export function AgentPayments({ profileId }: AgentPaymentsProps) {
-  const list = useListAgentPaymentsInfiniteQuery(profileId);
+  const cached = agentsApi.endpoints.listAgentPayments.useInfiniteQueryState(profileId);
+  const pages = cached.currentData?.pages.length ?? 1;
+  const list = useListAgentPaymentsInfiniteQuery(profileId, {
+    ...LIVE_QUERY,
+    pollingInterval: pages > 1 ? 0 : LIVE_QUERY.pollingInterval,
+  });
   if (list.isError && !list.currentData) {
     return (
       <LoadError

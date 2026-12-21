@@ -121,8 +121,10 @@ class Gate {
     if (this.#accepts && this.#accepts.until >= Date.now()) {
       accepts = this.#accepts.list;
     } else {
+      // Validate client configuration outside try/catch so missing env vars throw instead of turning into 502.
+      const client = this.#forwend;
       try {
-        accepts = await this.#loadAccepts();
+        accepts = await this.#loadAccepts(client);
       } catch (failure) {
         return unavailable(failure, "facilitator_unavailable");
       }
@@ -136,8 +138,8 @@ class Gate {
     return answer(402, { error }, { "PAYMENT-REQUIRED": base64(required) });
   }
 
-  #loadAccepts(): Promise<X402Requirements[]> {
-    this.#loading ??= this.#forwend.x402
+  #loadAccepts(client: Forwend): Promise<X402Requirements[]> {
+    this.#loading ??= client.x402
       .requirements(this.#price)
       .then(({ accepts }) => {
         this.#accepts = { list: accepts, until: Date.now() + CACHE_MS };
@@ -154,8 +156,9 @@ class Gate {
     signature: string,
     url: string,
   ): Promise<{ paymentId: string } | { answer: Answer }> {
+    const client = this.#forwend;
     try {
-      const payment = await this.#forwend.x402.pay(
+      const payment = await client.x402.pay(
         { paymentSignature: signature, price: this.#price, resource: this.#resource(url) },
         { idempotencyKey: randomUUID() },
       );
@@ -173,11 +176,12 @@ class Gate {
 
   /** The PAYMENT-RESPONSE header once the payment settled, else the answer to send in place of the handler's. */
   async settle(paymentId: string): Promise<{ header: string } | { answer: Answer }> {
+    const client = this.#forwend;
     try {
-      let payment = await this.#forwend.x402.settle(paymentId);
+      let payment = await client.x402.settle(paymentId);
       for (let ask = 0; ask < SETTLING_ASKS && payment.status === "settling"; ask++) {
         await new Promise((resolve) => setTimeout(resolve, SETTLING_WAIT_MS));
-        payment = await this.#forwend.x402.settle(paymentId);
+        payment = await client.x402.settle(paymentId);
       }
       if (payment.status === "settled") return { header: payment.paymentResponse };
       return { answer: answer(402, {}, { "PAYMENT-RESPONSE": payment.paymentResponse }) };
@@ -206,6 +210,10 @@ function fetchHandler(gate: Gate, handler: FetchHandler<unknown[]>): FetchHandle
     if (!signature) return toResponse(await gate.required(request.url, "Payment required"));
     const verified = await gate.verify(signature, request.url);
     if ("answer" in verified) return toResponse(verified.answer);
+    if (request.signal?.aborted) {
+      await gate.release(verified.paymentId);
+      return new Response(null, { status: 499 });
+    }
     let response: Response;
     try {
       response = await handler(request, ...args);
@@ -213,7 +221,7 @@ function fetchHandler(gate: Gate, handler: FetchHandler<unknown[]>): FetchHandle
       await gate.release(verified.paymentId);
       throw error;
     }
-    if (response.status >= 400) {
+    if (response.status >= 400 || request.signal?.aborted) {
       await gate.release(verified.paymentId);
       return response;
     }
@@ -241,10 +249,15 @@ function nodeMiddleware(gate: Gate): NodeMiddleware {
     const url = requestURL(req);
     const signature = req.headers["payment-signature"];
     void (async () => {
-      if (typeof signature !== "string")
+      if (typeof signature !== "string" || !signature)
         return send(res, await gate.required(url, "Payment required"));
       const verified = await gate.verify(signature, url);
       if ("answer" in verified) return send(res, verified.answer);
+      // Release immediately if the client disconnected while verify() was in flight.
+      if (res.destroyed || res.closed || req.destroyed) {
+        await gate.release(verified.paymentId);
+        return;
+      }
       hold(res, gate, verified.paymentId, next);
       next();
     })().catch(next);
@@ -266,10 +279,25 @@ function hold(res: ServerResponse, gate: Gate, paymentId: string, next: (error?:
   let bufferedBytes = 0;
   let ended = false;
   let overflowed = false;
+  let okStarted = false;
+  let headStatus: number | null = null;
 
   const restoreHeaders = () => {
     for (const name of res.getHeaderNames()) res.removeHeader(name);
     for (const [name, value] of before) if (value !== undefined) res.setHeader(name, value);
+  };
+
+  const absorb = {
+    writeHead: (() => res) as typeof res.writeHead,
+    write: ((...a: unknown[]) => {
+      runCallbacks(a);
+      return false;
+    }) as typeof res.write,
+    end: ((...a: unknown[]) => {
+      runCallbacks(a);
+      return res;
+    }) as typeof res.end,
+    flushHeaders: () => undefined,
   };
 
   const failOverflow = (args: unknown[]) => {
@@ -285,16 +313,7 @@ function hold(res: ServerResponse, gate: Gate, paymentId: string, next: (error?:
         restoreHeaders();
         send(res, answer(500, { error: "response_too_large" }));
         // Keep absorbing stray writes from handlers that don't stop after write() returns false.
-        res.writeHead = (() => res) as typeof res.writeHead;
-        res.write = ((...writeArgs: unknown[]) => {
-          runCallbacks(writeArgs);
-          return false;
-        }) as typeof res.write;
-        res.end = ((...endArgs: unknown[]) => {
-          runCallbacks(endArgs);
-          return res;
-        }) as typeof res.end;
-        res.flushHeaders = () => undefined;
+        Object.assign(res, absorb);
       } finally {
         for (const [, callArgs] of dropped) runCallbacks(callArgs);
         runCallbacks(args);
@@ -302,39 +321,38 @@ function hold(res: ServerResponse, gate: Gate, paymentId: string, next: (error?:
     })().catch(next);
   };
 
+  const buffer = (name: "write" | "end", args: unknown[]): boolean => {
+    if (ended) {
+      if (overflowed) runCallbacks(args);
+      return false;
+    }
+    const nextBytes = bufferedBytes + chunkBytes(args);
+    if (nextBytes > maxBytes) {
+      failOverflow(args);
+      return false;
+    }
+    bufferedBytes = nextBytes;
+    if (name === "write" && (headStatus ?? res.statusCode) < 400) okStarted = true;
+    calls.push([name, args]);
+    return true;
+  };
+
   res.writeHead = ((...args: unknown[]) => {
-    if (!ended) calls.push(["writeHead", args]);
+    if (!ended) {
+      const code = Number(args[0]);
+      headStatus = code;
+      if (code < 400) okStarted = true;
+      calls.push(["writeHead", args]);
+    }
     return res;
   }) as typeof res.writeHead;
-  res.write = ((...args: unknown[]) => {
-    if (ended) {
-      if (overflowed) runCallbacks(args);
-      return false;
-    }
-    const nextBytes = bufferedBytes + chunkBytes(args);
-    if (nextBytes > maxBytes) {
-      failOverflow(args);
-      return false;
-    }
-    bufferedBytes = nextBytes;
-    calls.push(["write", args]);
-    return true;
-  }) as typeof res.write;
+  res.write = ((...args: unknown[]) => buffer("write", args)) as typeof res.write;
   res.flushHeaders = () => undefined;
   res.end = ((...args: unknown[]) => {
-    if (ended) {
-      if (overflowed) runCallbacks(args);
-      return res;
+    if (buffer("end", args)) {
+      ended = true;
+      void decide().catch(next);
     }
-    const nextBytes = bufferedBytes + chunkBytes(args);
-    if (nextBytes > maxBytes) {
-      failOverflow(args);
-      return res;
-    }
-    bufferedBytes = nextBytes;
-    ended = true;
-    calls.push(["end", args]);
-    void decide().catch(next);
     return res;
   }) as typeof res.end;
   // An agent that leaves, or a handler that never ends, settles nothing.
@@ -346,17 +364,37 @@ function hold(res: ServerResponse, gate: Gate, paymentId: string, next: (error?:
     }
   });
 
-  const replay = () => {
+  const replay = (queued: Call[] = calls.splice(0)) => {
     Object.assign(res, original);
-    const queued = calls.splice(0);
     if (res.destroyed) return;
     for (const [name, args] of queued) (res[name] as (...a: unknown[]) => unknown).apply(res, args);
   };
   const decide = async () => {
-    const head = calls.find(([name]) => name === "writeHead");
-    const status = head ? Number(head[1][0]) : res.statusCode;
+    let lastHead: Call | undefined;
+    for (const c of calls) if (c[0] === "writeHead") lastHead = c;
+    const status =
+      res.statusCode >= 400 ? res.statusCode : lastHead ? Number(lastHead[1][0]) : res.statusCode;
+    if (res.destroyed || res.closed) {
+      await gate.release(paymentId);
+      for (const [, args] of calls.splice(0)) runCallbacks(args);
+      return;
+    }
     if (status >= 400) {
       await gate.release(paymentId);
+      if (okStarted) {
+        // Drop pre-error < 400 writeHead/write calls so paid response chunks never leak into an error response.
+        const all = calls.splice(0);
+        const kept: Call[] = [];
+        for (const call of all) {
+          if (call[0] === "end" || (call[0] === "writeHead" && Number(call[1][0]) >= 400)) {
+            kept.push(call);
+          } else {
+            runCallbacks(call[1]);
+          }
+        }
+        res.statusCode = status;
+        return replay(kept);
+      }
       return replay();
     }
     const settled = await gate.settle(paymentId);
@@ -365,7 +403,7 @@ function hold(res: ServerResponse, gate: Gate, paymentId: string, next: (error?:
       res.setHeader("PAYMENT-RESPONSE", settled.header);
       res.setHeader("Cache-Control", privately(headerText(res.getHeader("Cache-Control"))));
       for (const name of res.getHeaderNames()) if (CDN_CACHE.test(name)) res.removeHeader(name);
-      if (head) head[1] = head[1].map(privateHeadArgument);
+      if (lastHead) lastHead[1] = lastHead[1].map(privateHeadArgument);
       return replay();
     }
     Object.assign(res, original);
@@ -390,7 +428,14 @@ function chunkBytes(args: unknown[]): number {
 }
 
 function runCallbacks(args: unknown[]): void {
-  for (const arg of args) if (typeof arg === "function") arg();
+  for (const arg of args) {
+    if (typeof arg !== "function") continue;
+    try {
+      arg();
+    } catch {
+      // Isolate throwing user write callbacks so remaining callbacks still drain without hitting next() after headersSent.
+    }
+  }
 }
 
 // privately keeps a paid answer out of shared caches, so a CDN never serves it to an agent that didn't pay.
@@ -410,17 +455,13 @@ const CDN_CACHE =
 // privateHeadArgument rewrites the headers the handler passed to writeHead, which outrank setHeader's: as an object
 // or as a flat [name, value, ...] array.
 function privateHeadArgument(arg: unknown): unknown {
+  const rewrite = (name: string, val: OutgoingHttpHeader | undefined) =>
+    name.toLowerCase() === "cache-control" ? privately(headerText(val)) : val;
   if (Array.isArray(arg)) {
     const out: unknown[] = [];
     for (let i = 0; i + 1 < arg.length; i += 2) {
       const name = String(arg[i]);
-      if (CDN_CACHE.test(name)) continue;
-      out.push(
-        name,
-        name.toLowerCase() === "cache-control"
-          ? privately(headerText(arg[i + 1] as OutgoingHttpHeader))
-          : arg[i + 1],
-      );
+      if (!CDN_CACHE.test(name)) out.push(name, rewrite(name, arg[i + 1] as OutgoingHttpHeader));
     }
     return out;
   }
@@ -428,8 +469,7 @@ function privateHeadArgument(arg: unknown): unknown {
   const headers = { ...(arg as Record<string, OutgoingHttpHeader | undefined>) };
   for (const name of Object.keys(headers)) {
     if (CDN_CACHE.test(name)) delete headers[name];
-    else if (name.toLowerCase() === "cache-control")
-      headers[name] = privately(headerText(headers[name]));
+    else headers[name] = rewrite(name, headers[name]);
   }
   return headers;
 }

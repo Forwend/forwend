@@ -136,7 +136,11 @@ func (s *Service) SetMember(ctx context.Context, profileID, userID, privyUserID 
 	return m, roll, err
 }
 
-func (s *Service) RemoveMember(ctx context.Context, profileID, userID string) (ToRoll, error) {
+func (s *Service) RemoveMember(ctx context.Context, profileID, userID, actorPrivyUserID string) (ToRoll, error) {
+	return s.removeMember(ctx, profileID, userID, actorPrivyUserID)
+}
+
+func (s *Service) removeMember(ctx context.Context, profileID, userID, actorPrivyUserID string) (ToRoll, error) {
 	if !lowercaseUUID.MatchString(userID) {
 		return ToRoll{}, ErrMemberNotFound
 	}
@@ -145,6 +149,11 @@ func (s *Service) RemoveMember(ctx context.Context, profileID, userID string) (T
 		// The profile lock orders this with an invite the member is sending, so revoking catches it.
 		if err := lockMerchant(ctx, tx, profileID); err != nil {
 			return err
+		}
+		if actorPrivyUserID != "" {
+			if err := auth.StillCan(ctx, tx, profileID, actorPrivyUserID, auth.Team); err != nil {
+				return err
+			}
 		}
 		if owner, err := isOwner(ctx, tx, profileID, userID); err != nil {
 			return err
@@ -174,6 +183,6 @@ func (s *Service) Leave(ctx context.Context, profileID, privyUserID string) erro
 		Scan(&userID); err != nil {
 		return fmt.Errorf("read user: %w", err)
 	}
-	_, err := s.RemoveMember(ctx, profileID, userID)
+	_, err := s.removeMember(ctx, profileID, userID, "")
 	return err
 }

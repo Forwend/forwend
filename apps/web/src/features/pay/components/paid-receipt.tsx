@@ -6,12 +6,12 @@ import { invoicePdfUrl, isReturnLink } from "@/features/invoices/lib/invoices";
 import type { PublicInvoice } from "@/features/invoices/types/invoices";
 import { CrossChainRefundNote, RefundAddress } from "@/features/pay/components/crosschain-progress";
 import { Overpaid } from "@/features/pay/components/held-note";
-import { OriginMark, PayTokenMark } from "@/features/pay/components/token-marks";
 import { EMBED_LAYOUTS } from "@/features/pay/constants/embed";
 import { PAY_COPY as COPY } from "@/features/pay/constants/pay-copy";
 import { crossChainAmounts } from "@/features/pay/lib/crosschain";
 import { payeeName, receiptDeposits } from "@/features/pay/lib/pay";
 import type { EmbedLayout, PayToken } from "@/features/pay/types/pay";
+import { CrossChainIcon, TokenIcon } from "@/shared/components/chains/token-mark";
 import { CROSS_CHAIN_STATUSES } from "@/shared/constants/chains";
 import {
   baseDepositHashes,
@@ -19,6 +19,7 @@ import {
   chainName,
   crossChainOptionRecorded,
   crossChainRefundTx,
+  isCrossChainTarget,
   txLink,
 } from "@/shared/lib/chains";
 import { dateTime } from "@/shared/lib/dates";
@@ -40,10 +41,14 @@ export function PaidReceipt({ invoice, linkToken, token, embed }: PaidReceiptPro
       ? invoice.crossChain
       : null;
   const crossAmounts = cross ? crossChainAmounts(cross) : null;
-  const baseHashes = baseDepositHashes([
-    ...invoice.deposits,
-    ...invoice.options.flatMap((o) => o.deposits),
-  ]);
+  const baseOption = invoice.options.find(isCrossChainTarget);
+  const baseHashes = baseDepositHashes(
+    baseOption?.deposits.length
+      ? baseOption.deposits
+      : isCrossChainTarget(invoice)
+        ? invoice.deposits
+        : [],
+  );
   const refundTx = cross ? crossChainRefundTx(cross, baseHashes) : null;
   const back =
     embed !== EMBED_LAYOUTS.element && invoice.returnUrl && isReturnLink(invoice.returnUrl)
@@ -65,7 +70,7 @@ export function PaidReceipt({ invoice, linkToken, token, embed }: PaidReceiptPro
       </div>
       <DetailList className="border-y border-line">
         <DetailRow term={COPY.receiptRows.amount}>
-          <Marked mark={<PayTokenMark chainId={invoice.chainId} symbol={token.symbol} />}>
+          <Marked mark={<TokenIcon small chainId={invoice.chainId} symbol={token.symbol} />}>
             <span className="font-medium tabular-nums">
               {amountText(BigInt(invoice.amount), token)}
             </span>{" "}
@@ -75,7 +80,16 @@ export function PaidReceipt({ invoice, linkToken, token, embed }: PaidReceiptPro
         {name ? <DetailRow term={COPY.receiptRows.to}>{name}</DetailRow> : null}
         {cross ? (
           <DetailRow term={COPY.crossChain.paidWith}>
-            <Marked mark={<OriginMark crossChain={cross} />}>
+            <Marked
+              mark={
+                <CrossChainIcon
+                  small
+                  blockchain={cross.blockchain}
+                  symbol={cross.symbol}
+                  coingeckoId={cross.coingeckoId}
+                />
+              }
+            >
               {COPY.crossChain.paidWithValue(
                 amountText(BigInt(cross.deposited ?? cross.amountIn), cross),
                 blockchainName(cross.blockchain),
@@ -85,7 +99,16 @@ export function PaidReceipt({ invoice, linkToken, token, embed }: PaidReceiptPro
         ) : null}
         {cross && crossAmounts && crossAmounts.refunded > 0n ? (
           <DetailRow term={COPY.crossChain.refundedRow}>
-            <Marked mark={<OriginMark crossChain={cross} />}>
+            <Marked
+              mark={
+                <CrossChainIcon
+                  small
+                  blockchain={cross.blockchain}
+                  symbol={cross.symbol}
+                  coingeckoId={cross.coingeckoId}
+                />
+              }
+            >
               <span className="inline-flex flex-wrap items-baseline justify-end gap-x-1.5">
                 <span className="font-medium tabular-nums">
                   {amountText(crossAmounts.refunded, cross)}

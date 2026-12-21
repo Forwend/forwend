@@ -26,14 +26,8 @@ import type {
 } from "@/features/payments/types/payments";
 import { ExplorerLink } from "@/shared/components/chains/explorer-link";
 import { NearIntents } from "@/shared/components/chains/near-intents";
-import { MarkIcon } from "@/shared/components/chains/token-mark";
-import {
-  BLOCKCHAIN_ICONS,
-  CHAINS,
-  CROSS_CHAIN_TARGET,
-  CROSS_CHAIN_TOKEN_ICONS,
-  TOKEN_ICONS,
-} from "@/shared/constants/chains";
+import { CrossChainIcon, TokenIcon } from "@/shared/components/chains/token-mark";
+import { CROSS_CHAIN_TARGET } from "@/shared/constants/chains";
 import { PANEL_TITLE } from "@/shared/constants/panel";
 import {
   API_DEPOSIT_STATUSES,
@@ -44,13 +38,10 @@ import {
   baseDepositHashes,
   blockchainName,
   blockchainTxLink,
-  chainLogo,
   chainName,
   crossChainDeliveryTx,
   crossChainRefundTx,
-  iconOf,
   isCrossChainTarget,
-  tokenLogo,
 } from "@/shared/lib/chains";
 import { timeNear } from "@/shared/lib/dates";
 
@@ -61,6 +52,9 @@ export interface PaymentJourneyProps {
 
 export function PaymentJourney({ payment, steps }: PaymentJourneyProps) {
   const id = useId();
+  const baseHashes = baseDepositHashes(
+    payment.options.filter((option) => isCrossChainTarget(option)).flatMap((o) => o.deposits),
+  );
   return (
     <section aria-labelledby={id} className="fw-panel overflow-hidden">
       <h2 id={id} className={PANEL_TITLE}>
@@ -68,7 +62,7 @@ export function PaymentJourney({ payment, steps }: PaymentJourneyProps) {
       </h2>
       <ol className="flex flex-col px-4 py-1.5 sm:px-5">
         {steps.map((step) => {
-          const row = rowOf(step, payment);
+          const row = rowOf(step, payment, baseHashes);
           const upcoming = step.state === TIMELINE_STATES.upcoming;
           return (
             <li
@@ -140,12 +134,9 @@ function onAt(place: string, when: string | null) {
   );
 }
 
-function rowOf(step: JourneyStep, payment: PaymentDetail): Row {
+function rowOf(step: JourneyStep, payment: PaymentDetail, baseHashes: ReadonlySet<string>): Row {
   const at = (iso: string) => timeNear(iso, payment.createdAt);
   const upcoming = step.state === TIMELINE_STATES.upcoming;
-  const baseHashes = baseDepositHashes(
-    payment.options.filter((option) => isCrossChainTarget(option)).flatMap((o) => o.deposits),
-  );
   switch (step.kind) {
     case JOURNEY_KINDS.created:
       return {
@@ -174,12 +165,10 @@ function rowOf(step: JourneyStep, payment: PaymentDetail): Row {
       return {
         node: (
           <span className="rounded-pill bg-surface ring-4 ring-surface">
-            <MarkIcon
-              token={iconOf(CROSS_CHAIN_TOKEN_ICONS, c.symbol)}
-              chain={iconOf(BLOCKCHAIN_ICONS, c.blockchain)}
-              letter={c.symbol.slice(0, 1)}
-              logo={tokenLogo(c.coingeckoId, c.symbol)}
-              chainLogo={chainLogo(c.blockchain)}
+            <CrossChainIcon
+              blockchain={c.blockchain}
+              symbol={c.symbol}
+              coingeckoId={c.coingeckoId}
             />
           </span>
         ),
@@ -248,7 +237,11 @@ function rowOf(step: JourneyStep, payment: PaymentDetail): Row {
     case JOURNEY_KINDS.deposit: {
       const { deposit, option } = step;
       return {
-        node: <OptionMark option={option} />,
+        node: (
+          <span className="rounded-pill bg-surface ring-4 ring-surface">
+            <TokenIcon chainId={option.chainId} symbol={option.symbol} />
+          </span>
+        ),
         title: (
           <>
             {step.converted ? COPY.journey.converted(option.symbol) : COPY.journey.sent}
@@ -364,19 +357,6 @@ function rowOf(step: JourneyStep, payment: PaymentDetail): Row {
         tx: <TxLink hash={step.sent.txHash} chainId={step.option.chainId} />,
       };
   }
-}
-
-function OptionMark({ option }: { option: PaymentOption }) {
-  return (
-    <span className="rounded-pill bg-surface ring-4 ring-surface">
-      <MarkIcon
-        token={TOKEN_ICONS[option.symbol]}
-        chain={CHAINS[option.chainId]?.icon}
-        letter={option.symbol.slice(0, 1)}
-        logo={tokenLogo(null, option.symbol)}
-      />
-    </span>
-  );
 }
 
 function TxLink({

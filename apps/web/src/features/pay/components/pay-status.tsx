@@ -3,12 +3,12 @@ import { Ban, Clock, ExternalLink, LoaderCircle } from "lucide-react";
 import { CheckStatus } from "@/features/invoices/components/check-status";
 import type { PublicInvoice } from "@/features/invoices/types/invoices";
 import { GetItBack } from "@/features/pay/components/held-note";
-import { PAY_STATES } from "@/features/pay/constants/pay";
+import { PAY_STATES, PAY_TOKENS } from "@/features/pay/constants/pay";
 import { PAY_COPY as COPY } from "@/features/pay/constants/pay-copy";
-import { useFound } from "@/features/pay/hooks/use-found";
+import { useFoundCheck } from "@/features/pay/hooks/use-found";
 import { stateLine } from "@/features/pay/lib/pay";
 import type { PayStatus, PayToken } from "@/features/pay/types/pay";
-import { addressLink } from "@/shared/lib/chains";
+import { addressLink, tokenKey } from "@/shared/lib/chains";
 import { amountText } from "@/shared/lib/money";
 
 const ICON = "size-[var(--fw-icon-md)] shrink-0";
@@ -32,12 +32,16 @@ export function PayStatusLine({
   bordered,
   choosable,
 }: PayStatusLineProps) {
-  const missing = useFound(linkToken, pay);
+  const { missing, optionId: foundOptionId } = useFoundCheck(linkToken, pay);
+  const foundOption =
+    (foundOptionId ? invoice.options.find((o) => o.optionId === foundOptionId) : undefined) ??
+    invoice;
+  const foundToken = PAY_TOKENS[tokenKey(foundOption)] ?? token;
   const money = (units: bigint) => amountText(units, token);
   // Never "Waiting for payment" beside what a check found.
   const found = missing > 0n;
   // Unrecorded funds have no tx hash yet; link to the receive address on the explorer rather than any older deposit.
-  const foundLink = found ? addressLink(invoice.chainId, invoice.receiveAddress) : null;
+  const foundLink = found ? addressLink(foundOption.chainId, foundOption.receiveAddress) : null;
   const pending = pay.state === PAY_STATES.waiting && !found;
   const shut =
     !choosable && (pay.state === PAY_STATES.canceled || pay.state === PAY_STATES.closed)
@@ -76,7 +80,7 @@ export function PayStatusLine({
         {shut ? null : found ? (
           <span className="flex flex-col gap-0.5">
             <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-              <span>{COPY.foundLine(money(missing))}</span>
+              <span>{COPY.foundLine(amountText(missing, foundToken))}</span>
               {foundLink ? (
                 <>
                   <span aria-hidden className="text-muted">

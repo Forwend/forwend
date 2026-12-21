@@ -19,7 +19,6 @@ export interface CommandMenuProps {
 
 export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
   const ref = useRef<HTMLDialogElement>(null);
-  const opener = useRef<HTMLElement | null>(null);
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
   const listId = useId();
@@ -28,35 +27,23 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
 
   useEffect(() => {
     const dialog = ref.current;
-    if (!dialog) return;
-    if (open && !dialog.open) {
-      opener.current =
-        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (!open || !dialog) return;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (!dialog.open) {
       setQuery("");
       setIndex(0);
       dialog.showModal();
     }
-    if (!open && dialog.open) {
-      dialog.close();
-      if (opener.current?.isConnected && document.activeElement === document.body) {
-        opener.current.focus();
-      }
-      opener.current = null;
-    }
-  }, [open]);
-
-  // Restore focus when CommandMenu unmounts on close before dialog.close() runs.
-  useEffect(() => {
     return () => {
+      if (dialog.open) dialog.close();
       if (
-        opener.current?.isConnected &&
+        opener?.isConnected &&
         (!document.activeElement || document.activeElement === document.body)
       ) {
-        opener.current.focus();
+        opener.focus();
       }
-      opener.current = null;
     };
-  }, []);
+  }, [open]);
 
   const words = query.trim().toLowerCase();
   const shown = commands.filter((c) =>

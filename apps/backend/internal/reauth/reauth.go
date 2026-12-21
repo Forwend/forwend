@@ -71,7 +71,9 @@ func (s *Service) Send(ctx context.Context, t auth.Token) (wait time.Duration, e
 	defer cancel()
 	m.To, m.Key = address, "fresh-sign-in-"+id
 	if err := s.sender.Send(stay, m); err != nil {
-		_, _ = s.pool.Exec(stay, "DELETE FROM fresh_sign_ins WHERE id = $1 AND confirmed_at IS NULL", id)
+		clean, stop := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		_, _ = s.pool.Exec(clean, "DELETE FROM fresh_sign_ins WHERE id = $1 AND confirmed_at IS NULL", id)
+		stop()
 		return 0, fmt.Errorf("email code: %w", err)
 	}
 	return ResendAfter, nil
