@@ -18,6 +18,16 @@ const UserRate, UserBurst = 2, 60
 
 func Everyone(*http.Request) string { return "all" }
 
+// OwnerThenAll spends the owner's own budget before the shared one, so one account can't empty the shared one.
+func OwnerThenAll(r *http.Request, owners, all *Buckets) func(owner string) time.Duration {
+	return func(owner string) time.Duration {
+		if wait := owners.Wait(owner); wait > 0 {
+			return wait
+		}
+		return all.Wait(Everyone(r))
+	}
+}
+
 // Anyone can make up a public route's key: a longer key, or a new one past MaxKeys, shares the overflow bucket.
 const MaxKeys, MaxKeyLen = 100_000, 128
 

@@ -3,10 +3,13 @@ package webhook
 import (
 	"context"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"strings"
+	"syscall"
 	"testing"
 	"unicode/utf8"
 
@@ -43,6 +46,26 @@ func TestReasonLeavesOutTheURL(t *testing.T) {
 		Err: errors.New("connection refused")}
 	if got := reason(err); got != "connection refused" {
 		t.Fatalf("reason %q", got)
+	}
+}
+
+func TestReasonLeavesOutOurNetwork(t *testing.T) {
+	ours := &net.TCPAddr{IP: net.IPv4(10, 0, 3, 7), Port: 41234}
+	theirs := &net.TCPAddr{IP: net.IPv4(203, 0, 113, 9), Port: 443}
+	for want, err := range map[string]error{
+		"lookup shop.example.com: failed": &net.OpError{Op: "dial", Net: "tcp", Err: &net.DNSError{Name: "shop.example.com",
+			Err: "read udp 10.0.3.7:41234->10.0.0.2:53: read: connection refused", Server: "10.0.0.2:53"}},
+		"broken pipe": &net.OpError{Op: "readfrom", Net: "tcp", Source: ours, Addr: theirs, Err: &net.OpError{Op: "write",
+			Net: "tcp", Source: ours, Addr: theirs, Err: os.NewSyscallError("write", syscall.EPIPE)}},
+		"no such host": &net.OpError{Op: "dial", Net: "tcp", Err: &net.DNSError{Err: "no such host",
+			Name: "shop.example.com", Server: "10.0.0.2:53", IsNotFound: true}},
+		"connection reset by peer": &net.OpError{Op: "read", Net: "tcp", Source: ours, Addr: theirs,
+			Err: os.NewSyscallError("read", syscall.ECONNRESET)},
+	} {
+		got := reason(&url.Error{Op: "Post", URL: "https://shop.example.com/", Err: err})
+		if strings.Contains(got, "10.0.") || !strings.Contains(got, want) {
+			t.Errorf("reason %q: want %q and no address of ours", got, want)
+		}
 	}
 }
 

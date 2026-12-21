@@ -45,6 +45,7 @@ func payKey(linkID, key string) string { return "link:" + linkID + ":" + key }
 type Public struct {
 	Link
 	ProfileID  string
+	OwnerID    string // the user
 	Payee      string // "" before billing details are saved
 	BrandColor string
 	LogoAt     *time.Time
@@ -70,11 +71,12 @@ func (s *Service) Public(ctx context.Context, slug string) (Public, error) {
 	}
 	var p Public
 	l := &p.Link
-	err := s.pool.QueryRow(ctx, `SELECT `+linkColumns+`, l.profile_id::text, coalesce(b.name, ''),
+	err := s.pool.QueryRow(ctx, `SELECT `+linkColumns+`, l.profile_id::text,
+		    (SELECT user_id::text FROM profiles WHERE id = l.profile_id), coalesce(b.name, ''),
 		    coalesce(st.brand_color, ''), st.logo_at
 		FROM `+linkFrom+` LEFT JOIN profile_billing_details b ON b.profile_id = l.profile_id
 		LEFT JOIN stores st ON st.id = l.store_id WHERE l.slug = $1`, slug).Scan(
-		append(l.fields(), &p.ProfileID, &p.Payee, &p.BrandColor, &p.LogoAt)...)
+		append(l.fields(), &p.ProfileID, &p.OwnerID, &p.Payee, &p.BrandColor, &p.LogoAt)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Public{}, ErrNotFound
 	}
@@ -113,7 +115,7 @@ func (s *Service) Visit(ctx context.Context, slug string) error {
 
 type PayRequest struct {
 	AmountUSD, ExpectedAmountUSD, ExpectedVersion string
-	Allow                                         func() time.Duration
+	Allow                                         func(owner string) time.Duration // owner is the user id
 }
 
 // Pay creates one purchase; a replayed key is answered before the link's current terms are checked.
@@ -163,11 +165,15 @@ func (s *Service) Pay(ctx context.Context, slug, key string, request PayRequest)
 	if expected != 0 && expected != amount || version != nil && *version != p.Revision {
 		return invoice.Invoice{}, false, ErrChanged
 	}
+	var allow func() time.Duration
+	if request.Allow != nil {
+		allow = func() time.Duration { return request.Allow(p.OwnerID) }
+	}
 	inv, created, err := s.invoices.Create(ctx, p.ProfileID, payKey(p.ID, key), invoice.Request{
 		AmountUSD: invoice.USD(amount), Details: invoice.Details{Title: p.Title}, StoreID: p.StoreID,
 		FeesPaidBy: p.FeesPaidBy,
 		Caller: invoice.Caller{Purpose: invoice.PurposeCheckout, LinkID: p.ID, By: history.Payer, Livemode: &p.Livemode,
-			Allow: request.Allow, Before: func(ctx context.Context, tx pgx.Tx) error {
+			Allow: allow, Before: func(ctx context.Context, tx pgx.Tx) error {
 				if _, err := tx.Exec(ctx, "SELECT 1 FROM payment_links WHERE id = $1 FOR UPDATE", p.ID); err != nil {
 					return fmt.Errorf("lock link checkout: %w", err)
 				}

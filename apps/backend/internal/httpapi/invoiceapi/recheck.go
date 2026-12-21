@@ -12,13 +12,7 @@ import (
 
 func recheckInvoice(invoices *invoice.Service, balances ledger.BalanceOf, rechecks, owners *mid.Buckets) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		allow := func(owner string) time.Duration {
-			if wait := owners.Wait(owner); wait > 0 {
-				return wait
-			}
-			return rechecks.Wait(mid.Everyone(r))
-		}
-		found, err := invoices.Recheck(r.Context(), r.PathValue("payToken"), balances, allow)
+		found, err := invoices.Recheck(r.Context(), r.PathValue("payToken"), balances, mid.OwnerThenAll(r, owners, rechecks))
 		if err != nil {
 			httpio.WriteError(w, r, err)
 			return

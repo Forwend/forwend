@@ -26,6 +26,7 @@ import (
 	"github.com/forwend/forwend/apps/backend/internal/team"
 	"github.com/forwend/forwend/apps/backend/internal/webhook"
 	"github.com/forwend/forwend/apps/backend/internal/x402"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 var ErrMalformed = errors.New("malformed request")
@@ -41,7 +42,11 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	}
 	status, code, message := http.StatusInternalServerError, "internal", "internal error"
 	var invalidPayment *x402.InvalidError
+	var database *pgconn.PgError
 	switch {
+	// Only a caller's path or query brings Postgres text it can't hold: a NUL or bytes that are not UTF-8.
+	case errors.As(err, &database) && database.Code == "22021":
+		status, code, message = http.StatusBadRequest, "malformed_request", "malformed request: text must be UTF-8 without NUL"
 	case errors.As(err, &invalidPayment):
 		// The reason is x402's error code, which the merchant's server passes on to the agent.
 		status, code, message = http.StatusUnprocessableEntity, "payment_invalid", invalidPayment.Reason

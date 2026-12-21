@@ -157,5 +157,9 @@ func (s *Service) replay(ctx context.Context, profileID, key string, hash []byte
 	if !bytes.Equal(stored, hash) {
 		return Job{}, ErrConflict
 	}
-	return s.Get(ctx, profileID, id)
+	j, err := s.Get(ctx, profileID, id)
+	if errors.Is(err, ErrNotFound) { // the other mode's job holds the key
+		return Job{}, ErrConflict
+	}
+	return j, err
 }

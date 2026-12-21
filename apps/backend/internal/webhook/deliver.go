@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -146,14 +147,26 @@ func (s *Service) attempt(ctx context.Context, client *http.Client, body Body, d
 	return record(code, failure, time.Since(start))
 }
 
-// reason is an attempt's error without the URL, which may hold the receiver's own token.
+// reason is an attempt's error without the URL, which may hold the receiver's own token, or our own addresses.
 func reason(err error) string {
 	var u *url.Error
+	var dns *net.DNSError
+	var op *net.OpError
 	switch {
 	case errors.Is(err, outbound.ErrNotPublic):
 		return outbound.ErrNotPublic.Error()
 	case errors.As(err, &u) && u.Timeout():
 		return "timeout"
+	case errors.As(err, &dns):
+		// dns.Err may hold the addresses of the socket the lookup used.
+		err = errors.New("lookup " + dns.Name + ": failed")
+		if dns.IsNotFound {
+			err = errors.New("lookup " + dns.Name + ": no such host")
+		}
+	case errors.As(err, &op):
+		for errors.As(err, &op) { // a broken write nests one in another, each with the addresses
+			err = op.Err
+		}
 	case errors.As(err, &u):
 		err = u.Err
 	}

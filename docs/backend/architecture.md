@@ -514,6 +514,8 @@ the API, pays it and waits for detected → paid → settled with the deposit go
 - Fast scans never move the recovery checkpoint. Recovery never moves the fast cursor.
 - Failed chunks retain their position; restarts resume unfinished sweeps.
 - A completed sweep schedules the next sweep one minute later.
+- Recovery waits while the fast scan is over 15 minutes behind the clock (`recoverWithin`).
+  - Both share the RPC budget, so a backlog would take twice as long to read. The sweep then goes on from its position.
 - Changed wallet or token subscriptions trigger recovery without waiting for that timer.
 - Subscription changes preserve unfinished progress, rewinding only when the new wallet overlap requires it.
 - Startup uses the existing full `Scan` to establish a new chain's cursor.
@@ -558,7 +560,7 @@ Scanning again changes nothing, so a restarted worker resumes from the cursor.
 - Each scan starts one minute before invoice creation, found by binary search and saved before reading logs.
 - Each invocation reads at most five log ranges per invoice and saves its next block.
 - Failed requested rescans wait one minute, allowing later requests through.
-- Wallet recovery has its own ten-second budget.
+- Recovery has its own 30-second deadline.
 - Rescans record observations without moving the fast cursor; a later active job verifies and books them.
 - Requests outside the watch window are dropped because those funds belong to the refund authority.
 

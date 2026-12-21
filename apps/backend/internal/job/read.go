@@ -26,12 +26,16 @@ const jobColumns = `j.id::text, j.token, j.profile_id::text, j.title, coalesce(j
 	j.issuer_address, j.issuer_country, coalesce(j.issuer_tax_id, ''), j.issuer_email, coalesce(j.accepted_name, ''),
 	coalesce(j.accepted_email, ''), j.accepted_at, j.created_at, j.livemode`
 
+// ofProfileMode limits an owner's read or change to the profile's current mode; the profile id is $2. The client's link
+// works in any mode.
+const ofProfileMode = "livemode = (SELECT livemode FROM profiles WHERE id = $2)"
+
 // The caller must check the user's access to the profile.
 func (s *Service) Get(ctx context.Context, profileID, id string) (Job, error) {
 	if !jobID.MatchString(id) {
 		return Job{}, ErrNotFound
 	}
-	return s.read(ctx, "j.id = $1 AND j.profile_id = $2", id, profileID)
+	return s.read(ctx, "j.id = $1 AND j.profile_id = $2 AND j."+ofProfileMode, id, profileID)
 }
 
 // ByToken is public: the token is the client's link /w/<token>.
@@ -185,8 +189,8 @@ func (s *Service) Delete(ctx context.Context, profileID, id string) error {
 	}
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		var accepted bool
-		err := tx.QueryRow(ctx, "SELECT accepted_at IS NOT NULL FROM jobs WHERE id = $1 AND profile_id = $2 FOR UPDATE",
-			id, profileID).Scan(&accepted)
+		err := tx.QueryRow(ctx, "SELECT accepted_at IS NOT NULL FROM jobs WHERE id = $1 AND profile_id = $2 AND "+
+			ofProfileMode+" FOR UPDATE", id, profileID).Scan(&accepted)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		} else if err != nil {

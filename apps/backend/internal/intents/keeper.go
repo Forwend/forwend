@@ -197,3 +197,15 @@ func SetNoLiquidity(ctx context.Context, db interface {
 	}
 	return nil
 }
+
+// CheckSoon makes asset due for the worker's next checks. A payer's refusal may be for its own amount only,
+// which any owner can set, so it never hides a token from everyone by itself.
+func CheckSoon(ctx context.Context, db interface {
+	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
+}, asset string, at time.Time) error {
+	if _, err := db.Exec(ctx, "UPDATE intents_tokens SET minimum_checked_at = least(minimum_checked_at, $2) WHERE asset_id = $1",
+		asset, at.Add(-probeEvery)); err != nil {
+		return fmt.Errorf("make 1Click's %s due for a check: %w", asset, err)
+	}
+	return nil
+}

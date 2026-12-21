@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"time"
 
 	"github.com/forwend/forwend/apps/backend/internal/httpapi/httpio"
 	"github.com/forwend/forwend/apps/backend/internal/httpapi/mid"
@@ -19,6 +18,9 @@ const (
 	QuoteRate, QuoteBurst             = 0.1, 5
 	DryQuoteAllBurst                  = 20
 	QuoteAllBurst                     = 10
+	// Each owner's invoices take from the owner's own budget first, so one account can't empty the shared one.
+	DryQuoteOwnerRate, DryQuoteOwnerBurst = 0.5, 12
+	QuoteOwnerRate, QuoteOwnerBurst       = 0.1, 8
 )
 
 // The shared budgets' refill per second; vars so a test can stop the refill.
@@ -78,11 +80,10 @@ func getCrossTokens(invoices *invoice.Service) http.HandlerFunc {
 	}
 }
 
-func getCrossPrice(invoices *invoice.Service, all *mid.Buckets) http.HandlerFunc {
+func getCrossPrice(invoices *invoice.Service, owners, all *mid.Buckets) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		allow := func() time.Duration { return all.Wait(mid.Everyone(r)) }
 		q, err := invoices.QuoteCrossChain(r.Context(), r.PathValue("payToken"), r.URL.Query().Get("originAsset"), "", true,
-			false, allow)
+			false, mid.OwnerThenAll(r, owners, all))
 		if quoteFailed(w, r, err) {
 			return
 		}
@@ -92,7 +93,7 @@ func getCrossPrice(invoices *invoice.Service, all *mid.Buckets) http.HandlerFunc
 	}
 }
 
-func postCrossQuote(invoices *invoice.Service, all *mid.Buckets) http.HandlerFunc {
+func postCrossQuote(invoices *invoice.Service, owners, all *mid.Buckets) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			OriginAsset string `json:"originAsset"`
@@ -103,9 +104,8 @@ func postCrossQuote(invoices *invoice.Service, all *mid.Buckets) http.HandlerFun
 			httpio.WriteError(w, r, err)
 			return
 		}
-		allow := func() time.Duration { return all.Wait(mid.Everyone(r)) }
 		q, err := invoices.QuoteCrossChain(r.Context(), r.PathValue("payToken"), body.OriginAsset, body.RefundTo, false,
-			body.Preview, allow)
+			body.Preview, mid.OwnerThenAll(r, owners, all))
 		if quoteFailed(w, r, err) {
 			return
 		}

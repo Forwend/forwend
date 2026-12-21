@@ -193,7 +193,7 @@ func TestConcurrentLinkReservationRefusalSpendsNoCreationBudget(t *testing.T) {
 	defer unblock()
 	results := make(chan error, 2)
 	go func() {
-		_, _, err := service.Pay(ctx, slug, "first", link.PayRequest{Allow: func() time.Duration {
+		_, _, err := service.Pay(ctx, slug, "first", link.PayRequest{Allow: func(string) time.Duration {
 			spent.Add(1)
 			close(entered)
 			<-release
@@ -209,7 +209,7 @@ func TestConcurrentLinkReservationRefusalSpendsNoCreationBudget(t *testing.T) {
 		t.Fatal("first purchase did not reach the creation budget")
 	}
 	go func() {
-		_, _, err := service.Pay(ctx, slug, "second", link.PayRequest{Allow: func() time.Duration {
+		_, _, err := service.Pay(ctx, slug, "second", link.PayRequest{Allow: func(string) time.Duration {
 			spent.Add(1)
 			return 0
 		}})
