@@ -1,0 +1,18 @@
+{
+  "id": "F482",
+  "type": "feat",
+  "behavior": "Invoice and receipt PDFs follow the redesigned documents",
+  "acceptance": [
+    "The invoice and receipt PDFs match the redesigned document look, with each fee shown when the client pays it.",
+    "Requests, money figures and existing behavior stay as they are unless the step's requirement row says otherwise."
+  ],
+  "dependsOn": [],
+  "state": "not_started",
+  "verification": [],
+  "refs": [],
+  "keep": [],
+  "review": false,
+  "notes": [],
+  "blockedReason": null,
+  "evidence": null
+}

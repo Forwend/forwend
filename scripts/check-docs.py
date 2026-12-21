@@ -33,10 +33,10 @@ for path in files:
         for ident in CITED.findall(line):
             if ident not in defined:
                 errors.append(f'{path.relative_to(root)}:{number}: {ident} is not defined in docs/PROJECT.md')
-for task in json.loads((root / 'docs/tasks.json').read_text())['tasks']:
-    for ident in task.get('refs') or []:
+for path in sorted((root / 'docs/tasks').glob('F*.json')):
+    for ident in json.loads(path.read_text()).get('refs') or []:
         if CITED.fullmatch(ident) and ident not in defined:
-            errors.append(f'docs/tasks.json: {task["id"]} refs {ident}, which docs/PROJECT.md does not define')
+            errors.append(f'{path.relative_to(root)}: refs {ident}, which docs/PROJECT.md does not define')
 SECTIONS = {'R': '## Requirements', 'D': '## Decisions', 'A': '## Assumptions', 'Q': '## Open questions'}
 section = None
 for number, line in enumerate(project, 1):

@@ -1,0 +1,24 @@
+{
+  "id": "F478",
+  "type": "feat",
+  "behavior": "Request money and the Stop reminders page follow the redesigned layouts",
+  "acceptance": [
+    "The screens match the approved template (Requests, Proposed) on desktop and phone.",
+    "At 390px no screen scrolls sideways.",
+    "Existing behavior stays as it is."
+  ],
+  "dependsOn": [],
+  "state": "not_started",
+  "verification": [
+    "web-e2e",
+    "lint",
+    "typecheck",
+    "docs-check"
+  ],
+  "refs": [],
+  "keep": [],
+  "review": true,
+  "notes": [],
+  "blockedReason": null,
+  "evidence": null
+}

@@ -3,7 +3,8 @@
 Entry point: `python3 scripts/harness.py`. Add `-h` after any command for options.
 Check commands and path rules live in [config.json](config.json).
 Staging CI runs every required and CI-only check without cached results, one job per lane ([staging.md](staging.md)).
-Open task state lives in `docs/tasks.json`; change it only through the runner.
+Open task state lives in `docs/tasks/`, one file per task; change it only through the runner.
+A new task waits in the shared git folder of this computer until `start` writes its file on the task branch.
 Completed records live in the ignored `docs/archive/`.
 Logs of checks that did not pass live in the ignored `docs/runs/`; a passed check leaves none.
 The runner needs no installed skill.
@@ -16,14 +17,15 @@ The runner needs no installed skill.
 1. `status` gives current state and the next action. `show ID` gives acceptance, refs with the text of each
    referenced PROJECT row, checks and must-not-change paths. Read only those rows and the owning package instructions. If refs are missing, add the relevant
    requirement or decision with `edit ID --ref R-N` before implementation. Use `show ID --history` only to investigate
-   earlier notes or check results; dated notes are history, so confirm they still apply. Do not load all of tasks.json,
+   earlier notes or check results; dated notes are history, so confirm they still apply. Do not load all of `docs/tasks/`,
    PROJECT.md or the runner source for ordinary task work.
 2. For new work, add a requirement in [PROJECT.md](PROJECT.md), then `add "behavior" --type fix --accept "..." --check CHECK --ref R-N --keep "path/*"`.
    Define unclear scope before coding. Split independent changes into tasks. Do not start unrelated queued product work.
 3. `start ID` creates the task branch from the latest base. Its name keeps at most 32 characters of the behavior.
-   Finish a pending PR before another task.
+   A pull request that waits for the owner does not hold the next task; `status` lists it with its branch.
+   A blocked task keeps its record on its branch: commit it there before another `start`.
    On the task branch, run `archive` to move merged and dropped tasks out of the queue; `archive ID ...` selects
-   specific tasks. Commit `tasks.json`; keep `archive/` local and ignored. Unfinished and unmerged tasks stay in the queue.
+   specific tasks. Commit `docs/tasks/`; keep `archive/` local and ignored. Unfinished and unmerged tasks stay in the queue.
    `show ID` reads archived records, `list --all` lists them, and `reopen ID --reason "..."` restores work to the queue.
 4. Before creating or moving files, read the owning structure rules: [web/UI](web/structure.md), [backend](backend/rules.md).
    Identify the owner, filename and allowed dependencies; search for existing code before adding another shared helper.
@@ -36,6 +38,12 @@ The runner needs no installed skill.
    A fresh reviewer reads `show ID` and the diff, then runs `review ID --pass|--fail --summary "findings"`.
 7. With commit/push/merge authorization, commit the verified files and run `done ID`. It pushes, opens the PR,
    checks the delivery policy ([staging.md](staging.md)) and merges.
+   - `done ID --no-merge` stops at the open pull request. The owner merges it, then `done ID` on that branch closes the task.
+     - The task keeps that choice, also after `reopen`. `done ID --merge` takes it back and merges.
+   - When the owner merged the pull request of an unfinished task by hand, `done ID` closes that task.
+     - It records the checks that never passed on the merged files. Run those checks.
+     - It refuses while the branch has work that is not in the pull request.
+     - The closed record reaches `main` with the next pull request.
    - No GitHub checks run on PRs into `main`, so `done` merges on the recorded local verification.
    - The PR title is the first task commit's subject, cut to 72 characters.
    - The PR summary is the commit bodies. Write them for a reader who has not seen the task.

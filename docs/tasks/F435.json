@@ -1,0 +1,21 @@
+{
+  "id": "F435",
+  "type": "fix",
+  "behavior": "The 2026-11-07 audit's low findings are triaged, and an owner with no login email still hears when money leaves a wallet",
+  "acceptance": [
+    "The low findings are triaged with the owner first; the ones agreed on are fixed with tests.",
+    "An owner with no login email still gets the wallet.outflow alert by another way, with a test."
+  ],
+  "dependsOn": [],
+  "state": "not_started",
+  "verification": [
+    "unit",
+    "docs-check"
+  ],
+  "refs": [],
+  "keep": [],
+  "review": false,
+  "notes": [],
+  "blockedReason": null,
+  "evidence": null
+}

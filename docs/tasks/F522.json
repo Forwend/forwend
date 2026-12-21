@@ -1,0 +1,21 @@
+{
+  "id": "F522",
+  "type": "feat",
+  "behavior": "A merchant filters agent payments by route and date, and exports them as CSV",
+  "acceptance": [
+    "The AI agents payments list filters by route and by a date range, and the filtered list exports as CSV with each payment's route, amount, network, agent wallet, time and transaction"
+  ],
+  "dependsOn": [],
+  "state": "not_started",
+  "verification": [
+    "backend",
+    "web-e2e",
+    "docs-check"
+  ],
+  "refs": [],
+  "keep": [],
+  "review": false,
+  "notes": [],
+  "blockedReason": null,
+  "evidence": null
+}

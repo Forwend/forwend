@@ -22,7 +22,7 @@ from pathlib import Path
 
 import verification
 
-TASKS = 'docs/tasks.json'
+TASKS = 'docs/tasks'  # one file per task, so two branches never edit the same record
 ARCHIVE = 'docs/archive'
 CONFIG = 'docs/config.json'
 PROJECT = 'docs/PROJECT.md'  # requirement and decision rows, one per line: `| R-1 | ...`
@@ -30,10 +30,11 @@ RUNS = 'docs/runs'
 LOCK = 'docs/.harness.lock'
 STATES = ('not_started', 'active', 'blocked', 'verified', 'passing', 'dropped')
 TYPES = ('feat', 'fix', 'refactor', 'perf', 'docs', 'test', 'build', 'ci', 'chore')
-BOOKKEEPING = (TASKS, LOCK, RUNS + '/', 'docs/install.json')  # never fingerprinted, never blocks `done`
+BOOKKEEPING = (TASKS + '/', LOCK, RUNS + '/', 'docs/install.json')  # never fingerprinted, never blocks `done`
 SKIP_DIRS = {'.git', 'node_modules', '__pycache__', '.venv', 'venv', '.next', 'dist', 'build', 'target', 'coverage'}
 TAIL_LINES = 30
 TASK_ID = re.compile(r'F\d{3,}')
+TASK_BRANCH = re.compile(rf'(?:{"|".join(TYPES)})/(f\d{{3,}})-.+')
 DOCS_ONLY = ('*.md', ARCHIVE + '/*.json')  # prose and task records: code checks have nothing new to test
 EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'  # git's empty tree, the base for repos without commits
 DEBUG_LEFTOVER = re.compile(r'console\.log\(|\bdebugger\b|breakpoint\(\)|pdb\.set_trace\(|binding\.pry|\bdbg!\(|\b(TODO|FIXME|XXX)\b')
@@ -149,6 +150,11 @@ def task_hash(task, version=3):
     return digest({key: task.get(key) for key in keys})
 
 
+def finished_at(task):
+    """Orders two copies of one record: the later delivery or reopening is the newer copy. Unfinished work has ''."""
+    return max((task.get('evidence') or {}).get('doneAt') or '', task.get('reopenedAt') or '')
+
+
 def number(task):
     task_id = str(task.get('id', ''))
     return int(task_id[1:]) if TASK_ID.fullmatch(task_id) else 10 ** 9
@@ -197,10 +203,10 @@ def pid_alive(pid):
 
 
 class Lock:
-    """Single writer for docs/tasks.json. The OS holds the lock until the command ends, even if it dies."""
+    """Single writer for the task records. The OS holds the lock until the command ends, even if it dies."""
 
-    def __init__(self, root):
-        self.path = root / LOCK
+    def __init__(self, folder, name=LOCK):
+        self.path = folder / name
 
     def __enter__(self):
         self.handle = os.open(self.path, os.O_CREAT | os.O_RDWR)
@@ -221,13 +227,18 @@ class Lock:
 class State:
     def __init__(self, root):
         self.root = root
-        self.data = read_json(root / TASKS)
-        if not isinstance(self.data, dict) or self.data.get('schemaVersion') not in (1, 2):
-            raise Refused(f'{TASKS}: missing or unsupported schemaVersion (this runner reads 1 and 2)', 2)
-        tasks = self.data.get('tasks')
-        if not isinstance(tasks, list) or not all(isinstance(task, dict) for task in tasks):
-            raise Refused(f'{TASKS}: "tasks" must be a list of objects', 2)
-        self.tasks = tasks
+        self.waiting_room = waiting_room(root)
+        records = {}
+        for folder in (self.waiting_room, root / TASKS):
+            for path in folder.glob('F*.json'):
+                task = read_json(path)
+                if not isinstance(task, dict) or task.get('id') != path.stem or not TASK_ID.fullmatch(path.stem):
+                    raise Refused(f'{path}: expected the record of {path.stem}', 2)
+                # the working tree wins, unless the waiting room has the closed record of a task that is unfinished here
+                if path.stem not in records or finished_at(task) >= finished_at(records[path.stem]):
+                    records[path.stem] = task
+        self.tasks = sorted(records.values(), key=number)
+        self.loaded = {task['id']: json.dumps(task) for task in self.tasks}
         path = root / CONFIG
         self.config = read_json(path) if path.exists() else {'schemaVersion': 2, 'checks': []}
         if not isinstance(self.config, dict) or self.config.get('schemaVersion') not in (1, 2):
@@ -235,7 +246,8 @@ class State:
         if not isinstance(self.config.get('checks'), list):
             raise Refused(f'{CONFIG}: checks must be a list', 2)
         self._files_hash = None
-        self._base_states = {}
+        self._base_records = {}
+        self._elsewhere = None
 
     def archived_ids(self):
         return {path.stem for path in (self.root / ARCHIVE).glob('F*.json') if TASK_ID.fullmatch(path.stem)}
@@ -259,6 +271,7 @@ class State:
             archived = self.archived(task_id)
             if archived:
                 return archived
+        self.refuse_elsewhere(task_id)
         raise Refused(f'no task {task_id}', 2)
 
     def checks(self):
@@ -282,27 +295,80 @@ class State:
     def with_state(self, *states):
         return sorted((task for task in self.tasks if task.get('state') in states), key=number)
 
+    def in_progress(self):
+        """This branch's unfinished work. The base branch can hold the record of a task that was merged before `done`."""
+        here = current_branch(self.root)
+        return [task for task in self.with_state('active', 'verified') if task.get('branch') in (None, here)]
+
     def satisfied(self, dependency):
         task = next((task for task in self.tasks if task.get('id') == dependency), None) or self.archived(dependency)
-        return bool(task and task.get('state') == 'passing' and not stale_reason(self, task) and not unmerged(self, task))
+        if not task or task.get('state') != 'passing':  # merged after this branch was made, or archived in another worktree
+            return self.base_state(delivery(self)['base'], dependency) == 'passing'
+        return not stale_reason(self, task) and not unmerged(self, task)
+
+    def known(self, task_id):
+        return any(task['id'] == task_id for task in self.tasks) or task_id in self.archived_ids() \
+            or task_id in self.elsewhere() or self.base_state(delivery(self)['base'], task_id) is not None
 
     def ready(self):
+        base = delivery(self)['base']
         return [task for task in self.with_state('not_started')
-                if all(self.satisfied(dep) for dep in task.get('dependsOn') or [])]
+                if task['id'] not in self.elsewhere() and self.base_state(base, task['id']) != 'passing'
+                and all(self.satisfied(dep) for dep in task.get('dependsOn') or [])]
 
-    def base_states(self, base):
-        """Task states on origin's base branch as of the last fetch; None when origin has no tasks file there."""
-        if base not in self._base_states:
-            text = git(self.root, 'show', f'refs/remotes/origin/{base}:{TASKS}')
-            try:
-                self._base_states[base] = {task.get('id'): task.get('state') for task in json.loads(text)['tasks']} \
-                    if text else None
-            except (ValueError, KeyError, TypeError, AttributeError):
-                self._base_states[base] = None
-        return self._base_states[base]
+    def record_at(self, revision, task_id):
+        text = git(self.root, 'show', f'{revision}:{TASKS}/{task_id}.json')
+        try:
+            return json.loads(text) if text else None
+        except ValueError:
+            return None
+
+    def base_record(self, base, task_id):
+        """The task's last record on origin's base branch as of the last fetch, also when `archive` removed it since."""
+        if (base, task_id) not in self._base_records:
+            ref = f'refs/remotes/origin/{base}'
+            record = self.record_at(ref, task_id)
+            if record is None:
+                removed = (git(self.root, 'log', '-1', '--format=%h', ref, '--', f'{TASKS}/{task_id}.json') or '').strip()
+                record = self.record_at(f'{removed}^', task_id) if removed else None
+            self._base_records[base, task_id] = record
+        return self._base_records[base, task_id]
+
+    def base_state(self, base, task_id):
+        return (self.base_record(base, task_id) or {}).get('state')
+
+    def delivered(self, task):
+        """The base branch has this delivery or a later one. An earlier one of a reopened task does not count."""
+        return holds(self.base_record((task.get('delivery') or {}).get('base') or 'main', task['id']), task)
 
     def forget_base(self):
-        self._base_states = {}
+        self._base_records, self._elsewhere = {}, None
+
+    def elsewhere(self):
+        """{task id: (branch, its record there or None, its worktree or '')} for tasks whose work is on another branch."""
+        if self._elsewhere is None:
+            self._elsewhere = {}
+            if delivery(self)['mode'] != 'pr':
+                return self._elsewhere
+            here, known = current_branch(self.root), {task['id']: task for task in self.tasks}
+            refs = git(self.root, 'for-each-ref', '--format=%(refname:lstrip=2) %(worktreepath)', 'refs/heads', 'refs/remotes/origin')
+            for line in (refs or '').splitlines():
+                ref, _, worktree = line.partition(' ')
+                name = ref[len('origin/'):] if ref.startswith('origin/') else ref
+                match = TASK_BRANCH.fullmatch(name)
+                task_id = match and match.group(1).upper()
+                if not match or name == here or task_id in self._elsewhere:
+                    continue
+                task, record = known.get(task_id) or self.archived(task_id) or {}, self.record_at(ref, task_id)
+                finished = task.get('state') in ('passing', 'dropped')  # then only a reopened task has work on a branch
+                if task.get('branch') != here and (not finished or finished_at(record or {}) > finished_at(task)):
+                    self._elsewhere[task_id] = (name, record, worktree)
+        return self._elsewhere
+
+    def refuse_elsewhere(self, task_id):
+        if task_id in self.elsewhere():
+            branch = self.elsewhere()[task_id][0]
+            raise Refused(f'{task_id} is on {branch}: `git switch {branch}` first')
 
     def file_digests(self):
         configured = self.config.get('fingerprintPaths')
@@ -329,8 +395,37 @@ class State:
         return self._files_hash
 
     def save(self):
-        self.data['schemaVersion'] = 2
-        write_json(self.root / TASKS, self.data)
+        """Write only what this command changed: a record of another branch must not travel to this one."""
+        for task in self.tasks:
+            text = json.dumps(task)
+            if self.loaded.get(task['id']) == text:
+                continue
+            path, waiting = (folder / f'{task["id"]}.json' for folder in (self.root / TASKS, self.waiting_room))
+            queued = not task.get('branch') and task.get('state') in ('not_started', 'blocked', 'dropped') and not path.exists()
+            if queued or closed_by_owner(task):
+                self.waiting_room.mkdir(exist_ok=True)
+                write_json(waiting, task)
+            else:
+                waiting.unlink(missing_ok=True)
+            if not queued:
+                path.parent.mkdir(exist_ok=True)
+                write_json(path, task)
+            self.loaded[task['id']] = text
+        for task_id in self.loaded.keys() - {task['id'] for task in self.tasks}:
+            for folder in (self.root / TASKS, self.waiting_room):
+                (folder / f'{task_id}.json').unlink(missing_ok=True)
+            del self.loaded[task_id]
+
+
+def holds(record, task):
+    return (record or {}).get('state') == 'passing' and finished_at(record) >= finished_at(task)
+
+
+def waiting_room(root):
+    """The shared git folder: a new task waits there until `start`, and a closed record until the base branch has it.
+    Every worktree sees it, and `git add -A` cannot take a queued task into the branch of another one."""
+    shared = (git(root, 'rev-parse', '--path-format=absolute', '--git-common-dir') or '').strip()
+    return Path(shared) / 'harness-queue' if shared else root / TASKS
 
 
 def walk(root, entries):
@@ -425,15 +520,8 @@ def problems(state):
             found.append(f'{CONFIG}: fingerprint path {entry!r} is outside the repository')
         elif not target.exists():
             found.append(f'{CONFIG}: fingerprint path {entry!r} does not exist')
-    seen = set()
     for task in state.tasks:
-        task_id = task.get('id')
-        if not isinstance(task_id, str) or not TASK_ID.fullmatch(task_id):
-            found.append(f'task id {task_id!r} must look like F001')
-            continue
-        if task_id in seen:
-            found.append(f'{task_id}: duplicate id')
-        seen.add(task_id)
+        task_id = task['id']
         if task.get('state') not in STATES:
             found.append(f'{task_id}: unknown state {task.get("state")!r}')
         if not task.get('behavior'):
@@ -443,20 +531,15 @@ def problems(state):
                 found.append(f'{task_id}: check {check_id!r} is not defined in {CONFIG}')
         if task.get('state') == 'blocked' and not task.get('blockedReason'):
             found.append(f'{task_id}: blocked without a reason')
-    archived_ids = state.archived_ids()
     for task in state.tasks:
-        if task.get('state') == 'verified' and stale_reason(state, task):
+        if task in state.in_progress() and stale_reason(state, task):
             found.append(f'{task.get("id")}: {stale_reason(state, task)}; verify again')
         for dependency in task.get('dependsOn') or []:
-            if dependency not in seen and dependency not in archived_ids:
+            if not state.known(dependency):
                 found.append(f'{task.get("id")}: depends on unknown task {dependency}')
-    in_progress = state.with_state('active', 'verified')
+    in_progress = state.in_progress()
     if len(in_progress) > 1:
         found.append('more than one task in progress (active or verified): ' + ', '.join(t['id'] for t in in_progress))
-    numbers = [number(task) for task in state.tasks if TASK_ID.fullmatch(str(task.get('id', '')))]
-    numbers += [number({'id': task_id}) for task_id in archived_ids]
-    if numbers and not (isinstance(state.data.get('nextId'), int) and state.data['nextId'] > max(numbers)):
-        found.append(f'{TASKS}: nextId must be an integer greater than every task number')
     cycle = find_cycle(state.tasks)
     if cycle:
         found.append('dependency cycle: ' + ' -> '.join(cycle))
@@ -545,6 +628,9 @@ def evidence_line(task):
     status, when = evidence.get('status'), evidence.get('at', '?')
     if not status:
         return 'no verify yet'
+    if status == 'merged':
+        return f'merged by the owner at {when}' + (f'; checks without a pass: {", ".join(evidence["notPassed"])}'
+                                                   if evidence.get('notPassed') else '')
     if status == 'running':
         return f'verify running since {when}' if pid_alive(evidence.get('pid')) else f'verify interrupted at {when}'
     failed = [check for check in evidence.get('checks') or [] if check.get('outcome', 'passed') != 'passed']
@@ -586,19 +672,11 @@ def unmerged(state, task):
     if task.get('state') != 'passing' or info.get('mode') != 'pr':
         return False
     # archive takes only merged work, and docs/archive may never reach origin
-    if all(other.get('id') != task.get('id') for other in state.tasks):
-        return False
-    base = info.get('base') or 'main'
-    merged = state.base_states(base)
-    task_id = task.get('id')
-    if merged is not None and task_id not in merged:
-        text = git(state.root, 'show', f'refs/remotes/origin/{base}:{ARCHIVE}/{task_id}.json')
-        try:
-            archived = json.loads(text) if text else {}
-            merged[task_id] = archived.get('state') if archived.get('id') == task_id else None
-        except (ValueError, AttributeError):
-            merged[task_id] = None
-    return merged is not None and merged.get(task.get('id')) != 'passing'
+    return any(other is task for other in state.tasks) and not state.delivered(task)
+
+
+def closed_by_owner(task):
+    return task.get('state') == 'passing' and (task.get('delivery') or {}).get('mode') == 'merged'
 
 
 STOP_WORDS = frozenset({'a', 'an', 'the', 'is', 'are', 'was', 'were', 'be', 'to', 'of', 'in', 'on', 'for', 'with',
@@ -618,18 +696,31 @@ def branch_name(task):
     return f'{task.get("type") or "feat"}/{str(task.get("id")).lower()}-{slug or "task"}'
 
 
-def branches_elsewhere(state):
-    """Task branches, local or fetched from origin, whose task this queue does not know or shows as not started."""
-    here, known = current_branch(state.root), {task.get('id'): task.get('state') for task in state.tasks}
-    refs = git(state.root, 'for-each-ref', '--format=%(refname:lstrip=2)', 'refs/heads', 'refs/remotes/origin') or ''
-    found = set()
-    for ref in refs.split():
-        name = ref[len('origin/'):] if ref.startswith('origin/') else ref
-        match = re.fullmatch(rf'(?:{"|".join(TYPES)})/(f\d{{3,}})-.+', name)
-        if match and name != here and known.get(match.group(1).upper(), 'not_started') == 'not_started' \
-                and not state.archived(match.group(1).upper()):
-            found.add(name)
-    return sorted(found)
+def record_text(path):
+    return path.read_text(encoding='utf-8') if path.exists() else None
+
+
+def take_records(root):
+    """Take the uncommitted task records out of the working tree, so that a branch switch cannot stop on them.
+    Returns {path: (committed text, uncommitted text)}; None means that there is no file."""
+    listed = git(root, 'status', '--porcelain', '-z', '--no-renames', '--untracked-files=all', '--', TASKS) or ''
+    texts = {root / line[3:]: record_text(root / line[3:]) for line in listed.split('\0') if line}
+    for path in texts:
+        path.unlink(missing_ok=True)
+    if texts:
+        git(root, 'restore', '--source=HEAD', '--staged', '--worktree', '--', TASKS)
+    return {path: (record_text(path), text) for path, text in texts.items()}
+
+
+def put_records(taken):
+    for path, (before, text) in taken.items():
+        if record_text(path) not in (before, text):
+            print(f'note: this branch has another version of {path.name}; it is kept, and your change to it is not carried over')
+        elif text is None:
+            path.unlink(missing_ok=True)
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding='utf-8')
 
 
 def ensure_hooks(root):
@@ -677,16 +768,21 @@ def prepare_branch(state, task, settings, fresh):
                       f'or discard them before switching to {task["id"]}')
     fetched = git(root, 'fetch', '--quiet', 'origin', base) is not None
     state.forget_base()
-    waiting = [other['id'] for other in state.tasks if other is not task and unmerged(state, other)]
-    if waiting:
-        raise Refused(f'{waiting[0]} is not merged into {base} yet: `done {waiting[0]}` checks its pull request and merges it')
+    if task.get('state') == 'not_started' and state.base_state(base, task['id']) == 'passing':
+        raise Refused(f'{task["id"]} is already merged; this branch is older than origin/{base}')
+    here = current_branch(root)
+    for other in state.tasks:
+        record, home = f'{TASKS}/{other["id"]}.json', other.get('branch')
+        if other is not task and home not in (None, base) and git(root, 'status', '--porcelain', '--', record) \
+                and (other.get('state') in ('active', 'blocked', 'verified') or unmerged(state, other)):
+            raise Refused(f'commit {record} on {home} first: the state of {other["id"]} stays with its branch')
     notes = []
     remote = (git(root, 'rev-parse', '--verify', '--quiet', f'refs/remotes/origin/{base}') or '').strip()
     if not remote:
         raise Refused(f'origin has no {base} branch yet: commit the harness on {base} and push it once with '
                       f'`HARNESS_BASE_PUSH=1 git push -u origin {base}`, the only direct push; then `start` again')
-    if git(root, 'cat-file', '-e', f'refs/remotes/origin/{base}:{TASKS}') is None:
-        raise Refused(f'origin/{base} has no {TASKS}: merge the harness into {base} through its own pull request first')
+    if git(root, 'cat-file', '-e', f'refs/remotes/origin/{base}:{CONFIG}') is None:
+        raise Refused(f'origin/{base} has no {CONFIG}: merge the harness into {base} through its own pull request first')
     if not fetched:
         notes.append(f'note: could not fetch origin; branching from the last fetched {base}')
     name = task.get('branch')
@@ -704,13 +800,23 @@ def prepare_branch(state, task, settings, fresh):
     unpushed = (git(root, 'rev-list', '--count', f'origin/{base}..{base}') or '0').strip()
     if unpushed not in ('', '0'):
         notes.append(f'note: local {base} has {unpushed} commits that are not on origin; they are not part of this branch')
-    if current_branch(root) != name:
-        git(root, 'checkout', '--', TASKS)  # the queue is held in memory and written back after the switch
+    if here != name:
+        taken = take_records(root)
         try:
             git_or_refuse(root, *command)
-        except Refused:
-            state.save()
-            raise
+        finally:
+            put_records(taken)
+        path = root / TASKS / f'{task["id"]}.json'
+        if path.exists() and not closed_by_owner(task):  # this branch may have a newer record than the one left behind
+            current = read_json(path)
+            task.clear()
+            task.update(current)
+    for other in filter(closed_by_owner, state.tasks):  # its record reaches the base branch with this task's pull request
+        if state.delivered(other):
+            (state.waiting_room / f'{other["id"]}.json').unlink(missing_ok=True)
+        elif other is not task:
+            (root / TASKS).mkdir(exist_ok=True)
+            write_json(root / TASKS / f'{other["id"]}.json', other)
     task['branch'] = name
     task.pop('initial', None)  # written by earlier runners
     # the fork point, so a reused branch is not blamed for what changed on the base branch since
@@ -721,7 +827,7 @@ def prepare_branch(state, task, settings, fresh):
 def next_step(state, found):
     if found:
         return 'fix the problems above (`validate` lists them)'
-    active = state.with_state('active')
+    active = [task for task in state.in_progress() if task['state'] == 'active']
     if active:
         task = active[0]
         evidence = task.get('evidence') or {}
@@ -732,7 +838,7 @@ def next_step(state, found):
         if evidence.get('status') == 'failed':
             return f'fix the failing check, then `verify {task["id"]}`'
         return f'read `show {task["id"]}`, implement it, then `verify {task["id"]}`'
-    verified = state.with_state('verified')
+    verified = state.in_progress()
     if verified:
         task = verified[0]
         reason = stale_reason(state, task)
@@ -742,10 +848,15 @@ def next_step(state, found):
             return (f'get an independent review: a reviewer with fresh context reads `show {task["id"]}` and `git diff`, '
                     f'then records `review {task["id"]} --pass|--fail --summary "..."`')
         return f'commit, then `done {task["id"]} --proof ...`'
-    waiting = [task for task in state.with_state('passing') if unmerged(state, task)]
-    if waiting:
-        return f'`done {waiting[0]["id"]}` to check its pull request and merge it'
+    records = [record or {} for _, record, _ in state.elsewhere().values()]
+    for branch, record, worktree in state.elsewhere().values():
+        if (record or {}).get('state') in ('active', 'verified') and not worktree:
+            return f'`git switch {branch}`, then `status` there'
     ready = state.ready()
+    waiting = [task for task in state.with_state('passing') if unmerged(state, task)] \
+        + [record for record in records if record.get('state') == 'passing' and not state.delivered(record)]
+    if waiting and not ready:
+        return waiting_line(waiting[0])
     if ready:
         task = ready[0]
         if not task.get('acceptance') or not task.get('verification'):
@@ -758,10 +869,16 @@ def next_step(state, found):
     return 'the queue is empty: add the next task or stop'
 
 
+def waiting_line(task):
+    then = 'closes it after the owner merges the pull request' if task.get('ownerMerges') \
+        else 'checks the pull request and merges it'
+    return f'waiting for merge: {task["id"]} on {task["branch"]}; on that branch, `done {task["id"]}` {then}'
+
+
 def cmd_status(root, args):
     state = State(root)
     found = problems(state)
-    here, elsewhere = None, []
+    here = None
     if git(root, 'rev-parse', '--is-inside-work-tree') is None:
         print('git: not a repository')
     else:
@@ -773,17 +890,21 @@ def cmd_status(root, args):
         if settings['mode'] == 'pr':
             gate = 'local and GitHub checks' if settings['requireRemoteChecks'] else 'local checks and any reported GitHub checks'
             print(f'delivery: pull requests into {settings["base"]}; `done` merges after {gate} pass')
-            elsewhere = branches_elsewhere(state)  # a clone on the base branch cannot see a queue that lives on a task branch
-            if elsewhere:
-                print('task branches this queue does not show: ' + ', '.join(elsewhere[:3])
-                      + '; the task was started there, so its queue is newer')
+            for task_id, (branch, record, worktree) in sorted(state.elsewhere().items()):
+                if (record or {}).get('state') != 'passing':
+                    print(f'on another branch: {task_id} on {branch}' + (f', open in {worktree}' if worktree else ''))
+                elif not state.delivered(record):
+                    print(waiting_line(record))
+            for task in state.with_state('active', 'verified'):
+                if task not in state.in_progress() and task['id'] not in state.elsewhere():
+                    print(f'{task["state"]}: {task["id"]} on {task["branch"]}, which is gone; '
+                          f'`done {task["id"]}` closes it if the owner merged its pull request')
         elif settings['wanted'] == 'pr':
             print('delivery: local until a GitHub remote named origin exists')
-    for task in state.with_state('active', 'verified'):
+    for task in state.in_progress():
         print(f'{task["state"]}: {task["id"]} {shorten(task.get("behavior"))}')
         if task.get('branch'):
-            print(f'  branch: {task["branch"]}' + (f' (you are on {here}: `git switch {task["branch"]}`)'
-                                                     if here and here != task['branch'] else ''))
+            print(f'  branch: {task["branch"]}')
         reason = stale_reason(state, task)
         print('  last: ' + evidence_line(task) + (f' [stale: {reason}]' if reason else ''))
         if needs_review(state, task):
@@ -794,17 +915,16 @@ def cmd_status(root, args):
             print(f'  failed verifies in a row: {task["failedVerifies"]}')
     for task in state.with_state('passing'):
         if unmerged(state, task):
-            print(f'waiting for merge: {task["id"]} on {task["delivery"].get("branch")}; '
-                  f'`done {task["id"]}` checks the pull request and merges it')
+            print(waiting_line(task))
     ready = state.ready()
     if ready:
         print('ready: ' + '; '.join(f'{task["id"]} {shorten(task.get("behavior"), 60)}' for task in ready[:3])
               + (f' (+{len(ready) - 3} more)' if len(ready) > 3 else ''))
-    waiting = [task for task in state.with_state('not_started') if task not in ready]
+    waiting = [(task['id'], [dep for dep in task.get('dependsOn') or [] if not state.satisfied(dep)])
+               for task in state.with_state('not_started') if task['id'] not in state.elsewhere()]
+    waiting = [f'{task_id} on ' + ', '.join(deps) for task_id, deps in waiting if deps]
     if waiting:
-        print('waiting: ' + '; '.join(
-            f'{task["id"]} on ' + ', '.join(dep for dep in task.get('dependsOn') or [] if not state.satisfied(dep))
-            for task in waiting[:3]) + (f' (+{len(waiting) - 3} more)' if len(waiting) > 3 else ''))
+        print('waiting: ' + '; '.join(waiting[:3]) + (f' (+{len(waiting) - 3} more)' if len(waiting) > 3 else ''))
     for task in state.with_state('blocked'):
         print(f'blocked: {task["id"]} {task.get("blockedReason")}')
     dropped = {task['id'] for task in state.with_state('dropped')}
@@ -824,10 +944,7 @@ def cmd_status(root, args):
         print(f'problem: {problem}')
     counts = {name: len(state.with_state(name)) for name in STATES}
     print('tasks: ' + ', '.join(f'{count} {name.replace("_", " ")}' for name, count in counts.items() if count) if state.tasks else 'tasks: none')
-    if elsewhere and not state.with_state('active', 'verified'):
-        print(f'next: `git switch {elsewhere[0]}`, then `status` there')
-    else:
-        print('next: ' + next_step(state, found))
+    print('next: ' + next_step(state, found))
     return 0
 
 
@@ -922,26 +1039,31 @@ def check_references(state, task_id, checks=None, deps=None):
     unknown = [check for check in checks or [] if check not in known]
     if unknown:
         raise Refused(f'unknown check {", ".join(unknown)}; defined in {CONFIG}: {", ".join(known) or "none yet"}', 2)
-    ids = {task.get('id') for task in state.tasks} | state.archived_ids()
-    missing = [dep for dep in deps or [] if dep == task_id or (dep not in ids and not state.satisfied(dep))]
+    missing = [dep for dep in deps or [] if dep == task_id or not state.known(dep)]
     if missing:
         raise Refused(f'invalid dependency {", ".join(missing)}', 2)
 
 
 def cmd_add(root, args):
-    with Lock(root):
+    room = waiting_room(root)
+    room.mkdir(exist_ok=True)
+    with Lock(root), Lock(room, 'lock'):  # two worktrees must not take the same number
         state = State(root)
         check_references(state, None, args.check, args.after)
-        next_id = state.data.get('nextId') if isinstance(state.data.get('nextId'), int) else 1
-        next_id = max([next_id] + [number(task) + 1 for task in state.tasks if number(task) < 10 ** 9]
-                      + [number({'id': task_id}) + 1 for task_id in state.archived_ids()])
+        # docs/archive is local, so the numbers used before come from the git history of every branch too,
+        # and from `last` for a task that was dropped before it had a branch
+        last = room / 'last'
+        history = git(root, 'log', '--all', '--format=', '--name-only', '--', TASKS) or ''
+        used = {task['id'] for task in state.tasks} | state.archived_ids() | set(state.elsewhere()) \
+            | set(re.findall(r'F\d{3,}(?=\.json)', history)) | ({last.read_text()} if last.exists() else set())
+        next_id = max((number({'id': task_id}) for task_id in used), default=0) + 1
         task = {'id': f'F{next_id:03d}', 'type': args.type, 'behavior': args.behavior, 'acceptance': args.accept,
                 'dependsOn': args.after, 'state': 'not_started', 'verification': args.check,
                 'refs': args.ref, 'keep': args.keep, 'review': args.review, 'notes': [],
                 'blockedReason': None, 'evidence': None}
         state.tasks.append(task)
-        state.data['nextId'] = next_id + 1
         state.save()
+        last.write_text(task['id'])
     print(f'added {task["id"]}: {args.behavior}')
     if not args.accept or not args.check:
         print(f'before starting: `edit {task["id"]} --accept ... --check ...`')
@@ -952,6 +1074,7 @@ def cmd_edit(root, args):
     with Lock(root):
         state = State(root)
         task = state.task(args.id)
+        state.refuse_elsewhere(args.id)
         before = task_hash(task)
         if args.behavior is not None:
             task['behavior'] = args.behavior
@@ -988,6 +1111,7 @@ def transition(root, task_id, change, restore_archived=False):
         state = State(root)
         task = state.task(task_id, include_archived=restore_archived)
         archived = task not in state.tasks
+        state.refuse_elsewhere(task_id)
         message = change(state, task)
         if archived:
             state.tasks.append(task)
@@ -1020,7 +1144,7 @@ def cmd_start(root, args):
         if task.get('state') not in ('not_started', 'blocked'):
             hint = f' (use `reopen {task["id"]}`)' if task.get('state') in ('verified', 'passing') else ''
             raise Refused(f'{task["id"]} is {task.get("state")}{hint}')
-        busy = state.with_state('active', 'verified')
+        busy = state.in_progress()
         if busy:
             raise Refused(f'{busy[0]["id"]} is {busy[0]["state"]}; finish it (`verify`, commit, `done`) or `block` it first')
         waiting = [dep for dep in task.get('dependsOn') or [] if not state.satisfied(dep)]
@@ -1049,11 +1173,11 @@ def cmd_reopen(root, args):
     def change(state, task):
         if task.get('state') not in ('verified', 'passing'):
             raise Refused(f'{task["id"]} is {task.get("state")}; reopen applies to verified or passing tasks')
-        busy = [other for other in state.with_state('active', 'verified') if other is not task]
+        busy = [other for other in state.in_progress() if other is not task]
         if busy:
             raise Refused(f'{busy[0]["id"]} is {busy[0]["state"]}; finish or block it first')
         notes = begin_work(state, task, fresh=task.get('state') == 'passing' and not unmerged(state, task))
-        task['state'] = 'active'
+        task['state'], task['reopenedAt'] = 'active', now()
         task.pop('delivery', None)
         task.setdefault('notes', []).append(f'{now()[:10]} reopened: {args.reason}')
         return '\n'.join([f'reopened {task["id"]}', *notes,
@@ -1085,7 +1209,7 @@ def cmd_verify(root, args):
     with Lock(root):
         state = State(root)
         task = state.task(args.id)
-        others = [other['id'] for other in state.with_state('active', 'verified') if other is not task]
+        others = [other['id'] for other in state.in_progress() if other is not task]
         if task.get('state') not in ('active', 'verified') or others:
             raise Refused(f'{task["id"]} is {task.get("state")}; verify runs on the task in progress'
                           + (f' ({", ".join(others)} is in progress)' if others else ' (`start` it first)'))
@@ -1183,16 +1307,79 @@ def parse_proof(items, task, checks=None):
     return proof
 
 
+def code_changes(root, *revisions):
+    """Changed files without the runner's own records, or None when git cannot compare."""
+    names = git(root, 'diff', '--name-only', '--no-renames', *revisions)
+    return None if names is None else [name for name in names.splitlines() if not name.startswith(BOOKKEEPING)]
+
+
+def owner_merged(root, task, base):
+    """The merged pull request of a task, or None. Refuses when the local branch has work that is not in it."""
+    branch = task['branch']
+    pr = pull_request(root, branch, base, task.get('baseCommit'))
+    if pr is None or pr.get('state') != 'MERGED':
+        return None
+    head = pr['headRefOid']
+    if git(root, 'cat-file', '-e', head) is None:
+        git_or_refuse(root, 'fetch', '--quiet', 'origin', f'refs/pull/{pr["number"]}/head')
+    if git(root, 'rev-parse', '--verify', '--quiet', f'refs/heads/{branch}') is not None:
+        # `...` ignores commits the owner added on GitHub; `..` accepts an amended commit with the same content
+        extra = code_changes(root, f'{head}...refs/heads/{branch}')
+        if extra and code_changes(root, f'{head}..refs/heads/{branch}'):
+            raise Refused(f'{pr["url"]} is merged, but {branch} has work that is not in it: {", ".join(extra[:5])}. '
+                          'Ask the user what to do with it')
+        if current_branch(root) != branch:
+            raise Refused(f'{pr["url"]} is merged: `git switch {branch}`, then `done {task["id"]}` again')
+    return pr
+
+
+def close_merged(state, task, pr, base):
+    """Record what the owner merged and the checks that never passed on it."""
+    root, head, evidence = state.root, pr['headRefOid'], task.get('evidence') or {}
+    # a recorded pass counts only when the files it ran on are the files that were merged
+    proven = evidence.get('filesHash') == state.files_hash() and not evidence.get('changedDuringRun') \
+        and code_changes(root, head, 'HEAD') == []
+    passed = {check.get('id') for check in evidence.get('checks') or [] if check.get('outcome') == 'passed'} if proven else set()
+    selected = verification.select(state.config, code_changes(root, f'{task["baseCommit"]}...{head}'), task.get('verification') or [])
+    missing = [name for name in selected if name not in passed]
+    task['state'], task['blockedReason'] = 'passing', None
+    task['delivery'] = {'mode': 'merged', 'branch': task['branch'], 'base': base, 'url': pr['url']}
+    task['evidence'] = dict(evidence, version=3, status='merged', at=now(), doneAt=now(), taskHash=task_hash(task), notPassed=missing)
+    task.setdefault('notes', []).append(f'{now()[:10]} the owner merged {pr["url"]}')
+    state.save()
+    print(f'the owner merged {pr["url"]}')
+    if missing:
+        print(f'checks without a pass: {", ".join(missing)}; run `check {" ".join(missing)}`')
+    print(f'{TASKS}/{task["id"]}.json goes with the next pull request')
+
+
 def cmd_done(root, args):
     resumed = merged = False
     with Lock(root):
         state = State(root)
         task = state.task(args.id, include_archived=True)
+        state.refuse_elsewhere(task['id'])
         settings = delivery(state)
         info = task.get('delivery') or {}
-        if settings['mode'] == 'pr' and task.get('state') == 'passing' and info.get('mode') == 'pr':
-            git(root, 'fetch', '--quiet', 'origin', info.get('base') or settings['base'])
+        if args.merge is not None:  # kept in the record, so that a later `done` or `reopen` cannot forget it
+            task['ownerMerges'] = not args.merge
+            state.save()
+        pr = None
+        if settings['mode'] == 'pr' and task.get('branch') and task in state.tasks \
+                and (task.get('state') in ('active', 'blocked', 'verified') or info.get('mode') == 'pr'):
+            git(root, 'fetch', '--quiet', 'origin')
             state.forget_base()
+            pr = owner_merged(root, task, settings['base'])
+            if pr and (task['state'] != 'passing' or unmerged(state, task)):
+                here, pending = current_branch(root), uncommitted(root)
+                if pending and here == task['branch']:
+                    raise Refused(f'{pr["url"]} is merged, but these files are uncommitted: {", ".join(pending[:5])}. '
+                                  'Ask the user what to do with them')
+                close_merged(state, task, pr, settings['base'])
+                if here != task['branch']:  # its branch is gone, so there is nothing to clean up
+                    return 0
+                return finish_merge(root, task['id'], task['branch'], settings['base'], None, pr['headRefOid'])
+        if settings['mode'] == 'pr' and task.get('state') == 'passing' and info.get('mode'):
             merged, resumed = not unmerged(state, task), True
             if not merged:
                 reason = stale_reason(state, task)
@@ -1200,8 +1387,7 @@ def cmd_done(root, args):
                     raise Refused(f'{task["id"]} needs fresh verification before delivery: '
                                   f'{reason or "old evidence version"}; reopen, verify and review again')
             done_at = (task.get('evidence') or {}).get('commit')
-            changed = git(root, 'diff', '--name-only', done_at, f'refs/heads/{info.get("branch")}') if done_at else None
-            later = [name for name in (changed or '').splitlines() if not name.startswith(BOOKKEEPING)]
+            later = code_changes(root, done_at, f'refs/heads/{info.get("branch")}') if done_at else None
             if later and not merged:
                 raise Refused(f'{task["id"]} changed after done ({", ".join(later[:5])}): `reopen {task["id"]} --reason "..."`, '
                               f'then verify, commit and `done {task["id"]} --proof ...`')
@@ -1236,14 +1422,14 @@ def cmd_done(root, args):
                 ready = state.ready()
                 print(f'{task["id"]} passing' + (f' at {commit}' if commit else ''))
                 print('next: ' + (f'`start {ready[0]["id"]}`' if ready else '`status`')
-                      + '; commit docs/tasks.json with your next change')
+                      + f'; commit {TASKS} with your next change')
                 return 0
     if merged:
         base = info.get('base') or settings['base']
-        if current_branch(root) != info.get('branch') or info.get('branch') == base:
+        if pr is None or current_branch(root) != info['branch']:  # without the pull request, the branch may hold more
             print(f'{args.id} is already merged into {base}')
             return 0
-        return finish_merge(root, args.id, info['branch'], base, None)
+        return finish_merge(root, args.id, info['branch'], base, None, pr['headRefOid'])
     return deliver(root, args.id, settings, resumed)
 
 
@@ -1278,14 +1464,18 @@ def pr_body(task, commits, head):
     return '\n'.join(lines) + '\n'
 
 
-def pull_request(root, branch):
-    shown = gh(root, 'pr', 'view', branch, '--json', 'number,url,state,headRefOid')
+def pull_request(root, branch, base, since=None):
+    """The branch's pull request into `base`, or None. One merged before `since` belongs to an earlier branch of that name."""
+    shown = gh(root, 'pr', 'view', branch, '--json', 'number,url,state,headRefOid,baseRefName,mergeCommit')
     if shown.returncode != 0:
         return None
     try:
-        return json.loads(shown.stdout)
+        pr = json.loads(shown.stdout)
     except ValueError:
         return None
+    merge = (pr.get('mergeCommit') or {}).get('oid')
+    old = merge and since and git(root, 'merge-base', '--is-ancestor', merge, since) is not None
+    return None if old or pr.get('baseRefName') != base else pr
 
 
 def wait_for_checks(root, number_, settings):
@@ -1324,13 +1514,13 @@ def wait_for_checks(root, number_, settings):
 
 
 def deliver(root, task_id, settings, resumed):
-    """Push the task branch, open its pull request, wait for the checks, and merge the verified commit."""
+    """Push the task branch, open its pull request, wait for the checks, and merge the verified commit unless the owner does that."""
     task = State(root).task(task_id)
     info = task['delivery']
     branch, base = info['branch'], info.get('base') or settings['base']
     try:
         if current_branch(root) == branch and git(root, 'status', '--porcelain', '--', TASKS):
-            git_or_refuse(root, 'add', TASKS)
+            git_or_refuse(root, 'add', '--all', TASKS)
             git_or_refuse(root, 'commit', '--quiet', '-m', f'chore: record {task_id} delivery', '--', TASKS)
         git_or_refuse(root, 'push', '--quiet', '-u', 'origin', f'{branch}:{branch}')
     except Refused as error:
@@ -1342,7 +1532,7 @@ def deliver(root, task_id, settings, resumed):
         print(f'{task_id} is pushed to {branch}, but the GitHub CLI (gh) is not installed: '
               f'install it, run `gh auth login`, then `done {task_id}` again')
         return 1
-    pr = pull_request(root, branch)
+    pr = pull_request(root, branch, base, task.get('baseCommit'))
     if resumed and pr is not None and pr.get('state') == 'CLOSED':
         print(f'{pr["url"]} was closed without merging. Ask the user why, then `reopen {task_id} --reason "..."` '
               f'to change the work (and `drop` it after reopening if it is not wanted)')
@@ -1358,7 +1548,7 @@ def deliver(root, task_id, settings, resumed):
             print(f'could not open a pull request: {(created.stderr or created.stdout).strip()[-400:]}')
             print(f'next: fix that (for example `gh auth login`), then `done {task_id}` again')
             return 1
-        pr = pull_request(root, branch)
+        pr = pull_request(root, branch, base)
         if pr is None:
             print(f'opened a pull request for {branch}, but could not read it back; run `done {task_id}` again')
             return 1
@@ -1383,36 +1573,43 @@ def deliver(root, task_id, settings, resumed):
             return 1
         if outcome == 'pending':
             print('checks are still running: ' + ', '.join(check.get('name', '?') for check in checks))
-            print(f'next: `done {task_id}` again to wait for them and merge')
+            print(f'next: `done {task_id}` again to wait for them')
             return 1
         if outcome == 'not-required':
             print(f'GitHub checks: not required for {base}; delivery uses the recorded local verification')
         else:
             print('checks: ' + ', '.join(f'{check.get("name")} {check.get("bucket")}' for check in checks))
+        if task.get('ownerMerges'):
+            ready = State(root).ready()
+            print(waiting_line(task))
+            print('next: tell the user' + (f', then `start {ready[0]["id"]}`' if ready else ''))
+            return 0
         attempt = gh(root, 'pr', 'merge', str(pr['number']), f'--{settings["merge"]}', '--delete-branch',
                      '--match-head-commit', head)
         # the exit code is not the answer: a merge queue exits 0 without merging, and gh can fail after merging
-        pr = pull_request(root, str(pr['number'])) or pr
+        pr = pull_request(root, str(pr['number']), base) or pr
         if pr.get('state') != 'MERGED':
             detail = (attempt.stderr or attempt.stdout).strip()[-400:] or 'GitHub accepted the merge request'
             print(f'{task_id} is not merged yet: {detail}')
             print(f'next: a required approval needs the user; a conflict needs `git merge origin/{base}`, `reopen {task_id}`, '
                   f'verify and `done`; a merge queue or new checks need `done {task_id}` again later')
             return 1
-    return finish_merge(root, task_id, branch, base, pr['url'])
+    return finish_merge(root, task_id, branch, base, pr['url'], pr['headRefOid'])
 
 
-def finish_merge(root, task_id, branch, base, url):
+def finish_merge(root, task_id, branch, base, url, head):
     """Switch to the updated base branch and delete the task branch; uncommitted queue changes are kept."""
-    state = State(root)
-    queue_changed = bool(git(root, 'status', '--porcelain', '--', TASKS))
-    git(root, 'checkout', '--', TASKS)
-    if current_branch(root) != base and git(root, 'switch', base) is None:
-        git(root, 'switch', '-c', base, f'origin/{base}')
-    pulled = git(root, 'pull', '--ff-only', '--quiet', 'origin', base)
-    if queue_changed:
-        with Lock(root):
-            state.save()
+    taken = take_records(root)
+    if current_branch(root) == branch:  # records committed after the last push exist on this branch only
+        for name in (git(root, 'diff', '--name-only', '--no-renames', f'{head}...HEAD', '--', TASKS) or '').splitlines():
+            _, text = taken.get(root / name, (None, record_text(root / name)))
+            taken[root / name] = (git(root, 'show', f'{head}:{name}'), text)
+    try:
+        if current_branch(root) != base and git(root, 'switch', base) is None:
+            git(root, 'switch', '-c', base, f'origin/{base}')
+        pulled = git(root, 'pull', '--ff-only', '--quiet', 'origin', base)
+    finally:
+        put_records(taken)
     if current_branch(root) != branch:
         git(root, 'branch', '-D', branch)
         git(root, 'branch', '-D', '-r', f'origin/{branch}')
@@ -1432,7 +1629,7 @@ def cmd_archive(root, args):
         selected = [state.task(task_id) for task_id in dict.fromkeys(args.ids)] if args.ids \
             else state.with_state('passing', 'dropped')
         bases = {(task.get('delivery') or {}).get('base') or 'main' for task in selected
-                 if task.get('state') == 'passing' and (task.get('delivery') or {}).get('mode') == 'pr'}
+                 if task.get('state') == 'passing' and task.get('delivery')}
         if bases and delivery(state)['mode'] == 'pr':
             git_or_refuse(root, 'fetch', '--quiet', 'origin', *sorted(bases))
             state.forget_base()
@@ -1440,11 +1637,13 @@ def cmd_archive(root, args):
         for task in selected:
             if task.get('state') not in ('passing', 'dropped'):
                 raise Refused(f'{task["id"]} is unfinished; only completed or dropped tasks can be archived')
-            info = task.get('delivery') or {}
-            if task.get('state') == 'passing' and info.get('mode') == 'pr' \
-                    and (state.base_states(info.get('base') or 'main') is None or unmerged(state, task)):
+            # an older branch that removed the record would conflict with the base branch, so its fork point must have it
+            base = (task.get('delivery') or {}).get('base') or 'main'
+            fork = (git(root, 'merge-base', 'HEAD', f'refs/remotes/origin/{base}') or '').strip()
+            if task.get('state') == 'passing' and task.get('delivery') \
+                    and (task['id'] in state.elsewhere() or not holds(state.record_at(fork, task['id']), task)):
                 if args.ids:
-                    raise Refused(f'{task["id"]} is not confirmed merged; finish delivery before archiving')
+                    raise Refused(f'{task["id"]} is not confirmed merged in this branch; finish delivery, and archive on a newer branch')
                 continue
             reason = stale_reason(state, task)
             if reason:
@@ -1461,7 +1660,7 @@ def cmd_archive(root, args):
                     write_json(path, task)
             state.tasks[:] = [task for task in state.tasks if task not in completed]
             state.save()
-    print(f'archived {len(completed)} tasks in {ARCHIVE}; {len(state.tasks)} tasks remain in {TASKS}')
+    print(f'archived {len(completed)} tasks in {ARCHIVE}; {len(state.tasks)} tasks remain in the queue')
     return 0
 
 
@@ -1557,7 +1756,7 @@ def cmd_review(root, args):
 
 def cmd_wrapup(root, args):
     state = State(root)
-    in_progress = state.with_state('active', 'verified')
+    in_progress = state.in_progress()
     if in_progress and not args.note:
         raise Refused(f'{in_progress[0]["id"]} is {in_progress[0]["state"]}: add --note "what is done, what is next" '
                       'so the next session can continue', 2)
@@ -1576,10 +1775,11 @@ def cmd_wrapup(root, args):
         found.append(f'uncommitted changes on {settings["base"]}, which changes only through pull requests; move them to a task')
     with Lock(root):
         state = State(root)
-        for task in state.with_state('active', 'verified'):
+        for task in state.in_progress():
             task.setdefault('notes', []).append(f'{now()[:10]} {args.note}')
-        state.data['lastWrapup'] = {'at': now(), 'clean': not found, 'problems': found[:10], 'note': args.note}
         state.save()
+    (root / RUNS).mkdir(parents=True, exist_ok=True)
+    write_json(root / RUNS / 'wrapup.json', {'at': now(), 'clean': not found, 'problems': found[:10], 'note': args.note})
     if leftovers is None:
         print('debug leftovers were not checked: this is not a git repository')
     if pending:
@@ -1599,10 +1799,7 @@ def cmd_hook(root, args):
             print(note)
         print('hooks: pre-commit runs the checks marked "precommit"; pre-push blocks pushes to the base branch')
         return 0
-    try:
-        state = State(root)
-    except Refused:
-        return 0  # this checkout has no harness state, so there is nothing to enforce
+    state = State(root)
     if args.name == 'pre-push':
         settings = delivery(state)
         if settings['mode'] != 'pr' or os.environ.get('HARNESS_BASE_PUSH') == '1':
@@ -1620,7 +1817,7 @@ def cmd_hook(root, args):
     staged = (git(root, 'diff', '--cached', '--name-only', '--no-renames') or '').splitlines()
     paths = [name for name in staged if name and not name.startswith(BOOKKEEPING)]
     unstaged = git(root, 'diff', '--name-only')
-    if unstaged is None or any(p not in BOOKKEEPING for p in unstaged.splitlines()):
+    if unstaged is None or any(not p.startswith(BOOKKEEPING) for p in unstaged.splitlines()):
         raise Refused('stage the complete change before verification and commit; unstaged files cannot prove the index')
     selected = [name for name in verification.select(state.config, paths)
                 if state.checks()[name].get('precommit')]
@@ -1685,13 +1882,15 @@ def parser():
             (['--fresh'], {'action': 'store_true', 'help': 'rerun even matching successful checks'}),
             (['--proof'], dict(many, help='N=check-id: evidence (one per acceptance criterion)')))
     command('done', cmd_done, 'finish a verified, committed task: push, pull request, checks, merge', task_id,
-            (['--proof'], dict(many, help='N=test or check that proves acceptance criterion N (one per criterion)')))
+            (['--proof'], dict(many, help='N=test or check that proves acceptance criterion N (one per criterion)')),
+            (['--merge'], {'action': argparse.BooleanOptionalAction,
+                           'help': '--no-merge leaves the open pull request to the owner, --merge takes that back'}))
     command('block', cmd_block, 'stop a task that cannot proceed', task_id, (['--reason'], {'required': True}))
     command('drop', cmd_drop, 'remove an unfinished task from the plan, keeping its record', task_id,
             (['--reason'], {'required': True}))
     command('reopen', cmd_reopen, 'return a verified or passing task to active', task_id, (['--reason'], {'required': True}))
     command('note', cmd_note, 'append a short dated note: decision, finding, or next step', task_id, (['text'], {}))
-    command('validate', cmd_validate, 'check docs/tasks.json and docs/config.json for structural problems')
+    command('validate', cmd_validate, 'check docs/tasks and docs/config.json for structural problems')
     command('plan', cmd_plan, 'show selected checks without executing them',
             (['id'], {'nargs': '?'}), (['--paths'], {'nargs': '+'}))
     command('check', cmd_check, 'run named checks, or the required checks; does not change task state',

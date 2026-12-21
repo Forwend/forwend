@@ -1,0 +1,23 @@
+{
+  "id": "F468",
+  "type": "feat",
+  "behavior": "The app shell keeps one lime action per page, and shared placeholders, errors and motion match the templates",
+  "acceptance": [
+    "The header, sidebar, phone tab bar, search and shared components match the approved templates (Forwend Redesign Templates), Option A; motion respects reduced motion.",
+    "At 390px no screen of this step scrolls sideways, and each loading placeholder has the shape of what it replaces.",
+    "Requests, money figures and existing behavior stay as they are unless the step's requirement row says otherwise."
+  ],
+  "dependsOn": [],
+  "state": "not_started",
+  "verification": [
+    "web-e2e",
+    "lint",
+    "typecheck"
+  ],
+  "refs": [],
+  "keep": [],
+  "review": false,
+  "notes": [],
+  "blockedReason": null,
+  "evidence": null
+}

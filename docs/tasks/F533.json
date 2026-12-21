@@ -1,0 +1,34 @@
+{
+  "id": "F533",
+  "type": "perf",
+  "behavior": "Production v3 InvoiceReceiverFactory and InvoiceReceiver cut per-invoice deploy and settle gas by >50% on EVM and Tempo for the Safe production deployment without disturbing existing v1/v1.1/v2 factories.",
+  "acceptance": [
+    "v3 InvoiceReceiver uses ReentrancyGuardTransient (EIP-1153), immutable refundAuthority, and removes duplicate factory.deployedAt STATICCALLs and clone-arg decodes in settle and refund.",
+    "v3 InvoiceReceiverFactory drops redundant receiverOf storage, packs settled with deployedAt, adds atomic deployAndSettle(terms), and shrinks clone bytecode (compact packed CWIA or 45-byte EIP-1167) with updated receive-address vectors.",
+    "Backend address.Known, signer deployAndSettle path, and web checkout factory list keep v1/v1.1/v2 intact alongside v3, and Foundry unit/fuzz/invariant/symbolic tests plus backend-e2e pass."
+  ],
+  "dependsOn": [],
+  "state": "not_started",
+  "verification": [
+    "contracts",
+    "symbolic",
+    "backend",
+    "backend-e2e",
+    "docs-check",
+    "structure-check"
+  ],
+  "refs": [
+    "R-226",
+    "D-118",
+    "R-182"
+  ],
+  "keep": [
+    "Existing v1/v1.1/v2 entries in packages/contracts/deployments.json and apps/backend/internal/address/address.go"
+  ],
+  "review": true,
+  "notes": [
+    "2026-12-20 Queued for the Safe production deployment so v2 stays undisturbed until production contracts deploy."
+  ],
+  "blockedReason": null,
+  "evidence": null
+}
