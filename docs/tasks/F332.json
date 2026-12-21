@@ -1,0 +1,28 @@
+{
+  "id": "F332",
+  "type": "feat",
+  "behavior": "Guide merchants through supported setup tasks",
+  "acceptance": [
+    "Merchant and developer setup guides sharing a link, billing a customer or integrating checkout using actual billing/store/branding/acceptance/key/origin/webhook state.",
+    "The existing first store is reused; completion survives reload through actual resources and respects role permissions.",
+    "KYB honestly remains not_required and never blocks test keys or invoices; obsolete API-later messaging is removed.",
+    "Onboarding starts only after all other phase 11 features and their checks are complete, including integration, held-money refunds and history."
+  ],
+  "dependsOn": [],
+  "state": "blocked",
+  "verification": [
+    "web-e2e"
+  ],
+  "refs": [
+    "R-167"
+  ],
+  "keep": [
+    "packages/contracts/src/*"
+  ],
+  "review": true,
+  "notes": [
+    "2026-10-28 blocked: Deferred by owner until the rest of Phase 11 is complete. Merchant onboarding should follow the completed MVP workflows."
+  ],
+  "blockedReason": "Deferred by owner until the rest of Phase 11 is complete. Merchant onboarding should follow the completed MVP workflows.",
+  "evidence": null
+}

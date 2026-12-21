@@ -1,0 +1,26 @@
+{
+  "id": "F465",
+  "type": "feat",
+  "behavior": "My assets, Send and Receive follow the redesigned layouts; Overview stays as it is for now",
+  "acceptance": [
+    "My assets, Send and Receive match the approved templates (Forwend Redesign Templates), Option A. Overview is not changed: the owner decides its design after the other pages.",
+    "At 390px no screen of this step scrolls sideways, and each loading placeholder has the shape of what it replaces.",
+    "Requests, money figures and existing behavior stay as they are unless the step's requirement row says otherwise.",
+    "Before review, each screen is compared side by side with its template at 1440 and 390 wide."
+  ],
+  "dependsOn": [],
+  "state": "not_started",
+  "verification": [
+    "web-e2e",
+    "lint",
+    "typecheck"
+  ],
+  "refs": [],
+  "keep": [
+    "apps/web/src/screens/dashboard/*"
+  ],
+  "review": false,
+  "notes": [],
+  "blockedReason": null,
+  "evidence": null
+}

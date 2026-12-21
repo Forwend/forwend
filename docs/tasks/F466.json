@@ -1,0 +1,25 @@
+{
+  "id": "F466",
+  "type": "feat",
+  "behavior": "Payment links, Stores and Clients follow the redesigned layouts",
+  "acceptance": [
+    "These screens match the approved templates (Forwend Redesign Templates), Option A.",
+    "At 390px no screen of this step scrolls sideways, and each loading placeholder has the shape of what it replaces.",
+    "Requests, money figures and existing behavior stay as they are unless the step's requirement row says otherwise."
+  ],
+  "dependsOn": [
+    "F465"
+  ],
+  "state": "not_started",
+  "verification": [
+    "web-e2e",
+    "lint",
+    "typecheck"
+  ],
+  "refs": [],
+  "keep": [],
+  "review": false,
+  "notes": [],
+  "blockedReason": null,
+  "evidence": null
+}

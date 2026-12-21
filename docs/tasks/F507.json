@@ -1,0 +1,21 @@
+{
+  "id": "F507",
+  "type": "fix",
+  "behavior": "The crosschain Change press opens the token picker every time, even under a loaded test run",
+  "acceptance": [
+    "Under the full parallel Playwright suite, the Change-takes-two-presses test passes 50 runs in a row, with the root cause of the missed press fixed"
+  ],
+  "dependsOn": [],
+  "state": "not_started",
+  "verification": [
+    "e2e"
+  ],
+  "refs": [
+    "R-243"
+  ],
+  "keep": [],
+  "review": false,
+  "notes": [],
+  "blockedReason": null,
+  "evidence": null
+}

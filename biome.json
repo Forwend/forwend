@@ -9,7 +9,7 @@
     "ignoreUnknown": true,
     "includes": [
       "**",
-      "!docs/tasks.json",
+      "!docs/tasks",
       "!docs/install.json",
       "!docs/diagrams",
       "!packages/contracts/lib",

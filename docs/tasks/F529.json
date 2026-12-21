@@ -1,0 +1,32 @@
+{
+  "id": "F529",
+  "type": "feat",
+  "behavior": "A user makes a one-page PDF invoice with their own details and wallet address, so the payer pays that wallet directly instead of through Forwend",
+  "acceptance": [
+    "A signed-in user fills a wallet invoice form in the app and downloads a PDF; the issuer fields start from the profile's billing details when they exist, and every field can be changed.",
+    "The PDF shows the issuer's full legal name and address, the bill-to company name and address, the invoice number and invoice date, and a short description of the work.",
+    "The PDF shows the payer's reference number when one is given, the amount and currency, the payment method as token and chain (for example USDC on Ethereum), and the receiving address.",
+    "The receiving address prints in full on one line in a monospace font, and text copied from the PDF gives the exact address.",
+    "On an EVM chain the form and the API take only 0x plus 40 hex characters, in one case or with a valid EIP-55 checksum, and never the zero address, like the send check.",
+    "Each chain the tool offers has its own address format check, and a chain without one is not offered.",
+    "Every field except the reference is required, and the amount must be above 0 with at most the token's decimals; each error shows on its field, and no PDF is made.",
+    "With every field at its longest allowed value, the PDF is one A4 page with no text cut off or overlapping, proven by a backend test and a screenshot in docs/runs.",
+    "The PDF has no Forwend pay link, QR code, payment status or fee, and says to pay the amount directly to the receiving address."
+  ],
+  "dependsOn": [],
+  "state": "not_started",
+  "verification": [
+    "backend",
+    "e2e"
+  ],
+  "refs": [],
+  "keep": [
+    "Gateway invoice and receipt PDFs stay as they are"
+  ],
+  "review": false,
+  "notes": [
+    "2026-12-17 Reuse: EVM address check in apps/web/src/features/send/lib/send.ts (isWalletAddress) and apps/backend/internal/send/prepare.go (parseAddress); PDF builder in apps/backend/internal/httpapi/invoiceapi/pdf.go (D-51); issuer prefill from billing details (R-43). Add a PROJECT requirement row and cite it before start."
+  ],
+  "blockedReason": null,
+  "evidence": null
+}

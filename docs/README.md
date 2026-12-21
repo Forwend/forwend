@@ -18,6 +18,6 @@ Start with the root [AGENTS.md](../AGENTS.md). Read only the row relevant to you
 | Product research behind a phase plan | `research/` (optional local notes); owner interview questions in [owner-research.md](owner-research.md) |
 | System diagrams | [diagrams/](diagrams/) |
 
-`tasks.json` owns progress; use harness `status`/`show` instead of reading it.
+`tasks/` owns progress, one file per task; use harness `status`/`show` instead of reading it.
 `runs/` contains ignored logs; `install.json` records harness-owned file hashes.
 Add a doc only when an existing owner cannot hold the topic. Link to rules rather than copying them.

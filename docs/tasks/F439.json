@@ -1,0 +1,26 @@
+{
+  "id": "F439",
+  "type": "chore",
+  "behavior": "With each mainnet switched on, an owner invoice per chain pays, settles and reconciles to zero, and a Developer-mode invoice still runs on testnet",
+  "acceptance": [
+    "The owner approves the spend in chat before any real payment.",
+    "ENABLE_MAINNETS switches Base, Arbitrum, Arc and Tempo on where the owner runs Forwend; the signer starts with gas on each.",
+    "One owner invoice per chain pays, settles and reconciles to zero, with livemode true; the run is recorded in docs/runs.",
+    "A Developer-mode invoice on the same profile still runs on testnet."
+  ],
+  "dependsOn": [],
+  "state": "not_started",
+  "verification": [
+    "docs-check"
+  ],
+  "refs": [
+    "R-222",
+    "D-120",
+    "R-189"
+  ],
+  "keep": [],
+  "review": true,
+  "notes": [],
+  "blockedReason": null,
+  "evidence": null
+}

@@ -1,0 +1,20 @@
+{
+  "id": "F523",
+  "type": "fix",
+  "behavior": "A statement or CSV of a period with more than 10,000 transactions no longer fails when most are agent payments",
+  "acceptance": [
+    "The statement counts only its income lines against its limit, with agent payments summed per day, and the CSV export pages or streams past 10,000 transactions instead of refusing the period"
+  ],
+  "dependsOn": [],
+  "state": "not_started",
+  "verification": [
+    "backend",
+    "docs-check"
+  ],
+  "refs": [],
+  "keep": [],
+  "review": false,
+  "notes": [],
+  "blockedReason": null,
+  "evidence": null
+}
