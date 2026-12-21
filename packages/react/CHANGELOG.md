@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.2 (2026-12-21)
 
 - Updating `title`, `initialHeight` or `readyTimeout` on `Checkout` or `PaymentElement` no longer reloads the frame; `title` updates in place.
 - The README says a checkout is in live mode on mainnets or test mode on testnets, by its key.

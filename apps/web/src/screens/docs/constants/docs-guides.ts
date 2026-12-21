@@ -381,7 +381,7 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
         id: "setup",
         title: "Add a price to a route",
         paragraphs: [
-          "Install forwend 0.3.1 or later, which has forwend/x402. Then set FORWEND_API_KEY and FORWEND_PROFILE_ID on your server, and put paid() on each route you charge for.",
+          "Install forwend 0.3.2 or later, which has forwend/x402. Then set FORWEND_API_KEY and FORWEND_PROFILE_ID on your server, and put paid() on each route you charge for.",
         ],
         code: { language: "TypeScript", code: X402_PAID },
       },
@@ -418,10 +418,10 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
         id: "install",
         title: "Install the Node package",
         paragraphs: [
-          "forwend 0.3.1 requires Node 20 or later and has no runtime dependencies. It covers checkout sessions, payments, invoices, stores, webhook events and AI agent payments, plus verifyWebhook.",
+          "forwend 0.3.2 requires Node 20 or later and has no runtime dependencies. It covers checkout sessions, payments, invoices, stores, webhook events and AI agent payments, plus verifyWebhook.",
           "The base URL must be https, or http on localhost while you develop.",
         ],
-        code: { language: "Shell", code: "npm install forwend@0.3.1" },
+        code: { language: "Shell", code: "npm install forwend@0.3.2" },
       },
       {
         id: "client",
@@ -452,8 +452,8 @@ export const GUIDE_PAGES: readonly DocsArticle[] = [
       {
         id: "react",
         title: "React 18 and 19",
-        paragraphs: ["@forwend/react 0.1.1 exports Checkout, PaymentElement and PayButton."],
-        code: { language: "Shell", code: "npm install @forwend/react@0.1.1" },
+        paragraphs: ["@forwend/react 0.1.2 exports Checkout, PaymentElement and PayButton."],
+        code: { language: "Shell", code: "npm install @forwend/react@0.1.2" },
         links: [{ label: "React component examples", slug: "collect/embedded-checkout" }],
       },
       {
