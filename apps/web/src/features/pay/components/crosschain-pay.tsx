@@ -26,17 +26,12 @@ import {
 import { keepAsked, readAsked } from "@/features/pay/lib/tab-memory";
 import type { CrossChain, CrossToken } from "@/features/pay/types/crosschain";
 import { PoweredByNearIntents } from "@/shared/components/chains/near-intents";
-import { MarkIcon } from "@/shared/components/chains/token-mark";
+import { CrossChainIcon } from "@/shared/components/chains/token-mark";
 import { LineSkeleton } from "@/shared/components/rows-skeleton";
-import {
-  BLOCKCHAIN_ICONS,
-  CROSS_CHAIN_STATUSES,
-  CROSS_CHAIN_TARGET,
-  CROSS_CHAIN_TOKEN_ICONS,
-} from "@/shared/constants/chains";
+import { CROSS_CHAIN_STATUSES, CROSS_CHAIN_TARGET } from "@/shared/constants/chains";
 import { ENTER, FADE_IN } from "@/shared/constants/motion";
 import { useNow } from "@/shared/hooks/use-now";
-import { blockchainName, chainLogo, iconOf, tokenLogo } from "@/shared/lib/chains";
+import { blockchainName } from "@/shared/lib/chains";
 import { amountText } from "@/shared/lib/money";
 
 const COPY = PAY_COPY.crossChain;
@@ -460,12 +455,10 @@ function PriceHeldTimer({ until, onExpire }: { until: number; onExpire: () => vo
 function CrossMark({ token }: { token: Shown["token"] }) {
   return (
     <span className="flex min-w-0 items-center gap-3">
-      <MarkIcon
-        token={iconOf(CROSS_CHAIN_TOKEN_ICONS, token.symbol)}
-        chain={iconOf(BLOCKCHAIN_ICONS, token.blockchain)}
-        letter={token.symbol.slice(0, 1)}
-        logo={tokenLogo(token.coingeckoId, token.symbol)}
-        chainLogo={chainLogo(token.blockchain)}
+      <CrossChainIcon
+        blockchain={token.blockchain}
+        symbol={token.symbol}
+        coingeckoId={token.coingeckoId}
       />
       <span className="flex min-w-0 flex-col">
         <span className="truncate text-sm font-medium text-ink">{token.symbol}</span>

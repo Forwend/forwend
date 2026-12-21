@@ -94,10 +94,13 @@ func scanPayment(row pgx.Row) (Payment, error) {
 // Pay checks the agent's payment against Forwend's own requirements for the price, has the facilitator verify it,
 // and reserves its nonce, so one signature pays once. The same key and request answers the same payment again.
 func (s *Service) Pay(ctx context.Context, c Caller, key string, r PayRequest) (Payment, bool, error) {
+	if c.Stores != nil && !slices.Contains(c.Stores, c.Store) {
+		return Payment{}, false, ErrNotFound
+	}
 	if err := checkResource(r.Resource); err != nil {
 		return Payment{}, false, err
 	}
-	hash := sha256.Sum256(fmt.Appendf(nil, "%q|%q|%q|%q|%q", r.Signature, r.Price, r.Resource.URL,
+	hash := sha256.Sum256(fmt.Appendf(nil, "%t|%q|%q|%q|%q|%q|%q", c.Live, c.Store, r.Signature, r.Price, r.Resource.URL,
 		r.Resource.Description, r.Resource.MimeType))
 	if p, err := s.replay(ctx, c, key, hash[:]); !errors.Is(err, ErrNotFound) {
 		return p, true, err
@@ -127,7 +130,7 @@ func (s *Service) Pay(ctx context.Context, c Caller, key string, r PayRequest) (
 	}
 	var id, store string
 	var createdAt time.Time
-	payer, payTo := strings.ToLower(a.From), strings.ToLower(o.PayTo)
+	payer, payTo := strings.ToLower(a.From), o.wallet
 	err = s.pool.QueryRow(ctx, `INSERT INTO x402_payments (profile_id, store_id, livemode, chain_id, token_contract, payer,
 		    pay_to, amount, nonce, resource, description, payload, requirements, status, idempotency_key, request_hash)
 		VALUES ($1, nullif($2, '')::uuid, $3, $4, $5, $6, $7, $8::numeric, $9, $10, $11, $12, $13, 'verified', $14, $15)
@@ -144,9 +147,6 @@ func (s *Service) Pay(ctx context.Context, c Caller, key string, r PayRequest) (
 	}
 	if err != nil {
 		return Payment{}, false, fmt.Errorf("record agent payment: %w", err)
-	}
-	if c.Stores != nil && !slices.Contains(c.Stores, store) {
-		return Payment{}, false, ErrNotFound
 	}
 	amount, _ := new(big.Int).SetString(o.Amount, 10)
 	return Payment{
@@ -180,7 +180,11 @@ func (s *Service) replay(ctx context.Context, c Caller, key string, hash []byte)
 	if !bytes.Equal(stored, hash) {
 		return Payment{}, ErrConflict
 	}
-	return s.get(ctx, s.pool, c, id)
+	p, err := s.get(ctx, s.pool, c, id)
+	if errors.Is(err, ErrNotFound) {
+		return Payment{}, ErrConflict
+	}
+	return p, err
 }
 
 func checkResource(r Resource) error {

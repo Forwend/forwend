@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/forwend/forwend/apps/backend/internal/auth"
+	"github.com/forwend/forwend/apps/backend/internal/httpapi/httpio"
 	"github.com/forwend/forwend/apps/backend/internal/httpapi/mid"
 	"github.com/forwend/forwend/apps/backend/internal/invoice"
 	"github.com/forwend/forwend/apps/backend/internal/ledger"
@@ -35,7 +36,7 @@ func Routes(mux *http.ServeMux, g mid.Guards, invoices *invoice.Service, profile
 	rechecks := mid.NewBuckets(RecheckRate, RecheckBurst)
 	owners := mid.NewBuckets(RecheckOwnerRate, RecheckOwnerBurst)
 	emails := mid.NewBuckets(PayerEmailAllRate, PayerEmailAllBurst)
-	pdfs := newPDFCache(pdfCacheBytes)
+	pdfs := httpio.NewByteCache(pdfCacheBytes)
 	mux.Handle("POST /v1/profiles/{profileId}/invoices", g.Can(auth.InvoicesWrite)(createInvoice(invoices)))
 	mux.Handle("GET /v1/profiles/{profileId}/invoices", g.Can(auth.InvoicesRead)(listInvoices(invoices)))
 	mux.Handle("GET /v1/profiles/{profileId}/fees", g.Can(auth.InvoicesRead)(getFees(invoices)))

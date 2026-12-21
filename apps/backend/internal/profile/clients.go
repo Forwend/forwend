@@ -199,7 +199,7 @@ func (s *Service) SaveClient(ctx context.Context, profileID, id string, d Client
 		INSERT INTO clients (id, profile_id, name, email, address, country, tax_id, reference, reminders)
 		SELECT $2, $1, $3, NULLIF($4, ''), NULLIF($5, ''), NULLIF($6, ''), NULLIF($7, ''), NULLIF($9, ''), $10
 		WHERE (SELECT count(*) FROM clients WHERE profile_id = $1) < $8
-		   OR EXISTS (SELECT 1 FROM clients WHERE id = $2)
+		   OR EXISTS (SELECT 1 FROM clients WHERE profile_id = $1 AND id = $2)
 		ON CONFLICT (id) DO UPDATE SET name = excluded.name, email = excluded.email, address = excluded.address,
 		    country = excluded.country, tax_id = excluded.tax_id, reference = excluded.reference,
 		    reminders = excluded.reminders, updated_at = now()
@@ -208,14 +208,14 @@ func (s *Service) SaveClient(ctx context.Context, profileID, id string, d Client
 		d.Reference, d.Reminders).
 		Scan(&c.ID, &c.Name, &c.Email, &c.Address, &c.Country, &c.TaxID, &c.Reference, &c.Reminders, &c.UpdatedAt, &created)
 	if errors.Is(err, pgx.ErrNoRows) {
-		var taken bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM clients WHERE id = $1)`, id).Scan(&taken); err != nil {
+		var count int
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM clients WHERE profile_id = $1`, profileID).Scan(&count); err != nil {
 			return Client{}, false, fmt.Errorf("save client: %w", err)
 		}
-		if taken {
-			return Client{}, false, ErrClientNotFound
+		if count >= MaxClients {
+			return Client{}, false, fmt.Errorf("%w: a profile has at most %d clients", ErrInvalid, MaxClients)
 		}
-		return Client{}, false, fmt.Errorf("%w: a profile has at most %d clients", ErrInvalid, MaxClients)
+		return Client{}, false, ErrClientNotFound
 	}
 	if err != nil {
 		return Client{}, false, fmt.Errorf("save client: %w", err)

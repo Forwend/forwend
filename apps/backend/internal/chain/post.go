@@ -24,6 +24,10 @@ type httpStatusError struct {
 func (e httpStatusError) Error() string { return fmt.Sprintf("%s: HTTP %d", e.name, e.status) }
 
 func (p *pool) post(ctx context.Context, e *endpoint, r request, header http.Header, body []byte) (*http.Response, error) {
+	if e.sock != nil && r.calls > socketBatch {
+		return nil, refusal{res: answer(http.StatusBadRequest,
+			[]byte(`{"jsonrpc":"2.0","id":null,"error":{"code":-32005,"message":"batch too large"}}`)), batch: true}
+	}
 	if p.budget != nil {
 		if err := p.budget.waitCost(ctx, e.budgetGroup, r.cost); err != nil {
 			return nil, err
@@ -42,35 +46,32 @@ func (p *pool) post(ctx context.Context, e *endpoint, r request, header http.Hea
 	}
 	// Parse and classify provider JSON once before discarding untrusted text; no raw error crosses this boundary.
 	answers, isArray, ok := parseResponses(raw)
-	hasBatchLimit := ok && responsesBatchLimit(answers)
-	hasTooLarge := ok && responsesTooLarge(answers, isArray)
-	hasAddressLimit := ok && responsesAddressLimit(answers, isArray)
-	hasAddressRequired := ok && responsesAddressRequired(answers, isArray)
+	flags := classifyResponses(answers, isArray, ok)
 	// PublicNode refuses addressless eth_getLogs with -32701: try other endpoints before falling back to address chunks.
-	if status != http.StatusTooManyRequests && status != http.StatusUnauthorized && r.blocks > 0 && r.addresses == 0 && hasAddressRequired {
+	if status != http.StatusTooManyRequests && status != http.StatusUnauthorized && r.blocks > 0 && r.addresses == 0 && flags.addressRequired {
 		p.measured(e, took)
 		return nil, refusal{res: answer(http.StatusBadRequest,
 			fmt.Appendf(nil, `{"jsonrpc":"2.0","id":null,"error":{"code":-32602,"message":%q}}`, addressRequired)), addressless: true}
 	}
 	// PublicNode refuses more than 10 addresses with HTTP 403 over HTTPS: a refusal of this query, not of the endpoint.
-	if status != http.StatusTooManyRequests && status != http.StatusUnauthorized && r.addresses > 1 && hasAddressLimit {
+	if status != http.StatusTooManyRequests && status != http.StatusUnauthorized && r.addresses > 1 && flags.addressLimit {
 		p.measured(e, took)
 		return nil, refusal{res: answer(http.StatusBadRequest,
 			fmt.Appendf(nil, `{"jsonrpc":"2.0","id":null,"error":{"code":-32602,"message":%q}}`, tooManyAddresses)), addresses: true}
 	}
 	// Pruned/archive refusals can arrive with HTTP 403 or 400: missing history on this endpoint, not a dead endpoint.
-	if (status == http.StatusForbidden || status == http.StatusBadRequest) && ok && responsesMissing(answers) {
+	if (status == http.StatusForbidden || status == http.StatusBadRequest) && flags.missing {
 		return nil, refusal{res: answer(http.StatusOK, missingBody(r)), missing: true}
 	}
 	statusBatchLimit := (status == http.StatusBadRequest || status == http.StatusForbidden ||
-		status == http.StatusRequestEntityTooLarge || status == http.StatusInternalServerError) && hasBatchLimit
+		status == http.StatusRequestEntityTooLarge || status == http.StatusInternalServerError) && flags.batchLimit
 	// A batch can be refused whole by one error answer with no id; over WebSocket it comes with status 200.
-	queryLimit := status/100 == 2 && r.batch && (hasBatchLimit || hasTooLarge) ||
+	queryLimit := status/100 == 2 && r.batch && (flags.batchLimit || flags.tooLarge) ||
 		statusBatchLimit ||
-		(status == http.StatusBadRequest || status == http.StatusRequestEntityTooLarge) && hasTooLarge
+		(status == http.StatusBadRequest || status == http.StatusRequestEntityTooLarge) && flags.tooLarge
 	if queryLimit {
 		// A batch refused for its size, however the provider words it, is a batch limit, not a log range.
-		isBatchLimit := hasBatchLimit || r.batch
+		isBatchLimit := flags.batchLimit || r.batch
 		message := "log result size too large"
 		if isBatchLimit {
 			message = "batch too large"
@@ -93,9 +94,9 @@ func (p *pool) post(ctx context.Context, e *endpoint, r request, header http.Hea
 		}
 		return nil, failure
 	}
-	if reason := outageFrom(answers, ok); reason != "" {
-		failure := fmt.Errorf("%s: %s", e.name, reason)
-		if reason == notJSONRPC {
+	if flags.outage != "" {
+		failure := fmt.Errorf("%s: %s", e.name, flags.outage)
+		if flags.outage == notJSONRPC {
 			return nil, lasting{failure}
 		}
 		return nil, failure

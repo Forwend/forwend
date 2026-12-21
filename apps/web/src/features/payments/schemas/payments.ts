@@ -1,17 +1,14 @@
 import { z } from "zod";
 import { DOCUMENT_KINDS } from "@/features/invoices/constants/invoices";
-import { invoiceLineSchema, optionFeesShape } from "@/features/invoices/schemas/invoices";
-import { PAYMENT_SOURCES } from "@/features/payments/constants/payments";
 import {
-  apiTime,
-  baseUnits,
-  count,
-  evmAddress,
-  hash32,
-  openEnum,
-  pageOf,
-} from "@/shared/schemas/api";
-import type { ApiDepositStatus } from "@/shared/types/payment-state";
+  crossChainSchema,
+  depositSchema,
+  destinationTxSchema,
+  invoiceLineSchema,
+  optionFeesShape,
+} from "@/features/invoices/schemas/invoices";
+import { PAYMENT_SOURCES } from "@/features/payments/constants/payments";
+import { apiTime, baseUnits, count, evmAddress, hash32, pageOf } from "@/shared/schemas/api";
 
 const signedUnits = z.string().regex(/^-?\d+$/);
 /** What every payment answer carries: its label, mode, store, network and status. */
@@ -84,7 +81,6 @@ export const paymentProblemSchema = z.object({
   amount: signedUnits.nullable(),
   asset: problemAsset,
 });
-const crossChainTxSchema = z.object({ hash: z.string(), explorerUrl: z.string() });
 export const paymentDetailSchema = checkoutPaymentSchema.extend({
   ...paymentShape,
   documentKind: z.enum(DOCUMENT_KINDS),
@@ -100,21 +96,21 @@ export const paymentDetailSchema = checkoutPaymentSchema.extend({
       }),
     )
     .optional(),
-  crossChain: z
-    .object({
-      blockchain: z.string(),
-      symbol: z.string(),
-      coingeckoId: z.string().nullable().optional(),
-      decimals: count,
-      amountIn: baseUnits,
-      status: z.string(),
-      deposited: baseUnits.nullable(),
-      refunded: baseUnits.nullable(),
-      originTxs: z.array(crossChainTxSchema),
-      destinationTxs: z.array(z.object({ hash: z.string() })),
-      depositSeenAt: apiTime.nullable(),
-      convertedAt: apiTime.nullable(),
+  crossChain: crossChainSchema
+    .pick({
+      blockchain: true,
+      symbol: true,
+      coingeckoId: true,
+      decimals: true,
+      amountIn: true,
+      status: true,
+      deposited: true,
+      refunded: true,
+      originTxs: true,
+      depositSeenAt: true,
+      convertedAt: true,
     })
+    .extend({ destinationTxs: z.array(destinationTxSchema) })
     .nullable()
     .optional(),
   customer: z.object({ name: z.string().nullable(), email: z.string().nullable() }),
@@ -147,20 +143,7 @@ export const paymentDetailSchema = checkoutPaymentSchema.extend({
       returns: z.array(
         z.object({ txHash: hash32, to: evmAddress, amount: baseUnits, blockTime: apiTime }),
       ),
-      deposits: z.array(
-        z.object({
-          txHash: hash32,
-          logIndex: count,
-          amount: baseUnits,
-          blockTime: apiTime,
-          status: openEnum<ApiDepositStatus>(),
-          late: z.boolean(), // after the close: held for the payer
-          paid: baseUnits.nullable(), // booked to the owner; null until booked
-          blocksLeft: count,
-          blocksTotal: count,
-          secondsLeft: count,
-        }),
-      ),
+      deposits: z.array(depositSchema.omit({ from: true, blockNumber: true })),
     }),
   ),
   problems: z.array(

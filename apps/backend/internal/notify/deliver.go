@@ -159,7 +159,8 @@ type claimedEvent struct {
 	event
 	rawPayload    []byte
 	nextAttemptAt time.Time
-	leasedUntil   time.Time
+	leasedUntil   time.Time // DB clock_timestamp() CAS token
+	localUntil    time.Time // local wall-clock deadline, immune to DB/worker clock skew
 }
 
 func laneKey(e event) string {
@@ -184,6 +185,7 @@ func laneKey(e event) string {
 // claimBatch leases up to Batch due events in a short transaction and commits before any HTTP I/O.
 func claimBatch(ctx context.Context, pool *pgxpool.Pool) ([]claimedEvent, error) {
 	var claimed []claimedEvent
+	localUntil := time.Now().Add(lease)
 	err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `WITH due AS (
 			SELECT id FROM outbox_events
@@ -204,6 +206,7 @@ func claimBatch(ctx context.Context, pool *pgxpool.Pool) ([]claimedEvent, error)
 		}
 		claimed, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (claimedEvent, error) {
 			var c claimedEvent
+			c.localUntil = localUntil
 			err := row.Scan(&c.id, &c.kind, &c.invoice, &c.user, &c.job, &c.invite,
 				&c.endpoint, &c.transfer, &c.rawPayload, &c.attempts, &c.nextAttemptAt, &c.leasedUntil)
 			return c, err
@@ -267,10 +270,14 @@ func deliverClaimed(ctx context.Context, pool *pgxpool.Pool, sender email.Sender
 	// hash of the address and message, since Resend refuses a seen key with another body.
 	sum := sha256.Sum256(fmt.Appendf(nil, "%q|%q|%q|%q|%q|%q", m.To, m.Subject, m.Text, m.HTML, m.ReplyTo, m.Unsubscribe))
 	m.Key = fmt.Sprintf("forwend-%s-%d-%x", scope, c.id, sum[:8])
-	if time.Until(c.leasedUntil) <= sendLeaseMargin {
+	until := c.localUntil
+	if until.IsZero() {
+		until = c.leasedUntil
+	}
+	if time.Until(until) <= sendLeaseMargin {
 		return outcomeUnattempted, nil
 	}
-	sendCtx, cancel := context.WithDeadline(ctx, c.leasedUntil.Add(-sendLeaseBuffer))
+	sendCtx, cancel := context.WithDeadline(ctx, until.Add(-sendLeaseBuffer))
 	sent := sender.Send(sendCtx, m)
 	cancel()
 	if sent != nil {
@@ -292,29 +299,30 @@ func deliverClaimed(ctx context.Context, pool *pgxpool.Pool, sender email.Sender
 	return outcomeContinue, nil
 }
 
-func recordSent(ctx context.Context, pool *pgxpool.Pool, e event, leasedUntil time.Time) error {
+const leasedWhere = `WHERE id = $1 AND published_at IS NULL AND failed_at IS NULL AND leased_until = $2`
+
+func finishEvent(ctx context.Context, pool *pgxpool.Pool, e event, leasedUntil time.Time, failed bool,
+	setSQL string, args ...any) error {
+	sql := `UPDATE outbox_events SET ` + setSQL + `, leased_until = NULL, ` + dropToken + ` ` + leasedWhere
+	fullArgs := append([]any{e.id, leasedUntil}, args...)
 	if _, hasHistory := emailed[e.kind]; !hasHistory {
-		if _, err := pool.Exec(ctx, `UPDATE outbox_events SET attempts = attempts + 1, published_at = now(),
-			leased_until = NULL, `+dropToken+`
-			WHERE id = $1 AND published_at IS NULL AND failed_at IS NULL AND leased_until = $2`,
-			e.id, leasedUntil); err != nil {
-			return fmt.Errorf("record email event %d: %w", e.id, err)
-		}
-		return nil
+		_, err := pool.Exec(ctx, sql, fullArgs...)
+		return err
 	}
 	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, `UPDATE outbox_events SET attempts = attempts + 1, published_at = now(),
-			leased_until = NULL, `+dropToken+`
-			WHERE id = $1 AND published_at IS NULL AND failed_at IS NULL AND leased_until = $2`,
-			e.id, leasedUntil)
-		if err != nil {
-			return fmt.Errorf("record email event %d: %w", e.id, err)
+		tag, err := tx.Exec(ctx, sql, fullArgs...)
+		if err != nil || tag.RowsAffected() == 0 {
+			return err
 		}
-		if tag.RowsAffected() == 0 {
-			return nil
-		}
-		return addHistory(ctx, tx, e, false)
+		return addHistory(ctx, tx, e, failed)
 	})
+}
+
+func recordSent(ctx context.Context, pool *pgxpool.Pool, e event, leasedUntil time.Time) error {
+	if err := finishEvent(ctx, pool, e, leasedUntil, false, `attempts = attempts + 1, published_at = now()`); err != nil {
+		return fmt.Errorf("record email event %d: %w", e.id, err)
+	}
+	return nil
 }
 
 // recordFailure counts a try with Backoff and gives up after MaxAttempts.
@@ -322,28 +330,18 @@ func recordFailure(ctx context.Context, pool *pgxpool.Pool, e event, leasedUntil
 	attempts := e.attempts + 1
 	if attempts < MaxAttempts {
 		slog.Warn("email failed; trying again later", "event", e.id, "kind", e.kind, "attempt", attempts, "err", cause)
-		if _, err := pool.Exec(ctx, `UPDATE outbox_events SET attempts = $2, next_attempt_at = now() + $3,
-			leased_until = NULL
-			WHERE id = $1 AND published_at IS NULL AND failed_at IS NULL AND leased_until = $4`,
-			e.id, attempts, Backoff(attempts), leasedUntil); err != nil {
+		if _, err := pool.Exec(ctx, `UPDATE outbox_events SET attempts = $3, next_attempt_at = now() + $4,
+			leased_until = NULL `+leasedWhere,
+			e.id, leasedUntil, attempts, Backoff(attempts)); err != nil {
 			return fmt.Errorf("record email event %d failure: %w", e.id, err)
 		}
 		return nil
 	}
 	slog.Error("email given up", "event", e.id, "kind", e.kind, "attempts", attempts, "err", cause)
-	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, `UPDATE outbox_events SET attempts = $2, failed_at = now(),
-			leased_until = NULL, `+dropToken+`
-			WHERE id = $1 AND published_at IS NULL AND failed_at IS NULL AND leased_until = $3`,
-			e.id, attempts, leasedUntil)
-		if err != nil {
-			return fmt.Errorf("record email event %d failure: %w", e.id, err)
-		}
-		if tag.RowsAffected() == 0 {
-			return nil
-		}
-		return addHistory(ctx, tx, e, true)
-	})
+	if err := finishEvent(ctx, pool, e, leasedUntil, true, `attempts = $3, failed_at = now()`, attempts); err != nil {
+		return fmt.Errorf("record email event %d failure: %w", e.id, err)
+	}
+	return nil
 }
 
 var emailed = map[string]struct{ sent, failed string }{

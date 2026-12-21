@@ -39,7 +39,8 @@ export function useChart(points: (width: number) => number[]) {
 
   const onKeyDown = (event: KeyboardEvent<SVGSVGElement>) => {
     const last = points(size.width).length - 1;
-    const now = active ?? last;
+    if (last < 0) return;
+    const now = Math.min(active ?? last, last);
     const next =
       event.key === "ArrowLeft"
         ? Math.max(0, now - 1)

@@ -10,7 +10,7 @@ import {
   API_PAYMENT_STATUSES,
   API_SETTLEMENT_STATUSES,
 } from "@/shared/constants/payment-state";
-import { tokenKey } from "@/shared/lib/chains";
+import { crossChainMoving, crossChainRefundPending, tokenKey } from "@/shared/lib/chains";
 import { amountText } from "@/shared/lib/money";
 
 export function withOption(inv: PublicInvoice, optionId: string | undefined): PublicInvoice {
@@ -200,7 +200,7 @@ export function payState(inv: PublicInvoice, now: number): PayStatus {
   };
 }
 
-export function clockRuns(inv: PublicInvoice): boolean {
+function clockRuns(inv: PublicInvoice): boolean {
   const { state, closed } = payState(inv, 0);
   return (
     state === PAY_STATES.checking ||
@@ -239,36 +239,14 @@ const FINAL_STATUSES: readonly string[] = [
   API_PAYMENT_STATUSES.expired,
   API_PAYMENT_STATUSES.expiredPartiallyPaid,
 ];
-// 1Click takes deposits past the close, and a delivery can still reach Base after SUCCESS.
-const CROSS_CHAIN_MOVING: readonly string[] = [
-  CROSS_CHAIN_STATUSES.pending,
-  CROSS_CHAIN_STATUSES.success,
-  CROSS_CHAIN_STATUSES.knownDeposit,
-  CROSS_CHAIN_STATUSES.incomplete,
-  CROSS_CHAIN_STATUSES.processing,
-];
-
-// Matches backend trackAfter (1 hour): keep polling after SUCCESS while an overpayment refund has not landed yet.
-const CROSS_CHAIN_REFUND_WAIT_MS = 60 * 60_000;
-
-function crossChainRefundPending(inv: PublicInvoice): boolean {
-  const c = inv.crossChain;
-  if (!c || c.status !== CROSS_CHAIN_STATUSES.success || !c.convertedAt) return false;
-  if (BigInt(c.refunded ?? "0") > 0n) return false;
-  return (
-    BigInt(c.deposited ?? "0") > BigInt(c.amountIn) &&
-    Date.now() - Date.parse(c.convertedAt) < CROSS_CHAIN_REFUND_WAIT_MS
-  );
-}
-
 export function payFinal(inv: PublicInvoice): boolean {
-  if (crossChainRefundPending(inv)) return false;
+  if (crossChainRefundPending(inv.crossChain)) return false;
   if (inv.settlementStatus === API_SETTLEMENT_STATUSES.settled) return true;
   return (
     FINAL_STATUSES.includes(inv.paymentStatus) &&
     !inv.confirming &&
     !inv.deposits.some((d) => d.status !== API_DEPOSIT_STATUSES.confirmed) &&
-    !CROSS_CHAIN_MOVING.includes(inv.crossChain?.status ?? "")
+    !crossChainMoving(inv.crossChain)
   );
 }
 

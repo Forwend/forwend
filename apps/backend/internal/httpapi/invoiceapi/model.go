@@ -355,6 +355,7 @@ func toOwnerInvoiceJSON(inv invoice.Invoice) ownerInvoiceJSON {
 }
 
 type recheckJSON struct {
+	OptionID    *string  `json:"optionId,omitempty"`
 	OnChain     string   `json:"onChain"`
 	Recorded    string   `json:"recorded"`
 	Rescanning  bool     `json:"rescanning"`

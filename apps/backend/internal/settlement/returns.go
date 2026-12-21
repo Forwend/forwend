@@ -178,8 +178,12 @@ func ReadHeld(ctx context.Context, db *pgxpool.Pool, client *ethclient.Client, i
 	if err != nil {
 		return Held{}, fmt.Errorf("read invoice %s payments: %w", invoiceID, err)
 	}
-	rows, err = db.Query(ctx, `SELECT data->>'reason' FROM history_events WHERE invoice_id = $1 AND kind = $2
-		GROUP BY 1 ORDER BY min(id)`, invoiceID, history.Held)
+	rows, err = db.Query(ctx, `SELECT h.data->>'reason' FROM history_events h
+		WHERE h.invoice_id = (SELECT coalesce(main_id, id) FROM invoices WHERE id = $1)
+		  AND h.kind = $2
+		  AND coalesce(nullif(h.data->>'option', ''), h.invoice_id) = $1
+		  AND h.id > coalesce((SELECT max(r.id) FROM history_events r WHERE r.invoice_id = h.invoice_id AND r.kind = $3), 0)
+		GROUP BY 1 ORDER BY min(h.id)`, invoiceID, history.Held, history.Reopened)
 	if err != nil {
 		return Held{}, fmt.Errorf("read invoice %s held reasons: %w", invoiceID, err)
 	}

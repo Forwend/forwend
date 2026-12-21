@@ -48,7 +48,7 @@ export function ExportPayments({
         href: url,
         download: "forwend-payment-movements.csv",
       }).click();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
       form.current?.closest("dialog")?.close();
     } catch (failure) {
       setError(apiError(failure).code === "too_many_movements" ? COPY.tooMany : COPY.failed);

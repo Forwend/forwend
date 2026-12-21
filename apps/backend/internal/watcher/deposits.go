@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"maps"
 	"math/big"
-	"strings"
 	"time"
 
 	"github.com/ethereum/go-ethereum"
@@ -21,8 +20,9 @@ import (
 )
 
 type receiver struct {
-	invoiceID, token string
-	finalOnly        bool // confirms only at finalized
+	invoiceID string
+	token     common.Address
+	finalOnly bool // confirms only at finalized
 }
 
 // finalOnlyFrom tokens or more confirm only at finalized: every token is a USD stablecoin at 1:1 (D-75).
@@ -277,9 +277,10 @@ func receiversOf(rows pgx.Rows, err error) (map[common.Address]receiver, error) 
 		return nil, err
 	}
 	out := map[common.Address]receiver{}
-	var addr string
+	var addr, token string
 	var r receiver
-	_, err = pgx.ForEachRow(rows, []any{&addr, &r.invoiceID, &r.token, &r.finalOnly}, func() error {
+	_, err = pgx.ForEachRow(rows, []any{&addr, &r.invoiceID, &token, &r.finalOnly}, func() error {
+		r.token = common.HexToAddress(token)
 		out[common.HexToAddress(addr)] = r
 		return nil
 	})
@@ -310,7 +311,7 @@ func (c *Chain) logs(ctx context.Context, lo, hi uint64, invoices map[common.Add
 	tokens := map[common.Address]bool{}
 	var receivers []common.Hash
 	for addr, inv := range invoices {
-		tokens[common.HexToAddress(inv.token)] = true
+		tokens[inv.token] = true
 		receivers = append(receivers, common.BytesToHash(addr.Bytes()))
 	}
 	if tokens[arcUSDC] {
@@ -345,7 +346,7 @@ func invoiceLogs(logs []types.Log, invoices map[common.Address]receiver) []types
 		}
 		inv, ok := invoices[common.BytesToAddress(l.Topics[2].Bytes())]
 		// Only the invoice's own token counts: anyone can emit Transfer from a look-alike contract.
-		if ok && (strings.EqualFold(l.Address.Hex(), inv.token) || l.Address == ArcEmitter && common.HexToAddress(inv.token) == arcUSDC) {
+		if ok && (l.Address == inv.token || l.Address == ArcEmitter && inv.token == arcUSDC) {
 			out = append(out, l)
 		}
 	}

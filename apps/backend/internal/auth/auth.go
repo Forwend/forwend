@@ -86,9 +86,10 @@ type Verifier struct {
 	parser  *jwt.Parser
 	now     func() time.Time
 
-	snap    atomic.Pointer[jwksSnapshot]
-	mu      sync.Mutex
-	triedAt time.Time // last attempt
+	snap     atomic.Pointer[jwksSnapshot]
+	mu       sync.Mutex
+	triedAt  time.Time     // last attempt
+	inFlight chan struct{} // non-nil while a JWKS fetch is running
 }
 
 func NewVerifier(ctx context.Context, appID, jwksURL string, client *http.Client) (*Verifier, error) {
@@ -154,46 +155,64 @@ func (v *Verifier) keysFor(ctx context.Context, kid string) (jwt.VerificationKey
 		return cached, nil
 	}
 
-	v.mu.Lock()
-	now = v.now()
-	snap = v.snap.Load()
-	cached, known := snap.lookup(kid)
-	var age time.Duration
-	if snap != nil {
-		age = now.Sub(snap.fetchedAt)
-	}
-	usable := known && age < MaxKeyAge+KeyGrace
-	switch {
-	case known && age < MaxKeyAge:
-		v.mu.Unlock()
-		return cached, nil
-	case now.Sub(v.triedAt) < RefetchInterval:
-		// Tried recently: a failed attempt must not count as a fresh list, nor be retried on every request.
-		v.mu.Unlock()
-		if usable {
-			return cached, nil
+	for {
+		v.mu.Lock()
+		now = v.now()
+		snap = v.snap.Load()
+		cached, known := snap.lookup(kid)
+		var age time.Duration
+		if snap != nil {
+			age = now.Sub(snap.fetchedAt)
 		}
-		return jwt.VerificationKeySet{}, fmt.Errorf("unknown or stale key id %q", kid)
-	}
-	v.triedAt = now
-	v.mu.Unlock()
+		usable := known && age < MaxKeyAge+KeyGrace
+		switch {
+		case known && age < MaxKeyAge:
+			v.mu.Unlock()
+			return cached, nil
+		case v.inFlight != nil:
+			wait := v.inFlight
+			v.mu.Unlock()
+			select {
+			case <-wait:
+				continue
+			case <-ctx.Done():
+				return jwt.VerificationKeySet{}, ctx.Err()
+			}
+		case now.Sub(v.triedAt) < RefetchInterval:
+			// Tried recently: a failed attempt must not count as a fresh list, nor be retried on every request.
+			v.mu.Unlock()
+			if usable {
+				return cached, nil
+			}
+			return jwt.VerificationKeySet{}, fmt.Errorf("unknown or stale key id %q", kid)
+		}
+		done := make(chan struct{})
+		v.inFlight = done
+		v.triedAt = now
+		v.mu.Unlock()
 
-	// The fetch is shared: a caller that hangs up must not abort it and waste the slot. The client timeout bounds it.
-	keys, err := v.fetch(context.WithoutCancel(ctx))
-	if err != nil {
-		if usable {
-			return cached, nil
+		// The fetch is shared: a caller that hangs up must not abort it and waste the slot. The client timeout bounds it.
+		keys, err := v.fetch(context.WithoutCancel(ctx))
+		v.mu.Lock()
+		var next *jwksSnapshot
+		if err == nil {
+			next = newJWKSSnapshot(keys, v.now())
+			v.snap.Store(next)
 		}
-		return jwt.VerificationKeySet{}, err
+		v.inFlight = nil
+		close(done)
+		v.mu.Unlock()
+		if err != nil {
+			if usable {
+				return cached, nil
+			}
+			return jwt.VerificationKeySet{}, err
+		}
+		if set, ok := next.lookup(kid); ok {
+			return set, nil
+		}
+		return jwt.VerificationKeySet{}, fmt.Errorf("unknown key id %q", kid)
 	}
-	v.mu.Lock()
-	next := newJWKSSnapshot(keys, v.now())
-	v.snap.Store(next)
-	v.mu.Unlock()
-	if set, ok := next.lookup(kid); ok {
-		return set, nil
-	}
-	return jwt.VerificationKeySet{}, fmt.Errorf("unknown key id %q", kid)
 }
 
 func (v *Verifier) fetch(ctx context.Context) (map[string]*ecdsa.PublicKey, error) {

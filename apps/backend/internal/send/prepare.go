@@ -42,11 +42,12 @@ func (s *Service) Prepare(ctx context.Context, profileID string, req Request) (S
 	if req.Amount == nil || req.Amount.Sign() <= 0 {
 		return Send{}, fmt.Errorf("%w: amount must be a positive number of base units", ErrInvalid)
 	}
-	terms, err := s.tokenTerms(ctx, profileID, req.ChainID, req.Token)
+	token := strings.ToLower(req.Token)
+	terms, err := s.tokenTerms(ctx, profileID, req.ChainID, token)
 	if err != nil {
 		return Send{}, err
 	}
-	out := Send{ProfileID: profileID, ChainID: req.ChainID, Token: strings.ToLower(req.Token), Amount: req.Amount,
+	out := Send{ProfileID: profileID, ChainID: req.ChainID, Token: token, Amount: req.Amount,
 		FeeAsset: terms.feeAsset, From: terms.wallet}
 	if err := s.recipient(ctx, &out, req); err != nil {
 		return Send{}, err
@@ -102,7 +103,7 @@ func (s *Service) tokenTerms(ctx context.Context, profileID string, chainID uint
 		LEFT JOIN profile_wallets w ON w.profile_id = $3 AND w.chain_family = c.chain_family
 		WHERE c.chain_id = $1 AND t.contract = $2 AND c.enabled AND t.enabled
 		  AND c.livemode = (SELECT livemode FROM profiles WHERE id = $3)`,
-		int64(chainID), strings.ToLower(token), profileID).Scan(&nativeGas, &t.feeAsset, &t.decimals, &t.wallet)
+		int64(chainID), token, profileID).Scan(&nativeGas, &t.feeAsset, &t.decimals, &t.wallet)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return tokenTerms{}, fmt.Errorf("%w: token is not enabled on this network in the profile's mode", ErrInvalid)
@@ -136,7 +137,7 @@ func (s *Service) recipient(ctx context.Context, out *Send, req Request) error {
 		out.ToProfileID = &id
 		return nil
 	}
-	to, err := parseAddress(req.To)
+	addr, to, err := parseAddress(req.To)
 	if err != nil {
 		return err
 	}
@@ -145,7 +146,7 @@ func (s *Service) recipient(ctx context.Context, out *Send, req Request) error {
 		return fmt.Errorf("%w: this is the profile's own wallet", ErrInvalid)
 	}
 	// The fee manager is no payee, and money sent there in a send would read as that send's Tempo fee (chain.TempoFee).
-	if common.HexToAddress(to) == chain.TempoFeeManager {
+	if addr == chain.TempoFeeManager {
 		return fmt.Errorf("%w: this address takes network fees, not payments", ErrInvalid)
 	}
 	var token bool
@@ -166,20 +167,19 @@ func (s *Service) recipient(ctx context.Context, out *Send, req Request) error {
 }
 
 // parseAddress takes a 0x address in one case, or mixed case only with a valid EIP-55 checksum.
-func parseAddress(s string) (string, error) {
+func parseAddress(s string) (common.Address, string, error) {
 	s = strings.TrimSpace(s)
 	if !strings.HasPrefix(s, "0x") || !common.IsHexAddress(s) {
-		return "", fmt.Errorf("%w: to is not an address", ErrInvalid)
-	}
-	if body := s[2:]; body != strings.ToLower(body) && body != strings.ToUpper(body) &&
-		common.HexToAddress(s).Hex() != s {
-		return "", fmt.Errorf("%w: to has a wrong checksum; check every character", ErrInvalid)
+		return common.Address{}, "", fmt.Errorf("%w: to is not an address", ErrInvalid)
 	}
 	a := common.HexToAddress(s)
-	if a == (common.Address{}) {
-		return "", fmt.Errorf("%w: to is the zero address; money sent there is lost", ErrInvalid)
+	if body := s[2:]; body != strings.ToLower(body) && body != strings.ToUpper(body) && a.Hex() != s {
+		return common.Address{}, "", fmt.Errorf("%w: to has a wrong checksum; check every character", ErrInvalid)
 	}
-	return strings.ToLower(a.Hex()), nil
+	if a == (common.Address{}) {
+		return common.Address{}, "", fmt.Errorf("%w: to is the zero address; money sent there is lost", ErrInvalid)
+	}
+	return a, strings.ToLower(s), nil
 }
 
 func checkOnChain(ctx context.Context, client *ethclient.Client, out *Send) error {
@@ -399,7 +399,7 @@ func (s *Service) Fee(ctx context.Context, profileID string, chainID uint64, tok
 	}
 	if to == "" {
 		to = terms.wallet
-	} else if to, err = parseAddress(to); err != nil {
+	} else if _, to, err = parseAddress(to); err != nil {
 		return nil, err
 	}
 	// A one-unit transfer to the recipient costs what a send of any amount will (feeFor).

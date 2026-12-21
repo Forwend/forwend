@@ -68,7 +68,7 @@ export function PaymentReconciliation({ profileId, filters }: PaymentReconciliat
   );
   const active = query || showQuiet ? found : found.filter((a) => !isQuiet(a));
   const listed = only === ALL ? active : active.filter((a) => health(a).label === only);
-  const quiet = found.length - listed.length;
+  const quiet = found.length - active.length;
   const shown = listed.slice(0, count);
   const states = active.map(health);
   const tally = [COPY.verified, COPY.checking, COPY.review]

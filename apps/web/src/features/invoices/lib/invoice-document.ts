@@ -21,7 +21,7 @@ const wrapped = (text: string, chars: number) =>
   text.split("\n").reduce((n, part) => n + Math.max(1, Math.ceil(part.length / chars)), 0);
 
 /** Above the item table, in mm: title block (25), hero row (19), parties, dates row (16). */
-export function headHeight(parties: readonly (readonly string[])[], _title: string): number {
+export function headHeight(parties: readonly (readonly string[])[]): number {
   const lines = Math.max(
     0,
     ...parties.map((lines) => lines.reduce((n, l) => n + wrapped(l, 44), 0)),

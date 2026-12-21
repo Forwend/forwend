@@ -13,6 +13,7 @@ export function InvoiceScreen({ invoiceId }: InvoiceScreenProps) {
   const { profile } = useAppSession();
   return (
     <InvoiceDetail
+      key={`${profile.profileId}:${invoiceId}`}
       invoiceId={invoiceId}
       profileId={profile.profileId}
       request={profile.kind === PROFILE_KINDS.personal}

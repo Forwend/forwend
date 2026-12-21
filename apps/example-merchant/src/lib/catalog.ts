@@ -41,5 +41,6 @@ export function priceCart(lines: unknown): { lines: PricedLine[]; totalCents: nu
 
 /** Cents as the API's decimal USD: 2450 is "24.50". */
 export function usd(cents: number): string {
-  return `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, "0")}`;
+  const whole = Math.max(0, Math.round(cents));
+  return `${Math.floor(whole / 100)}.${String(whole % 100).padStart(2, "0")}`;
 }

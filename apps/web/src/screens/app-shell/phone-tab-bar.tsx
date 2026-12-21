@@ -72,7 +72,7 @@ export function PhoneTabBar({ pathname, onProfiles, pending }: PhoneTabBarProps)
         aria-label={TAB_COPY.nav}
         className="max-sm:[body:has([data-phone-flow])_&]:hidden fixed inset-x-0 bottom-0 z-[var(--fw-z-nav)] border-t border-line bg-surface pl-[max(.5rem,env(safe-area-inset-left))] pr-[max(.5rem,env(safe-area-inset-right))] pt-2 pb-[calc(.5rem+env(safe-area-inset-bottom,0px))] lg:hidden"
       >
-        <ul className="mx-auto grid max-w-lg grid-cols-4 gap-1">
+        <ul className="mx-auto grid max-w-lg grid-flow-col auto-cols-fr gap-1">
           {tabs.map(({ href, label, icon: Icon }) => {
             const current = isCurrentPage(pathname, href);
             return (
@@ -108,7 +108,7 @@ export function PhoneTabBar({ pathname, onProfiles, pending }: PhoneTabBarProps)
       </nav>
       <Sheet open={open} onOpenChange={setOpen} title={TAB_COPY.more}>
         <div className="flex flex-col gap-6">
-          {open && !pending ? <SetupGuide key={active.profileId} /> : null}
+          {open && !pending ? <SetupGuide key={`${active.profileId}:${active.livemode}`} /> : null}
           <div className={CARD}>
             <button
               type="button"

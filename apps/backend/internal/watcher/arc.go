@@ -33,7 +33,7 @@ func twins(logs []types.Log) map[int]bool {
 	for i, l := range logs {
 		if l.Address == ArcEmitter {
 			system[txLog{l.TxHash, l.Index}] = i
-		} else {
+		} else if l.Address == arcUSDC {
 			tokens = append(tokens, i)
 		}
 	}

@@ -144,6 +144,7 @@ export interface CrossChain {
   assetId: string;
   blockchain: string;
   symbol: string;
+  coingeckoId: string | null;
   decimals: number;
   depositAddress: string;
   refundTo: string;
@@ -295,6 +296,7 @@ export interface PaymentCrossChain
     CrossChain,
     | "blockchain"
     | "symbol"
+    | "coingeckoId"
     | "decimals"
     | "amountIn"
     | "status"
@@ -304,7 +306,7 @@ export interface PaymentCrossChain
     | "depositSeenAt"
     | "convertedAt"
   > {
-  destinationTxs: Pick<CrossChainTx, "hash">[];
+  destinationTxs: { hash: string; explorerUrl?: string }[];
 }
 
 /** A token and network the payer may pay with. */
@@ -638,7 +640,7 @@ export interface InvoiceDetails extends Invoice, InvoiceFees {
   /** A NEAR Intents payment: what the payer sends on its chain, and 1Click's status. */
   crossChain: Pick<
     CrossChain,
-    "blockchain" | "symbol" | "decimals" | "amountIn" | "deposited" | "status"
+    "blockchain" | "symbol" | "coingeckoId" | "decimals" | "amountIn" | "deposited" | "status"
   > | null;
   /** Why paid money has not reached the profile wallet yet; null when it is not waiting. */
   settlementWait: { kind: SettlementWait; until: string | null; secondsLeft: number | null } | null;

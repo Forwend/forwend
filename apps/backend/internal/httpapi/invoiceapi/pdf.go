@@ -2,7 +2,6 @@ package invoiceapi
 
 import (
 	"bytes"
-	"container/list"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
@@ -10,8 +9,6 @@ import (
 	"hash"
 	"math/big"
 	"net/http"
-	"strings"
-	"sync"
 	"time"
 
 	"github.com/forwend/forwend/apps/backend/internal/document"
@@ -24,74 +21,18 @@ import (
 
 const pdfCacheBytes = 16 << 20
 
-type pdfCacheEntry struct {
-	key  string
-	data []byte
-}
-
-type pdfCache struct {
-	mu       sync.Mutex
-	maxBytes int
-	size     int
-	order    *list.List
-	entries  map[string]*list.Element
-}
-
-func newPDFCache(maxBytes int) *pdfCache {
-	return &pdfCache{maxBytes: maxBytes, order: list.New(), entries: make(map[string]*list.Element)}
-}
-
-func (c *pdfCache) get(key string) ([]byte, bool) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	el, ok := c.entries[key]
-	if !ok {
-		return nil, false
-	}
-	c.order.MoveToFront(el)
-	return el.Value.(*pdfCacheEntry).data, true
-}
-
-func (c *pdfCache) put(key string, data []byte) {
-	if len(data) == 0 || len(data) > c.maxBytes {
-		return
-	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if el, ok := c.entries[key]; ok {
-		entry := el.Value.(*pdfCacheEntry)
-		c.size += len(data) - len(entry.data)
-		entry.data = data
-		c.order.MoveToFront(el)
-	} else {
-		el := c.order.PushFront(&pdfCacheEntry{key: key, data: data})
-		c.entries[key] = el
-		c.size += len(data)
-	}
-	for c.size > c.maxBytes {
-		back := c.order.Back()
-		if back == nil {
-			break
-		}
-		entry := back.Value.(*pdfCacheEntry)
-		c.order.Remove(back)
-		delete(c.entries, entry.key)
-		c.size -= len(entry.data)
-	}
-}
-
-func invoicePDF(invoices *invoice.Service, profiles *profile.Service, webURL string, cache *pdfCache) http.HandlerFunc {
+func invoicePDF(invoices *invoice.Service, profiles *profile.Service, webURL string, cache *httpio.ByteCache) http.HandlerFunc {
 	return servePDF(invoices, profiles, webURL, "invoice", cache, document.Invoice)
 }
 
-func receiptPDF(invoices *invoice.Service, profiles *profile.Service, webURL string, cache *pdfCache) http.HandlerFunc {
+func receiptPDF(invoices *invoice.Service, profiles *profile.Service, webURL string, cache *httpio.ByteCache) http.HandlerFunc {
 	return servePDF(invoices, profiles, webURL, "receipt", cache,
 		func(inv invoice.Invoice, link string, logo []byte, _ time.Time) ([]byte, error) {
 			return document.Receipt(inv, link, logo)
 		})
 }
 
-func servePDF(invoices *invoice.Service, profiles *profile.Service, webURL, kind string, cache *pdfCache,
+func servePDF(invoices *invoice.Service, profiles *profile.Service, webURL, kind string, cache *httpio.ByteCache,
 	render func(invoice.Invoice, string, []byte, time.Time) ([]byte, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		inv, err := invoices.Get(r.Context(), r.PathValue("payToken"))
@@ -111,13 +52,13 @@ func servePDF(invoices *invoice.Service, profiles *profile.Service, webURL, kind
 		payLink := invoice.PayURL(webURL, inv.PayToken)
 		digest := pdfDigest(inv, payLink, kind, now)
 		etag := `"` + digest + `"`
-		if (r.Method == http.MethodGet || r.Method == http.MethodHead) && ifNoneMatch(r.Header.Get("If-None-Match"), etag) {
+		if (r.Method == http.MethodGet || r.Method == http.MethodHead) && httpio.IfNoneMatch(r.Header.Get("If-None-Match"), etag) {
 			w.Header().Set("ETag", etag)
 			w.Header().Set("Cache-Control", "private, no-cache")
 			w.WriteHeader(http.StatusNotModified)
 			return
 		}
-		pdf, ok := cache.get(digest)
+		pdf, ok := cache.Get(digest)
 		if !ok {
 			var logo []byte
 			if inv.LogoAt != nil {
@@ -132,7 +73,7 @@ func servePDF(invoices *invoice.Service, profiles *profile.Service, webURL, kind
 				return
 			}
 			if inv.LogoAt == nil || logo != nil {
-				cache.put(digest, pdf)
+				cache.Put(digest, pdf)
 			}
 		}
 		w.Header().Set("ETag", etag)
@@ -248,6 +189,19 @@ func pdfDigest(inv invoice.Invoice, payLink, kind string, now time.Time) string 
 	}
 	writeStr(inv.PaymentStatus)
 	writeRecordsState(h, inv)
+	if c := inv.CrossChain; c != nil && c.Status == intents.Success && c.OptionID == inv.OptionID {
+		writeBool(true)
+		sent := c.Deposited
+		if sent == nil {
+			sent = c.AmountIn
+		}
+		writeBig(sent)
+		writeInt(int64(c.Decimals))
+		writeStr(c.Symbol)
+		writeStr(c.Blockchain)
+	} else {
+		writeBool(false)
+	}
 
 	if kind == "invoice" {
 		writeStr(inv.Note)
@@ -282,19 +236,6 @@ func pdfDigest(inv invoice.Invoice, payLink, kind string, now time.Time) string 
 	} else {
 		writeTime(inv.PaidAt)
 		writeStr(payLink)
-		if c := inv.CrossChain; c != nil && c.Status == intents.Success && c.OptionID == inv.OptionID {
-			writeBool(true)
-			sent := c.Deposited
-			if sent == nil {
-				sent = c.AmountIn
-			}
-			writeBig(sent)
-			writeInt(int64(c.Decimals))
-			writeStr(c.Symbol)
-			writeStr(c.Blockchain)
-		} else {
-			writeBool(false)
-		}
 		writeInt(int64(len(inv.Options)))
 		for _, o := range inv.Options {
 			writeBool(o.ID == inv.OptionID)
@@ -337,39 +278,4 @@ func writeRecordsState(h hash.Hash, inv invoice.Invoice) {
 	default:
 		h.Write([]byte{0})
 	}
-}
-
-func ifNoneMatch(header, etag string) bool {
-	s := strings.TrimSpace(header)
-	if s == "" {
-		return false
-	}
-	if s == "*" {
-		return true
-	}
-	want := strings.TrimPrefix(etag, "W/")
-	for s != "" {
-		s = strings.TrimLeft(s, " \t,")
-		if s == "" {
-			break
-		}
-		if s[0] == '*' {
-			return true
-		}
-		if strings.HasPrefix(s, "W/") {
-			s = s[2:]
-		}
-		if len(s) == 0 || s[0] != '"' {
-			break
-		}
-		end := strings.IndexByte(s[1:], '"')
-		if end < 0 {
-			break
-		}
-		if s[:end+2] == want {
-			return true
-		}
-		s = s[end+2:]
-	}
-	return false
 }

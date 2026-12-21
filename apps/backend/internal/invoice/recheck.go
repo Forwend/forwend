@@ -22,7 +22,8 @@ const RescanAgainAfter = 10 * time.Minute
 var ErrChainUnavailable = errors.New("chain unavailable")
 
 type Recheck struct {
-	OnChain, Recorded *big.Int // balance at the confirmed head; sum of recorded transfers
+	OptionID          string   // option whose balance is reported
+	OnChain, Recorded *big.Int // balance at the confirmed head; net expected balance from recorded transfers and outflows
 	Rescanning        bool
 	NextAt            time.Time
 	Unreadable        []uint64 // chains whose RPC did not answer
@@ -112,10 +113,13 @@ func (s *Service) recheckOption(ctx context.Context, o Option, balanceOf ledger.
 	var recordedText string
 	var rescanning, recentlyRescanned bool
 	err = s.pool.QueryRow(ctx, `
-		SELECT coalesce((SELECT sum(amount) FROM chain_transfers WHERE invoice_id = $1 AND status <> 'reorged'), 0)::text,
+		SELECT greatest(
+		           coalesce((SELECT sum(amount) FROM chain_transfers WHERE invoice_id = $1 AND status <> 'reorged'), 0)
+		         - coalesce((SELECT sum(amount) FROM receiver_outflows WHERE invoice_id = $1 AND kind <> 'recovery' AND token_contract = $3), 0),
+		           0)::text,
 		       rescan_requested_at IS NOT NULL,
 		       coalesce(rescanned_at > now() - make_interval(secs => $2), false)
-		FROM invoice_rechecks WHERE invoice_id = $1`, o.ID, RescanAgainAfter.Seconds()).
+		FROM invoice_rechecks WHERE invoice_id = $1`, o.ID, RescanAgainAfter.Seconds(), o.Token).
 		Scan(&recordedText, &rescanning, &recentlyRescanned)
 	if err != nil {
 		return Recheck{}, fmt.Errorf("read invoice %s recorded transfers: %w", o.ID, err)
@@ -128,5 +132,5 @@ func (s *Service) recheckOption(ctx context.Context, o Option, balanceOf ledger.
 		}
 		rescanning = true
 	}
-	return Recheck{OnChain: onChain, Recorded: recorded, Rescanning: rescanning}, nil
+	return Recheck{OptionID: o.ID, OnChain: onChain, Recorded: recorded, Rescanning: rescanning}, nil
 }

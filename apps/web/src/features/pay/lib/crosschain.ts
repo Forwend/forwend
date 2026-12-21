@@ -125,9 +125,7 @@ export async function verifyQuote(
   const request = record(answer?.quoteRequest);
   const quote = record(answer?.quote);
   if (!answer || !request || !quote || typeof answer.signature !== "string") return false;
-  const sameAddress = (a: unknown, b: string) =>
-    typeof a === "string" &&
-    (/^0x[0-9a-fA-F]{40}$/.test(b) ? a.toLowerCase() === b.toLowerCase() : a === b);
+  const sameAddress = (a: unknown, b: string) => typeof a === "string" && sameRefundAddress(a, b);
   const asked =
     request.dry === false &&
     request.swapType === "EXACT_OUTPUT" &&

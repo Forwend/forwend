@@ -35,9 +35,9 @@ type Caller struct {
 
 // option is a token a profile takes x402 payments in.
 type option struct {
-	chainID       uint64
-	token, symbol string
-	decimals      int
+	chainID               uint64
+	token, wallet, symbol string
+	decimals              int
 	Requirements
 }
 
@@ -82,10 +82,9 @@ func (s *Service) options(ctx context.Context, c Caller, price string) ([]option
 	}
 	all, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (option, error) {
 		var o option
-		var wallet string
-		err := row.Scan(&o.chainID, &o.token, &o.symbol, &o.decimals, &o.Extra.Name, &o.Extra.Version, &wallet)
+		err := row.Scan(&o.chainID, &o.token, &o.symbol, &o.decimals, &o.Extra.Name, &o.Extra.Version, &o.wallet)
 		o.Scheme, o.Network, o.MaxTimeoutSeconds = Scheme, Network(o.chainID), MaxTimeoutSeconds
-		o.Asset, o.PayTo = common.HexToAddress(o.token).Hex(), common.HexToAddress(wallet).Hex()
+		o.Asset, o.PayTo = common.HexToAddress(o.token).Hex(), common.HexToAddress(o.wallet).Hex()
 		return o, err
 	})
 	if err != nil {

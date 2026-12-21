@@ -3,12 +3,12 @@ import { DOCUMENT_KINDS } from "@/features/invoices/constants/invoices";
 import { invoiceNumber, optionFees } from "@/features/invoices/lib/invoices";
 import type { PublicInvoice } from "@/features/invoices/types/invoices";
 import { TestnetBadge } from "@/features/pay/components/testnet-badge";
-import { PayTokenMark } from "@/features/pay/components/token-marks";
 import { PAY_STATES } from "@/features/pay/constants/pay";
 import { PAY_COPY as COPY } from "@/features/pay/constants/pay-copy";
 import { payeeName } from "@/features/pay/lib/pay";
 import type { PayStatus, PayToken } from "@/features/pay/types/pay";
 import { Payee } from "@/features/stores/components/payee";
+import { TokenIcon } from "@/shared/components/chains/token-mark";
 import { MONEY_COPY } from "@/shared/constants/money-copy";
 import { chainName } from "@/shared/lib/chains";
 import { amountText, exactDigits } from "@/shared/lib/money";
@@ -77,7 +77,7 @@ export function PaySummary({ invoice, token, pay, picking }: PaySummaryProps) {
             feeLine
           ) : (
             <>
-              <PayTokenMark chainId={invoice.chainId} symbol={token.symbol} />
+              <TokenIcon small chainId={invoice.chainId} symbol={token.symbol} />
               {COPY.on(chainName(invoice.chainId))}
             </>
           )}

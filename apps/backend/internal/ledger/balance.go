@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"math/big"
-	"reflect"
-	"runtime"
 	"sync"
 	"time"
 
@@ -24,7 +22,6 @@ const (
 )
 
 type roundSnapshotKey struct{}
-type roundPrefetchKey struct{}
 
 type roundSnapshot struct {
 	chainID  uint64
@@ -32,49 +29,28 @@ type roundSnapshot struct {
 	balances map[chain.BalanceCall]*big.Int
 }
 
-type roundPrefetch struct {
-	calls    []chain.BalanceCall
-	snapshot *roundSnapshot
-}
-
 // BalanceOf reads from an RPC other than the watcher's, at the head the watcher recorded, so one bad provider can't
 // mark paid.
 type BalanceOf func(ctx context.Context, chainID uint64, token, holder string) (balance *big.Int, block uint64, err error)
 
-type balanceRouter struct {
-	db      rowQuerier
-	clients map[uint64]*ethclient.Client
-}
-
 // BalanceFrom reads with one client per chain: give it RPCs other than the watcher's.
 func BalanceFrom(db rowQuerier, clients map[uint64]*ethclient.Client) BalanceOf {
 	// Every RPC in the chain list serves eth_call at a canonical block hash.
-	return (&balanceRouter{db: db, clients: clients}).read
-}
-
-func (b *balanceRouter) read(ctx context.Context, chainID uint64, token, holder string) (*big.Int, uint64, error) {
-	client, ok := b.clients[chainID]
-	if !ok {
-		if _, prefetch := ctx.Value(roundPrefetchKey{}).(*roundPrefetch); prefetch {
-			return nil, 0, nil
+	return func(ctx context.Context, chainID uint64, token, holder string) (*big.Int, uint64, error) {
+		client, ok := clients[chainID]
+		if !ok {
+			return nil, 0, fmt.Errorf("no balance RPC for chain %d", chainID)
 		}
-		return nil, 0, fmt.Errorf("no balance RPC for chain %d", chainID)
+		if val, block, ok := prefetchedBalance(ctx, chainID, token, holder); ok {
+			return val, block, nil
+		}
+		head, err := Head(ctx, db, chainID)
+		if err != nil {
+			return nil, 0, err
+		}
+		value, err := chain.TokenBalanceAtHash(ctx, client, chainID, token, holder, head.Hash)
+		return value, head.Number, err
 	}
-	if req, ok := ctx.Value(roundPrefetchKey{}).(*roundPrefetch); ok {
-		req.snapshot = prefetchAtHead(ctx, chainID, client, req.calls, func(ctx context.Context, id uint64) (chain.Block, error) {
-			return Head(ctx, b.db, id)
-		})
-		return nil, 0, nil
-	}
-	if val, block, ok := prefetchedBalance(ctx, chainID, token, holder); ok {
-		return val, block, nil
-	}
-	head, err := Head(ctx, b.db, chainID)
-	if err != nil {
-		return nil, 0, err
-	}
-	value, err := chain.TokenBalanceAtHash(ctx, client, chainID, token, holder, head.Hash)
-	return value, head.Number, err
 }
 
 type balanceSnapshot struct {
@@ -111,10 +87,6 @@ func (b *balanceSnapshot) head(ctx context.Context, chainID uint64) (chain.Block
 }
 
 func (b *balanceSnapshot) read(ctx context.Context, chainID uint64, token, holder string) (*big.Int, uint64, error) {
-	if req, ok := ctx.Value(roundPrefetchKey{}).(*roundPrefetch); ok {
-		req.snapshot = prefetchAtHead(ctx, chainID, b.client, req.calls, b.head)
-		return nil, 0, nil
-	}
 	if val, block, ok := prefetchedBalance(ctx, chainID, token, holder); ok {
 		return val, block, nil
 	}
@@ -138,29 +110,15 @@ func prefetchedBalance(ctx context.Context, chainID uint64, token, holder string
 	return new(big.Int).Set(val), snap.head.Number, true
 }
 
-func isBalanceMethod(fn, sample BalanceOf) bool {
-	if fn == nil {
-		return false
-	}
-	a := runtime.FuncForPC(reflect.ValueOf(fn).Pointer())
-	b := runtime.FuncForPC(reflect.ValueOf(sample).Pointer())
-	return a != nil && b != nil && a.Entry() == b.Entry()
-}
-
-func isPrefetchable(fn BalanceOf) bool {
-	return isBalanceMethod(fn, (*balanceSnapshot)(nil).read) || isBalanceMethod(fn, (*balanceRouter)(nil).read)
-}
-
 func (s *Service) prefetchRound(ctx context.Context, chainID uint64, calls []chain.BalanceCall) context.Context {
-	if !isPrefetchable(s.balance) {
+	if s.prefetch == nil {
 		return ctx
 	}
-	req := &roundPrefetch{calls: calls}
-	_, _, _ = s.balance(context.WithValue(ctx, roundPrefetchKey{}, req), chainID, "", "")
-	if req.snapshot == nil {
+	snap := s.prefetch(ctx, chainID, calls)
+	if snap == nil {
 		return ctx
 	}
-	return context.WithValue(ctx, roundSnapshotKey{}, req.snapshot)
+	return context.WithValue(ctx, roundSnapshotKey{}, snap)
 }
 
 func prefetchAtHead(ctx context.Context, chainID uint64, client *ethclient.Client, calls []chain.BalanceCall,

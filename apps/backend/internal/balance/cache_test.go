@@ -94,51 +94,53 @@ func TestReadsAreSharedUntilTheFinalizedBlockMoves(t *testing.T) {
 }
 
 func TestFailedReadIsNotKept(t *testing.T) {
-	m, ctx, calls := newMemoryCache(), context.Background(), 0
-	read := func(context.Context) (any, error) {
+	m, ctx, calls := newHeadCache(), context.Background(), 0
+	want := chain.Block{Number: 42}
+	read := func(context.Context) (chain.Block, error) {
 		if calls++; calls == 1 {
-			return nil, errors.New("rpc down")
+			return chain.Block{}, errors.New("rpc down")
 		}
-		return "42", nil
+		return want, nil
 	}
-	if _, err := m.get(ctx, "k", time.Minute, read); err == nil {
+	if _, err := m.get(ctx, 1, time.Minute, read); err == nil {
 		t.Fatal("the failed read gave a value")
 	}
-	if v, err := m.get(ctx, "k", time.Minute, read); err != nil || v != "42" || calls != 2 {
-		t.Fatalf("after a failure: %q, %v after %d reads; want 42 from a second read", v, err, calls)
+	if v, err := m.get(ctx, 1, time.Minute, read); err != nil || v != want || calls != 2 {
+		t.Fatalf("after a failure: %+v, %v after %d reads; want 42 from a second read", v, err, calls)
 	}
-	if v, err := m.get(ctx, "k", time.Minute, read); err != nil || v != "42" || calls != 2 {
-		t.Fatalf("kept value: %q, %v after %d reads; want 42 without a third read", v, err, calls)
+	if v, err := m.get(ctx, 1, time.Minute, read); err != nil || v != want || calls != 2 {
+		t.Fatalf("kept value: %+v, %v after %d reads; want 42 without a third read", v, err, calls)
 	}
 }
 
 func TestReadOutlivesTheRequestThatStartedIt(t *testing.T) {
-	m := newMemoryCache()
+	m := newHeadCache()
+	want := chain.Block{Number: 7}
 	release, reads := make(chan struct{}), atomic.Int32{}
-	read := func(ctx context.Context) (any, error) {
+	read := func(ctx context.Context) (chain.Block, error) {
 		reads.Add(1)
 		select {
 		case <-release:
-			return "7", nil
+			return want, nil
 		case <-ctx.Done():
-			return nil, ctx.Err()
+			return chain.Block{}, ctx.Err()
 		}
 	}
 	leaving, leave := context.WithCancel(context.Background())
 	left := make(chan error, 1)
-	go func() { _, err := m.get(leaving, "k", time.Minute, read); left <- err }()
+	go func() { _, err := m.get(leaving, 1, time.Minute, read); left <- err }()
 	for reads.Load() == 0 {
 		time.Sleep(time.Millisecond)
 	}
-	waiting := make(chan any, 1)
-	go func() { v, _ := m.get(context.Background(), "k", time.Minute, read); waiting <- v }()
+	waiting := make(chan chain.Block, 1)
+	go func() { v, _ := m.get(context.Background(), 1, time.Minute, read); waiting <- v }()
 	leave()
 	if err := <-left; !errors.Is(err, context.Canceled) {
 		t.Fatalf("the request that left: %v, want context.Canceled", err)
 	}
 	close(release)
-	if v := <-waiting; v != "7" || reads.Load() != 1 {
-		t.Fatalf("the request still waiting got %q after %d reads, want 7 from the one read", v, reads.Load())
+	if v := <-waiting; v != want || reads.Load() != 1 {
+		t.Fatalf("the request still waiting got %+v after %d reads, want 7 from the one read", v, reads.Load())
 	}
 }
 

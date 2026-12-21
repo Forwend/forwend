@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/forwend/forwend/apps/backend/internal/httpapi/httpio"
+	"github.com/forwend/forwend/apps/backend/internal/httpapi/mid"
 	"github.com/forwend/forwend/apps/backend/internal/profile"
 )
 
@@ -15,7 +16,8 @@ type tokensJSON struct {
 
 func getTokens(profiles *profile.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		list, on, err := profiles.TokensWithCrossChain(r.Context(), r.PathValue("profileId"))
+		list, on, err := profiles.TokensWithCrossChain(r.Context(), r.PathValue("profileId"),
+			mid.ProfileAccess(r).Livemode)
 		if err != nil {
 			httpio.WriteError(w, r, err)
 			return
@@ -26,15 +28,6 @@ func getTokens(profiles *profile.Service) http.HandlerFunc {
 		}
 		httpio.WriteJSON(w, http.StatusOK, tokensJSON{Tokens: out, CrossChain: on})
 	}
-}
-
-func writeTokens(w http.ResponseWriter, r *http.Request, profiles *profile.Service, tokens any) {
-	on, err := profiles.CrossChain(r.Context(), r.PathValue("profileId"))
-	if err != nil {
-		httpio.WriteError(w, r, err)
-		return
-	}
-	httpio.WriteJSON(w, http.StatusOK, tokensJSON{Tokens: tokens, CrossChain: on})
 }
 
 func putTokens(profiles *profile.Service) http.HandlerFunc {
@@ -53,16 +46,11 @@ func putTokens(profiles *profile.Service) http.HandlerFunc {
 			return
 		}
 		id := r.PathValue("profileId")
-		var list []profile.TokenSwitch
-		var err error
 		if body.Off != nil {
-			list, err = profiles.SetTokensOff(r.Context(), id, toPairs(*body.Off))
-		} else {
-			list, err = profiles.Tokens(r.Context(), id)
-		}
-		if err != nil {
-			httpio.WriteError(w, r, err)
-			return
+			if err := profiles.SetTokensOff(r.Context(), id, toPairs(*body.Off)); err != nil {
+				httpio.WriteError(w, r, err)
+				return
+			}
 		}
 		if body.CrossChain != nil {
 			if err := profiles.SetCrossChain(r.Context(), id, *body.CrossChain); err != nil {
@@ -70,10 +58,15 @@ func putTokens(profiles *profile.Service) http.HandlerFunc {
 				return
 			}
 		}
+		list, on, err := profiles.TokensWithCrossChain(r.Context(), id, nil)
+		if err != nil {
+			httpio.WriteError(w, r, err)
+			return
+		}
 		out := make([]savedTokenJSON, 0, len(list))
 		for _, t := range list {
 			out = append(out, toSavedTokenJSON(t))
 		}
-		writeTokens(w, r, profiles, out)
+		httpio.WriteJSON(w, http.StatusOK, tokensJSON{Tokens: out, CrossChain: on})
 	}
 }

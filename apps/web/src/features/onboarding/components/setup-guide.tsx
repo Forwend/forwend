@@ -39,10 +39,12 @@ function stepCopy(id: ChecklistStepId, kind: ProfileKind) {
 
 export function SetupGuide() {
   const { profile, openReceive, openRequest } = useAppSession();
-  const { profileId, kind } = profile;
+  const { profileId, kind, livemode } = profile;
   const { user } = usePrivy();
   const linkPasskey = useAddPasskey();
-  const [dismissal, setDismissal] = useState<ChecklistDismissal>(() => readDismissal(profileId));
+  const [dismissal, setDismissal] = useState<ChecklistDismissal>(() =>
+    readDismissal(profileId, livemode),
+  );
   const [linking, setLinking] = useState(false);
   const [error, setError] = useState("");
   const [expanded, setExpanded] = useState(false);
@@ -80,15 +82,15 @@ export function SetupGuide() {
     if (!finished) return;
     const closed: ChecklistDismissal = { ...dismissal, closed: true };
     setDismissal(closed);
-    saveDismissal(profileId, closed);
-  }, [finished, dismissal, profileId]);
+    saveDismissal(profileId, closed, livemode);
+  }, [finished, dismissal, profileId, livemode]);
 
   if (!loaded || !shown || !next) return null;
   const done = shown.filter((step) => step.done).length;
 
   const dismiss = (change: ChecklistDismissal) => {
     setDismissal(change);
-    saveDismissal(profileId, change);
+    saveDismissal(profileId, change, livemode);
   };
   const addPasskey = async () => {
     setError("");

@@ -2991,12 +2991,15 @@ paths:
                 type: object
                 required: [onChain, recorded, rescanning, nextCheckAt, unreadable]
                 properties:
+                  optionId:
+                    oneOf: [{ $ref: "#/components/schemas/InvoiceId" }, { type: "null" }]
+                    description: The option whose balance is reported.
                   onChain:
                     allOf: [{ $ref: "#/components/schemas/Uint256" }]
                     description: The receive address's balance at the chain's confirmed head, in base units.
                   recorded:
                     allOf: [{ $ref: "#/components/schemas/Uint256" }]
-                    description: The sum of the recorded transfers to it that are not reorged.
+                    description: The net expected balance from recorded non-reorged transfers less non-recovery outflows.
                   rescanning:
                     type: boolean
                     description: The worker is rescanning the address for the difference.
@@ -4330,7 +4333,7 @@ components:
     PaymentCrossChain:
       type: object
       description: R-234, R-235. What the payment page shows of CrossChainPayment.
-      required: [blockchain, symbol, decimals, amountIn, status, deposited, refunded, originTxs, destinationTxs,
+      required: [blockchain, symbol, coingeckoId, decimals, amountIn, status, deposited, refunded, originTxs, destinationTxs,
         depositSeenAt, convertedAt]
       properties:
         blockchain: { type: string }
@@ -4351,6 +4354,7 @@ components:
             required: [hash]
             properties:
               hash: { type: string }
+              explorerUrl: { type: string }
         depositSeenAt: { type: [string, "null"], format: date-time }
         convertedAt: { type: [string, "null"], format: date-time }
     CrossChainPayment:
@@ -6496,6 +6500,7 @@ components:
                         required: [hash]
                         properties:
                           hash: { type: string }
+                          explorerUrl: { type: string }
                     shownUntil: { type: string, format: date-time }
                     deadline: { type: string, format: date-time }
                     depositSeenAt: { type: [string, "null"], format: date-time }
@@ -6725,10 +6730,11 @@ components:
           oneOf:
             - type: "null"
             - type: object
-              required: [blockchain, symbol, decimals, amountIn, deposited, status]
+              required: [blockchain, symbol, coingeckoId, decimals, amountIn, deposited, status]
               properties:
                 blockchain: { type: string }
                 symbol: { type: string }
+                coingeckoId: { type: [string, "null"] }
                 decimals: { type: integer }
                 amountIn: { $ref: "#/components/schemas/Uint256" }
                 deposited: { type: [string, "null"], pattern: "^[0-9]+$" }

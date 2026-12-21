@@ -37,7 +37,6 @@ import { BackLink } from "@/shared/components/detail-header";
 import { LoadError } from "@/shared/components/load-error";
 import { LIVE_QUERY } from "@/shared/config/refresh";
 import { APP_ROUTES } from "@/shared/config/routes";
-import { CROSS_CHAIN_STATUSES } from "@/shared/constants/chains";
 import { MONEY_COPY } from "@/shared/constants/money-copy";
 import { FADE_IN } from "@/shared/constants/motion";
 import {
@@ -45,17 +44,8 @@ import {
   API_PAYMENT_STATUSES,
   API_SETTLEMENT_STATUSES,
 } from "@/shared/constants/payment-state";
-import { chainName } from "@/shared/lib/chains";
+import { chainName, crossChainActive, crossChainMoving } from "@/shared/lib/chains";
 import { amountText } from "@/shared/lib/money";
-
-const CROSS_CHAIN_ACTIVE: readonly string[] = [
-  CROSS_CHAIN_STATUSES.pending,
-  CROSS_CHAIN_STATUSES.knownDeposit,
-  CROSS_CHAIN_STATUSES.incomplete,
-  CROSS_CHAIN_STATUSES.processing,
-];
-// Past close, a 1Click SUCCESS delivery can still arrive on Base.
-const CROSS_CHAIN_MOVING: readonly string[] = [...CROSS_CHAIN_ACTIVE, CROSS_CHAIN_STATUSES.success];
 
 function amountsPending(amounts: Invoice["amounts"]): boolean {
   if (!amounts) return false;
@@ -78,18 +68,17 @@ function isInvoiceFinal(inv: Invoice): boolean {
   if (deposits.some((d) => d.status !== API_DEPOSIT_STATUSES.confirmed || d.paid === null)) {
     return false;
   }
-  const crossChain = inv.crossChain?.status ?? "";
   if (
     inv.paymentStatus === API_PAYMENT_STATUSES.paid &&
     inv.settlementStatus === API_SETTLEMENT_STATUSES.settled
   ) {
-    return !CROSS_CHAIN_ACTIVE.includes(crossChain);
+    return !crossChainActive(inv.crossChain);
   }
   return (
     (inv.paymentStatus === API_PAYMENT_STATUSES.canceled ||
       inv.paymentStatus === API_PAYMENT_STATUSES.expired) &&
     inv.settlementStatus !== API_SETTLEMENT_STATUSES.pending &&
-    !CROSS_CHAIN_MOVING.includes(crossChain)
+    !crossChainMoving(inv.crossChain)
   );
 }
 
@@ -119,13 +108,22 @@ export function InvoiceDetail({
     <BackLink href={APP_ROUTES.invoices} label={request ? REQUESTS_COPY.invoices : COPY.back} />
   );
 
-  if (invoice.data) {
+  if (missing) {
+    return (
+      <div className="flex flex-col gap-4">
+        {back}
+        <p className="text-muted">{COPY.notFound}</p>
+        {notFound}
+      </div>
+    );
+  }
+  if (invoice.currentData) {
     return (
       <InvoicePage
         back={back}
         profileId={profileId}
-        invoice={invoice.data}
-        mine={invoice.currentData ?? null}
+        invoice={invoice.currentData}
+        mine={invoice.currentData}
         clientFailed={invoice.error !== undefined}
         request={request}
         onRetry={() => void invoice.refetch()}
@@ -133,18 +131,11 @@ export function InvoiceDetail({
       />
     );
   }
-  if (missing || invoice.isError) {
+  if (invoice.isError) {
     return (
       <div className="flex flex-col gap-4">
         {back}
-        {missing ? (
-          <>
-            <p className="text-muted">{COPY.notFound}</p>
-            {notFound}
-          </>
-        ) : (
-          <LoadError message={COPY.failed} onRetry={() => void invoice.refetch()} />
-        )}
+        <LoadError message={COPY.failed} onRetry={() => void invoice.refetch()} />
       </div>
     );
   }

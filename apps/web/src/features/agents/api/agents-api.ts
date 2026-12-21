@@ -9,7 +9,12 @@ import type {
   AgentSummary,
   X402Requirements,
 } from "@/features/agents/types/agents";
-import { apiSlice, PROFILE_MODE_TAG, profilePath } from "@/shared/api/api-slice";
+import {
+  AGENT_NETWORKS_TAG,
+  apiSlice,
+  PROFILE_MODE_TAG,
+  profilePath,
+} from "@/shared/api/api-slice";
 
 export const agentsApi = apiSlice.injectEndpoints({
   endpoints: (build) => ({
@@ -21,7 +26,10 @@ export const agentsApi = apiSlice.injectEndpoints({
       }),
       rawResponseSchema: x402RequiredSchema,
       transformResponse: (data: { accepts: X402Requirements[] }) => data.accepts,
-      providesTags: (_result, _error, profileId) => [{ type: PROFILE_MODE_TAG, id: profileId }],
+      providesTags: (_result, _error, profileId) => [
+        { type: AGENT_NETWORKS_TAG, id: profileId },
+        { type: PROFILE_MODE_TAG, id: profileId },
+      ],
     }),
     /** Settled agent payments of today, 7 and 30 UTC days, and the routes paid most. */
     getAgentSummary: build.query<AgentSummary, string>({

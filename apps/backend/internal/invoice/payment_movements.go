@@ -259,11 +259,8 @@ func scanPaymentMovementFrom(row pgx.CollectableRow, prefix ...any) (PaymentMove
 		movement.PaidWith = &MovementPaidWith{Symbol: paidWith[0], Blockchain: paidWith[1], Amount: amount,
 			Decimals: decimals, TxHash: paidWith[4]}
 	}
-	for target, text := range map[**big.Int]*string{&movement.SourceAmount: source, &movement.BookedAmount: booked, &movement.ReceiverDelta: receiver, &movement.PayableDelta: payable, &movement.HeldDelta: held} {
-		if text != nil {
-			*target, _ = new(big.Int).SetString(*text, 10)
-		}
-	}
+	movement.SourceAmount, movement.BookedAmount = bigOrNil(source), bigOrNil(booked)
+	movement.ReceiverDelta, movement.PayableDelta, movement.HeldDelta = bigOrNil(receiver), bigOrNil(payable), bigOrNil(held)
 	if blockTime != nil {
 		at := time.Unix(*blockTime, 0).UTC()
 		movement.BlockTime = &at
@@ -285,18 +282,6 @@ func decodeMovementCursor(cursor string) (time.Time, string, error) {
 		return time.Time{}, "", fmt.Errorf("%w: invalid movement cursor", ErrInvalid)
 	}
 	return parsed, id, nil
-}
-
-func (s *Service) ExportPaymentMovements(ctx context.Context, profileID string, q MovementQuery, write func(PaymentMovement) error) (time.Time, error) {
-	var at time.Time
-	err := s.ExportPaymentMovementsStream(ctx, profileID, q, func(snapshot time.Time, _ int) error {
-		at = snapshot
-		return nil
-	}, write)
-	if err != nil {
-		return time.Time{}, err
-	}
-	return at, nil
 }
 
 // ExportPaymentMovementsStream validates the row cap before invoking begin(at, count), then streams rows in one query.

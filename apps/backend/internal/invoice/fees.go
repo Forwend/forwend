@@ -221,6 +221,9 @@ func (s *Service) QuoteFees(ctx context.Context, profileID string, r Request) ([
 		Scan(&kind, &paidBy, &live); err != nil {
 		return nil, fmt.Errorf("read profile fees: %w", err)
 	}
+	if r.Caller.Livemode != nil {
+		live = *r.Caller.Livemode
+	}
 	options, err := s.accepted(ctx, tx, r.ChainID, token, amount, usd)
 	if err != nil {
 		return nil, err

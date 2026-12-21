@@ -13,13 +13,14 @@ import { amountText } from "@/shared/lib/money";
 
 export interface PaymentToastsProps {
   profileId: string;
+  livemode: boolean;
 }
 
-export function PaymentToasts({ profileId }: PaymentToastsProps) {
-  return <ProfileToasts key={profileId} profileId={profileId} />;
+export function PaymentToasts({ profileId, livemode }: PaymentToastsProps) {
+  return <ProfileToasts key={`${profileId}:${livemode}`} profileId={profileId} />;
 }
 
-// Keyed by profile: payments that came while another profile was open are not news.
+// Keyed by profile and mode: older payments from another profile or mode are not news.
 function ProfileToasts({ profileId }: { profileId: string }) {
   const toast = useToast();
   const [openedAt] = useState(Date.now);

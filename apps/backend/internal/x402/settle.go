@@ -53,40 +53,31 @@ func (s *Service) Settle(ctx context.Context, c Caller, id string) (Payment, err
 	if err != nil {
 		return Payment{}, err
 	}
-	var txHash, failure string
-	var settledAt *time.Time
+	tx := cleanTxHash(answer.Transaction)
 	switch {
 	case answer.Success:
-		err = s.pool.QueryRow(ctx, `UPDATE x402_payments SET status = 'settled', tx_hash = nullif(lower($2), ''),
-			settled_at = now() WHERE id = $1 AND status = 'settling'
-			RETURNING coalesce(tx_hash, ''), settled_at`, p.ID, answer.Transaction).Scan(&txHash, &settledAt)
-		p.Status = Settled
+		return s.finish(ctx, c, p, Settled, tx, "")
 	case answer.ErrorReason == "settlement_pending":
-		err = s.pool.QueryRow(ctx, `UPDATE x402_payments SET tx_hash = nullif(lower($2), '') WHERE id = $1
-			AND status = 'settling' RETURNING coalesce(tx_hash, '')`, p.ID, answer.Transaction).Scan(&txHash)
-		p.Status = Settling
+		return s.finish(ctx, c, p, Settling, tx, "")
 	default:
-		err = s.pool.QueryRow(ctx, `UPDATE x402_payments SET status = 'failed', failure = left($2, 200),
-			tx_hash = nullif(lower($3), '') WHERE id = $1 AND status = 'settling'
-			RETURNING coalesce(tx_hash, ''), coalesce(failure, '')`, p.ID, answer.ErrorReason,
-			answer.Transaction).Scan(&txHash, &failure)
-		p.Status = Failed
+		return s.finish(ctx, c, p, Failed, tx, answer.ErrorReason)
 	}
-	if errors.Is(err, pgx.ErrNoRows) {
-		return s.get(ctx, s.pool, c, id)
-	}
-	if err != nil {
-		return Payment{}, fmt.Errorf("record agent payment settle: %w", err)
-	}
-	p.TxHash, p.Failure, p.SettledAt = txHash, failure, settledAt
-	return p, nil
 }
 
 var (
-	authorizationState = crypto.Keccak256([]byte("authorizationState(address,bytes32)"))[:4]
-	authorizationUsed  = crypto.Keccak256Hash([]byte("AuthorizationUsed(address,bytes32)"))
-	transferEvent      = crypto.Keccak256Hash([]byte("Transfer(address,address,uint256)"))
+	authorizationState    = crypto.Keccak256([]byte("authorizationState(address,bytes32)"))[:4]
+	authorizationUsed     = crypto.Keccak256Hash([]byte("AuthorizationUsed(address,bytes32)"))
+	authorizationCanceled = crypto.Keccak256Hash([]byte("AuthorizationCanceled(address,bytes32)"))
+	transferEvent         = crypto.Keccak256Hash([]byte("Transfer(address,address,uint256)"))
 )
+
+func cleanTxHash(raw string) string {
+	s := strings.ToLower(strings.TrimSpace(raw))
+	if len(s) != 66 || !strings.HasPrefix(s, "0x") || strings.Trim(s[2:], "0123456789abcdef") != "" {
+		return ""
+	}
+	return s
+}
 
 // resolve reads from the chain what became of a settling payment, all at one head. It is settled only by a
 // transaction that moved its amount from the payer to payTo, failed once its nonce went elsewhere (a cancel or another
@@ -131,10 +122,13 @@ func (s *Service) resolve(ctx context.Context, c Caller, p Payment) (Payment, er
 		}
 		return p, nil
 	}
-	tx, err := usedIn(ctx, client, p, a, head)
-	if err != nil || tx == (common.Hash{}) {
+	tx, canceled, err := usedIn(ctx, client, p, a, head)
+	if err != nil || (!canceled && tx == (common.Hash{})) {
 		slog.Warn("x402 settle: the nonce's use not found", "chain", p.ChainID, "err", err)
 		return p, nil
+	}
+	if canceled {
+		return s.finish(ctx, c, p, Failed, "", "authorization_canceled")
 	}
 	paid, err := pays(ctx, client, p, a, tx)
 	if err != nil {
@@ -175,27 +169,43 @@ func pays(ctx context.Context, client *ethclient.Client, p Payment, a Authorizat
 	return false, nil
 }
 
-// usedIn is the transaction whose AuthorizationUsed log spent the nonce. The use lies between the payment's verify,
-// less a clock margin, and validBefore, so only those blocks are searched.
+// usedIn is the transaction whose AuthorizationUsed or AuthorizationCanceled log spent the nonce. The use lies
+// between the payment's verify, less a clock margin, and validBefore (or head for a cancel), so only those blocks are searched.
 func usedIn(ctx context.Context, client *ethclient.Client, p Payment, a Authorization,
-	head *types.Header) (common.Hash, error) {
-	before, _ := strconv.ParseUint(a.ValidBefore, 10, 64)
+	head *types.Header) (common.Hash, bool, error) {
 	from, err := blockAt(ctx, client, head, uint64(p.CreatedAt.Add(-2*time.Minute).Unix()))
 	if err != nil {
-		return common.Hash{}, err
+		return common.Hash{}, false, err
 	}
+	before, _ := strconv.ParseUint(a.ValidBefore, 10, 64)
 	to, err := blockAt(ctx, client, head, before)
 	if err != nil {
-		return common.Hash{}, err
+		return common.Hash{}, false, err
+	}
+	// cancelAuthorization can run after validBefore too, so include up to head when searching cancels.
+	top := head.Number.Uint64()
+	if to > top {
+		to = top
 	}
 	logs, err := client.FilterLogs(ctx, ethereum.FilterQuery{FromBlock: new(big.Int).SetUint64(from),
-		ToBlock: new(big.Int).SetUint64(min(to, head.Number.Uint64())), Addresses: []common.Address{common.HexToAddress(p.Token)},
-		Topics: [][]common.Hash{{authorizationUsed}, {common.BytesToHash(common.HexToAddress(a.From).Bytes())},
+		ToBlock: new(big.Int).SetUint64(top), Addresses: []common.Address{common.HexToAddress(p.Token)},
+		Topics: [][]common.Hash{{authorizationUsed, authorizationCanceled},
+			{common.BytesToHash(common.HexToAddress(a.From).Bytes())},
 			{common.HexToHash(a.Nonce)}}})
 	if err != nil || len(logs) == 0 {
-		return common.Hash{}, err
+		return common.Hash{}, false, err
 	}
-	return logs[0].TxHash, nil
+	for _, l := range logs {
+		if len(l.Topics) > 0 && l.Topics[0] == authorizationUsed && l.BlockNumber <= to {
+			return l.TxHash, false, nil
+		}
+	}
+	for _, l := range logs {
+		if len(l.Topics) > 0 && l.Topics[0] == authorizationCanceled {
+			return l.TxHash, true, nil
+		}
+	}
+	return common.Hash{}, false, nil
 }
 
 // blockAt is the first block at or below head whose time is at least t, or head's number + 1 when none is. It steps
@@ -252,8 +262,8 @@ func blockAt(ctx context.Context, client *ethclient.Client, head *types.Header, 
 func (s *Service) finish(ctx context.Context, c Caller, p Payment, status, tx, failure string) (Payment, error) {
 	var txHash, failText string
 	var settledAt *time.Time
-	err := s.pool.QueryRow(ctx, `UPDATE x402_payments SET status = $2, tx_hash = nullif($3, ''),
-		failure = nullif($4, ''), settled_at = CASE WHEN $2 = 'settled' THEN now() END
+	err := s.pool.QueryRow(ctx, `UPDATE x402_payments SET status = $2, tx_hash = nullif(lower($3), ''),
+		failure = nullif(left($4, 200), ''), settled_at = CASE WHEN $2 = 'settled' THEN now() END
 		WHERE id = $1 AND status = 'settling'
 		RETURNING coalesce(tx_hash, ''), coalesce(failure, ''), settled_at`,
 		p.ID, status, tx, failure).Scan(&txHash, &failText, &settledAt)

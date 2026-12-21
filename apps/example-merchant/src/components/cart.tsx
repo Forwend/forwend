@@ -50,7 +50,12 @@ export function Cart() {
             min={0}
             max={MAX_QUANTITY}
             value={quantities[id] ?? 0}
-            onChange={(e) => setQuantities({ ...quantities, [id]: Number(e.target.value) })}
+            onChange={(e) =>
+              setQuantities({
+                ...quantities,
+                [id]: Math.max(0, Math.min(MAX_QUANTITY, Math.trunc(Number(e.target.value) || 0))),
+              })
+            }
           />
         </label>
       ))}

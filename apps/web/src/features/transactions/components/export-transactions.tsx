@@ -55,7 +55,8 @@ export function ExportTransactions({
 
   const save = (url: string, name: string) => {
     Object.assign(document.createElement("a"), { href: url, download: name }).click();
-    URL.revokeObjectURL(url);
+    // Defer revocation so Safari/Firefox finish starting the blob download before the URL disappears.
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
     actions.current?.closest("dialog")?.close();
   };
 

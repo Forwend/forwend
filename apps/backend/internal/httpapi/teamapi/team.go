@@ -46,7 +46,8 @@ func setMember(members *team.Service) http.HandlerFunc {
 
 func removeMember(members *team.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		roll, err := members.RemoveMember(r.Context(), r.PathValue("profileId"), r.PathValue("memberId"))
+		roll, err := members.RemoveMember(r.Context(), r.PathValue("profileId"), r.PathValue("memberId"),
+			mid.SignedInUser(r))
 		if err != nil {
 			httpio.WriteError(w, r, err)
 			return

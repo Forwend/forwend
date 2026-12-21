@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRecheckInvoiceMutation } from "@/features/invoices/api/invoices-api";
 import { INVOICE_COPY as COPY } from "@/features/invoices/constants/invoices-copy";
 import { errorStatus, HTTP_STATUS } from "@/shared/api/api-error";
+import { useNow } from "@/shared/hooks/use-now";
 import { chainName } from "@/shared/lib/chains";
 
 // At least this long after "too soon"; the read (polled every 15 s) then gives the exact time.
@@ -47,9 +48,13 @@ export function useCheckStatus({
     if (errorStatus(error) === HTTP_STATUS.tooManyRequests)
       setRestUntil(Date.now() + TOO_SOON_REST_MS);
   }, [error]);
-  const left = useLeft(
-    Math.max(Date.parse(data?.nextCheckAt ?? nextCheckAt ?? "") || 0, tooSoon ? restUntil : 0),
+  const until = Math.max(
+    Date.parse(data?.nextCheckAt ?? "") || 0,
+    Date.parse(nextCheckAt ?? "") || 0,
+    tooSoon ? restUntil : 0,
   );
+  useNow(until, { fastWindowMs: 60_000 });
+  const left = until > 0 ? Math.max(0, until - Date.now()) : 0;
   const unreadable =
     data && data.unreadable.length > 0
       ? COPY.recheckUnreadable(data.unreadable.map(chainName).join(", "))
@@ -77,28 +82,15 @@ export function useCheckStatus({
     },
     busy: isLoading,
     resting: left > 0,
-    waitLabel: left > 0 ? compact(left) : null,
+    waitLabel: left > 0 ? formatWait(left, true) : null,
     found,
     notice,
-    next: left > 0 ? COPY.nextCheck(roughly(left)) : null,
+    next: left > 0 ? COPY.nextCheck(formatWait(left)) : null,
   };
 }
 
-function roughly(ms: number): string {
-  return ms >= 60_000 ? `${Math.ceil(ms / 60_000)} min` : `${Math.ceil(ms / 1000)} s`;
-}
-
-function compact(ms: number): string {
-  return ms >= 60_000 ? `${Math.ceil(ms / 60_000)}m` : `${Math.ceil(ms / 1000)}s`;
-}
-
-function useLeft(until: number): number {
-  const [, tick] = useState(0);
-  const left = until - Date.now();
-  useEffect(() => {
-    if (left <= 0) return;
-    const timer = setTimeout(() => tick((n) => n + 1), Math.min(left, 1000));
-    return () => clearTimeout(timer);
-  });
-  return left;
+function formatWait(ms: number, tight = false): string {
+  return ms >= 60_000
+    ? `${Math.ceil(ms / 60_000)}${tight ? "m" : " min"}`
+    : `${Math.ceil(ms / 1000)}${tight ? "s" : " s"}`;
 }

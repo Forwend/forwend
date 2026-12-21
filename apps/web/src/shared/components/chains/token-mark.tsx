@@ -1,22 +1,65 @@
 import { BrandIcon, type BrandIconName } from "@forwend/ui-web";
 import { StoredLogo } from "@/shared/components/chains/stored-logo";
-import { CHAINS, TOKEN_ICONS } from "@/shared/constants/chains";
-import { chainName, tokenLogo } from "@/shared/lib/chains";
+import {
+  BLOCKCHAIN_ICONS,
+  CHAINS,
+  CROSS_CHAIN_TOKEN_ICONS,
+  TOKEN_ICONS,
+} from "@/shared/constants/chains";
+import { chainLogo, chainName, iconOf, tokenLogo } from "@/shared/lib/chains";
 
 export interface TokenMarkProps {
   chainId: number;
   symbol: string;
 }
 
+export function TokenIcon({
+  chainId,
+  symbol,
+  small,
+}: {
+  chainId: number;
+  symbol: string;
+  small?: boolean;
+}) {
+  return (
+    <MarkIcon
+      small={small}
+      token={TOKEN_ICONS[symbol]}
+      chain={CHAINS[chainId]?.icon}
+      letter={symbol.slice(0, 1)}
+      logo={tokenLogo(null, symbol)}
+    />
+  );
+}
+
+export function CrossChainIcon({
+  blockchain,
+  symbol,
+  coingeckoId,
+  small,
+}: {
+  blockchain: string;
+  symbol: string;
+  coingeckoId?: string | null;
+  small?: boolean;
+}) {
+  return (
+    <MarkIcon
+      small={small}
+      token={iconOf(CROSS_CHAIN_TOKEN_ICONS, symbol)}
+      chain={iconOf(BLOCKCHAIN_ICONS, blockchain)}
+      letter={symbol.slice(0, 1)}
+      logo={tokenLogo(coingeckoId, symbol)}
+      chainLogo={chainLogo(blockchain)}
+    />
+  );
+}
+
 export function TokenMark({ chainId, symbol }: TokenMarkProps) {
   return (
     <span className="flex min-w-0 items-center gap-3">
-      <MarkIcon
-        token={TOKEN_ICONS[symbol]}
-        chain={CHAINS[chainId]?.icon}
-        letter={symbol.slice(0, 1)}
-        logo={tokenLogo(null, symbol)}
-      />
+      <TokenIcon chainId={chainId} symbol={symbol} />
       <span className="min-w-0">
         <span className="block truncate text-sm font-medium text-ink">{symbol}</span>
         <span className="block truncate text-xs text-muted">{chainName(chainId)}</span>

@@ -262,6 +262,7 @@ func (s *Service) openQuote(ctx context.Context, target crossTarget, token inten
 		FROM (SELECT 1) one LEFT JOIN LATERAL (SELECT id, signed, shown_until, deadline, created_at FROM crosschain_quotes
 		    WHERE invoice_id = $1 AND origin_asset = $2 AND refund_to = $3 AND amount_out = $4::numeric
 		      AND status = 'PENDING_DEPOSIT' AND shown_until > $5::timestamptz + $6::interval
+		      AND address_deadline >= $5::timestamptz + interval '1 hour'
 		    ORDER BY created_at DESC LIMIT 1) q ON true`, target.invoice.ID, origin, refundTo, target.due.String(), now,
 		crossChainReuse).Scan(&q.ID, &signed, &shown, &deadline, &created, &recent); err != nil {
 		return CrossQuote{}, fmt.Errorf("read open cross-chain quote for %s: %w", target.invoice.ID, err)

@@ -27,39 +27,26 @@ export function Sheet({
   children,
 }: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null);
-  const opener = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const dialog = ref.current;
-    if (!dialog) return;
-    if (open && !dialog.open) {
-      opener.current =
-        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (!open || !dialog) return;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (!dialog.open) {
       dialog.showModal();
       // Opening focuses the close button, which then shows a focus ring before anyone used the keyboard.
       dialog.focus();
     }
-    if (!open && dialog.open) {
-      dialog.close();
-      if (opener.current?.isConnected && document.activeElement === document.body) {
-        opener.current.focus();
-      }
-      opener.current = null;
-    }
-  }, [open]);
-
-  // Restore focus when a conditionally mounted sheet unmounts before dialog.close() runs.
-  useEffect(() => {
     return () => {
+      if (dialog.open) dialog.close();
       if (
-        opener.current?.isConnected &&
+        opener?.isConnected &&
         (!document.activeElement || document.activeElement === document.body)
       ) {
-        opener.current.focus();
+        opener.focus();
       }
-      opener.current = null;
     };
-  }, []);
+  }, [open]);
 
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: the click only catches the backdrop; Escape is the keyboard way out

@@ -193,8 +193,8 @@ function Breadcrumb({ active, pathname }: { active: Profile; pathname: string })
   const invoice = useGetProfileInvoiceQuery(
     invoiceId ? { profileId: active.profileId, invoiceId, summary: true } : skipToken,
   );
-  const number: Crumb | null = invoice.data
-    ? { label: invoiceNumber(invoice.data.number), href: pathname }
+  const number: Crumb | null = invoice.currentData
+    ? { label: invoiceNumber(invoice.currentData.number), href: pathname }
     : null;
   const crumbs = [
     { label: profileLabel(active), href: APP_ROUTES.home },

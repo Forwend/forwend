@@ -139,12 +139,26 @@ export function DocsSearch() {
   const triggerId = useId();
   const listId = useId();
   const [search, setSearch] = useState<{ run: SearchDocs } | null>(null);
+  const [loadState, setLoadState] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [query, setQuery] = useState("");
   const [active, setActive] = useState<number | null>(null);
   const hint = useSyncExternalStore(noSubscription, shortcutHint, () => null);
 
+  const ensureSearch = useCallback(() => {
+    setLoadState((state) => (state === "ready" ? state : "loading"));
+    void loadSearch().then(
+      (run) => {
+        setSearch({ run });
+        setLoadState("ready");
+      },
+      () => setLoadState("error"),
+    );
+  }, []);
+
   const trimmed = query.trim();
+  const waitingForSearch = Boolean(trimmed) && !search;
   const { groups, blocks, rows } = useMemo(() => {
+    if (waitingForSearch) return { groups: null, blocks: [] as Block[], rows: [] as Row[] };
     const nextGroups = trimmed && search ? search.run(trimmed) : null;
     const nextBlocks = nextGroups?.length ? blocksFor(nextGroups) : [SUGGESTED];
     return {
@@ -152,21 +166,18 @@ export function DocsSearch() {
       blocks: nextBlocks,
       rows: nextBlocks.flatMap((block) => block.rows),
     };
-  }, [trimmed, search]);
+  }, [trimmed, search, waitingForSearch]);
   // The best match is active, even when it is a section under its page's row.
   const best = groups?.[0]?.hits[0]?.section ? 1 : 0;
-  const current = Math.min(active ?? best, rows.length - 1);
+  const current = rows.length ? Math.min(active ?? best, rows.length - 1) : -1;
 
   const open = useCallback(() => {
     if (!panel.current || panel.current.open) return;
-    void loadSearch().then(
-      (run) => setSearch({ run }),
-      () => {},
-    );
+    ensureSearch();
     pointer.current = null;
     panel.current.showModal();
     input.current?.focus();
-  }, []);
+  }, [ensureSearch]);
 
   function go(href: string) {
     const url = new URL(href, window.location.href);
@@ -219,11 +230,11 @@ export function DocsSearch() {
 
   function onKeyDown(event: ReactKeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing) return;
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    if ((event.key === "ArrowDown" || event.key === "ArrowUp") && rows.length > 0) {
       event.preventDefault();
       movedByKey.current = true;
       setActive((current + (event.key === "ArrowDown" ? 1 : -1) + rows.length) % rows.length);
-    } else if (event.key === "Enter" && rows[current]) {
+    } else if (event.key === "Enter" && !waitingForSearch && rows[current]) {
       event.preventDefault();
       go(rows[current].href);
     }
@@ -284,6 +295,7 @@ export function DocsSearch() {
             onChange={(event) => {
               setQuery(event.target.value);
               setActive(null);
+              if (loadState === "error" || loadState === "idle") ensureSearch();
               if (body.current) body.current.scrollTop = 0;
             }}
             onKeyDown={onKeyDown}
@@ -298,7 +310,18 @@ export function DocsSearch() {
           </Button>
         </div>
         <div ref={body} className={styles.searchBody}>
-          {groups && !groups.length ? (
+          {waitingForSearch ? (
+            <div className={styles.searchEmpty}>
+              <p>
+                {loadState === "error" ? DOCS_SEARCH_COPY.loadFailed : DOCS_SEARCH_COPY.loading}
+              </p>
+              {loadState === "error" ? (
+                <Button size="sm" variant="secondary" onClick={ensureSearch}>
+                  {DOCS_SEARCH_COPY.retry}
+                </Button>
+              ) : null}
+            </div>
+          ) : groups && !groups.length ? (
             <div className={styles.searchEmpty}>
               <p>{DOCS_SEARCH_COPY.noResults(trimmed)}</p>
               <p>{DOCS_SEARCH_COPY.noResultsHint}</p>
@@ -392,11 +415,15 @@ export function DocsSearch() {
         <p role="status" className="sr-only">
           {!trimmed
             ? ""
-            : groups?.length
-              ? DOCS_SEARCH_COPY.count(rows.length)
-              : groups
-                ? DOCS_SEARCH_COPY.noResults(trimmed)
-                : ""}
+            : waitingForSearch
+              ? loadState === "error"
+                ? DOCS_SEARCH_COPY.loadFailed
+                : DOCS_SEARCH_COPY.loading
+              : groups?.length
+                ? DOCS_SEARCH_COPY.count(rows.length)
+                : groups
+                  ? DOCS_SEARCH_COPY.noResults(trimmed)
+                  : ""}
         </p>
       </dialog>
     </>

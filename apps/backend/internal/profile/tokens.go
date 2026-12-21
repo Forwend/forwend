@@ -24,37 +24,9 @@ type TokenSwitch struct {
 	On       bool
 }
 
-func (s *Service) Tokens(ctx context.Context, profileID string) ([]TokenSwitch, error) {
-	rows, err := s.pool.Query(ctx, `SELECT t.chain_id, t.contract, t.symbol, t.decimals, c.name,
-		    NOT EXISTS (SELECT 1 FROM profile_tokens_off o
-		                WHERE o.profile_id = $1 AND o.chain_id = t.chain_id AND o.token_contract = t.contract)
-		FROM tokens t JOIN chains c ON c.chain_id = t.chain_id
-		WHERE t.enabled AND c.enabled AND c.livemode = (SELECT livemode FROM profiles WHERE id = $1)
-		ORDER BY t.chain_id, t.symbol, t.contract`, profileID)
-	if err != nil {
-		return nil, fmt.Errorf("list tokens: %w", err)
-	}
-	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (TokenSwitch, error) {
-		var t TokenSwitch
-		err := row.Scan(&t.ChainID, &t.Token, &t.Symbol, &t.Decimals, &t.Network, &t.On)
-		return t, err
-	})
-	if err != nil {
-		return nil, fmt.Errorf("list tokens: %w", err)
-	}
-	return list, nil
-}
-
-func (s *Service) CrossChain(ctx context.Context, profileID string) (bool, error) {
-	var off bool
-	if err := s.pool.QueryRow(ctx, "SELECT crosschain_off FROM profiles WHERE id = $1", profileID).Scan(&off); err != nil {
-		return false, fmt.Errorf("read cross-chain switch: %w", err)
-	}
-	return !off, nil
-}
-
 // TokensWithCrossChain reads the profile's enabled token switches and cross-chain setting in one query.
-func (s *Service) TokensWithCrossChain(ctx context.Context, profileID string) ([]TokenSwitch, bool, error) {
+// When live is non-nil (an API key), its mode overrides the profile's dashboard mode.
+func (s *Service) TokensWithCrossChain(ctx context.Context, profileID string, live *bool) ([]TokenSwitch, bool, error) {
 	rows, err := s.pool.Query(ctx, `SELECT NOT p.crosschain_off, tc.chain_id, tc.contract, tc.symbol, tc.decimals, tc.name,
 		    tc.chain_id IS NOT NULL AND NOT EXISTS (
 		        SELECT 1 FROM profile_tokens_off o
@@ -64,9 +36,9 @@ func (s *Service) TokensWithCrossChain(ctx context.Context, profileID string) ([
 		    SELECT t.chain_id, t.contract, t.symbol, t.decimals, c.name, c.livemode
 		    FROM tokens t JOIN chains c ON c.chain_id = t.chain_id
 		    WHERE t.enabled AND c.enabled
-		) tc ON tc.livemode = p.livemode
+		) tc ON tc.livemode = coalesce($2, p.livemode)
 		WHERE p.id = $1
-		ORDER BY tc.chain_id, tc.symbol, tc.contract`, profileID)
+		ORDER BY tc.chain_id, tc.symbol, tc.contract`, profileID, live)
 	if err != nil {
 		return nil, false, fmt.Errorf("list tokens: %w", err)
 	}
@@ -119,19 +91,19 @@ func (s *Service) SetCrossChain(ctx context.Context, profileID string, on bool) 
 }
 
 // SetTokensOff keeps the other mode's and unavailable tokens' preferences.
-func (s *Service) SetTokensOff(ctx context.Context, profileID string, off []TokenPair) ([]TokenSwitch, error) {
-	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, "SELECT 1 FROM profiles WHERE id = $1 FOR UPDATE", profileID); err != nil {
+func (s *Service) SetTokensOff(ctx context.Context, profileID string, off []TokenPair) error {
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		var live bool
+		if err := tx.QueryRow(ctx, "SELECT livemode FROM profiles WHERE id = $1 FOR UPDATE", profileID).Scan(&live); err != nil {
 			return fmt.Errorf("lock profile: %w", err)
 		}
-		off, err := enabledOff(ctx, tx, "off", off)
+		off, err := enabledOff(ctx, tx, "off", off, &live)
 		if err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM profile_tokens_off o USING tokens t, chains c
 			WHERE o.profile_id = $1 AND o.chain_id = t.chain_id AND o.token_contract = t.contract
-			AND c.chain_id = t.chain_id AND t.enabled AND c.enabled
-			AND c.livemode = (SELECT livemode FROM profiles WHERE id = $1)`, profileID); err != nil {
+			AND c.chain_id = t.chain_id AND t.enabled AND c.enabled AND c.livemode = $2`, profileID, live); err != nil {
 			return fmt.Errorf("save tokens off: %w", err)
 		}
 		for _, t := range off {
@@ -142,15 +114,11 @@ func (s *Service) SetTokensOff(ctx context.Context, profileID string, off []Toke
 		}
 		return checkTokensOn(ctx, tx, profileID, "")
 	})
-	if err != nil {
-		return nil, err
-	}
-	return s.Tokens(ctx, profileID)
 }
 
-func enabledOff(ctx context.Context, tx pgx.Tx, field string, off []TokenPair) ([]TokenPair, error) {
+func enabledOff(ctx context.Context, tx pgx.Tx, field string, off []TokenPair, live *bool) ([]TokenPair, error) {
 	rows, err := tx.Query(ctx, `SELECT t.chain_id, t.contract FROM tokens t JOIN chains c ON c.chain_id = t.chain_id
-		WHERE t.enabled AND c.enabled`)
+		WHERE t.enabled AND c.enabled AND ($1::boolean IS NULL OR c.livemode = $1)`, live)
 	if err != nil {
 		return nil, fmt.Errorf("read enabled tokens: %w", err)
 	}

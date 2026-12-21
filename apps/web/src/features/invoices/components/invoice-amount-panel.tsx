@@ -14,12 +14,11 @@ import type { CheckStatusState } from "@/features/invoices/hooks/use-check-statu
 import { daysUntilDue, optionFees, type overpaid } from "@/features/invoices/lib/invoices";
 import type { Invoice, InvoiceOption, RecordStep } from "@/features/invoices/types/invoices";
 import { ExplorerLink } from "@/shared/components/chains/explorer-link";
-import { MarkIcon } from "@/shared/components/chains/token-mark";
-import { CHAINS, TOKEN_ICONS } from "@/shared/constants/chains";
+import { TokenIcon } from "@/shared/components/chains/token-mark";
 import { MONEY_COPY } from "@/shared/constants/money-copy";
 import { FADE_IN } from "@/shared/constants/motion";
 import { API_PAYMENT_STATUSES } from "@/shared/constants/payment-state";
-import { chainName, tokenLogo } from "@/shared/lib/chains";
+import { chainName } from "@/shared/lib/chains";
 import { shortDate, timeOfDay } from "@/shared/lib/dates";
 import { amountText, exactAmount } from "@/shared/lib/money";
 
@@ -155,13 +154,7 @@ export function InvoiceAmountPanel({
               COPY.clientChooses
             ) : shown ? (
               <>
-                <MarkIcon
-                  token={TOKEN_ICONS[shown.symbol]}
-                  chain={CHAINS[shown.chainId]?.icon}
-                  letter={shown.symbol.slice(0, 1)}
-                  logo={tokenLogo(null, shown.symbol)}
-                  small
-                />
+                <TokenIcon small chainId={shown.chainId} symbol={shown.symbol} />
                 {COPY.onNetwork(shown.symbol, chainName(shown.chainId))}
               </>
             ) : null}

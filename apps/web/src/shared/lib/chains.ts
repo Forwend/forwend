@@ -66,6 +66,46 @@ export function crossChainEnded(c: { status: string }): boolean {
   return c.status === CROSS_CHAIN_STATUSES.refunded || c.status === CROSS_CHAIN_STATUSES.failed;
 }
 
+const CROSS_CHAIN_ACTIVE: ReadonlySet<string> = new Set([
+  CROSS_CHAIN_STATUSES.pending,
+  CROSS_CHAIN_STATUSES.knownDeposit,
+  CROSS_CHAIN_STATUSES.incomplete,
+  CROSS_CHAIN_STATUSES.processing,
+]);
+
+/** 1Click has not finished converting or returning this quote yet. */
+export function crossChainActive(c?: { status: string } | null): boolean {
+  return Boolean(c && CROSS_CHAIN_ACTIVE.has(c.status));
+}
+
+/** 1Click is active or reported SUCCESS (USDC may still be arriving on Base). */
+export function crossChainMoving(c?: { status: string } | null): boolean {
+  return crossChainActive(c) || c?.status === CROSS_CHAIN_STATUSES.success;
+}
+
+const CROSS_CHAIN_REFUND_WINDOW_MS = 60 * 60_000;
+
+/** Overpaid SUCCESS quote still waiting for 1Click to report the origin-chain refund (matches backend 1h trackAfter). */
+export function crossChainRefundPending(
+  c:
+    | {
+        status: string;
+        deposited: string | null;
+        amountIn: string;
+        refunded: string | null;
+        convertedAt: string | null;
+      }
+    | null
+    | undefined,
+  now = Date.now(),
+): boolean {
+  if (!c || c.status !== CROSS_CHAIN_STATUSES.success || !c.convertedAt) return false;
+  if (BigInt(c.refunded ?? "0") > 0n) return false;
+  if (BigInt(c.deposited ?? "0") <= BigInt(c.amountIn)) return false;
+  const converted = Date.parse(c.convertedAt);
+  return Number.isFinite(converted) && now - converted < CROSS_CHAIN_REFUND_WINDOW_MS;
+}
+
 /** The option a cross-chain payment delivers to. */
 export function isCrossChainTarget(o: { chainId: number; token: string } | undefined): boolean {
   return (
@@ -107,16 +147,21 @@ export function baseDepositHashes(deposits: readonly { txHash: string }[]): Set<
   return new Set(deposits.map((d) => d.txHash.toLowerCase()));
 }
 
-/** The Base delivery tx from 1Click's destinationTxs, preferring one matched against Base deposits. */
+/** The Base delivery tx from 1Click's destinationTxs, never mislinking an origin-chain refund tx on Basescan. */
 export function crossChainDeliveryTx(
   crossChain: { status: string; destinationTxs: readonly CrossChainTx[] },
   baseHashes: ReadonlySet<string>,
 ): CrossChainTx | undefined {
   if (crossChain.status !== CROSS_CHAIN_STATUSES.success) return undefined;
-  return (
-    crossChain.destinationTxs.find((t) => baseHashes.has(t.hash.toLowerCase())) ??
-    crossChain.destinationTxs[0]
-  );
+  const matched = crossChain.destinationTxs.find((t) => baseHashes.has(t.hash.toLowerCase()));
+  if (matched) return matched;
+  const baseExplorer = CHAINS[CROSS_CHAIN_TARGET.chainId]?.explorer?.url;
+  if (baseExplorer) {
+    const byUrl = crossChain.destinationTxs.find((t) => t.explorerUrl?.startsWith(baseExplorer));
+    if (byUrl && TX_HASH.test(byUrl.hash)) return byUrl;
+  }
+  const evmTxs = crossChain.destinationTxs.filter((t) => TX_HASH.test(t.hash));
+  return evmTxs.length === 1 ? evmTxs[0] : undefined;
 }
 
 /**

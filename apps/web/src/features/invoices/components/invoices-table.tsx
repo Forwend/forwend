@@ -2,8 +2,7 @@
 
 import { Button, CopyButton, EmptyState, SearchField, StatusPill } from "@forwend/ui-web";
 import { FileText } from "lucide-react";
-import { useState } from "react";
-import { useGetInvoicesInfiniteQuery } from "@/features/invoices/api/invoices-api";
+import { invoicesApi, useGetInvoicesInfiniteQuery } from "@/features/invoices/api/invoices-api";
 import { InvoiceAmount } from "@/features/invoices/components/invoice-amount";
 import { InvoicesAttention } from "@/features/invoices/components/invoices-attention";
 import { NewInvoiceLink } from "@/features/invoices/components/new-invoice-link";
@@ -53,16 +52,16 @@ export function InvoicesTable({ profileId, tokens, onRequest }: InvoicesTablePro
   const COPY = onRequest ? REQUESTS_COPY : INVOICES_COPY;
   const label = (inv: InvoiceSummary) => (onRequest ? inv.note : clientName(inv));
   const filters = useListFilters("state", STATES, PAYMENT_STATE_FILTERS.all);
+  const queryArg = { profileId, state: filters.apiFilter, q: filters.apiQuery };
   // Polling refetches every loaded page, so only the first page stays live.
-  const [pages, setPages] = useState(1);
-  const list = useGetInvoicesInfiniteQuery(
-    { profileId, state: filters.apiFilter, q: filters.apiQuery },
-    { ...LIVE_QUERY, pollingInterval: pages > 1 ? 0 : LIVE_QUERY.pollingInterval },
-  );
+  const cached = invoicesApi.endpoints.getInvoices.useInfiniteQueryState(queryArg);
+  const pages = cached.currentData?.pages.length ?? 1;
+  const list = useGetInvoicesInfiniteQuery(queryArg, {
+    ...LIVE_QUERY,
+    pollingInterval: pages > 1 ? 0 : LIVE_QUERY.pollingInterval,
+  });
   // A new filter keeps the last rows in place, dimmed and busy, until its own answer arrives.
   const data = list.currentData ?? (list.isFetching ? list.data : undefined);
-  const loaded = data?.pages.length ?? 1;
-  if (loaded !== pages) setPages(loaded);
   const stale = !list.currentData && Boolean(data);
   const rows = data?.pages.flatMap((page) => page.items) ?? [];
   const noInvoices = !filters.filtered && list.currentData && rows.length === 0;

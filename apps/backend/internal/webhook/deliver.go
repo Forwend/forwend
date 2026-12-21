@@ -41,7 +41,8 @@ type Body func(ctx context.Context, e Event) ([]byte, error)
 type delivery struct {
 	endpointID, eventID, profileID, url, body string
 	attempts                                  int
-	leasedUntil                               time.Time
+	leasedUntil                               time.Time // DB clock_timestamp() CAS token
+	localUntil                                time.Time // local wall-clock expiry, immune to DB clock skew
 	updatedAt                                 time.Time // as claimed; a resend changes it
 }
 
@@ -67,14 +68,22 @@ func (s *Service) Deliver(ctx context.Context, client *http.Client, body Body) e
 }
 
 func (s *Service) attempt(ctx context.Context, client *http.Client, body Body, d delivery) error {
-	// A failure before the request is an attempt too, so it can't hold the queue for good; it is recorded with the
-	// parent ctx, past this attempt's deadline.
-	parent := ctx
+	// A failure before the request is an attempt too, so it can't hold the queue for good; it is recorded past this
+	// attempt's deadline (and survives shutdown cancellation) so outcomes and retries are never lost.
+	record := func(code int, failure string, took time.Duration) error {
+		saveCtx, saveCancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer saveCancel()
+		return s.record(saveCtx, d, code, failure, took)
+	}
 	unsent := func(err error) error {
-		return errors.Join(err, s.record(parent, d, 0, notPrepared, 0))
+		return errors.Join(err, record(0, notPrepared, 0))
 	}
 	// Body construction and network I/O must end before another sender can reclaim the lease.
-	ctx, cancel := context.WithDeadline(ctx, d.leasedUntil.Add(-AttemptTimeout))
+	until := d.localUntil
+	if until.IsZero() {
+		until = d.leasedUntil
+	}
+	ctx, cancel := context.WithDeadline(ctx, until.Add(-AttemptTimeout))
 	defer cancel()
 	// Secrets first: build the body only when it can be sent.
 	secrets, err := s.secrets(ctx, s.pool, d.profileID, d.endpointID)
@@ -134,7 +143,7 @@ func (s *Service) attempt(ctx context.Context, client *http.Client, body Body, d
 			failure = "redirects are not followed"
 		}
 	}
-	return s.record(ctx, d, code, failure, time.Since(start))
+	return record(code, failure, time.Since(start))
 }
 
 // reason is an attempt's error without the URL, which may hold the receiver's own token.

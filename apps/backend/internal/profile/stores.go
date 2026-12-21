@@ -196,7 +196,7 @@ func (s *Service) SaveStore(ctx context.Context, profileID, id string, d StoreDe
 	if kind != Merchant {
 		return Store{}, false, ErrNotMerchant
 	}
-	off, err := enabledOff(ctx, tx, "tokensOff", d.TokensOff)
+	off, err := enabledOff(ctx, tx, "tokensOff", d.TokensOff, nil)
 	if err != nil {
 		return Store{}, false, err
 	}
@@ -207,7 +207,7 @@ func (s *Service) SaveStore(ctx context.Context, profileID, id string, d StoreDe
 	err = tx.QueryRow(ctx, `
 		INSERT INTO stores (id, profile_id, name, default_expires_in, allowed_origins, brand_color)
 		SELECT $2, $1, $3, $4, $5, nullif($7, '')
-		WHERE (SELECT count(*) FROM stores WHERE profile_id = $1) < $6 OR EXISTS (SELECT 1 FROM stores WHERE id = $2)
+		WHERE (SELECT count(*) FROM stores WHERE profile_id = $1) < $6 OR EXISTS (SELECT 1 FROM stores WHERE profile_id = $1 AND id = $2)
 		ON CONFLICT (id) DO UPDATE SET name = excluded.name, default_expires_in = excluded.default_expires_in,
 		    allowed_origins = excluded.allowed_origins, brand_color = excluded.brand_color, updated_at = now()
 		    WHERE stores.profile_id = excluded.profile_id
@@ -216,14 +216,14 @@ func (s *Service) SaveStore(ctx context.Context, profileID, id string, d StoreDe
 		Scan(&st.ID, &st.Name, &st.DefaultExpiresIn, &st.AllowedOrigins, &st.BrandColor, &st.UpdatedAt, &st.LogoAt,
 			&was, &created)
 	if errors.Is(err, pgx.ErrNoRows) {
-		var taken bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM stores WHERE id = $1)`, id).Scan(&taken); err != nil {
+		var count int
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM stores WHERE profile_id = $1`, profileID).Scan(&count); err != nil {
 			return Store{}, false, fmt.Errorf("save store: %w", err)
 		}
-		if taken {
-			return Store{}, false, ErrStoreNotFound
+		if count >= MaxStores {
+			return Store{}, false, fmt.Errorf("%w: a profile has at most %d stores", ErrInvalid, MaxStores)
 		}
-		return Store{}, false, fmt.Errorf("%w: a profile has at most %d stores", ErrInvalid, MaxStores)
+		return Store{}, false, ErrStoreNotFound
 	}
 	if err != nil {
 		return Store{}, false, fmt.Errorf("save store: %w", err)

@@ -215,6 +215,10 @@ export const stoppedRemindersSchema = z.object({
 
 /** A payment through NEAR Intents. */
 const crossChainTxSchema = z.object({ hash: z.string(), explorerUrl: z.string() });
+export const destinationTxSchema = z.object({
+  hash: z.string(),
+  explorerUrl: z.string().optional(),
+});
 export const crossChainSchema = z.object({
   quoteId: z.string(),
   assetId: z.string(),
@@ -261,7 +265,7 @@ const publicCrossChainSchema = crossChainSchema
     refundReason: true,
     createdAt: true,
   })
-  .extend({ destinationTxs: z.array(crossChainTxSchema.pick({ hash: true })) });
+  .extend({ destinationTxs: z.array(destinationTxSchema) });
 
 /** What the owner's and the pay page's reads of one invoice share. */
 const invoiceReadSchema = z.object({
@@ -372,6 +376,7 @@ export const invoiceSchema = invoiceReadSchema.extend({
 
 /** What Check status found. */
 export const recheckSchema = z.object({
+  optionId: hash32.nullable().optional(),
   onChain: baseUnits,
   recorded: baseUnits,
   rescanning: z.boolean(),

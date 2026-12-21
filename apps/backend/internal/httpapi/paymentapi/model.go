@@ -94,36 +94,29 @@ type receiptJSON struct {
 
 // crossChainJSON is what the page shows of a NEAR Intents payment.
 type crossChainJSON struct {
-	Blockchain     string       `json:"blockchain"`
-	Symbol         string       `json:"symbol"`
-	CoingeckoID    *string      `json:"coingeckoId"`
-	Decimals       int          `json:"decimals"`
-	AmountIn       string       `json:"amountIn"`
-	Status         string       `json:"status"`
-	Deposited      *string      `json:"deposited"`
-	Refunded       *string      `json:"refunded"`
-	OriginTxs      []intents.Tx `json:"originTxs"`
-	DestinationTxs []txJSON     `json:"destinationTxs"`
-	DepositSeenAt  *string      `json:"depositSeenAt"`
-	ConvertedAt    *string      `json:"convertedAt"`
-}
-
-type txJSON struct {
-	Hash string `json:"hash"`
+	Blockchain     string                    `json:"blockchain"`
+	Symbol         string                    `json:"symbol"`
+	CoingeckoID    *string                   `json:"coingeckoId"`
+	Decimals       int                       `json:"decimals"`
+	AmountIn       string                    `json:"amountIn"`
+	Status         string                    `json:"status"`
+	Deposited      *string                   `json:"deposited"`
+	Refunded       *string                   `json:"refunded"`
+	OriginTxs      []intents.Tx              `json:"originTxs"`
+	DestinationTxs []paymentio.DestinationTx `json:"destinationTxs"`
+	DepositSeenAt  *string                   `json:"depositSeenAt"`
+	ConvertedAt    *string                   `json:"convertedAt"`
 }
 
 func toCrossChain(c *invoice.CrossChainPayment) *crossChainJSON {
 	if c == nil {
 		return nil
 	}
-	out := &crossChainJSON{Blockchain: c.Blockchain, Symbol: c.Symbol, CoingeckoID: httpio.OrNull(c.CoingeckoID),
-		Decimals: c.Decimals, AmountIn: c.AmountIn.String(),
-		Status: c.Status, Deposited: optionalAmount(c.Deposited), Refunded: optionalAmount(c.Refunded), OriginTxs: c.OriginTxs,
-		DestinationTxs: []txJSON{}, DepositSeenAt: optionalTime(c.DepositSeenAt), ConvertedAt: optionalTime(c.ConvertedAt)}
-	for _, tx := range c.DestinationTxs {
-		out.DestinationTxs = append(out.DestinationTxs, txJSON{Hash: tx.Hash})
-	}
-	return out
+	return &crossChainJSON{Blockchain: c.Blockchain, Symbol: c.Symbol, CoingeckoID: httpio.OrNull(c.CoingeckoID),
+		Decimals: c.Decimals, AmountIn: c.AmountIn.String(), Status: c.Status,
+		Deposited: httpio.OrNullBig(c.Deposited), Refunded: httpio.OrNullBig(c.Refunded), OriginTxs: c.OriginTxs,
+		DestinationTxs: paymentio.DestinationTxs(c.DestinationTxs), DepositSeenAt: httpio.OrNullTimePtr(c.DepositSeenAt, time.RFC3339),
+		ConvertedAt: httpio.OrNullTimePtr(c.ConvertedAt, time.RFC3339)}
 }
 
 type attentionItemJSON struct {

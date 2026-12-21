@@ -14,7 +14,13 @@ import type { Notifications } from "@/features/profiles/types/notifications";
 import type { FeesPaidBy, Me, NewProfileKind, Profile } from "@/features/profiles/types/profile";
 import type { ProfileTokens, TokenRef, TokenSwitch } from "@/features/profiles/types/tokens";
 import { HTTP_STATUS } from "@/shared/api/api-error";
-import { apiSlice, PROFILE_MODE_TAG, profilePath } from "@/shared/api/api-slice";
+import {
+  AGENT_NETWORKS_TAG,
+  apiSlice,
+  LINKS_TAG,
+  PROFILE_MODE_TAG,
+  profilePath,
+} from "@/shared/api/api-slice";
 
 export const profilesApi = apiSlice.injectEndpoints({
   endpoints: (build) => ({
@@ -69,6 +75,8 @@ export const profilesApi = apiSlice.injectEndpoints({
       }),
       argSchema: z.object({ profileId: z.guid(), body: billingDetailsBodySchema }),
       responseSchema: billingDetailsBodySchema,
+      invalidatesTags: (_result, error, { profileId }) =>
+        error ? [] : [{ type: LINKS_TAG, id: profileId }],
       async onQueryStarted({ profileId }, { dispatch, queryFulfilled }) {
         try {
           const { data } = await queryFulfilled;
@@ -188,6 +196,13 @@ export const profilesApi = apiSlice.injectEndpoints({
       }),
       transformResponse: (data: { tokens: TokenSwitch[] }) => data.tokens,
       responseSchema: profileTokensSchema.shape.tokens,
+      invalidatesTags: (_result, error, { profileId }) =>
+        error
+          ? []
+          : [
+              { type: LINKS_TAG, id: profileId },
+              { type: AGENT_NETWORKS_TAG, id: profileId },
+            ],
       async onQueryStarted({ profileId, off }, { dispatch, queryFulfilled }) {
         const guess = dispatch(
           profilesApi.util.updateQueryData("getProfileTokens", profileId, ({ tokens }) => {

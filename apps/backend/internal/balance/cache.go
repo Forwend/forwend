@@ -13,78 +13,68 @@ import (
 
 const maxBlockEntries = 50_000
 
-// memoryCache shares chain reads between requests: one read per key at a time, a value kept for ttl, an error not kept.
-type memoryCache struct {
+// headCache shares chain head reads between requests: one read per chain at a time, kept for ttl, errors not kept.
+type headCache struct {
 	mu      sync.Mutex
-	entries map[string]*entry
-	swept   time.Time
+	entries map[uint64]*headEntry
 }
 
-// entry is in flight while expires is zero.
-type entry struct {
+type headEntry struct {
 	done    chan struct{}
-	value   any
+	block   chain.Block
 	err     error
 	expires time.Time
 }
 
-func newMemoryCache() *memoryCache {
-	return &memoryCache{entries: map[string]*entry{}}
+func newHeadCache() *headCache {
+	return &headCache{entries: map[uint64]*headEntry{}}
 }
 
-func (m *memoryCache) get(ctx context.Context, key string, ttl time.Duration,
-	read func(context.Context) (any, error)) (any, error) {
+func (m *headCache) get(ctx context.Context, chainID uint64, ttl time.Duration,
+	read func(context.Context) (chain.Block, error)) (chain.Block, error) {
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return chain.Block{}, err
 	}
 	now := time.Now()
 	m.mu.Lock()
-	e := m.entries[key]
+	e := m.entries[chainID]
 	if e == nil || (!e.expires.IsZero() && now.After(e.expires)) {
-		e = &entry{done: make(chan struct{})}
-		m.entries[key] = e
-		m.sweep(now)
-		go m.fill(ctx, key, e, ttl, read)
+		e = &headEntry{done: make(chan struct{})}
+		m.entries[chainID] = e
+		go m.fill(ctx, chainID, e, ttl, read)
 	}
 	m.mu.Unlock()
 	select {
 	case <-e.done:
-		return e.value, e.err
+		return e.block, e.err
 	case <-ctx.Done():
-		return nil, ctx.Err()
+		return chain.Block{}, ctx.Err()
 	}
 }
 
 // The starting request may leave while others wait, so its cancel doesn't stop the read; its deadline still bounds it.
-func (m *memoryCache) fill(ctx context.Context, key string, e *entry, ttl time.Duration,
-	read func(context.Context) (any, error)) {
+func (m *headCache) fill(ctx context.Context, chainID uint64, e *headEntry, ttl time.Duration,
+	read func(context.Context) (chain.Block, error)) {
 	shared := context.WithoutCancel(ctx)
 	if deadline, ok := ctx.Deadline(); ok {
 		var cancel context.CancelFunc
 		shared, cancel = context.WithDeadline(shared, deadline)
 		defer cancel()
 	}
-	value, err := read(shared)
+	block, err := read(shared)
 	m.mu.Lock()
-	e.value, e.err, e.expires = value, err, time.Now().Add(ttl)
-	if err != nil && m.entries[key] == e {
-		delete(m.entries, key)
+	e.block, e.err, e.expires = block, err, time.Now().Add(ttl)
+	if err != nil && m.entries[chainID] == e {
+		delete(m.entries, chainID)
 	}
 	m.mu.Unlock()
 	close(e.done)
 }
 
-// sweep drops expired values at most once a minute, so the keys of past blocks don't pile up. Call it with mu held.
-func (m *memoryCache) sweep(now time.Time) {
-	if now.Sub(m.swept) < time.Minute {
-		return
-	}
-	m.swept = now
-	for k, e := range m.entries {
-		if !e.expires.IsZero() && now.After(e.expires) {
-			delete(m.entries, k)
-		}
-	}
+type entry struct {
+	done  chan struct{}
+	value *big.Int
+	err   error
 }
 
 type balanceKey struct {
