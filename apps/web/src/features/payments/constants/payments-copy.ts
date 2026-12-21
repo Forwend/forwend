@@ -1,3 +1,4 @@
+import type { AssetState, MoneyFlow } from "@/features/payments/lib/reconciliation";
 import type { SumCellId } from "@/features/payments/types/payments";
 export const PAYMENTS_COPY = {
   title: "Payments",
@@ -7,7 +8,7 @@ export const PAYMENTS_COPY = {
     label: "Payment views",
     all: "All payments",
     attention: "Issues",
-    reconciliation: "Reconciliation",
+    reconciliation: "Balance report",
   },
   search: "Search payments",
   searchPlaceholder: "Order, invoice, customer or amount",
@@ -156,6 +157,9 @@ export const PAYMENT_DETAIL_COPY = {
   noDocuments: "Receipt once paid",
 } as const;
 
+const transfers = (n: number) => (n === 1 ? "1 transfer" : `${n} transfers`);
+const addresses = (n: number) => (n === 1 ? "1 payment address" : `${n} payment addresses`);
+
 export const RECONCILIATION_COPY = {
   title: "Balance report",
   period: "Period",
@@ -169,44 +173,51 @@ export const RECONCILIATION_COPY = {
   clearSearch: "Clear search",
   more: (n: number) => `Show ${n} more`,
   showQuiet: (n: number) =>
-    n === 1 ? "Show 1 token with nothing in it" : `Show ${n} tokens with nothing in them`,
-  columns: {
-    asset: "Asset",
-    account: "Account",
-    store: "Store",
-    status: "Status",
-    opening: "Opening",
-    changes: "Changes",
-    closing: "Closing",
-  },
+    n === 1 ? "Show 1 token with no money moved" : `Show ${n} tokens with no money moved`,
   statusFilter: "Status",
   all: (n: number) => `All ${n}`,
-  expand: "Breakdown",
-  breakdown: (symbol: string) => `${symbol} breakdown`,
-  accounts: {
-    receiver: "In payment addresses",
-    payable: "Moving to wallet",
-    held: "On hold",
-  },
+  columns: { asset: "Token", store: "Store", status: "Status" },
+  expand: "Details",
+  details: (symbol: string, chain: string) => `${symbol} on ${chain} details`,
   profilePayments: "Profile payments",
   testMode: "Test mode",
-  verified: "Verified",
-  checking: "Still checking",
-  review: "Needs review",
-  moved: "Moved to wallet",
-  addresses: (verified: number, all: number) =>
-    `${verified} of ${all} payment addresses have nothing unbooked or unexplained`,
-  blocks: (from: string, to: string, final: string) =>
-    `Checked blocks ${from}–${to}, confirmed up to block ${final}`,
-  scanBehind: "This network's scan is behind, so a recent deposit may not show yet.",
-  pending: "Pending deposits",
-  unbookedIn: "Unbooked deposits",
-  unbookedOut: "Unbooked outflows",
-  feesPaid: "Fees paid at settlement",
-  otherAssets: "Other-token movements",
-  exceptions: "Policy exceptions",
-  unverified: "Addresses still checking",
-  difference: "Difference from the chain",
-  noDifference: "Not compared in this report",
-  unknown: "unknown",
+  states: {
+    review: "Unexpected transfer",
+    delayed: "Delayed",
+    checking: "Checking",
+    confirming: "Confirming",
+    clear: "Up to date",
+  } satisfies Record<AssetState, string>,
+  summary: {
+    clear: "Everything adds up",
+    review: (n: number) =>
+      n === 1 ? "1 token has an unexpected transfer" : `${n} tokens have unexpected transfers`,
+    reviewText: "Contact support with the payment's reference.",
+    openIssues: "Find the payment",
+    delayed: (chains: string, many: boolean) => `${chains} ${many ? "are" : "is"} delayed`,
+    delayedText:
+      "New payments there show up and reach your wallet later than usual. Until then the money stays in its payment address.",
+    checking: "Some transfers are still being checked",
+    checkingText: "This can take a few minutes. Contact support if it lasts longer than a day.",
+    confirming: "Some payments are still confirming",
+    confirmingText: "They count here once their network confirms them.",
+  },
+  flow: {
+    start: "At the start",
+    received: "Received",
+    fees: "Fees",
+    returned: "Returned to customers",
+    sent: "Sent to your wallet",
+    left: "In payment addresses",
+    moving: "Not sent yet",
+    held: "Held for customers",
+  } satisfies Record<keyof MoneyFlow, string>,
+  notes: {
+    addresses: (n: number) => `${addresses(n)} still being checked.`,
+    received: (n: number) => `${transfers(n)} received and being recorded.`,
+    sent: (n: number) => `${transfers(n)} out and being recorded.`,
+    pending: (n: number) => `${transfers(n)} waiting for the network to confirm.`,
+    otherAssets: (n: number) =>
+      `${transfers(n)} of another token left a payment address. These amounts leave it out.`,
+  },
 } as const;

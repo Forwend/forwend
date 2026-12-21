@@ -309,25 +309,155 @@ test("merchant separates payment, held funds, delivery and store records", async
   await context.close();
 });
 
-test("the balance report refreshes when the owner comes back to the tab", async ({ browser }) => {
+test("the balance report says whether everything adds up, and why not", async ({ browser }) => {
   const context = await browser.newContext({
     viewport: { width: 1440, height: 1000 },
     storageState: session,
   });
   const page = await context.newPage();
   await mockPayments(page);
-  let scanCurrent = false;
+  // 10 at the start + 100 received - 1 fees - 4 returned - 80 sent = 25 left: 20 moving and 5 held.
+  const shop = {
+    ...report.assets[0],
+    opening: { receiver: "10000000", payable: "10000000", held: "0" },
+    changes: { receiver: "15000000", payable: "10000000", held: "5000000" },
+    closing: { receiver: "25000000", payable: "20000000", held: "5000000" },
+    settled: "80000000",
+    fees: "1000000",
+    refunded: "4000000",
+  };
+  let assets: object[] = [{ ...shop, scanCurrent: false }];
   await page.route("**/payments/reconciliation?*", (route) =>
-    route.fulfill({
-      json: { ...report, assets: report.assets.map((asset) => ({ ...asset, scanCurrent })) },
-    }),
+    route.fulfill({ json: { ...report, assets } }),
   );
-  await page.goto("/app/payments?view=reconciliation");
-  const row = page.getByRole("main").getByRole("row").filter({ hasText: "Sample shop" });
-  await expect(row).toContainText("Still checking");
-  scanCurrent = true;
-  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await expect(row).toContainText("Verified");
+  const main = page.getByRole("main");
+  const refresh = () => page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  const line = (term: string) =>
+    main
+      .locator("dl > div")
+      .filter({ has: page.getByText(term, { exact: true }) })
+      .locator("dd");
+
+  // A search left in the URL by All payments never narrows what the report answers for.
+  const asked = page.waitForRequest("**/payments/reconciliation*");
+  await page.goto("/app/payments?view=reconciliation&q=bob");
+  expect(new URL((await asked).url()).searchParams.get("q")).toBeNull();
+  await expect(main.getByText("Base Sepolia is delayed", { exact: true })).toBeVisible();
+  for (const [term, amount] of [
+    ["At the start", "10.00 USDC"],
+    ["Received", "+ 100.00 USDC"],
+    ["Fees", "− 1.00 USDC"],
+    ["Returned to customers", "− 4.00 USDC"],
+    ["Sent to your wallet", "− 80.00 USDC"],
+    ["In payment addresses", "25.00 USDC"],
+    ["Not sent yet", "20.00 USDC"],
+    ["Held for customers", "5.00 USDC"],
+  ] as const)
+    await expect(line(term)).toHaveText(amount);
+
+  assets = [shop];
+  await refresh();
+  await expect(main.getByText("Everything adds up", { exact: true })).toBeVisible();
+  await expect(main.getByText("Up to date", { exact: true })).toBeVisible();
+
+  // Money at an address with no booked transfer: every amount is zero, and the row still shows.
+  const none = { receiver: "0", payable: "0", held: "0" };
+  const zero = {
+    opening: none,
+    changes: none,
+    closing: none,
+    settled: "0",
+    fees: "0",
+    refunded: "0",
+  };
+  assets = [{ ...shop, ...zero, unreconciledReceivers: 1, unprovedDeposits: 1 }];
+  await refresh();
+  await expect(
+    main.getByText("Some transfers are still being checked", { exact: true }),
+  ).toBeVisible();
+  await expect(main.getByRole("row").filter({ hasText: "Checking" })).toBeVisible();
+
+  // Cut amounts would read 100.00 - 0.5123 - 99.48 = 0.00.
+  assets = [{ ...shop, ...zero, settled: "99487700", fees: "512300" }];
+  await refresh();
+  for (const [term, amount] of [
+    ["Received", "+ 100.0000 USDC"],
+    ["Fees", "− 0.5123 USDC"],
+    ["Sent to your wallet", "− 99.4877 USDC"],
+    ["In payment addresses", "0.0000 USDC"],
+  ] as const)
+    await expect(line(term)).toHaveText(amount);
+
+  const second = { ...shop, storeId: OTHER, storeName: "Other shop", decimals: 18, symbol: "DAI" };
+  for (const part of ["opening", "changes", "closing"] as const)
+    second[part] = { receiver: "0", payable: "0", held: "0" };
+  Object.assign(second, {
+    settled: `7${"0".repeat(18)}`,
+    fees: "0",
+    refunded: "0",
+    policyExceptions: 1,
+  });
+  assets = [shop, second];
+  await refresh();
+  await expect(main.getByText("1 token has an unexpected transfer", { exact: true })).toBeVisible();
+  await expect(line("Received").first()).toHaveText("107.00 USD");
+
+  // Millions in the table, and the page and the table still fit every width.
+  assets = [{ ...shop, settled: "1234480500000" }, second];
+  await refresh();
+  await main.getByRole("button", { name: /^USDC .* details$/ }).click();
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 1000 });
+    for (const box of [page.locator("html"), main.locator("div:has(> table)")])
+      await expect
+        .poll(() => box.evaluate((el) => el.scrollWidth - el.clientWidth), {
+          message: `${width} px`,
+        })
+        .toBeLessThanOrEqual(0);
+  }
+  await main.getByRole("link", { name: "Find the payment" }).click();
+  await expect(page).toHaveURL(/view=attention/);
+  await context.close();
+});
+
+test("the balance report exports what it shows, and a failed period never shows other amounts", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 1000 },
+    storageState: session,
+  });
+  const page = await context.newPage();
+  await mockPayments(page);
+  const main = page.getByRole("main");
+  await page.goto("/app/payments?view=reconciliation&q=bob");
+  await expect(main.getByRole("table")).toBeVisible();
+
+  await main.getByRole("button", { name: "Export", exact: true }).click();
+  const exported = page.waitForRequest("**/payments.csv*", { timeout: 5_000 });
+  await page.getByRole("button", { name: "Download CSV", exact: true }).click();
+  expect(new URL((await exported).url()).searchParams.get("q")).toBeNull();
+  await expect(page.getByRole("dialog")).toBeHidden();
+
+  let answer = () => {};
+  let held = Promise.resolve();
+  await page.route("**/payments/reconciliation?*", async (route) => {
+    await held;
+    await route.fulfill({ status: 500, json: {} });
+  });
+  await main.getByRole("button", { name: /^Period/ }).click();
+  await page.getByRole("button", { name: "Last 7 days" }).click();
+  const retry = main.getByRole("button", { name: "Try again" });
+  await expect(retry).toBeVisible();
+  held = new Promise((resolve) => {
+    answer = resolve;
+  });
+  const again = page.waitForRequest("**/payments/reconciliation?*");
+  await retry.click();
+  await again;
+  await expect(retry).toHaveAttribute("aria-busy", "true");
+  await expect(main.getByRole("table")).toHaveCount(0);
+  answer();
   await context.close();
 });
 

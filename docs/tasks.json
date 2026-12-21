@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "nextId": 536,
+  "nextId": 537,
   "tasks": [
     {
       "id": "F332",
@@ -338,302 +338,6 @@
       "evidence": null
     },
     {
-      "id": "F530",
-      "type": "test",
-      "behavior": "Tests are e2e only and each covers a user action or money; contracts and the backend keep their own tests",
-      "acceptance": [
-        "No Vitest or Python unit tests remain: apps/web, apps/example-merchant, packages/ui-web, packages/design-tokens, packages/node, packages/js, packages/react and tests/ have no test files, test scripts, Vitest configs or setup files.",
-        "Playwright specs that check no user action and no money are removed (SEO tags, axe scans, the component kit, landing copy, docs pages, smoke loads); every remaining e2e test passes.",
-        "structure-check fails on a test file outside apps/web/e2e, apps/backend and packages/contracts/test.",
-        "docs/workflow.md (Which tests to keep) owns the rule, and the root AGENTS.md links to it without copying it.",
-        "No check, rule, PROJECT row, task, turbo task, package script, hook or CI workflow names a removed check or test; the harness validates, and lint, typecheck and build pass."
-      ],
-      "dependsOn": [],
-      "state": "passing",
-      "verification": [
-        "harness",
-        "docs-check",
-        "structure-check",
-        "lint",
-        "typecheck",
-        "build",
-        "e2e"
-      ],
-      "refs": [
-        "D-10"
-      ],
-      "keep": [
-        "apps/backend/*",
-        "packages/contracts/*"
-      ],
-      "review": true,
-      "notes": [
-        "2026-12-17 review fail by subagent: Blocking: (1) apps/web/e2e/job-quote.spec.ts:86-87: the removed 'Quote accepted' focus wait was the only wait between the Accept click and the synchronous expect(accepts); the route handler may not have run yet, so the test races (fully parallel, no retries, R-257). Move the check after the status assertion or use expect.poll. (2) Acceptance 5 not met: PROJECT rows and a rule doc still name or rely on removed tests. R-2 text names 'the token unit test'; R-25 text names 'harness regression tests' (tests/*.py deleted, harness now only validates); docs/web/DESIGN.md:1519 says width checks, accessibility and money formatting have tests. Rows whose cited check no longer tests them: R-1 (e2e title test removed), R-45 (no third-party scripts, axe), R-66, R-68 (sender, axe, 390 px), R-64, R-72, R-74, R-75 (e2e), R-155 (no-JS docs test removed, web-e2e), R-154 (unit only; packages/node tests removed), R-169 (unit; React 18 test removed), R-203 (loading-live-e2e no longer has the card tests), R-257 (lanes test removed). Change each to manual or restore a test. Needs owner decision (not blocking by acceptance text): removed web security tests have no other check: smoke.spec frame/security headers, pay.spec same-origin scripts (R-45), embed framing headers incl. the /EMBED/ case bypass (D-117), example-merchant CSP. Notes: landing.spec theme test conflicts with the rule's 'no themes'; onboarding phone test was the only check of Skip setup's saved choices; scripts/harness.py:104 keeps a dead tests/ exemption. Passed here: structure-check 0 errors (rule correct, other rules unchanged), docs-check, harness validate, biome on changed files, apps/web typecheck, tsc --noUnusedLocals clean; no apps/backend or packages/contracts change.",
-        "2026-12-17 review fail by reviewer: Blocking (acceptance 5, same class as the first fail, only the named items were fixed): (1) docs/web/architecture.md:137 says the pay page's receive-address code is 'tested against the R-15 vectors'; that test (features/pay/tests/receive-address.test.ts) is deleted. It guarded the payer's address recompute over 20+ edge vectors and the v1.1 factory; e2e now covers two term sets. Fix the doc, and owner decides on an e2e vectors check (pay.spec already drives readPayPage). (2) docs/staging.md:7 says 'The harness tests fail when the workflow's lane list differs from the registry's lanes'; tests/ is deleted and harness validate has no lane check. (3) PROJECT rows still cite checks that no longer test them: R-261 (e2e) x402 middleware money rules (settle only below 400, release otherwise, 402 drops the answer, private to caches) were tested only by the deleted packages/node x402.test.ts, no e2e runs forwend/x402 (sibling of R-154); R-176 (unit, build, e2e) claims contrast (was tokens-unit, sibling of R-2) and axe; R-63 (e2e) is layout, widths, themes and axe only (sibling of R-64/R-74/R-75); R-170 (unit) claims per-visitor/shop order limits and other-shop isolation are tested, only in deleted apps/example-merchant tests; every row whose text says 'axe finds 0 serious or critical violations' with no manual marker: R-35, R-39, R-44, R-50, R-58, R-78, R-86, R-94, R-95, R-96, R-99, R-101, R-102, R-106, R-109, R-111, R-113, R-134-R-137, R-217 (axe is gone; R-45 got 'manual: axe in review' for the same case). Confirmed fixed: job-quote accepts now asserted after the status that only renders once the handler swapped the route (both accept tests); R-1/2/25/45/64/66/68/72/74/75/154/155/169/203/257 and DESIGN.md:1519; smoke security headers, embed frame-ancestors incl /EMBED/, pay same-origin scripts, example-merchant CSP all present; rule counts money-page security as money; harness.py tests/ exemption gone. Non-blocking: web-only rows citing 'unit' (R-53, R-65, R-85, R-166) now point at Go/Foundry only; R-72 (<0.01 USD rounding) and R-254 (QR hidden once money is on its way) lost automated money coverage; TokenHistory type now unused and several exports (IMPLEMENTATION, invoiceIdOf, optionIdOf, fromBase58, QuoteAsk, afterOnboarding, shortAmount, REAUTH_REQUIRED, HOLD_MS, openOrders) are now used only in their own file; packages/design-tokens keeps @types/node and types:[node] only the deleted contrast test used; agents.spec/keys.spec screenshots still named -1440 at the default 1280 viewport. Passed here: structure-check 0 errors (planted paths fail correctly), docs-check, harness validate, apps/web typecheck, tsc --noUnusedLocals, biome on 49 changed files; no test files outside allowed places; no removed check id, Vitest or removed file named outside F530's own text; no apps/backend or packages/contracts change; privy diffs read, no lost waits found.",
-        "2026-12-17 Owner asked to carry the fix for main's red unit check here: #548 rewrote logo-data.ts in relative form, TestCopiesMatchTheWeb failed; commit d618ed69 restores the absolute path (same shape).",
-        "2026-12-17 review fail by reviewer: Blocking (acceptance 5 and the brief's sweep rule; third time, same class: PROJECT rows still claim checks that no longer test them). `unit` now runs only Go and Foundry, and `e2e` skips e2e/privy/** (apps/web/playwright.config.ts:18), so a row citing unit or e2e for web or package behavior now points at nothing. Rows with no manual note for the lost part: (1) R-206 (PROJECT.md:300, e2e): its only test, docs.spec 'does not shift when its fonts arrive late', was deleted here. (2) R-248 (:352, changed here from web-unit,e2e to e2e): the payment page's sum and How the money moved list have no test (payment-journey.test.tsx deleted, the privy region assert removed). (3) R-124 (:190), R-127 (:193), R-128 (:194) cite only unit for the owner page History table and Edit dialog; R-129 (:195) Revise UI; their web tests are deleted and no Go test reaches them. (4) R-219 (:323, changed here to backend only): two-step setup clauses (only the tapped passkey turns on, Step 1 and 2 of 2, Cancel signs nothing) have no test. (5) R-227 (:331), R-228 (:332), R-244 (:348), R-252 (:356): fee and what-the-owner-receives figures on New invoice, invoice and payment detail and Transactions, and the any-token round-up to 5 significant digits and the refund-fee warning, were only in deleted web tests. (6) R-114 (:180) and R-45 (:112): 'address only when keccak256(token) is the terms invoiceId' and other-invoice terms (receive-address.test.ts) are gone; pay.spec tests only an amount mismatch. R-45 also lost issuer and number, host under Need help, 'Forwend never asks...' and the token and network line (removed from pay.spec here). R-78 (:144) lost the explorer link, 'Native USDC, not USDC.e' and the exchange line, and its unit tests none of it. R-90 (:156) lost 'the pay page shows the reference'. (7) R-170 (:238) still says failed deliveries and store isolation 'are tested'; only the deleted apps/example-merchant/test/webhook.test.ts did, example-merchant.spec covers duplicates, forged and unverified only. The second review named R-170; only order limits were noted. (8) Also: R-178 (:253) web valuation at the latest price and no value without one; R-216 (:320) and R-225 (:329) browser signing refusals (gas cap, changed request, re-approval, one send per hold); R-154 (:223) and R-162 (:230) Node SDK clauses beyond retries; R-174 (:245) web clauses; R-130 (:196) and R-103 (:169) owner reopen and Mark done flows; R-87 (:153) 364-day cap; R-50 (:116) Skip's saved choices; R-65 (:131) QR only after both picks; R-3 (:70) computed background and restore (test uses /docs and data-theme only). Fix: sweep every row whose Check cites unit or e2e for web or package behavior; add manual: naming the untested part, cite live-e2e where a privy spec proves it, or restore an e2e test where it is money (R-248, R-114, R-170 isolation, R-227/R-228/R-244 fees). Non-blocking: apps/web/e2e/docs.spec.ts:104 keeps a focus-only assert (the next step is a click). docs/web/rules.md:22 says accessibility is not tested, but the lighthouse check (R-11) asserts Accessibility >= 95. D-48's reason still says 'Keep focused unit tests'. Queued F465/F466/F468/F477/F478 'At 390px no screen scrolls sideways' now has screenshot proof only. Passed: d618ed69 changes only packages/ui-web/src/icons/logo-data.ts; the path equals the pre-#548 text and traces the same 140 commands as #548's relative path (max difference 1e-12), as TestCopiesMatchTheWeb needs. No apps/backend or packages/contracts change. No forbidden test file; structure-check fails planted web, package, tests/, scripts/ and e2e .test paths and passes e2e .spec.ts, Go _test.go and contracts test/*.t.sol. No config, script, turbo task, CI or publish workflow, hook, package script or doc names a removed check, Vitest or removed file outside F530's own record. All e2e and privy specs read, including #548's: each test asserts something, and each removed focus wait is replaced by an auto-waiting action or a visible, hidden or poll wait (TwoPress keeps focus on the same button). structure-check 0, docs-check 0, harness validate ok, apps/web typecheck ok, biome clean on 60 changed files.",
-        "2026-12-17 review pass by reviewer: No blocking findings. Acceptance 1-5 met: no test files, test scripts, Vitest configs or setup files outside apps/web/e2e, apps/backend and packages/contracts/test; structure-check rule fails web, package, tests/, scripts/ and e2e .test paths and passes e2e .spec.ts, Go _test.go and contracts test/*.t.sol; workflow.md owns the rule and AGENTS.md links it; no check, script, turbo task, CI or publish workflow, hook or doc names a removed check, Vitest or removed file, except one Go comment (below). No apps/backend or packages/contracts change. docs.spec: the new focus wait is needed (/ is ignored while focus is still in the search input; onClose moves focus to the trigger), and the removed phone-nav focus assert was before an auto-waiting click. PROJECT audit sampled about 70 rows (R-3, R-45, R-114, R-124, R-170, R-219, R-227, R-228, R-248 and others across R-5..R-261): named checks assert part of each row (Go tests exist for unit citations, e.g. invoices_history_test, invoices_revise_test, due_close_test; web-e2e/e2e/live-e2e specs checked), and manual notes cover the untested parts in almost every row. Not systematic. Non-blocking: (1) R-216 (PROJECT.md:320) and R-225 (:329): Max leaving room for the fee, signing only within the server's gas caps, and the browser check of Privy's request were tested only by the deleted send tests; no manual note names them (named in review 3). (2) R-170 (:238) text still says failed deliveries and store isolation 'are tested'; its Check cell says they have no test. (3) R-228 (:332) manual note omits payment detail, records and Transactions. (4) R-69 (:135) manual names the settling line and Check status result, which navigation.spec asserts. (5) R-219 (:323) manual does not name 'Cancel signs nothing'. (6) apps/backend/internal/address/option_test.go:8 names the deleted receive-address.test.ts; out of this task's scope, needs a follow-up. (7) D-48 (:420) still says 'Keep focused unit tests'. (8) Money clauses now manual only, owner's call: R-248 sum, R-227 form fee lines, R-244 round-up, R-114 keccak token check. Ran: structure-check 0, docs-check 0, harness validate ok, apps/web typecheck ok, biome clean on 61 changed files."
-      ],
-      "blockedReason": null,
-      "evidence": {
-        "version": 3,
-        "status": "passed",
-        "at": "2026-12-17T23:44:40Z",
-        "checks": [
-          {
-            "id": "harness",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 0.0,
-            "log": ""
-          },
-          {
-            "id": "docs-check",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 0.0,
-            "log": ""
-          },
-          {
-            "id": "structure-check",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 0.3,
-            "log": ""
-          },
-          {
-            "id": "lint",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 0.3,
-            "log": ""
-          },
-          {
-            "id": "typecheck",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 0.1,
-            "log": ""
-          },
-          {
-            "id": "unit",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 66.2,
-            "log": ""
-          },
-          {
-            "id": "build",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 6.6,
-            "log": ""
-          },
-          {
-            "id": "e2e",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 29.2,
-            "log": ""
-          },
-          {
-            "id": "browser-packages",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 0.0,
-            "log": "",
-            "cached": true
-          },
-          {
-            "id": "keep",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 0.0,
-            "log": ""
-          }
-        ],
-        "taskHash": "99b99919e5a0a6b6",
-        "filesHash": "d29fd7added95c8d",
-        "proof": {
-          "1": "structure-check: fails on any test file outside apps/web/e2e, apps/backend and packages/contracts/test; 0 errors on the tree with all Vitest and Python tests removed",
-          "2": "e2e: every remaining web and backend e2e test passes after the non-task specs and checks were removed",
-          "3": "structure-check: a planted web, package, tooling and e2e unit test each failed the check; the clean tree passes",
-          "4": "docs-check: the rule sits in docs/workflow.md, the root AGENTS.md links it, and every link and PROJECT check name resolves",
-          "5": "harness: validate finds no task or rule naming a removed check; lint, typecheck and build pass alongside"
-        },
-        "review": {
-          "result": "pass",
-          "by": "reviewer",
-          "summary": "No blocking findings. Acceptance 1-5 met: no test files, test scripts, Vitest configs or setup files outside apps/web/e2e, apps/backend and packages/contracts/test; structure-check rule fails web, package, tests/, scripts/ and e2e .test paths and passes e2e .spec.ts, Go _test.go and contracts test/*.t.sol; workflow.md owns the rule and AGENTS.md links it; no check, script, turbo task, CI or publish workflow, hook or doc names a removed check, Vitest or removed file, except one Go comment (below). No apps/backend or packages/contracts change. docs.spec: the new focus wait is needed (/ is ignored while focus is still in the search input; onClose moves focus to the trigger), and the removed phone-nav focus assert was before an auto-waiting click. PROJECT audit sampled about 70 rows (R-3, R-45, R-114, R-124, R-170, R-219, R-227, R-228, R-248 and others across R-5..R-261): named checks assert part of each row (Go tests exist for unit citations, e.g. invoices_history_test, invoices_revise_test, due_close_test; web-e2e/e2e/live-e2e specs checked), and manual notes cover the untested parts in almost every row. Not systematic. Non-blocking: (1) R-216 (PROJECT.md:320) and R-225 (:329): Max leaving room for the fee, signing only within the server's gas caps, and the browser check of Privy's request were tested only by the deleted send tests; no manual note names them (named in review 3). (2) R-170 (:238) text still says failed deliveries and store isolation 'are tested'; its Check cell says they have no test. (3) R-228 (:332) manual note omits payment detail, records and Transactions. (4) R-69 (:135) manual names the settling line and Check status result, which navigation.spec asserts. (5) R-219 (:323) manual does not name 'Cancel signs nothing'. (6) apps/backend/internal/address/option_test.go:8 names the deleted receive-address.test.ts; out of this task's scope, needs a follow-up. (7) D-48 (:420) still says 'Keep focused unit tests'. (8) Money clauses now manual only, owner's call: R-248 sum, R-227 form fee lines, R-244 round-up, R-114 keccak token check. Ran: structure-check 0, docs-check 0, harness validate ok, apps/web typecheck ok, biome clean on 61 changed files.",
-          "at": "2026-12-17T23:52:08Z",
-          "filesHash": "d29fd7added95c8d"
-        },
-        "commit": "0fe1d136",
-        "doneAt": "2026-12-17T23:52:35Z"
-      },
-      "branch": "test/f530-tests-e2e-only",
-      "baseCommit": "4b8afc8c0d7fb2b25087dba2491144f2541e11ea",
-      "failedVerifies": 0,
-      "delivery": {
-        "mode": "pr",
-        "branch": "test/f530-tests-e2e-only",
-        "base": "main"
-      }
-    },
-    {
-      "id": "F532",
-      "type": "perf",
-      "behavior": "Web app, shared UI package, and SDKs eliminate barrel bundle bloat, permanent ghost polling, 1s checkout QR re-renders, coarse cache storms, and SDK buffering/copy inefficiencies while preserving checkout security invariants.",
-      "acceptance": [
-        "Next.js optimizes @forwend/ui-web imports, defers DOCS_PAGES out of /privacy, /terms, and initial /docs chunks (server CodeBlock, fixed DocsSearch), lazy-loads AppShell sheets and CrossChainPay, and trims landing ArtCanvas/SVG/font/unused kit image overhead.",
-        "SetupGuide persists closed state and stops ghost-polling completed profiles, multi-page InvoicesTable pauses polling, duplicate /transactions and finalized detail polls stop, saveProfileMode and mutations use scoped RTK Query invalidation, and WaitingStoreProvider stops leaking unresolved promises.",
-        "/pay and /embed stop 1s full-page QrCode re-encoding and closed Sheet rendering, DataTable/TransactionsTable/BalanceChart avoid dual DOM trees and pointermove spline recomputation, and proxy.ts validates embed origins before fetching.",
-        "SDKs (packages/node, packages/react, apps/example-merchant) deduplicate x402 requirements misses, cap Express response buffering, stream verifyWebhook HMAC without payload copies, add retry jitter with sideEffects:false, and stop reloading the checkout iframe on title/height prop changes."
-      ],
-      "dependsOn": [],
-      "state": "passing",
-      "verification": [
-        "lint",
-        "typecheck",
-        "web-build",
-        "web-e2e",
-        "browser-packages",
-        "structure-check",
-        "docs-check"
-      ],
-      "refs": [
-        "R-11",
-        "R-45",
-        "D-47",
-        "R-182"
-      ],
-      "keep": [
-        "packages/contracts/*",
-        "apps/backend/*"
-      ],
-      "review": true,
-      "notes": [
-        "2026-12-20 review pass by reviewer: Four-way adversarial audit plus fresh independent final merge review verified Next.js bundle/docs/landing splits, polling and scoped RTK Query invalidation, checkout QR/Sheet/DataTable/proxy optimizations, SDK x402/webhook/iframe hardening, stacked swipeable Toast with separate hover/focus tracking, editorial InvoiceDocument previews, pay-status explorer link, and updated DESIGN.md/rules.md."
-      ],
-      "blockedReason": null,
-      "evidence": {
-        "version": 3,
-        "status": "passed",
-        "at": "2026-12-20T20:53:55Z",
-        "checks": [
-          {
-            "id": "harness",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 0.1,
-            "log": ""
-          },
-          {
-            "id": "docs-check",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 0.0,
-            "log": ""
-          },
-          {
-            "id": "structure-check",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 0.3,
-            "log": ""
-          },
-          {
-            "id": "lint",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 0.3,
-            "log": ""
-          },
-          {
-            "id": "typecheck",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 0.1,
-            "log": ""
-          },
-          {
-            "id": "unit",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 80.3,
-            "log": ""
-          },
-          {
-            "id": "build",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 2.8,
-            "log": ""
-          },
-          {
-            "id": "e2e",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 33.4,
-            "log": ""
-          },
-          {
-            "id": "browser-packages",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 1.0,
-            "log": ""
-          },
-          {
-            "id": "web-build",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 8.1,
-            "log": ""
-          },
-          {
-            "id": "web-e2e",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 28.8,
-            "log": ""
-          },
-          {
-            "id": "keep",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 0.0,
-            "log": ""
-          }
-        ],
-        "taskHash": "77012c3badfa45a6",
-        "filesHash": "05f4fae780cee8e0",
-        "proof": {
-          "1": "web-build: production Next.js build passes with optimized ui-web imports, deferred docs chunks, lazy AppShell/CrossChainPay, and trimmed landing assets",
-          "2": "web-e2e: SetupGuide dismissal, multi-page polling pause, finalized detail poll stop, scoped RTK Query invalidation, and WaitingStoreProvider pass web-e2e",
-          "3": "web-e2e: /pay and /embed checkout flows, pay-status explorer link, DataTable/charts, and proxy origin validation pass web-e2e",
-          "4": "browser-packages: packages/node, packages/react, packages/ui-web, and example-merchant pass typecheck, lint, build, and browser-packages checks"
-        },
-        "review": {
-          "result": "pass",
-          "by": "reviewer",
-          "summary": "Four-way adversarial audit plus fresh independent final merge review verified Next.js bundle/docs/landing splits, polling and scoped RTK Query invalidation, checkout QR/Sheet/DataTable/proxy optimizations, SDK x402/webhook/iframe hardening, stacked swipeable Toast with separate hover/focus tracking, editorial InvoiceDocument previews, pay-status explorer link, and updated DESIGN.md/rules.md.",
-          "at": "2026-12-20T20:55:42Z",
-          "filesHash": "05f4fae780cee8e0"
-        },
-        "commit": "cb20de00",
-        "doneAt": "2026-12-20T20:56:44Z"
-      },
-      "branch": "perf/f532-web-app-shared",
-      "baseCommit": "3c7da1ca61a944e06ff942c4e996e9bf9338b30e",
-      "failedVerifies": 0,
-      "delivery": {
-        "mode": "pr",
-        "branch": "perf/f532-web-app-shared",
-        "base": "main"
-      }
-    },
-    {
       "id": "F533",
       "type": "perf",
       "behavior": "Production v3 InvoiceReceiverFactory and InvoiceReceiver cut per-invoice deploy and settle gas by >50% on EVM and Tempo for the Safe production deployment without disturbing existing v1/v1.1/v2 factories.",
@@ -666,132 +370,6 @@
       ],
       "blockedReason": null,
       "evidence": null
-    },
-    {
-      "id": "F534",
-      "type": "fix",
-      "behavior": "Payments and settlement recover from an empty chain rollback, and the audited backend and web bugs are fixed",
-      "acceptance": [
-        "A halted safe-head chain whose rollback dropped no recorded row resumes by itself, and a deposit made during the halt is booked",
-        "A halt that dropped a confirmed row, or on a finalized-head chain, stays until an operator clears it",
-        "Backend audit fixes keep every API contract, ledger and settlement test passing",
-        "Web and package audit fixes keep lint, types and browser tests passing"
-      ],
-      "dependsOn": [],
-      "state": "passing",
-      "verification": [
-        "unit"
-      ],
-      "refs": [
-        "R-264",
-        "R-259",
-        "D-45"
-      ],
-      "keep": [
-        "packages/contracts/*"
-      ],
-      "review": true,
-      "notes": [
-        "2026-12-21 review pass by independent reviewer: Four rounds. Rounds 1-3 found: one stale answer could end a halt, a new-fork row could hide a dropped one, deep deposits were not read again, a full budget group blocked a free provider, the runbook SQL started too high. Each was reproduced, fixed and re-checked. Round 4: pass, two minor load notes, no money risk."
-      ],
-      "blockedReason": null,
-      "evidence": {
-        "version": 3,
-        "status": "passed",
-        "at": "2026-12-21T20:42:26Z",
-        "checks": [
-          {
-            "id": "harness",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 0.1,
-            "log": ""
-          },
-          {
-            "id": "docs-check",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 0.0,
-            "log": ""
-          },
-          {
-            "id": "structure-check",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 0.2,
-            "log": ""
-          },
-          {
-            "id": "lint",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 0.4,
-            "log": ""
-          },
-          {
-            "id": "typecheck",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 0.1,
-            "log": ""
-          },
-          {
-            "id": "unit",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 0.0,
-            "log": "",
-            "cached": true
-          },
-          {
-            "id": "backend-e2e",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 14.3,
-            "log": ""
-          },
-          {
-            "id": "web-e2e",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 0.0,
-            "log": "",
-            "cached": true
-          },
-          {
-            "id": "keep",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 0.0,
-            "log": ""
-          }
-        ],
-        "taskHash": "3bc9ca9828f93e4d",
-        "filesHash": "86ed78216afa1fcd",
-        "proof": {
-          "1": "unit",
-          "2": "unit",
-          "3": "unit",
-          "4": "web-e2e"
-        },
-        "review": {
-          "result": "pass",
-          "by": "independent reviewer",
-          "summary": "Four rounds. Rounds 1-3 found: one stale answer could end a halt, a new-fork row could hide a dropped one, deep deposits were not read again, a full budget group blocked a free provider, the runbook SQL started too high. Each was reproduced, fixed and re-checked. Round 4: pass, two minor load notes, no money risk.",
-          "at": "2026-12-21T20:50:16Z",
-          "filesHash": "86ed78216afa1fcd"
-        },
-        "commit": "f25583d4",
-        "doneAt": "2026-12-21T20:52:56Z"
-      },
-      "branch": "fix/f534-payments-settlement-recover",
-      "baseCommit": "8f17270e80566cd5879eb67df29630e04fbdc39d",
-      "failedVerifies": 0,
-      "delivery": {
-        "mode": "pr",
-        "branch": "fix/f534-payments-settlement-recover",
-        "base": "main"
-      }
     },
     {
       "id": "F535",
@@ -896,6 +474,40 @@
         "branch": "fix/f535-backend-passes-security",
         "base": "main"
       }
+    },
+    {
+      "id": "F536",
+      "type": "fix",
+      "behavior": "The balance report says in plain words where a merchant's money is and what needs attention",
+      "acceptance": [
+        "The report answers first whether everything adds up, and says in plain words which network is behind or what needs review",
+        "An opened row shows where the money came from and went, and its lines add up to what is there now",
+        "Internal checks show only when they are not clear, with what to do"
+      ],
+      "dependsOn": [],
+      "state": "active",
+      "verification": [
+        "web-e2e",
+        "unit"
+      ],
+      "refs": [
+        "R-165"
+      ],
+      "keep": [
+        "packages/contracts/*",
+        "apps/backend/*"
+      ],
+      "review": true,
+      "notes": [],
+      "blockedReason": null,
+      "evidence": {
+        "version": 3,
+        "status": "running",
+        "at": "2026-12-21T21:56:25Z",
+        "pid": 61766
+      },
+      "branch": "fix/f536-balance-report-says",
+      "baseCommit": "6e5d52a2cc307111d032fe91f17daf26d7a19fd6"
     }
   ],
   "lastWrapup": {

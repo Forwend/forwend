@@ -56,6 +56,12 @@ export function DatesShowcase() {
           onChange={() => {}}
           error="Choose both days: a statement covers a period."
         />
+        <DateRangePicker
+          label="Period, hidden label"
+          hideLabel
+          value={{ from: null, to: null }}
+          onChange={() => {}}
+        />
       </div>
       <div className="rounded-lg border border-line bg-surface p-3">
         <Calendar label="Calendar, with a chosen day" value="2026-10-21" onChange={() => {}} />
