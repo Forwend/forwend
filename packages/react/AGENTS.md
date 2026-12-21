@@ -5,4 +5,4 @@
 
 - Build: `bun run --cwd packages/react build` writes `dist/`; it reads `@forwend/js` from that package's `dist/`.
 - `node scripts/check-browser-packages.mjs` packs both packages: files, gzip budget, a fresh install.
-- Version 0.1.1 is published on npm. Later releases need the owner's approval and publish from CI ([PLAN](../../PLAN.md)).
+- Version 0.1.2 is published on npm. Later releases need the owner's approval and publish from CI ([PLAN](../../PLAN.md)).

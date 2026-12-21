@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.2 (2026-12-21)
+
+- Hardened `forwend/x402` middleware: releases the payment on `>=400` responses even after `writeHead(200)` or `write()` without flushing pre-error chunks, releases on client disconnect during `verify()` or before `settle()`, caps Express response buffering with overflow release, deduplicates requirement fetches, rejects empty `PAYMENT-SIGNATURE` headers, fails fast when `FORWEND_API_KEY` is unset, and isolates throwing callbacks.
+- `verifyWebhook` streams HMAC verification without copying payloads; client retries add jitter and the package declares `sideEffects: false`.
+- `CrossChain` and `InvoiceDetails["crossChain"]` include `coingeckoId`, and `PaymentCrossChain["destinationTxs"]` includes optional `explorerUrl`.
+
 ## 0.3.1 (2026-12-02)
 
 - `paid()` takes prices from $0.001, down from $0.01, to $100. The API takes the same range.

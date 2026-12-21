@@ -225,18 +225,18 @@ export const REFERENCE_PAGES: readonly DocsArticle[] = [
         fields: [
           {
             name: "forwend",
-            type: "0.3.1 · Node ≥20",
+            type: "0.3.2, Node ≥20",
             description:
               "Checkout sessions, payments, invoices, stores, webhook events, AI agent payments and signature verification. No runtime dependencies.",
           },
           {
             name: "@forwend/js",
-            type: "0.1.1 · browser",
+            type: "0.1.1, browser",
             description: "mountCheckout, payUrl and linkUrl.",
           },
           {
             name: "@forwend/react",
-            type: "0.1.1 · React 18 / 19",
+            type: "0.1.2, React 18 / 19",
             description: "Checkout, PaymentElement and PayButton.",
           },
         ],
@@ -259,6 +259,14 @@ export const REFERENCE_PAGES: readonly DocsArticle[] = [
     title: "Changelog",
     description: "Verified releases, newest first.",
     sections: [
+      {
+        id: "2026-12-21",
+        title: "2026-12-21, SDK patch releases",
+        points: [
+          "forwend 0.3.2 hardens forwend/x402 (releasing on post-header errors, disconnects and buffer overflow, deduplicating requirement fetches, failing fast without an API key, and isolating throwing callbacks), streams verifyWebhook HMAC, adds retry jitter, and syncs CrossChain types with the API.",
+          "@forwend/react 0.1.2 updates Checkout and PaymentElement title in place without reloading the frame when title, initialHeight or readyTimeout changes.",
+        ],
+      },
       {
         id: "2026-12-02",
         title: "2026-12-02 · Agent payments",
