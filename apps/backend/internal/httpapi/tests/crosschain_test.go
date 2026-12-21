@@ -3,6 +3,7 @@ package tests
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"log/slog"
 	"math/big"
 	"net/http"
@@ -43,6 +44,23 @@ func crossChainEnv(t *testing.T) (invoiceEnv, *intentstest.Fake) {
 		t.Fatal(err)
 	}
 	return e, fake
+}
+
+// liveBob gives the second owner a wallet and live mode.
+func (e invoiceEnv) liveBob(t *testing.T) {
+	t.Helper()
+	e.exec(t, `INSERT INTO profile_wallets (profile_id, provider, provider_wallet_id, chain_family, address)
+		VALUES ($1, 'privy', 'bob-wallet', 'evm', '0x3333333333333333333333333333333333333333')`, e.bobProfile)
+	e.exec(t, `UPDATE profiles SET livemode = true WHERE id = $1`, e.bobProfile)
+}
+
+func (e invoiceEnv) bobInvoice(t *testing.T, key string) string {
+	t.Helper()
+	made := e.post(t, "did:privy:bob", e.bobProfile, key, `{"amountUsd": "100", "expiresIn": 86400}`)
+	if made.status != http.StatusCreated {
+		t.Fatalf("create: %d %v", made.status, made.body)
+	}
+	return e.link(t, made.body["invoiceId"].(string))
 }
 
 func liveInvoice(t *testing.T, e invoiceEnv, key string, expiresIn int) (string, map[uint64]map[string]any) {
@@ -175,6 +193,11 @@ func TestCrossChainTokensLeaveOutAnUnquotablePairAndBitcoin(t *testing.T) {
 	price := e.call(t, "GET", crossPath+pay+"/crosschain/price?originAsset="+url.QueryEscape(ethAsset), "", "", "")
 	if price.status != http.StatusUnprocessableEntity || errorCode(price) != "no_liquidity" {
 		t.Fatalf("price of a pair 1Click can't quote: %d %v", price.status, price.body)
+	}
+	for i := range 3 { // Arbitrum USDC, Tron USDT and ETH, 5 seconds apart
+		if err := keeper.Probe(context.Background(), time.Now().Add(time.Duration(i)*5*time.Second)); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if got := listed(); slices.Contains(got, ethAsset) {
 		t.Fatalf("listed %v after 1Click said it can't quote ETH", got)
@@ -309,9 +332,14 @@ func TestCrossChainCallsShareOneBudgetAcrossInvoices(t *testing.T) {
 	t.Cleanup(func() { invoiceapi.DryQuoteAllRate, invoiceapi.QuoteAllRate = dryRate, quoteRate })
 	e, fake := crossChainEnv(t)
 	var pays []string
-	for i := range invoiceapi.QuoteAllBurst + 1 {
-		pay, _ := liveInvoice(t, e, "key-"+strconv.Itoa(i), 86400)
-		pays = append(pays, pay)
+	e.liveBob(t)
+	for i := range invoiceapi.QuoteAllBurst + 1 { // two owners by turns, each within its own budget
+		if i%2 == 0 {
+			pay, _ := liveInvoice(t, e, "key-"+strconv.Itoa(i), 86400)
+			pays = append(pays, pay)
+		} else {
+			pays = append(pays, e.bobInvoice(t, "key-"+strconv.Itoa(i)))
+		}
 	}
 	price := func(pay, asset string) reply {
 		return e.call(t, "GET", crossPath+pay+"/crosschain/price?originAsset="+url.QueryEscape(asset), "", "", "")
@@ -351,6 +379,79 @@ func TestCrossChainCallsShareOneBudgetAcrossInvoices(t *testing.T) {
 	}
 	if got := fake.QuoteCount() - made; got != invoiceapi.QuoteAllBurst {
 		t.Fatalf("1Click quotes %d, want %d", got, invoiceapi.QuoteAllBurst)
+	}
+}
+
+func TestCrossChainBudgetHasAShareForEachOwner(t *testing.T) {
+	dryRate, quoteRate := invoiceapi.DryQuoteAllRate, invoiceapi.QuoteAllRate
+	invoiceapi.DryQuoteAllRate, invoiceapi.QuoteAllRate = 0, 0
+	t.Cleanup(func() { invoiceapi.DryQuoteAllRate, invoiceapi.QuoteAllRate = dryRate, quoteRate })
+	e, fake := crossChainEnv(t)
+	victim, _ := liveInvoice(t, e, "victim", 86400)
+	e.liveBob(t)
+	var assets []string
+	for i := range invoiceapi.DryQuoteAllBurst {
+		asset := fmt.Sprintf("nep141:cheap-%d.near", i)
+		assets = append(assets, asset)
+		fake.Tokens = append(fake.Tokens, map[string]any{"assetId": asset, "blockchain": "sol", "symbol": "CHEAP" + strconv.Itoa(i),
+			"decimals": 9, "price": 1.5})
+	}
+	keeper := &intents.Keeper{Pool: e.pool, Client: fake.Client(), Every: time.Hour}
+	if err := keeper.Tick(context.Background(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	price := func(pay, asset string) reply {
+		return e.call(t, "GET", crossPath+pay+"/crosschain/price?originAsset="+url.QueryEscape(asset), "", "", "")
+	}
+	quote := func(pay string) reply {
+		return e.call(t, "POST", crossPath+pay+"/crosschain/quotes", "", "", `{"originAsset": "`+tronUSDT+`", "refundTo": "`+refundTo+`"}`)
+	}
+	var pays []string
+	for i := range invoiceapi.QuoteAllBurst {
+		pays = append(pays, e.bobInvoice(t, "key-"+strconv.Itoa(i)))
+	}
+	for _, asset := range assets { // one link walks the token list
+		price(pays[0], asset)
+	}
+	for _, pay := range pays {
+		quote(pay)
+	}
+	if r := price(victim, tronUSDT); r.status != http.StatusOK {
+		t.Fatalf("a price for another owner's payer: %d %v, want 200", r.status, r.body)
+	}
+	if r := quote(victim); r.status != http.StatusCreated {
+		t.Fatalf("a quote for another owner's payer: %d %v, want 201", r.status, r.body)
+	}
+}
+
+// 1Click may have no liquidity for one invoice's amount only, and its owner sets that amount.
+func TestCrossChainTokenOnePayerCouldNotConvertStaysForOthers(t *testing.T) {
+	t.Parallel()
+	e, fake := crossChainEnv(t)
+	pay, _ := liveInvoice(t, e, "key-1", 86400)
+	keeper := &intents.Keeper{Pool: e.pool, Client: fake.Client(), Every: time.Hour}
+	start := time.Now()
+	for i := range 3 { // each token was checked just now, so none is due for an hour
+		if err := keeper.Probe(context.Background(), start.Add(time.Duration(i)*5*time.Second)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	listed := func() bool {
+		r := e.call(t, "GET", crossPath+pay+"/crosschain/tokens", "", "", "")
+		return slices.ContainsFunc(r.body["tokens"].([]any), func(tok any) bool { return tok.(map[string]any)["assetId"] == ethAsset })
+	}
+	fake.Dry = map[string]bool{ethAsset: true}
+	if r := e.call(t, "GET", crossPath+pay+"/crosschain/price?originAsset="+url.QueryEscape(ethAsset), "", "", ""); errorCode(r) != "no_liquidity" {
+		t.Fatalf("price without liquidity: %d %v", r.status, r.body)
+	}
+	if !listed() {
+		t.Fatal("one payer's refusal hid ETH from every payer")
+	}
+	if err := keeper.Probe(context.Background(), start.Add(20*time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if listed() {
+		t.Fatal("ETH is listed after the worker's own next check found no liquidity either")
 	}
 }
 
@@ -601,6 +702,7 @@ func TestCrossChainQuoteRefusesWhat1ClickSignedForAnotherPayment(t *testing.T) {
 			t.Fatalf("%s: %d %v", name, r.status, r.body)
 		}
 	}
+	e, fake = crossChainEnv(t) // the refused quotes spent this owner's budget
 	// A dry answer's address is not signed, so a price that has one is refused.
 	fake.Tamper = func(a map[string]any) {
 		a["quote"].(map[string]any)["depositAddress"] = "0x000000000000000000000000000000000000beef"

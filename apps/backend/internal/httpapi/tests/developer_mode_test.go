@@ -122,3 +122,53 @@ func TestNewProfilesStartLiveOnceAMainnetIsOn(t *testing.T) {
 		t.Fatalf("a profile made with Base on: %d %v", r.status, r.body)
 	}
 }
+
+func TestJobsStayInTheirMode(t *testing.T) {
+	t.Parallel()
+	e := invoiceAPI(t)
+	const alice = "did:privy:alice"
+	base := "/v1/profiles/" + e.aliceProfile
+	made := e.call(t, "POST", base+"/jobs", alice, "job", jobBody)
+	id, _ := made.body["jobId"].(string)
+	if made.status != http.StatusCreated {
+		t.Fatalf("a test job: %d %v", made.status, made.body)
+	}
+	token := made.body["token"].(string)
+	if r := e.call(t, "POST", "/v1/jobs/"+token+"/accept", "", "", `{"name": "Bob", "email": "bob@bob.example"}`); r.status !=
+		http.StatusNoContent {
+		t.Fatalf("accept: %d %v", r.status, r.body)
+	}
+	e.exec(t, "UPDATE chains SET enabled = true WHERE chain_id = 8453")
+	mode := func(live bool) {
+		t.Helper()
+		if r := e.call(t, "PUT", base+"/mode", alice, "", fmt.Sprintf(`{"livemode": %t}`, live)); r.status != http.StatusOK {
+			t.Fatalf("mode: %d %v", r.status, r.body)
+		}
+	}
+	mode(true)
+	for _, c := range []struct{ method, path, body string }{
+		{"GET", "", ""},
+		{"DELETE", "", ""},
+		{"POST", "/payments/2/done", "{}"},
+		{"POST", "/payments", `{"title": "Extra page", "amountUsd": "100", "dueDays": 7}`},
+		{"DELETE", "/payments/2", ""},
+	} {
+		if r := e.call(t, c.method, base+"/jobs/"+id+c.path, alice, "change", c.body); r.status != http.StatusNotFound ||
+			errorCode(r) != "job_not_found" {
+			t.Errorf("%s the test job%s in live mode: %d %v", c.method, c.path, r.status, r.body)
+		}
+	}
+	if r := e.call(t, "POST", base+"/jobs", alice, "job", jobBody); r.status != http.StatusConflict ||
+		errorCode(r) != "idempotency_conflict" {
+		t.Errorf("a replay of the test job in live mode: %d %v", r.status, r.body)
+	}
+	if r := e.call(t, "GET", "/v1/jobs/"+token, "", "", ""); r.status != http.StatusOK {
+		t.Errorf("the client's page of the test job: %d %v", r.status, r.body)
+	}
+	mode(false)
+	r := e.call(t, "GET", base+"/jobs/"+id, alice, "", "")
+	if payments, _ := r.body["payments"].([]any); r.status != http.StatusOK || len(payments) != 2 ||
+		payments[1].(map[string]any)["invoiceId"] != nil {
+		t.Errorf("the test job back in test mode: %d %v", r.status, r.body)
+	}
+}

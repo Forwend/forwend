@@ -23,6 +23,9 @@ type recoveryProgress struct {
 	confirmed    uint64 // the block this round confirmed up to: it completes no further
 }
 
+// recoverWithin is how far behind the clock the fast scan may be while recovery still runs.
+const recoverWithin = 15 * time.Minute
+
 // recoveryChunks log ranges at most per recovery round.
 const recoveryChunks = 5
 
@@ -124,6 +127,15 @@ func (c *Chain) Recover(ctx context.Context) error {
 			return err
 		}
 		next, target = &from, &latest
+	}
+	// A second look can wait while the first one is far behind: both would share the RPC budget and take twice as long.
+	var behind bool
+	if err := c.pool.QueryRow(ctx, `SELECT last_scanned_time > 0 AND last_scanned_time < extract(epoch FROM now()) - $2
+		FROM chain_cursors WHERE chain_id = $1`, c.chainID, int64(recoverWithin/time.Second)).Scan(&behind); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return fmt.Errorf("read chain %d scan time: %w", c.chainID, err)
+	}
+	if behind {
+		return nil
 	}
 	end := min(*target, *next+recoveryChunks*c.span-1)
 	err = c.scanRange(ctx, *next, end, &recoveryProgress{next: end + 1, target: *target}, *next, *next)

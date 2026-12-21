@@ -80,7 +80,8 @@ func checkTyped(name, email string) error {
 	if name == "" || !profile.ValidText(name, profile.MaxClientName, false) {
 		return fmt.Errorf("%w: name must be 1 to %d characters of plain text", ErrInvalid, profile.MaxClientName)
 	}
-	if a, err := mail.ParseAddress(email); err != nil || a.Address != email || len(email) > profile.MaxClientEmail {
+	if a, err := mail.ParseAddress(email); err != nil || a.Address != email || len(email) > profile.MaxClientEmail ||
+		!profile.PlainText(email, false) {
 		return fmt.Errorf("%w: email must be an email address like name@example.com", ErrInvalid)
 	}
 	return nil

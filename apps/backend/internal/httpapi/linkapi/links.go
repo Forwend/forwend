@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/forwend/forwend/apps/backend/internal/httpapi/httpio"
 	"github.com/forwend/forwend/apps/backend/internal/httpapi/mid"
@@ -113,7 +112,7 @@ func countVisit(links *link.Service) http.HandlerFunc {
 }
 
 // The same Idempotency-Key again answers 200 with the same pay token.
-func payLink(links *link.Service, all *mid.Buckets) http.HandlerFunc {
+func payLink(links *link.Service, owners, all *mid.Buckets) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		key, err := httpio.IdempotencyKey(r)
 		if err != nil {
@@ -129,10 +128,9 @@ func payLink(links *link.Service, all *mid.Buckets) http.HandlerFunc {
 			httpio.WriteError(w, r, err)
 			return
 		}
-		allow := func() time.Duration { return all.Wait(mid.Everyone(r)) }
 		inv, created, err := links.Pay(r.Context(), r.PathValue("slug"), key, link.PayRequest{
 			AmountUSD: strings.TrimSpace(body.AmountUSD), ExpectedAmountUSD: strings.TrimSpace(body.ExpectedAmountUSD),
-			ExpectedVersion: body.ExpectedVersion, Allow: allow,
+			ExpectedVersion: body.ExpectedVersion, Allow: mid.OwnerThenAll(r, owners, all),
 		})
 		if err != nil {
 			httpio.WriteError(w, r, err)

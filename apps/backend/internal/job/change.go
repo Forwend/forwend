@@ -37,8 +37,8 @@ func (s *Service) ProposeChange(ctx context.Context, profileID, id, key string, 
 		}
 		// The job row lock orders proposals, withdrawals and the client's accept of the job.
 		var accepted bool
-		err := tx.QueryRow(ctx, "SELECT accepted_at IS NOT NULL FROM jobs WHERE id = $1 AND profile_id = $2 FOR UPDATE",
-			id, profileID).Scan(&accepted)
+		err := tx.QueryRow(ctx, "SELECT accepted_at IS NOT NULL FROM jobs WHERE id = $1 AND profile_id = $2 AND "+
+			ofProfileMode+" FOR UPDATE", id, profileID).Scan(&accepted)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		} else if err != nil {
@@ -144,7 +144,8 @@ func (s *Service) WithdrawChange(ctx context.Context, profileID, id string, posi
 	}
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		var one int
-		err := tx.QueryRow(ctx, "SELECT 1 FROM jobs WHERE id = $1 AND profile_id = $2 FOR UPDATE", id, profileID).Scan(&one)
+		err := tx.QueryRow(ctx, "SELECT 1 FROM jobs WHERE id = $1 AND profile_id = $2 AND "+ofProfileMode+" FOR UPDATE",
+			id, profileID).Scan(&one)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		} else if err != nil {

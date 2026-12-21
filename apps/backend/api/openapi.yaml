@@ -2849,7 +2849,7 @@ paths:
       description: |
         R-232. A dry 1Click quote for exactly what is due on the Base USDC option: what the payer would send, the
         least 1Click converts, and the time. Kept 30 seconds per token and amount. Limited per invoice, apart from
-        quotes, and by a budget all invoices share, spent only when 1Click is asked (429 rate_limited).
+        quotes, per owner, and by a budget all invoices share, both spent only when 1Click is asked (429 rate_limited).
       security: []
       parameters:
         - name: payToken
@@ -2884,8 +2884,8 @@ paths:
         1Click's signature and these fields check out. The pay page checks signed again, then reads the deposit
         address and amounts from it. The same token and refund address get the open quote back while 5 minutes of its
         window are left (201 again). It keeps the Base option as the payer's pick, unless preview is true (the owner's
-        preview, R-125). An invoice gets 20 quotes an hour (429 too_many_quotes), and all invoices share a budget of
-        new quotes (429 rate_limited). A deposit 1Click converts, or a short one it holds,
+        preview, R-125). An invoice gets 20 quotes an hour (429 too_many_quotes). New quotes also spend the
+        owner's own budget, then one all invoices share (429 rate_limited). A deposit 1Click converts, or a short one it holds,
         is 409 pick_locked.
       security: []
       parameters:
@@ -3391,7 +3391,7 @@ paths:
         default close. It has no number until its first deposit (R-141). The same Idempotency-Key, at most 200 bytes
         here, answers 200 with the same invoice; a payer's key never replays the owner's invoices. The answer is the
         invoice as GET /v1/invoices/{payToken} reads it, with payToken, so the pay page opens without reading it again.
-        Limited per link and for all links together; the second is spent only by a Pay that makes an invoice.
+        Limited per link, per owner and for all links together; the last two are spent only by a Pay that makes an invoice.
       security: []
       parameters:
         - $ref: "#/components/parameters/LinkSlug"

@@ -100,7 +100,7 @@ R-221, D-120; the full schema is in openapi.yaml. Owners and Admins turn it with
   - A new profile starts in live mode when a mainnet is switched on, else in test mode.
 - A signed-in request works in its profile's mode, as a key works in its own (R-156).
   - Lists, reads, owed, activity, transactions, exports, balances, token switches, keys and webhook endpoints show only that mode.
-  - Another mode's invoice, payment, link, webhook endpoint or key is 404 until the mode is switched back.
+  - Another mode's invoice, payment, link, job, webhook endpoint or key is 404 until the mode is switched back.
   - A send already prepared finishes in any mode, so a signed transfer is always recorded.
   - New invoices, links, keys and webhook endpoints take the mode; an existing object keeps its own.
   - A send works only on a chain of the mode.
@@ -200,10 +200,12 @@ R-80, D-65; the full schema is in openapi.yaml. The owner's alone (`notification
     - A token 1Click marks deprecated in its symbol, as `USDC(DEPRECATED)`, is left out, as left-out chains are.
       - The worker never stores it, so it can't be priced or quoted either.
     - A token whose last check 1Click answered "No liquidity" is left out until a check is answered (R-245).
+      - Only the worker's check counts. A payer's refusal makes the worker check that token next.
+      - The payer's amount alone may be the reason, so it never hides the token from other payers.
     - A payer's price or quote 1Click refuses for no liquidity is 422 `no_liquidity`: the token's, not the refund address's.
     - Each has the `minimum` 1Click last needed from it, in Base USDC base units, or null (D-126).
     - The worker checks each token with a dry quote for 0.01 USDC, one every 5 seconds, each at most once an hour.
-    - A payer's refused price or quote updates it at once. 1Click names some minimums in dollars; they count 1:1.
+    - A payer's price or quote refused with a minimum updates it at once. 1Click names some minimums in dollars; they count 1:1.
     - A named minimum is asked again at that amount, up to three asks in all: a higher limit can sit behind it.
     - A refusal naming no minimum keeps the token's minimum, or the one this round named, and is logged.
     - A check 1Click can't answer keeps it too and waits 2 minutes. Either way the next token follows.
@@ -816,7 +818,7 @@ R-148, D-98. `cmd/webhooks` sends each delivery as a `POST` of the event's body,
 - A `410`, or a delivery's last failure, turns the endpoint off (`enabled` false).
   - The profile owner gets one email naming the endpoint's host, whatever the profile's email setting.
   - Its waiting deliveries go out once the owner turns it on again; events from while it was off are not sent to it.
-- Each attempt is kept with its status code, a short error without the URL, and how long it took.
+- Each attempt is kept with its status code, a short error without the URL or our own addresses, and how long it took.
 
 ### Deliveries
 
@@ -990,7 +992,9 @@ R-19 and R-42; the full schema is in openapi.yaml.
   - Quotes 5 at once, then one every 10 s, apart from the 20 an hour kept in Postgres.
   - Anyone can make pay tokens from a public link, so all invoices also share a budget of 1Click calls.
   - Prices 20 at once, then one a second; new quotes 10 at once, then one every 5 s.
-  - It is spent only when 1Click is asked: a kept price or quote costs nothing.
+  - Each owner's invoices spend the owner's own budget first, so one account can't empty the shared one.
+    - Prices 12 at once, then one every 2 s; new quotes 8 at once, then one every 10 s.
+  - Both are spent only when 1Click is asked: a kept price or quote costs nothing.
 - `POST /v1/invoices/{payToken}/views` (R-125) counts one pay page load and answers 204.
   - The page sends it once per load, not with each status refresh.
   - The pay page links on the owner's invoice and payment pages add `?preview=1`; the page then sends none (R-125).
@@ -1184,6 +1188,8 @@ R-100, D-81; the full schema is in openapi.yaml. A job is a quote with a payment
   - The job gets a random 32-byte link token. A profile has at most 1000 jobs.
 - `GET /v1/profiles/{profileId}/jobs` lists them newest first, with the total and how many payments are paid.
   - Only jobs of the profile's mode (D-120). A job keeps the mode it was quoted in, and its invoices are of it (R-221).
+    - Reads and changes by id answer 404 for the other mode's job, and a replayed create of it is 409 `idempotency_conflict`.
+    - The client's link works in any mode.
   - It reads one page: `limit` (1–100, default 50) and `cursor`, and `nextCursor` continues it.
   - `q` matches the title or the client's name in any letter case.
 - `GET /v1/profiles/{profileId}/jobs/{jobId}` reads one: the client, the token, and each payment's invoice.
@@ -1542,7 +1548,9 @@ The buckets are in `internal/httpapi/mid/ratelimit.go`. Per-route limits are con
   - Per payer: 5 at once, then one every 10 s. The payer is the last `X-Forwarded-For` address when
     `TRUST_PROXY_HEADER=1`, which a proxy in front (Traefik on staging) sets. Without it every caller looks alike, so
     the budget is per link.
-  - For all links together: 20 at once, then one a second, spent only by a Pay that makes an invoice (R-117).
+  - Per owner: 12 at once, then one every 2 s, so one account can't empty the budget of all links.
+  - For all links together: 20 at once, then one a second.
+  - The last two are spent only by a Pay that makes an invoice (R-117).
   - It is asked just before the insert, so any Pay that makes no invoice spends none, a repeated key included.
 - `POST /v1/jobs/{token}/accept` makes an invoice, so it has its own limits. Accepting a change has its own per-link
   limit and shares the one for everyone.

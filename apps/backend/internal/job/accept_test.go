@@ -68,6 +68,10 @@ func TestAcceptMakesTheDepositOnce(t *testing.T) {
 	if again, err := s.ByToken(ctx, j.Token); err != nil || !again.AcceptedAt.IsZero() || again.Payments[0].InvoiceID != "" {
 		t.Fatalf("after a refused accept: %+v %v, want nothing accepted", again, err)
 	}
+	// U+202E turns the text after it around, so the owner would read another address.
+	if _, err := s.Accept(ctx, j.Token, "Jane Doe", "jane\u202e@bob.example", noLimit); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("accept with a hidden character in the email: %v, want ErrInvalid", err)
+	}
 	accepted, err := s.Accept(ctx, j.Token, "Jane Doe", "jane@bob.example", noLimit)
 	if err != nil {
 		t.Fatal(err)

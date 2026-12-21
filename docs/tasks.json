@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "nextId": 535,
+  "nextId": 536,
   "tasks": [
     {
       "id": "F332",
@@ -792,6 +792,103 @@
         "branch": "fix/f534-payments-settlement-recover",
         "base": "main"
       }
+    },
+    {
+      "id": "F535",
+      "type": "fix",
+      "behavior": "The backend passes a security audit, and its slowest measured paths are faster",
+      "acceptance": [
+        "Every confirmed security finding in sign-in, API keys, tenant access, rate limits, webhooks, email and x402 has a test that failed before its fix",
+        "Each speed change has a before and after measurement, and no API answer or money result changes",
+        "Every existing backend and browser test passes"
+      ],
+      "dependsOn": [],
+      "state": "verified",
+      "verification": [
+        "unit",
+        "backend-e2e",
+        "web-e2e"
+      ],
+      "refs": [
+        "R-138",
+        "R-144",
+        "R-156",
+        "R-171"
+      ],
+      "keep": [
+        "packages/contracts/*"
+      ],
+      "review": true,
+      "notes": [
+        "2026-12-21 review pass by independent reviewer: Round 1 failed: webhook DNS errors showed internal addresses, a token enabled during the recovery pause lost its overlap, payment-link Pay had no owner budget, openapi was behind. All fixed with tests that fail without the fix. Round 2 passed with no new defects."
+      ],
+      "blockedReason": null,
+      "evidence": {
+        "version": 3,
+        "status": "passed",
+        "at": "2026-12-21T21:28:27Z",
+        "checks": [
+          {
+            "id": "docs-check",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": ""
+          },
+          {
+            "id": "structure-check",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.3,
+            "log": ""
+          },
+          {
+            "id": "unit",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 109.6,
+            "log": ""
+          },
+          {
+            "id": "backend-e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 28.5,
+            "log": ""
+          },
+          {
+            "id": "web-e2e",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 42.5,
+            "log": ""
+          },
+          {
+            "id": "keep",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": ""
+          }
+        ],
+        "taskHash": "24391f68cffce580",
+        "filesHash": "66370ad61c1b494d",
+        "proof": {
+          "1": "unit: TestCrossChainBudgetHasAShareForEachOwner, TestLinkPayBudgetHasAShareForEachOwner, TestCrossChainTokenOnePayerCouldNotConvertStaysForOthers, TestWithEnvGivesEachProcessOnlyItsSecrets, TestAcceptMakesTheDepositOnce, TestReasonLeavesOutOurNetwork, TestJobsStayInTheirMode, TestTextPostgresCannotStoreIsMalformed",
+          "2": "unit: TestRecoveryWaitsWhileTheFastScanIsFarBehind, TestTokenEnabledWhileRecoveryWaitsKeepsItsOverlap; live Base catch-up about 779 to 1515 blocks a second, one run each",
+          "3": "web-e2e: full browser suite; backend-e2e and unit in full"
+        },
+        "review": {
+          "result": "pass",
+          "by": "independent reviewer",
+          "summary": "Round 1 failed: webhook DNS errors showed internal addresses, a token enabled during the recovery pause lost its overlap, payment-link Pay had no owner budget, openapi was behind. All fixed with tests that fail without the fix. Round 2 passed with no new defects.",
+          "at": "2026-12-21T21:30:22Z",
+          "filesHash": "66370ad61c1b494d"
+        }
+      },
+      "branch": "fix/f535-backend-passes-security",
+      "baseCommit": "6e5d52a2cc307111d032fe91f17daf26d7a19fd6",
+      "failedVerifies": 0
     }
   ],
   "lastWrapup": {

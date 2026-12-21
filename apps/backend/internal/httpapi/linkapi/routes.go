@@ -8,11 +8,13 @@ import (
 	"github.com/forwend/forwend/apps/backend/internal/link"
 )
 
-// Pay is limited per payer behind a trusted proxy, else per link; only a Pay that makes an invoice spends the shared budget.
+// Pay is limited per payer behind a trusted proxy, else per link; only a Pay that makes an invoice spends the others.
 const (
 	PayRate, PayBurst       = 0.1, 5
 	PayAllRate, PayAllBurst = 1, 20
-	VisitRate, VisitBurst   = 0.2, 5
+	// Each owner's links take from the owner's own budget first, so one account can't empty the shared one.
+	PayOwnerRate, PayOwnerBurst = 0.5, 12
+	VisitRate, VisitBurst       = 0.2, 5
 )
 
 // A link is an invoice template, so the invoice permissions reach it.
@@ -31,5 +33,5 @@ func Routes(mux *http.ServeMux, g mid.Guards, links *link.Service) {
 	mux.Handle("POST /v1/links/{slug}/visits", mid.Limit(mid.NewBuckets(VisitRate, VisitBurst), perLink,
 		countVisit(links)))
 	mux.Handle("POST /v1/links/{slug}/pay", mid.Limit(mid.NewBuckets(PayRate, PayBurst), perPayer,
-		payLink(links, mid.NewBuckets(PayAllRate, PayAllBurst))))
+		payLink(links, mid.NewBuckets(PayOwnerRate, PayOwnerBurst), mid.NewBuckets(PayAllRate, PayAllBurst))))
 }

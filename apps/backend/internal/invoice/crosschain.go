@@ -67,6 +67,7 @@ func (s *Service) SetCrossChain(c *intents.Client) { s.crossChain, s.crossChainO
 
 type crossTarget struct {
 	invoice Invoice
+	owner   string // the user, for the shared budgets
 	option  Option
 	due     *big.Int
 }
@@ -100,8 +101,10 @@ func (s *Service) crossTarget(ctx context.Context, payToken string, now time.Tim
 	}
 	option := inv.Options[i]
 	var converting bool
-	if err := s.pool.QueryRow(ctx, "SELECT "+ConvertingSQL, inv.ID).Scan(&converting); err != nil {
-		return crossTarget{}, fmt.Errorf("read invoice %s quotes: %w", inv.ID, err)
+	var owner string
+	if err := s.pool.QueryRow(ctx, "SELECT "+ConvertingSQL+`, (SELECT p.user_id::text FROM invoices i
+		JOIN profiles p ON p.id = i.profile_id WHERE i.id = $1)`, inv.ID).Scan(&converting, &owner); err != nil {
+		return crossTarget{}, fmt.Errorf("read invoice %s quotes and owner: %w", inv.ID, err)
 	}
 	if converting { // a deposit 1Click saw pays the invoice: another would pay it twice
 		return crossTarget{}, ErrPickLocked
@@ -114,7 +117,7 @@ func (s *Service) crossTarget(ctx context.Context, payToken string, now time.Tim
 	if due.Sign() <= 0 {
 		return crossTarget{}, fmt.Errorf("%w: nothing due", ErrCrossChainOff)
 	}
-	return crossTarget{invoice: inv, option: option, due: due}, nil
+	return crossTarget{invoice: inv, owner: owner, option: option, due: due}, nil
 }
 
 // CrossChainTokens leaves out memo chains, unpriced tokens, tokens the invoice takes directly and dry routes.
@@ -183,7 +186,7 @@ var refundAddress = regexp.MustCompile(`^[A-Za-z0-9._:-]{1,200}$`)
 
 // allow spends from the shared budget only when 1Click is called; a wait over 0 refuses with *TooSoonError.
 func (s *Service) QuoteCrossChain(ctx context.Context, payToken, origin, refundTo string, dry, preview bool,
-	allow func() time.Duration) (CrossQuote, error) {
+	allow func(owner string) time.Duration) (CrossQuote, error) {
 	now := s.currentTime()
 	target, err := s.crossTarget(ctx, payToken, now)
 	if err != nil {
@@ -205,7 +208,7 @@ func (s *Service) QuoteCrossChain(ctx context.Context, payToken, origin, refundT
 	ask := intents.Ask{Origin: origin, Amount: target.due, Recipient: target.option.ReceiveAddress, RefundTo: refundTo,
 		Deadline: deadline}
 	if dry {
-		return s.dryQuote(ctx, ask, token, now, allow)
+		return s.dryQuote(ctx, ask, token, now, func() time.Duration { return allow(target.owner) })
 	}
 	// ponytail: the reuse and the limits read, then insert, without a lock, so two requests at the same moment can make
 	// one quote more, also for two refund addresses; the per-invoice request limit keeps that small.
@@ -216,7 +219,7 @@ func (s *Service) QuoteCrossChain(ctx context.Context, payToken, origin, refundT
 	if q.ID != "" {
 		return q, s.pickBase(ctx, payToken, target, preview)
 	}
-	if wait := allow(); wait > 0 {
+	if wait := allow(target.owner); wait > 0 {
 		return CrossQuote{}, &TooSoonError{Wait: wait}
 	}
 	quote, err := s.crossChain.Quote(ctx, ask, false)
@@ -294,8 +297,8 @@ func crossQuote(quote intents.Quote, token intents.Token, refundTo string) Cross
 
 func (s *Service) learnMinimum(ctx context.Context, origin string, err error, now time.Time) {
 	if errors.Is(err, intents.ErrNoLiquidity) {
-		if err := intents.SetNoLiquidity(ctx, s.pool, origin, now); err != nil {
-			slog.Warn("keep 1Click's no liquidity", "err", err)
+		if err := intents.CheckSoon(ctx, s.pool, origin, now); err != nil {
+			slog.Warn("check a 1Click token soon", "err", err)
 		}
 		return
 	}

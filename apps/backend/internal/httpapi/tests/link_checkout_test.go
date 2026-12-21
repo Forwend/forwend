@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/forwend/forwend/apps/backend/internal/httpapi/linkapi"
 	"github.com/forwend/forwend/apps/backend/internal/invoice"
 	"github.com/forwend/forwend/apps/backend/internal/link"
 )
@@ -177,7 +178,7 @@ func TestLinkPayIsRateLimited(t *testing.T) {
 	}
 	links := link.NewService(e.pool, invoice.NewService(e.pool))
 	asked := 0
-	refuse := func() time.Duration { asked++; return time.Second }
+	refuse := func(string) time.Duration { asked++; return time.Second }
 	off := saveLink(t, e, "did:privy:alice", "/v1/profiles/"+e.aliceProfile+"/links/eeeeeeee-0000-4000-8000-000000000002",
 		`{"title": "Old", "amountUsd": "1", "active": false}`).body["slug"].(string)
 	for _, c := range []struct{ slug, amount string }{{"zzzzzzzzzzzz", ""}, {"Bad", ""}, {off, ""}, {slug, "5"}} {
@@ -299,5 +300,38 @@ func TestUnpaidClosedLinkCheckoutsDontUseUpTheDaysQuota(t *testing.T) {
 	}
 	if r := e.call(t, "POST", "/v1/links/"+slug+"/pay", "", "k-1", `{}`); r.status != http.StatusCreated {
 		t.Errorf("Pay after a day of unpaid closed checkouts: %d %v", r.status, r.body)
+	}
+}
+
+func TestLinkPayBudgetHasAShareForEachOwner(t *testing.T) {
+	t.Parallel()
+	e := invoiceAPI(t)
+	e.exec(t, `INSERT INTO profile_wallets (profile_id, provider, provider_wallet_id, chain_family, address)
+		VALUES ($1, 'privy', 'bob-wallet', 'evm', '0x3333333333333333333333333333333333333333')`, e.bobProfile)
+	e.exec(t, `INSERT INTO profile_billing_details SELECT (jsonb_populate_record(b, jsonb_build_object('profile_id', $1::text))).*
+		FROM profile_billing_details b WHERE profile_id = $2`, e.bobProfile, e.aliceProfile)
+	e.exec(t, "UPDATE profiles SET kind = 'freelancer' WHERE id = $1", e.bobProfile)
+	pay := func(slug, key string) reply { return e.call(t, "POST", "/v1/links/"+slug+"/pay", "", key, `{}`) }
+	victim := saveLink(t, e, "did:privy:alice", "/v1/profiles/"+e.aliceProfile+"/links/eeeeeeee-0000-4000-8000-000000000001",
+		`{"title": "Shop", "amountUsd": "1"}`).body["slug"].(string)
+	made := 0
+	for l := range linkapi.PayAllBurst/linkapi.PayBurst + 1 { // each link has its own limit, so one owner uses several
+		saved := saveLink(t, e, "did:privy:bob", "/v1/profiles/"+e.bobProfile+"/links/ffffffff-0000-4000-8000-00000000000"+strconv.Itoa(l),
+			`{"title": "Many", "amountUsd": "1"}`)
+		if saved.status != http.StatusOK {
+			t.Fatalf("save link %d: %d %v", l, saved.status, saved.body)
+		}
+		slug := saved.body["slug"].(string)
+		for i := range linkapi.PayBurst {
+			if pay(slug, "k-"+strconv.Itoa(i)).status == http.StatusCreated {
+				made++
+			}
+		}
+	}
+	if made < linkapi.PayOwnerBurst {
+		t.Fatalf("one owner's links made %d checkouts, want at least %d", made, linkapi.PayOwnerBurst)
+	}
+	if r := pay(victim, "k-1"); r.status != http.StatusCreated {
+		t.Fatalf("a Pay on another owner's link: %d %v, want 201", r.status, r.body)
 	}
 }

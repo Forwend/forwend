@@ -924,3 +924,19 @@ func TestPaymentHeldOnAnotherOptionAndLookupByNumberHashAddressOrReference(t *te
 		}
 	}
 }
+
+func TestTextPostgresCannotStoreIsMalformed(t *testing.T) {
+	t.Parallel()
+	e := invoiceAPI(t)
+	for _, path := range []string{"/payments?reference=%00", "/payments?reference=%ff", "/payments/%00", "/invoices/%00",
+		"/checkout-sessions/%00", "/sends/%00", "/sends/fee?chainId=84532&token=%00"} {
+		if r := e.call(t, "GET", "/v1/profiles/"+e.aliceProfile+path, "did:privy:alice", "", ""); r.status !=
+			http.StatusBadRequest || errorCode(r) != "malformed_request" {
+			t.Errorf("GET %s: %d %v", path, r.status, r.body)
+		}
+	}
+	if r := e.call(t, "GET", "/v1/profiles/"+e.aliceProfile+"/sends/not-an-id", "did:privy:alice", "", ""); r.status !=
+		http.StatusNotFound {
+		t.Errorf("a send id that is no UUID: %d %v", r.status, r.body)
+	}
+}

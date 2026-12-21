@@ -382,3 +382,71 @@ func TestRecoveryWaitsWhenAnEndpointThatMayKeepHistoryIsDown(t *testing.T) {
 		t.Fatalf("next block %d (%v), want it kept at 1", next, err)
 	}
 }
+
+func TestRecoveryWaitsWhileTheFastScanIsFarBehind(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	c, p := proxiedChain(t, e)
+	e.anvil.Transfer(e.token, receive, "5000000")
+	e.anvil.Mine(2)
+	logs := func() (n int) {
+		t.Helper()
+		if err := c.Recover(ctx); err != nil {
+			t.Fatal(err)
+		}
+		for _, call := range p.Calls() {
+			if call.Method == "eth_getLogs" {
+				n++
+			}
+		}
+		return n
+	}
+	if _, err := e.pool.Exec(ctx, "UPDATE chain_cursors SET last_scanned_time = extract(epoch FROM now())::bigint - 3600"); err != nil {
+		t.Fatal(err)
+	}
+	if n := logs(); n != 0 {
+		t.Fatalf("recovery made %d log queries while the fast scan was an hour behind", n)
+	}
+	if _, err := e.pool.Exec(ctx, "UPDATE chain_cursors SET last_scanned_time = extract(epoch FROM now())::bigint"); err != nil {
+		t.Fatal(err)
+	}
+	if n := logs(); n == 0 {
+		t.Fatal("recovery did not run once the fast scan caught up")
+	}
+	if got, n := e.rows(t); n != 1 {
+		t.Fatalf("rows %v, want the deposit recovery read", got)
+	}
+}
+
+func TestTokenEnabledWhileRecoveryWaitsKeepsItsOverlap(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	addWallets(t, e.pool, ours)
+	exec := func(sql string) {
+		t.Helper()
+		if _, err := e.pool.Exec(ctx, sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec("UPDATE tokens SET enabled = false")
+	e.anvil.Transfer(e.token, ours, "1000000")
+	e.anvil.Mine(6 * RescanDepth)
+	if err := e.chain.ScanNew(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.chain.Recover(ctx); err != nil { // an unfinished sweep, already past the transfer
+		t.Fatal(err)
+	}
+	exec("UPDATE chain_cursors SET last_finalized_block = 10, last_scanned_time = extract(epoch FROM now())::bigint - 3600")
+	exec("UPDATE tokens SET enabled = true")
+	if err := e.chain.Recover(ctx); err != nil {
+		t.Fatal(err)
+	}
+	exec("UPDATE chain_cursors SET last_finalized_block = last_scanned_block, last_scanned_time = extract(epoch FROM now())::bigint")
+	if err := e.chain.Recover(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if rows := e.walletRows(t); len(rows) != 1 {
+		t.Fatalf("wallet rows %v, want the transfer inside the token's overlap", rows)
+	}
+}
