@@ -803,7 +803,7 @@
         "Every existing backend and browser test passes"
       ],
       "dependsOn": [],
-      "state": "verified",
+      "state": "passing",
       "verification": [
         "unit",
         "backend-e2e",
@@ -884,11 +884,18 @@
           "summary": "Round 1 failed: webhook DNS errors showed internal addresses, a token enabled during the recovery pause lost its overlap, payment-link Pay had no owner budget, openapi was behind. All fixed with tests that fail without the fix. Round 2 passed with no new defects.",
           "at": "2026-12-21T21:30:22Z",
           "filesHash": "66370ad61c1b494d"
-        }
+        },
+        "commit": "f0444133",
+        "doneAt": "2026-12-21T21:57:08Z"
       },
       "branch": "fix/f535-backend-passes-security",
       "baseCommit": "6e5d52a2cc307111d032fe91f17daf26d7a19fd6",
-      "failedVerifies": 0
+      "failedVerifies": 0,
+      "delivery": {
+        "mode": "pr",
+        "branch": "fix/f535-backend-passes-security",
+        "base": "main"
+      }
     }
   ],
   "lastWrapup": {
