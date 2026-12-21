@@ -372,40 +372,45 @@
       "evidence": null
     },
     {
-      "id": "F535",
+      "id": "F536",
       "type": "fix",
-      "behavior": "The backend passes a security audit, and its slowest measured paths are faster",
+      "behavior": "The balance report says in plain words where a merchant's money is and what needs attention",
       "acceptance": [
-        "Every confirmed security finding in sign-in, API keys, tenant access, rate limits, webhooks, email and x402 has a test that failed before its fix",
-        "Each speed change has a before and after measurement, and no API answer or money result changes",
-        "Every existing backend and browser test passes"
+        "The report answers first whether everything adds up, and says in plain words which network is behind or what needs review",
+        "An opened row shows where the money came from and went, and its lines add up to what is there now",
+        "Internal checks show only when they are not clear, with what to do"
       ],
       "dependsOn": [],
       "state": "passing",
       "verification": [
-        "unit",
-        "backend-e2e",
-        "web-e2e"
+        "web-e2e",
+        "unit"
       ],
       "refs": [
-        "R-138",
-        "R-144",
-        "R-156",
-        "R-171"
+        "R-165"
       ],
       "keep": [
-        "packages/contracts/*"
+        "packages/contracts/*",
+        "apps/backend/*"
       ],
       "review": true,
       "notes": [
-        "2026-12-21 review pass by independent reviewer: Round 1 failed: webhook DNS errors showed internal addresses, a token enabled during the recovery pause lost its overlap, payment-link Pay had no owner budget, openapi was behind. All fixed with tests that fail without the fix. Round 2 passed with no new defects."
+        "2026-12-21 blocked: The branch moved onto the main that has PR 557; start sets the new base",
+        "2026-12-21 review pass by independent reviewer: Round 1 failed: a row with an open check folded away, hidden filters narrowed the headline, cut lines did not add up. Round 2 failed: Export kept the hidden filters, a retry showed the old period's amounts. All fixed; the export and retry faults have a test that failed before. Round 3 passed; its aria-busy remark is applied too."
       ],
       "blockedReason": null,
       "evidence": {
         "version": 3,
         "status": "passed",
-        "at": "2026-12-21T21:28:27Z",
+        "at": "2026-12-21T22:06:12Z",
         "checks": [
+          {
+            "id": "harness",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.1,
+            "log": ""
+          },
           {
             "id": "docs-check",
             "outcome": "passed",
@@ -421,25 +426,36 @@
             "log": ""
           },
           {
+            "id": "lint",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": "",
+            "cached": true
+          },
+          {
+            "id": "typecheck",
+            "outcome": "passed",
+            "exit": 0,
+            "seconds": 0.0,
+            "log": "",
+            "cached": true
+          },
+          {
             "id": "unit",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 109.6,
-            "log": ""
-          },
-          {
-            "id": "backend-e2e",
-            "outcome": "passed",
-            "exit": 0,
-            "seconds": 28.5,
-            "log": ""
+            "seconds": 0.0,
+            "log": "",
+            "cached": true
           },
           {
             "id": "web-e2e",
             "outcome": "passed",
             "exit": 0,
-            "seconds": 42.5,
-            "log": ""
+            "seconds": 0.0,
+            "log": "",
+            "cached": true
           },
           {
             "id": "keep",
@@ -449,65 +465,31 @@
             "log": ""
           }
         ],
-        "taskHash": "24391f68cffce580",
-        "filesHash": "66370ad61c1b494d",
+        "taskHash": "f5e9aa4f3876cfe7",
+        "filesHash": "a9c4f902e71b106f",
         "proof": {
-          "1": "unit: TestCrossChainBudgetHasAShareForEachOwner, TestLinkPayBudgetHasAShareForEachOwner, TestCrossChainTokenOnePayerCouldNotConvertStaysForOthers, TestWithEnvGivesEachProcessOnlyItsSecrets, TestAcceptMakesTheDepositOnce, TestReasonLeavesOutOurNetwork, TestJobsStayInTheirMode, TestTextPostgresCannotStoreIsMalformed",
-          "2": "unit: TestRecoveryWaitsWhileTheFastScanIsFarBehind, TestTokenEnabledWhileRecoveryWaitsKeepsItsOverlap; live Base catch-up about 779 to 1515 blocks a second, one run each",
-          "3": "web-e2e: full browser suite; backend-e2e and unit in full"
+          "1": "web-e2e: payments.spec live run: the summary reads Everything adds up, Base Sepolia is delayed, Some transfers are still being checked, or 1 token has an unexpected transfer",
+          "2": "web-e2e: payments.spec live run checks each line of an opened row; 100.0000 - 0.5123 - 99.4877 = 0.0000 with one digit count",
+          "3": "web-e2e: payments.spec live run: a clear row shows no check, and a zero-amount row with an unexplained balance stays visible as Checking"
         },
         "review": {
           "result": "pass",
           "by": "independent reviewer",
-          "summary": "Round 1 failed: webhook DNS errors showed internal addresses, a token enabled during the recovery pause lost its overlap, payment-link Pay had no owner budget, openapi was behind. All fixed with tests that fail without the fix. Round 2 passed with no new defects.",
-          "at": "2026-12-21T21:30:22Z",
-          "filesHash": "66370ad61c1b494d"
+          "summary": "Round 1 failed: a row with an open check folded away, hidden filters narrowed the headline, cut lines did not add up. Round 2 failed: Export kept the hidden filters, a retry showed the old period's amounts. All fixed; the export and retry faults have a test that failed before. Round 3 passed; its aria-busy remark is applied too.",
+          "at": "2026-12-21T22:08:04Z",
+          "filesHash": "a9c4f902e71b106f"
         },
-        "commit": "f0444133",
-        "doneAt": "2026-12-21T21:57:08Z"
+        "commit": "fa1a8aa5",
+        "doneAt": "2026-12-21T22:08:05Z"
       },
-      "branch": "fix/f535-backend-passes-security",
-      "baseCommit": "6e5d52a2cc307111d032fe91f17daf26d7a19fd6",
+      "branch": "fix/f536-balance-report-says",
+      "baseCommit": "b14051ee695001aae80d549c2cf5ae5674bd8dc4",
       "failedVerifies": 0,
       "delivery": {
         "mode": "pr",
-        "branch": "fix/f535-backend-passes-security",
+        "branch": "fix/f536-balance-report-says",
         "base": "main"
       }
-    },
-    {
-      "id": "F536",
-      "type": "fix",
-      "behavior": "The balance report says in plain words where a merchant's money is and what needs attention",
-      "acceptance": [
-        "The report answers first whether everything adds up, and says in plain words which network is behind or what needs review",
-        "An opened row shows where the money came from and went, and its lines add up to what is there now",
-        "Internal checks show only when they are not clear, with what to do"
-      ],
-      "dependsOn": [],
-      "state": "active",
-      "verification": [
-        "web-e2e",
-        "unit"
-      ],
-      "refs": [
-        "R-165"
-      ],
-      "keep": [
-        "packages/contracts/*",
-        "apps/backend/*"
-      ],
-      "review": true,
-      "notes": [],
-      "blockedReason": null,
-      "evidence": {
-        "version": 3,
-        "status": "running",
-        "at": "2026-12-21T21:56:25Z",
-        "pid": 61766
-      },
-      "branch": "fix/f536-balance-report-says",
-      "baseCommit": "6e5d52a2cc307111d032fe91f17daf26d7a19fd6"
     }
   ],
   "lastWrapup": {
