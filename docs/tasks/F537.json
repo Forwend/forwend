@@ -8,7 +8,7 @@
     "done ID closes a task whose pull request the owner merged by hand, records the checks that never passed, and refuses when the branch has work that is not in it"
   ],
   "dependsOn": [],
-  "state": "verified",
+  "state": "passing",
   "verification": [
     "harness",
     "docs-check",
@@ -112,9 +112,16 @@
       "summary": "Four rounds. Fixed: a reopened task read as merged, the owner's choice lost on reopen, closed records blocking other branches, late record commits lost or overwriting main, number clash between two worktrees, archive on an older branch. Remaining remarks need unusual sequences.",
       "at": "2026-12-21T23:03:47Z",
       "filesHash": "aac8c78bdfbea016"
-    }
+    },
+    "commit": "d3cb9937",
+    "doneAt": "2026-12-21T23:03:52Z"
   },
   "branch": "feat/f537-waiting-pull-request",
   "baseCommit": "1f971e233f1d45c85fbc7c2fe759a2eea232794a",
-  "failedVerifies": 0
+  "failedVerifies": 0,
+  "delivery": {
+    "mode": "pr",
+    "branch": "feat/f537-waiting-pull-request",
+    "base": "main"
+  }
 }
