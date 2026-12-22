@@ -194,7 +194,7 @@ test("the owner adds a webhook endpoint, turns one off, reveals and rotates its 
   await page.getByRole("menuitem", { name: "Deliveries" }).click();
   const sheet = page.getByRole("dialog", { name: "Deliveries to shop.example.com/hooks" });
   const sent = sheet.getByRole("listitem").filter({ hasText: "INV-0007" });
-  await expect(sent).toContainText("Paid · INV-0007");
+  await expect(sent).toContainText("Paid");
   await expect(sent).toContainText("Failed");
   await sent.getByText("2 attempts").click();
   await expect(sent).toContainText("address not public");

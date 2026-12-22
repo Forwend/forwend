@@ -53,7 +53,7 @@ async function requireFunds(page: Page) {
   await expect(choices.first().or(empty)).toBeVisible();
   if (await empty.isVisible())
     throw new Error(
-      "The test account's wallet holds no testnet tokens: send it Base Sepolia and Arc testnet USDC.",
+      "The test account's wallets hold no testnet tokens; a new dev database gives it new, empty ones. Send Base Sepolia USDC to its Personal profile and Arc testnet USDC to E2E shop.",
     );
 }
 
@@ -69,11 +69,34 @@ async function pickMoney(page: Page, screenshot?: string, network?: RegExp) {
   await expect(sheet(page)).toHaveAccessibleName("Amount");
 }
 
+// Sent shows once the transfer is in a block, but the wallet's next send on that network waits until the block is
+// confirmed. Until then the server answers send_in_progress, and the app asks to try again.
+async function toSummary(page: Page) {
+  await expect
+    .poll(
+      async () => {
+        const prepared = page.waitForResponse(
+          (r) => r.request().method() === "POST" && new URL(r.url()).pathname.endsWith("/sends"),
+          { timeout: 30_000 },
+        );
+        await sheet(page).getByRole("button", { name: "Continue" }).click();
+        const answer = await prepared;
+        return answer.status() === 409 ? (await answer.json()).error.code : "";
+      },
+      { timeout: 150_000, intervals: [5_000] },
+    )
+    .not.toBe("send_in_progress");
+  await expect(sheet(page)).toHaveAccessibleName("Summary", { timeout: 20_000 });
+}
+
 // Send is held, not clicked: a press shorter than the hold does nothing.
 async function holdSend(page: Page, name: RegExp) {
   const button = sheet(page).getByRole("button", { name });
   await expect(button).toBeEnabled({ timeout: 30_000 });
-  // hover waits for the button to stop moving: the sheet's height may still follow the step that went before.
+  // The sheet's height follows a new step, and a button that moves away from the pointer ends the hold.
+  await expect
+    .poll(() => sheet(page).evaluate((el) => el.getAnimations({ subtree: true }).length))
+    .toBe(0);
   await button.hover();
   await page.mouse.down();
   await page.waitForTimeout(1_400);
@@ -121,10 +144,9 @@ test("Transfer moves testnet money to the owner's other profile and follows it t
   await expect(sheet(page).getByText("Free", { exact: true })).toHaveCount(0);
   await expect(sheet(page).getByText(/ available$/)).toBeVisible();
   await shot(page, "../../docs/runs/f425-transfer-amount-1440.png");
-  await sheet(page).getByRole("button", { name: "Continue" }).click();
 
   // The Summary the server checked: Privy shows nothing of its own.
-  await expect(sheet(page)).toHaveAccessibleName("Summary");
+  await toSummary(page);
   await shot(page, "../../docs/runs/f425-transfer-review-1440.png");
   await holdSend(page, /^Hold to transfer 0\.01 [A-Z]+$/);
   await confirmIfAsked(page);
@@ -154,6 +176,7 @@ test("Transfer moves testnet money to the owner's other profile and follows it t
 test("Send to a new address warns and asks to check the address before it can be signed", async ({
   browser,
 }) => {
+  test.setTimeout(240_000);
   const context = await browser.newContext({ storageState: fresh });
   const page = await context.newPage();
   await page.setViewportSize({ width: 390, height: 844 });
@@ -183,16 +206,15 @@ test("Send to a new address warns and asks to check the address before it can be
   await next.click();
   await pickMoney(page);
   await sheet(page).getByRole("textbox", { name: "Amount" }).fill("0.01");
-  await sheet(page).getByRole("button", { name: "Continue" }).click();
+  await toSummary(page);
 
   const send = sheet(page).getByRole("button", { name: /^Hold to send 0\.01 [A-Z]+$/ });
-  // The Summary waits for the server's checks on the chain: a wallet-paid network reads the fee too.
-  await expect(sheet(page)).toHaveAccessibleName("Summary", { timeout: 20_000 });
   await expect(sheet(page).getByText("You haven't sent to this address before.")).toBeVisible();
   await expect(send).toBeDisabled();
-  // Whole in the review: a look-alike made to match only the start and end shows different middle characters.
-  await expect(sheet(page)).toContainText("0x000000000000000000000000000000000000dead");
   await shot(page, "../../docs/runs/f425-send-review-390.png", true);
+  // The Summary shortens the address. A look-alike can match its start and end, so the tooltip has it whole.
+  await sheet(page).getByRole("button", { name: "0x0000…dead" }).hover();
+  await expect(page.getByRole("tooltip")).toHaveText("0x000000000000000000000000000000000000dead");
   await sheet(page).getByRole("checkbox", { name: "I checked the address" }).check();
   await expect(send).toBeEnabled();
   // Closing gives the unsigned send up; nothing is signed.
@@ -202,7 +224,7 @@ test("Send to a new address warns and asks to check the address before it can be
 });
 
 // R-216: on Arc the wallet pays its gas in the USDC it sends. The test account's merchant
-// profile, E2E shop, holds Arc testnet USDC.
+// profile, E2E shop, must hold Arc testnet USDC.
 test("On Arc the wallet pays its own fee in USDC, shown before the send, and the send reaches Sent", async ({
   browser,
 }) => {
@@ -211,7 +233,10 @@ test("On Arc the wallet pays its own fee in USDC, shown before the send, and the
   const page = await context.newPage();
   await page.goto("/app");
   await expect(page.getByRole("region", { name: "Total balance" })).toBeVisible();
-  await page.keyboard.press("ControlOrMeta+k");
+  await page
+    .getByRole("banner")
+    .getByRole("button", { name: /^Search or jump to/ })
+    .click();
   const search = page.getByRole("dialog", { name: "Search" });
   await search.getByRole("combobox").fill("E2E shop");
   await search.getByRole("option", { name: /^Switch to E2E shop \(Merchant\)/ }).click();
@@ -228,8 +253,7 @@ test("On Arc the wallet pays its own fee in USDC, shown before the send, and the
   await expect(sheet(page).getByText(/^≈ \d+\.\d{4} USDC$/)).toBeVisible({ timeout: 20_000 });
   await sheet(page).getByRole("textbox", { name: "Amount" }).fill("0.01");
   await shot(page, "../../docs/runs/f427-arc-amount-1440.png");
-  await sheet(page).getByRole("button", { name: "Continue" }).click();
-  await expect(sheet(page)).toHaveAccessibleName("Summary");
+  await toSummary(page);
   await expect(sheet(page).getByText("Free", { exact: true })).toHaveCount(0);
   await expect(sheet(page).getByText("Total", { exact: true })).toBeVisible();
   await shot(page, "../../docs/runs/f427-arc-review-1440.png");
@@ -278,8 +302,7 @@ test("A stale session confirms it's you with Forwend's emailed code, and the sen
   await pickMoney(page);
   await sheet(page).getByRole("textbox", { name: "Amount" }).fill("0.01");
   // The Summary needs no fresh sign-in: Confirm it's you comes only once Send is held, as its own step.
-  await sheet(page).getByRole("button", { name: "Continue" }).click();
-  await expect(sheet(page)).toHaveAccessibleName("Summary", { timeout: 20_000 });
+  await toSummary(page);
   const hold = /^Hold to transfer 0\.01 [A-Z]+$/;
   await holdSend(page, hold);
   await expect(sheet(page)).toHaveAccessibleName("Confirm it's you", { timeout: 20_000 });
@@ -298,7 +321,6 @@ test("A stale session confirms it's you with Forwend's emailed code, and the sen
   await expect(sheet(page).getByRole("link", { name: /^View on / })).toBeVisible({
     timeout: 60_000,
   });
-  // Sent, not only Sending: a send left on its way holds the wallet, and the next run's Transfer would get 409.
   await expect(sheet(page).getByRole("heading", { name: "Sent" })).toBeVisible({
     timeout: 150_000,
   });

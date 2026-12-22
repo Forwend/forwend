@@ -129,10 +129,9 @@ test("a Developer sees only its pages, and lands on Payments", async ({ browser 
   await sidebar.getByRole("link", { name: "Invoices", exact: true }).click();
   // Amounts take each token's decimals from the enabled tokens, which every role reads.
   const main = page.getByRole("main");
-  await expect(main.getByRole("row", { name: /Logo refresh/ })).toContainText("2.00 USDC");
+  await expect(main.getByRole("row", { name: /INV-0002/ })).toContainText("2.00 USDC");
   await main.getByRole("link", { name: "New invoice" }).first().click();
   await main.getByRole("textbox", { name: "Legal name" }).fill("E2E client");
-  await main.getByRole("button", { name: "Continue" }).click();
   await expect(main.getByRole("textbox", { name: "Amount" })).toBeVisible();
   // A hidden page's address leads to the first page the role can use.
   await page.goto("/app/clients");

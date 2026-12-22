@@ -11,7 +11,7 @@ async function openRequest(page: Page) {
   await expect(page.getByRole("dialog")).toHaveCount(0);
   const sheet = page.getByRole("main");
   const noNetworks = sheet.getByText("No networks are enabled yet");
-  await expect(noNetworks.or(sheet.getByRole("button", { name: "Continue" }))).toBeVisible();
+  await expect(noNetworks.or(sheet.getByRole("button", { name: "Create request" }))).toBeVisible();
   if (await noNetworks.isVisible()) return false;
   // One token and network, when there is more than one to choose from; other networks may be on locally.
   if (await sheet.getByRole("radio", { name: "One token" }).count())
@@ -22,7 +22,6 @@ async function openRequest(page: Page) {
 }
 
 async function createRequest(page: Page) {
-  await page.getByRole("main").getByRole("button", { name: "Continue" }).click();
   const created = page.waitForResponse(
     (r) => /\/api\/v1\/profiles\/[^/]+\/invoices$/.test(r.url()) && r.request().method() === "POST",
   );
@@ -53,12 +52,11 @@ test("a personal profile requests money, sends the pay link and the payer sees w
 
   if (await openRequest(page)) {
     const sheet = page.getByRole("main");
-    const next = sheet.getByRole("button", { name: "Continue" });
+    const create = sheet.getByRole("button", { name: "Create request" });
     await sheet.getByRole("textbox", { name: "Amount" }).fill("3.25");
-    await next.click();
     const name = sheet.getByRole("textbox", { name: "Your name (shown to the payer)" });
     await name.fill("");
-    await next.click();
+    await create.click();
     await expect(
       sheet.getByRole("alert").filter({ hasText: "Enter the name the payer will see." }),
     ).toBeVisible();
@@ -71,9 +69,7 @@ test("a personal profile requests money, sends the pay link and the payer sees w
     await page.keyboard.press("Enter"); // today
     const time = sheet.getByLabel("At", { exact: true });
     await time.fill("00:00");
-    // Create checks every step again and opens the one with the first error.
-    await next.click();
-    await sheet.getByRole("button", { name: "Create request" }).click();
+    await create.click();
     await expect(
       sheet.getByRole("alert").filter({ hasText: "from 15 minutes to 365 days" }),
     ).toBeVisible();

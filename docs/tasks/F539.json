@@ -1,0 +1,116 @@
+{
+  "id": "F539",
+  "type": "test",
+  "behavior": "The live browser tests pass again and tell a real break from a stale test",
+  "acceptance": [
+    "Every live browser test that failed on 2026-12-22 passes, or skips by name with the reason when only a missing outside resource stops it",
+    "Each failure's cause is known: a stale test is brought up to today's app, and a real app bug is fixed in the app"
+  ],
+  "dependsOn": [],
+  "state": "passing",
+  "verification": [
+    "live-e2e"
+  ],
+  "refs": [
+    "R-257",
+    "R-182"
+  ],
+  "keep": [
+    "apps/backend/internal/*",
+    "packages/contracts/*"
+  ],
+  "review": false,
+  "notes": [
+    "2026-12-22 Causes. Stale tests: desktop forms are one page since #524 (invoices, jobs, links, requests, team), the fee cell is short with the exact fee in its title (records), Export sits in the page on desktop, no middle dot in deliveries, profile sheet and search used before they were ready. App bug fixed: texts on one line had only a margin between them, so screen readers joined them. 64 of 68 live tests pass in 5.6 minutes. The 4 send tests need testnet USDC in the test account's Personal (Base Sepolia) and E2E shop (Arc testnet) wallets. Review of the diff passed; record it after verify. Open, older: a fee under 0.0001 shows as 0.0000.",
+    "2026-12-22 Send tests, once the wallets had money. The next send on a network waits until the last one is in a confirmed block, but Sent shows earlier, so a send left by the last run answered 409 send_in_progress; the tests now try again as the app asks. The Summary shortens the address since #514; the test reads the whole one in the tooltip. The hold waits until the sheet stops moving. Not a test fault: money that arrived while no worker ran showed as 0, because a public Base node often names a safe block a day old and only the worker's recorded head corrects it.",
+    "2026-12-22 review pass by independent subagent: Two passes. The first covered the whole diff: two tests that checked too little were fixed, then Pass. The second covered the later send test changes: Pass. Only 409 send_in_progress is tried again, any other answer fails; the hold waits for the sheet's animations; the tooltip check still proves the whole address. Its low finding, a time limit on the wait for the server's answer, is in."
+  ],
+  "blockedReason": null,
+  "evidence": {
+    "version": 3,
+    "status": "passed",
+    "at": "2026-12-22T14:07:39Z",
+    "checks": [
+      {
+        "id": "harness",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.1,
+        "log": ""
+      },
+      {
+        "id": "docs-check",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.0,
+        "log": ""
+      },
+      {
+        "id": "structure-check",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.3,
+        "log": ""
+      },
+      {
+        "id": "lint",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.2,
+        "log": ""
+      },
+      {
+        "id": "typecheck",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 1.6,
+        "log": ""
+      },
+      {
+        "id": "live-e2e",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 538.4,
+        "log": ""
+      },
+      {
+        "id": "web-e2e",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 27.0,
+        "log": ""
+      },
+      {
+        "id": "keep",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.0,
+        "log": ""
+      }
+    ],
+    "taskHash": "dd8d70fcc6f9b307",
+    "filesHash": "9134e54862ced3cf",
+    "proof": {
+      "1": "live-e2e: all 68 live tests pass, the 12 that failed on 2026-12-22 and the stale-session send test included",
+      "2": "live-e2e: the task notes list each cause; stale tests follow today's app, and the joined words in rows are fixed in the app"
+    },
+    "review": {
+      "result": "pass",
+      "by": "independent subagent",
+      "summary": "Two passes. The first covered the whole diff: two tests that checked too little were fixed, then Pass. The second covered the later send test changes: Pass. Only 409 send_in_progress is tried again, any other answer fails; the hold waits for the sheet's animations; the tooltip check still proves the whole address. Its low finding, a time limit on the wait for the server's answer, is in.",
+      "at": "2026-12-22T14:17:19Z",
+      "filesHash": "9134e54862ced3cf"
+    },
+    "commit": "ce03117c",
+    "doneAt": "2026-12-22T14:17:24Z"
+  },
+  "branch": "test/f539-live-browser-tests",
+  "baseCommit": "8b33671883cb89cb561b1c260cb513eb1f586876",
+  "failedVerifies": 0,
+  "ownerMerges": false,
+  "delivery": {
+    "mode": "pr",
+    "branch": "test/f539-live-browser-tests",
+    "base": "main"
+  }
+}

@@ -268,7 +268,7 @@ function NetworkWords({ item }: { item: ActivityItem }) {
   return hasChainBadge(item.chainId) ? (
     <span className="sr-only">, {chainName(item.chainId)}</span>
   ) : (
-    <span className="ml-2 font-normal text-muted">{chainName(item.chainId)}</span>
+    <span className="ml-1 font-normal text-muted"> {chainName(item.chainId)}</span>
   );
 }
 
@@ -278,7 +278,7 @@ function For({ item }: { item: ActivityItem }) {
   return who ? (
     <>
       <span className="text-ink">{who}</span>
-      {ref ? <span className="ml-2 text-muted">{ref}</span> : null}
+      {ref ? <span className="ml-1 text-muted"> {ref}</span> : null}
     </>
   ) : (
     <span className="text-ink">{ref}</span>
@@ -320,7 +320,7 @@ function phoneRow(item: ActivityItem) {
       who || ref ? (
         <>
           <For item={item} />
-          {isSplit(item) ? <span className="ml-2">{ACTIVITY_COPY.extraHeldNote}</span> : null}
+          {isSplit(item) ? <span className="ml-1"> {ACTIVITY_COPY.extraHeldNote}</span> : null}
         </>
       ) : undefined,
     meta: status === PAYMENT_STATUS.confirmed ? undefined : <StatusPill status={status} />,

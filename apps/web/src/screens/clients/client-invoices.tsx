@@ -118,9 +118,9 @@ export function ClientInvoices({ profileId, client }: ClientInvoicesProps) {
             title: inv.title ?? invoiceNumber(inv.number),
             detail: (
               <>
-                {inv.title ? invoiceNumber(inv.number) : null}
+                {inv.title ? invoiceNumber(inv.number) : null}{" "}
                 {inv.dueDate ? (
-                  <span className={inv.title ? "ml-3" : undefined}>
+                  <span className={inv.title ? "ml-2" : undefined}>
                     {INVOICES_COPY.due(formatDueDateShort(inv.dueDate, new Date()))}
                   </span>
                 ) : null}

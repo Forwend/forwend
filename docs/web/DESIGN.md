@@ -483,7 +483,8 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   The type select is 32px in a row with a fine pointer, so the row keeps one line.
   - A Fee column sits before Amount. The amount never includes the fee: money in shows what arrived, money out what
     the other side got.
-  - The fee shows to its last digit; No fee where Forwend paid it; a dash where none was recorded.
+  - The fee is cut to 4 decimals under 1 and 2 from 1 up, never rounded up; its title carries the exact fee.
+  - It says No fee where Forwend paid it, and shows a dash where none was recorded.
   - While rows load, the real headers stay and each cell has its own placeholder shape.
   - Long amounts are never cut; the Transaction column gives way.
   - No match says "No transactions match" with what was searched and the direction, then Clear filter and search.

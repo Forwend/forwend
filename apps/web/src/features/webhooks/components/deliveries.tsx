@@ -177,9 +177,9 @@ function DeliveryRow({
       <div className="flex items-center gap-3">
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium text-ink">
-            {name}
+            {name}{" "}
             {d.invoiceId && d.number !== null ? (
-              <span className="ml-2">
+              <span className="ml-1">
                 <RecordLink href={`${APP_ROUTES.invoices}/${d.invoiceId}`}>
                   {invoiceNumber(d.number)}
                 </RecordLink>
@@ -189,7 +189,7 @@ function DeliveryRow({
           <span className="block text-xs text-muted tabular-nums">
             {WHEN.format(new Date(d.createdAt))}
             {d.nextAttemptAt ? (
-              <span className="ml-3">{COPY.nextTry(WHEN.format(new Date(d.nextAttemptAt)))}</span>
+              <span className="ml-2"> {COPY.nextTry(WHEN.format(new Date(d.nextAttemptAt)))}</span>
             ) : null}
           </span>
         </span>
