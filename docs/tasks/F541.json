@@ -6,7 +6,7 @@
     "Each docs search test opens the search only after the search button shows its shortcut, which the page adds when it starts to take keys; with the page's scripts slowed down the tests pass, and the old ones fail"
   ],
   "dependsOn": [],
-  "state": "verified",
+  "state": "passing",
   "verification": [
     "web-e2e"
   ],
@@ -79,7 +79,7 @@
     "taskHash": "e316da73d3d419f3",
     "filesHash": "00775c5d453e4de8",
     "proof": {
-      "1": "web-e2e: all docs tests pass. With the page's scripts held until 500 ms after its load event, the old two search tests failed 6 of 6 runs and the new ones passed 6 of 6; without the hold, a measured cold load got the key at 102 ms, the listener at 104 ms and the shortcut at 106 ms"
+      "1": "web-e2e"
     },
     "review": {
       "result": "pass",
@@ -87,9 +87,17 @@
       "summary": "Pass. Read in the code: the shortcut hint commits only after the effect that attaches the keydown listener, and it is visible at the tests' 1280px width; a broken listener still fails both tests. Named, not fixed: landing.spec.ts:22 and first clicks at docs.spec.ts:94, :107 and landing.spec.ts:8 act right after a page load, with a smaller window.",
       "at": "2026-12-22T16:30:42Z",
       "filesHash": "00775c5d453e4de8"
-    }
+    },
+    "commit": "9155c0c7",
+    "doneAt": "2026-12-22T16:30:46Z"
   },
   "branch": "test/f541-docs-search-test",
   "baseCommit": "964306575bb6e43e4fa7d5743332312c1acbf530",
-  "failedVerifies": 0
+  "failedVerifies": 0,
+  "ownerMerges": false,
+  "delivery": {
+    "mode": "pr",
+    "branch": "test/f541-docs-search-test",
+    "base": "main"
+  }
 }
