@@ -1,0 +1,123 @@
+{
+  "id": "F542",
+  "type": "feat",
+  "behavior": "Analytics shows payment volume, count, average and paid rate across profiles, one profile or one store",
+  "acceptance": [
+    "The api answers volume, payments, average, paid rate, their change and every breakdown for one profile, one store and all of a person's profiles, from daily sums that triggers keep; a role sees only what it can read",
+    "Daily sums made from the payments that existed before the migration equal the ones the triggers make",
+    "Analytics opens from the sidebar and More; a profile row and a store row go down, the picker and Back go up, and the range stays",
+    "Empty, loading, failed and long-content states look right in light and dark at 320, 390, 768, 1024 and 1440 px"
+  ],
+  "dependsOn": [],
+  "state": "passing",
+  "verification": [
+    "unit",
+    "live-e2e"
+  ],
+  "refs": [
+    "R-266",
+    "D-131"
+  ],
+  "keep": [],
+  "review": true,
+  "notes": [
+    "2026-12-22 Three live runs failed only in send.spec.ts, each with one time limit too short for the test network: the paced fee read took 4.9 s of 5 s, and Base Sepolia confirmed transfers in 120 to 228 s against 150 s. The limits are longer now.",
+    "2026-12-22 review pass by subagent: A fresh reviewer read the whole change in five passes. Fixed after fails: a second paid option of one invoice broke the booking; the old empty state showed under a new place; README; one store's figures under the profile's name when the store list fails; the chart readout with only zero bars. Final verdict pass, with no must-fix left. The longer limits in send.spec.ts were reviewed too: the wait for a confirmed block is by design (R-211, D-45). For a later task: the fee read takes up to 5 s, and Base's safe block trails more than D-45 says."
+  ],
+  "blockedReason": null,
+  "evidence": {
+    "version": 3,
+    "status": "passed",
+    "at": "2026-12-22T23:34:07Z",
+    "checks": [
+      {
+        "id": "harness",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.1,
+        "log": ""
+      },
+      {
+        "id": "docs-check",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.0,
+        "log": ""
+      },
+      {
+        "id": "structure-check",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.3,
+        "log": ""
+      },
+      {
+        "id": "lint",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.3,
+        "log": ""
+      },
+      {
+        "id": "typecheck",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 2.6,
+        "log": ""
+      },
+      {
+        "id": "unit",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 56.6,
+        "log": ""
+      },
+      {
+        "id": "backend-e2e",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 18.1,
+        "log": ""
+      },
+      {
+        "id": "live-e2e",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 515.2,
+        "log": ""
+      },
+      {
+        "id": "web-e2e",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 25.9,
+        "log": ""
+      }
+    ],
+    "taskHash": "5d5c5cf1ef4e5fbd",
+    "filesHash": "67228b1094628a97",
+    "proof": {
+      "1": "unit: TestAnalytics in internal/httpapi/tests checks figures, changes, breakdowns, profile, store and all-profiles scope, member and mode access",
+      "2": "unit: TestAnalyticsSumsForExistingPayments compares the backfill with the triggers and dates an old payment by its history",
+      "3": "live-e2e: analytics.spec.ts goes all profiles, profile, store and back with the period kept, opens from the sidebar and from More",
+      "4": "live-e2e: analytics.spec.ts covers the failed state and Try again; screenshots of empty, loading, failed, zero and long content in light and dark at 320 to 1440 px were looked at"
+    },
+    "review": {
+      "result": "pass",
+      "by": "subagent",
+      "summary": "A fresh reviewer read the whole change in five passes. Fixed after fails: a second paid option of one invoice broke the booking; the old empty state showed under a new place; README; one store's figures under the profile's name when the store list fails; the chart readout with only zero bars. Final verdict pass, with no must-fix left. The longer limits in send.spec.ts were reviewed too: the wait for a confirmed block is by design (R-211, D-45). For a later task: the fee read takes up to 5 s, and Base's safe block trails more than D-45 says.",
+      "at": "2026-12-22T23:43:45Z",
+      "filesHash": "67228b1094628a97"
+    },
+    "commit": "dd746f8f",
+    "doneAt": "2026-12-22T23:43:51Z"
+  },
+  "branch": "feat/f542-analytics-shows-payment",
+  "baseCommit": "8a582e3bb5671edba961a992e9757859c6defb0f",
+  "failedVerifies": 0,
+  "delivery": {
+    "mode": "pr",
+    "branch": "feat/f542-analytics-shows-payment",
+    "base": "main"
+  }
+}

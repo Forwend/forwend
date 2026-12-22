@@ -20,6 +20,7 @@ RAW_CONTROLS = {
     'apps/web/src/features/stores/components/store-logo.tsx',  # hidden file input behind Upload logo
     'apps/web/src/features/transactions/components/records-value.tsx',  # tooltip trigger with a 44px hit area
     'apps/web/src/features/transactions/components/transaction-phone-row.tsx',
+    'apps/web/src/features/analytics/components/breakdown-card.tsx',  # a row that opens another profile
     'apps/web/src/screens/app-shell/app-header.tsx',  # search triggers that look like a field
     'apps/web/src/screens/app-shell/command-menu.tsx',  # ARIA combobox inside its own dialog
     'apps/web/src/screens/app-shell/phone-tab-bar.tsx',  # More tab and the More sheet's profile card

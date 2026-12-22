@@ -112,9 +112,9 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
     [userId],
   );
   const switchProfile = useCallback(
-    (profileId: string) => {
+    (profileId: string, href: string = APP_ROUTES.home) => {
       rememberProfile(profileId);
-      router.push(APP_ROUTES.home);
+      router.push(href);
     },
     [rememberProfile, router],
   );

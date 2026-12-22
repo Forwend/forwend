@@ -57,9 +57,7 @@ export function useCommands(open: boolean, close: () => void) {
   const billing = business && can(profile, PERMISSIONS.invoicesWrite);
 
   const pages: Entry[] = navFor(profile).flatMap((group) =>
-    group.items.flatMap(({ href, label, icon }) =>
-      href ? [{ id: href, label, icon, run: go(href) }] : [],
-    ),
+    group.items.map(({ href, label, icon }) => ({ id: href, label, icon, run: go(href) })),
   );
   if (pageAllowed(profile, APP_ROUTES.settings)) {
     // Security is the first section: from large screens Settings opens there.

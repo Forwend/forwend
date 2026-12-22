@@ -55,7 +55,7 @@ Payers need no account. They pay from any wallet or exchange.
 - **Your key.** The owner can export the profile wallet's private key.
 - **Developers.** Freelancer and business profiles get API keys, signed webhooks and a public API.
 
-Withdrawal to a bank and analytics are not built yet. The app marks them as coming.
+Withdrawal to a bank is not built yet. The app marks it as coming.
 
 Forwend accepts USDC on Base, Arbitrum and Arc, and stablecoins on Tempo.
 Each profile chooses its own tokens and networks.

@@ -20,7 +20,7 @@ import {
 import { APP_ROUTES } from "@/shared/config/routes";
 import { useDesktop } from "@/shared/hooks/use-desktop";
 
-const TAB_COPY = { home: "Home", nav: "Main", more: "More", soon: "Coming soon" } as const;
+const TAB_COPY = { home: "Home", nav: "Main", more: "More" } as const;
 const TABS = [
   { ...NAV.overview, label: TAB_COPY.home, icon: Home },
   NAV.transactions,
@@ -46,14 +46,12 @@ export function PhoneTabBar({ pathname, onProfiles, pending }: PhoneTabBarProps)
   const [open, setOpen] = useState(false);
   const tabs = TABS.filter(({ href }) => pageAllowed(active, href));
   const primary = tabs.some(({ href }) => isCurrentPage(pathname, href));
-  const items = navFor(active).map((group) => ({
-    ...group,
-    items: group.items.filter((item) => !TABS.some((tab) => tab.href === item.href)),
-  }));
-  const groups = items
-    .map((group) => ({ ...group, items: group.items.filter((item) => item.href) }))
+  const groups = navFor(active)
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => !TABS.some((tab) => tab.href === item.href)),
+    }))
     .filter((group) => group.items.length > 0);
-  const soon = items.flatMap((group) => group.items.filter((item) => !item.href));
   const pageLink = (href: string) => ({
     href,
     onClick: () => setOpen(false),
@@ -146,39 +144,21 @@ export function PhoneTabBar({ pathname, onProfiles, pending }: PhoneTabBarProps)
               <div key={group.label}>
                 <h3 className={HEADING}>{group.label}</h3>
                 <ul className={CARD}>
-                  {group.items.map(({ href, label, icon: Icon }) =>
-                    href ? (
-                      <li key={label}>
-                        <Link {...pageLink(href)}>
-                          <span className={ROW_ICON}>
-                            <Icon aria-hidden className="size-5" />
-                          </span>
-                          {label}
-                          <ChevronRight aria-hidden className="ml-auto size-4 text-muted" />
-                        </Link>
-                      </li>
-                    ) : null,
-                  )}
+                  {group.items.map(({ href, label, icon: Icon }) => (
+                    <li key={label}>
+                      <Link {...pageLink(href)}>
+                        <span className={ROW_ICON}>
+                          <Icon aria-hidden className="size-5" />
+                        </span>
+                        {label}
+                        <ChevronRight aria-hidden className="ml-auto size-4 text-muted" />
+                      </Link>
+                    </li>
+                  ))}
                 </ul>
               </div>
             ))}
           </nav>
-          {soon.length > 0 ? (
-            <div>
-              <h3 className={HEADING}>{TAB_COPY.soon}</h3>
-              <ul className="flex flex-wrap gap-2">
-                {soon.map(({ label, icon: Icon }) => (
-                  <li
-                    key={label}
-                    className="inline-flex items-center gap-1.5 rounded-pill border border-line px-3 py-1.5 text-xs text-muted"
-                  >
-                    <Icon aria-hidden className="size-4" />
-                    {label}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
         </div>
       </Sheet>
     </>

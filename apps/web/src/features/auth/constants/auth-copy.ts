@@ -6,8 +6,6 @@ export const AUTH_COPY = {
   account: "Account",
   darkMode: "Dark mode",
   signedIn: "Signed in",
-  soon: "Soon",
-  comingSoon: (label: string) => `${label} is coming soon`,
   settings: "Settings",
   passkeyOnDevice: "This device or your password manager already has a passkey for this account.",
 } as const;

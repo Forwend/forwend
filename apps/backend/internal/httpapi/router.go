@@ -4,9 +4,11 @@ import (
 	"net/http"
 
 	"github.com/forwend/forwend/apps/backend/internal/activity"
+	"github.com/forwend/forwend/apps/backend/internal/analytics"
 	"github.com/forwend/forwend/apps/backend/internal/apikey"
 	"github.com/forwend/forwend/apps/backend/internal/auth"
 	"github.com/forwend/forwend/apps/backend/internal/balance"
+	"github.com/forwend/forwend/apps/backend/internal/httpapi/analyticsapi"
 	"github.com/forwend/forwend/apps/backend/internal/httpapi/checkoutapi"
 	"github.com/forwend/forwend/apps/backend/internal/httpapi/healthapi"
 	"github.com/forwend/forwend/apps/backend/internal/httpapi/invoiceapi"
@@ -44,7 +46,8 @@ func NewMux(pool *pgxpool.Pool, verifier *auth.Verifier, wallets *privy.Client, 
 	sendClients send.Clients, codes *reauth.Service, webURL string, userBurst int, webhookKey []byte,
 	trustProxy bool, pricing invoice.Pricing, crossChain *intents.Client, facilitator *x402.Facilitator) http.Handler {
 	keys := apikey.NewService(pool)
-	guards := mid.NewGuards(verifier, auth.NewService(pool), keys, wallets, codes, userBurst, trustProxy)
+	accesses := auth.NewService(pool)
+	guards := mid.NewGuards(verifier, accesses, keys, wallets, codes, userBurst, trustProxy)
 	mux := http.NewServeMux()
 	healthapi.Routes(mux, pool, status.NewService(pool, facilitator, crossChain != nil, webhookKey != nil))
 	profiles := profile.NewService(pool, wallets)
@@ -65,5 +68,6 @@ func NewMux(pool *pgxpool.Pool, verifier *auth.Verifier, wallets *privy.Client, 
 	webhookapi.Routes(mux, guards, hooks)
 	priceapi.Routes(mux, guards, pool)
 	x402api.Routes(mux, guards, x402.NewService(pool, facilitator, x402.Chains(sendClients)))
+	analyticsapi.Routes(mux, guards, analytics.NewService(pool), accesses)
 	return mid.SecureHeaders(mid.Compress(mux))
 }

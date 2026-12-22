@@ -934,6 +934,60 @@ paths:
         "422": { $ref: "#/components/responses/InvalidValue" }
         "429": { $ref: "#/components/responses/RateLimited" }
         "500": { $ref: "#/components/responses/Internal" }
+  /v1/analytics:
+    get:
+      operationId: getAnalytics
+      summary: Payment analytics of every profile the person can read, in one mode
+      description: |
+        R-266. Adds up the profiles the signed-in person owns or is a member of that are now in the asked mode, each
+        within the stores their role reaches there. A secret API key answers 401. stores and links are empty: they
+        belong to one profile.
+      parameters:
+        - $ref: "#/components/parameters/AnalyticsRange"
+        - name: livemode
+          in: query
+          required: true
+          description: true for profiles in live mode, false for profiles in Developer mode.
+          schema: { type: boolean }
+      responses:
+        "200":
+          description: The figures, zero without payments
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Analytics" }
+        "400": { $ref: "#/components/responses/MalformedRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/InvalidValue" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
+  /v1/profiles/{profileId}/analytics:
+    get:
+      operationId: getProfileAnalytics
+      summary: Payment analytics of one profile or one of its stores
+      description: |
+        R-266, D-131. Read from daily sums that grow as each payment is made and paid, so the answer costs the same at
+        any volume. A payment counts on the UTC day it became paid, for the amount asked, fees included; agent payments
+        count as they settle. A store's member or key sees only its stores' payments, and every caller only its mode's.
+        profiles is empty.
+      parameters:
+        - $ref: "#/components/parameters/ProfileId"
+        - $ref: "#/components/parameters/AnalyticsRange"
+        - name: storeId
+          in: query
+          description: Only this store's payments; stores is then empty. A store out of reach has no payments.
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: The figures, zero without payments
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Analytics" }
+        "400": { $ref: "#/components/responses/MalformedRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/InvalidValue" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
   /v1/prices:
     get:
       operationId: listPrices
@@ -3986,6 +4040,12 @@ components:
       required: true
       description: A profile the signed-in user owns or is a member of (R-138); any other value is 403.
       schema: { type: string, format: uuid }
+    AnalyticsRange:
+      name: range
+      in: query
+      required: true
+      description: 7 days, 30 days, 13 weeks or 12 calendar months, in UTC, today included.
+      schema: { type: string, enum: [1w, 1m, 3m, 1y] }
     ClientId:
       name: clientId
       in: path
@@ -5564,6 +5624,103 @@ components:
           decimals: { type: integer }
           payments: { type: integer }
           amount: { type: string, description: Base units. }
+    AnalyticsUsd:
+      type: [string, "null"]
+      description: USD at the latest market price, cut to the cent. Null when a token in the sum has no price.
+      examples: ["12480.20"]
+    AnalyticsShare:
+      type: [integer, "null"]
+      description: Of the whole volume, in basis points. Null when the volume is zero or unknown.
+    AnalyticsChange:
+      type: [integer, "null"]
+      maximum: 1000000000
+      description: From the period before, in basis points. Null when that period has nothing to compare with.
+    Analytics:
+      type: object
+      required: [range, figures, change, series, profiles, stores, sources, tokens, links]
+      properties:
+        range: { type: string, enum: [1w, 1m, 3m, 1y], description: The one asked. }
+        figures:
+          type: object
+          required: [volumeUsd, payments, averageUsd, started, startedPaid, paidBasisPoints]
+          properties:
+            volumeUsd: { $ref: "#/components/schemas/AnalyticsUsd" }
+            payments: { type: integer, description: Payments that became paid in the period. }
+            averageUsd: { $ref: "#/components/schemas/AnalyticsUsd" }
+            started: { type: integer, description: Payments made in the period; agent payments are not counted. }
+            startedPaid: { type: integer, description: Those of started that are paid by now. }
+            paidBasisPoints: { type: [integer, "null"], description: startedPaid of started; null when none started. }
+        change:
+          type: object
+          required: [volume, payments, average, paid]
+          properties:
+            volume: { $ref: "#/components/schemas/AnalyticsChange" }
+            payments: { $ref: "#/components/schemas/AnalyticsChange" }
+            average: { $ref: "#/components/schemas/AnalyticsChange" }
+            paid: { type: [integer, "null"], description: The difference of the two paid rates, in basis points. }
+        series:
+          type: array
+          description: Every day (1w, 1m), week (3m) or calendar month (1y) of the period, oldest first.
+          items:
+            type: object
+            required: [start, payments, volumeUsd, beforeUsd]
+            properties:
+              start: { type: string, format: date, description: Its first day. }
+              payments: { type: integer }
+              volumeUsd: { $ref: "#/components/schemas/AnalyticsUsd" }
+              beforeUsd: { $ref: "#/components/schemas/AnalyticsUsd" }
+        profiles: { type: array, items: { $ref: "#/components/schemas/AnalyticsProfile" } }
+        stores: { type: array, items: { $ref: "#/components/schemas/AnalyticsStore" } }
+        sources: { type: array, items: { $ref: "#/components/schemas/AnalyticsSource" } }
+        tokens: { type: array, items: { $ref: "#/components/schemas/AnalyticsToken" } }
+        links: { type: array, maxItems: 5, items: { $ref: "#/components/schemas/AnalyticsLink" } }
+    AnalyticsProfile:
+      type: object
+      required: [profileId, payments, volumeUsd, shareBasisPoints]
+      properties:
+        profileId: { type: string, format: uuid }
+        payments: { type: integer }
+        volumeUsd: { $ref: "#/components/schemas/AnalyticsUsd" }
+        shareBasisPoints: { $ref: "#/components/schemas/AnalyticsShare" }
+    AnalyticsStore:
+      type: object
+      required: [storeId, name, payments, volumeUsd, shareBasisPoints]
+      properties:
+        storeId:
+          type: [string, "null"]
+          format: uuid
+          description: Null for payments taken for the whole profile, not for one store.
+        name: { type: [string, "null"] }
+        payments: { type: integer }
+        volumeUsd: { $ref: "#/components/schemas/AnalyticsUsd" }
+        shareBasisPoints: { $ref: "#/components/schemas/AnalyticsShare" }
+    AnalyticsSource:
+      type: object
+      required: [source, payments, volumeUsd, shareBasisPoints]
+      properties:
+        source: { type: string, enum: [invoice, checkout, request, payment_link, agent] }
+        payments: { type: integer }
+        volumeUsd: { $ref: "#/components/schemas/AnalyticsUsd" }
+        shareBasisPoints: { $ref: "#/components/schemas/AnalyticsShare" }
+    AnalyticsToken:
+      type: object
+      required: [chainId, token, symbol, payments, volumeUsd, shareBasisPoints]
+      properties:
+        chainId: { type: integer }
+        token: { type: string, description: Contract address }
+        symbol: { type: string }
+        payments: { type: integer }
+        volumeUsd: { $ref: "#/components/schemas/AnalyticsUsd" }
+        shareBasisPoints: { $ref: "#/components/schemas/AnalyticsShare" }
+    AnalyticsLink:
+      type: object
+      required: [linkId, title, payments, volumeUsd, shareBasisPoints]
+      properties:
+        linkId: { type: string, format: uuid }
+        title: { type: string }
+        payments: { type: integer }
+        volumeUsd: { $ref: "#/components/schemas/AnalyticsUsd" }
+        shareBasisPoints: { $ref: "#/components/schemas/AnalyticsShare" }
     AgentPaymentsSummary:
       type: object
       required: [periods, routes]

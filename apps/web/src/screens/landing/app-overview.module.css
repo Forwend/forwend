@@ -56,9 +56,6 @@
   color: var(--fw-ink);
   font-weight: 500;
 }
-.navItem[data-soon] {
-  color: var(--fw-subtle);
-}
 
 .main {
   display: flex;
