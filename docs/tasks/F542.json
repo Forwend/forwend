@@ -9,7 +9,7 @@
     "Empty, loading, failed and long-content states look right in light and dark at 320, 390, 768, 1024 and 1440 px"
   ],
   "dependsOn": [],
-  "state": "verified",
+  "state": "passing",
   "verification": [
     "unit",
     "live-e2e"
@@ -108,9 +108,16 @@
       "summary": "A fresh reviewer read the whole change in five passes. Fixed after fails: a second paid option of one invoice broke the booking; the old empty state showed under a new place; README; one store's figures under the profile's name when the store list fails; the chart readout with only zero bars. Final verdict pass, with no must-fix left. The longer limits in send.spec.ts were reviewed too: the wait for a confirmed block is by design (R-211, D-45). For a later task: the fee read takes up to 5 s, and Base's safe block trails more than D-45 says.",
       "at": "2026-12-22T23:43:45Z",
       "filesHash": "67228b1094628a97"
-    }
+    },
+    "commit": "dd746f8f",
+    "doneAt": "2026-12-22T23:43:51Z"
   },
   "branch": "feat/f542-analytics-shows-payment",
   "baseCommit": "8a582e3bb5671edba961a992e9757859c6defb0f",
-  "failedVerifies": 0
+  "failedVerifies": 0,
+  "delivery": {
+    "mode": "pr",
+    "branch": "feat/f542-analytics-shows-payment",
+    "base": "main"
+  }
 }
