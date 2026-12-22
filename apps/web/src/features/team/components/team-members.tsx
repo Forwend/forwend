@@ -174,7 +174,7 @@ export function TeamMembers({ profileId }: TeamMembersProps) {
                     <span className="block truncate font-medium text-ink">{invite.email}</span>
                     <span className={NARROW}>
                       {ROLE_LABELS[invite.role]}
-                      <span className="ml-3">{reach(invite.stores)}</span>
+                      <span className="ml-2"> {reach(invite.stores)}</span>
                     </span>
                     <span className={NARROW}>{COPY.expires(dateTime(invite.expiresAt))}</span>
                   </td>

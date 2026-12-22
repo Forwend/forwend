@@ -8,16 +8,20 @@ async function chooseMerchant(page: Page, open: () => Promise<void>) {
   const existing = page
     .getByRole("menuitemradio", { name: "E2E shop (Merchant)" })
     .or(page.getByRole("dialog", { name: "Profiles" }).getByRole("button", { name: /E2E shop/ }));
+  const add = page
+    .getByRole("menuitem", { name: "New profile" })
+    .or(page.getByRole("dialog", { name: "Profiles" }).getByRole("link", { name: "New profile" }));
+  await expect(add).toBeVisible();
   if (await existing.count()) return existing.click();
-  await page.getByRole("menuitem", { name: "New profile" }).click();
+  await add.click();
   await page.getByRole("radio", { name: "Merchant" }).check({ force: true });
   await page.getByRole("textbox", { name: "Name (optional)" }).fill("E2E shop");
   await page.getByRole("button", { name: "Create profile" }).click();
   await expect(page).toHaveURL("/app");
 }
 
-// Returns null when this database has no enabled network. Each callback fills its own step; Continue then opens the
-// next one, and the invoice is created on Review.
+// Returns null when this database has no enabled network. Each callback fills its own part: a step with Continue on
+// phones, a section of the one page from lg.
 async function createInvoice(
   page: Page,
   steps: {
@@ -28,8 +32,9 @@ async function createInvoice(
 ) {
   await expect(page.getByRole("heading", { level: 1, name: "New invoice" })).toBeVisible();
   const noNetworks = page.getByText("No networks are enabled yet");
-  const next = page.getByRole("main").getByRole("button", { name: "Continue" });
-  const form = noNetworks.or(next);
+  const next = page.getByRole("main").getByRole("button", { name: /^Continue/ });
+  const create = page.getByRole("button", { name: "Create invoice" });
+  const form = noNetworks.or(next).or(create);
   // R-92: billing details are saved once, before the profile's first invoice.
   const billing = page.getByRole("main").getByRole("link", { name: "Add billing details" });
   await expect(form.or(billing)).toBeVisible();
@@ -46,14 +51,15 @@ async function createInvoice(
   }
   await expect(form).toBeVisible();
   if (await noNetworks.isVisible()) return null;
+  const inSteps = await next.isVisible();
   for (const fill of [steps.customer, steps.items, steps.details]) {
     await fill();
-    await next.click();
+    if (inSteps) await next.click();
   }
   const created = page.waitForResponse(
     (r) => /\/api\/v1\/profiles\/[^/]+\/invoices$/.test(r.url()) && r.request().method() === "POST",
   );
-  await page.getByRole("button", { name: "Create invoice" }).click();
+  await create.click();
   const response = await created;
   expect(response.status()).toBe(201);
   const body = (await response.json()) as {
@@ -92,14 +98,25 @@ test("the new invoice steps reach Review without creating the invoice", async ({
       .getByRole("button", { name: /^Switch profile/ })
       .click(),
   );
+  // The form goes in steps, with Continue, only on a phone.
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/app/invoices/new");
   await page.getByRole("textbox", { name: /^(Legal|Full) name$/ }).fill("Step test client");
   await page.getByRole("button", { name: /^Continue/ }).click();
   await page.getByLabel(/^Amount/).fill("1");
   await page.getByRole("button", { name: /^Continue/ }).click();
+  await page.getByRole("button", { name: "More options" }).click();
+  const link = page.getByRole("textbox", { name: "Return link (optional)" });
+  await link.fill("http://shop.example/thanks");
   await page.getByRole("button", { name: /^Continue/ }).click();
-  await expect(page.getByRole("button", { name: "Create invoice" })).toBeVisible();
+  const create = page.getByRole("button", { name: "Create invoice" });
+  await expect(create).toBeVisible();
   await page.waitForTimeout(500);
+  expect(posts).toEqual([]);
+  // Create checks every step again and opens the one with the first error.
+  await expect(link).toBeHidden();
+  await create.click();
+  await expect(link).toBeFocused();
   expect(posts).toEqual([]);
   await context.close();
 });
@@ -151,7 +168,6 @@ test("a merchant creates an invoice, finds it in the list and opens its detail w
   await page
     .getByRole("textbox", { name: "Billing email (optional)" })
     .fill("delivered@resend.dev");
-  await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("textbox", { name: "Address (optional)" }).fill("1 Test Street\nBerlin");
   await page.getByRole("button", { name: /^Country \(optional\)/ }).click();
   await page.getByRole("combobox", { name: /Country \(optional\)/ }).fill("germ");
@@ -161,7 +177,6 @@ test("a merchant creates an invoice, finds it in the list and opens its detail w
     "Germany",
   );
   await page.getByRole("textbox", { name: "Tax or VAT ID (optional)" }).fill("DE123456789");
-  await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("textbox", { name: "Default PO or reference (optional)" }).fill(po);
   // R-97
   await page
@@ -181,6 +196,7 @@ test("a merchant creates an invoice, finds it in the list and opens its detail w
   // second store with its own close is made once and reused: a profile has at most 20.
   await sidebar.getByRole("link", { name: "Stores" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Stores" })).toBeAttached();
+  await expect(page.getByRole("row").filter({ hasText: "E2E shop" })).toBeVisible();
   const popUp = page.getByRole("row").filter({ hasText: "E2E pop-up" });
   if ((await popUp.count()) === 0) {
     await page.getByRole("link", { name: "Add store" }).first().click();
@@ -191,8 +207,6 @@ test("a merchant creates an invoice, finds it in the list and opens its detail w
     await page
       .getByRole("textbox", { name: "Allowed origins (optional)" })
       .fill("https://popup.example");
-    // Store, then Brand and Accepted assets.
-    for (const _ of [1, 2]) await page.getByRole("button", { name: "Continue" }).click();
     await page.getByRole("button", { name: "Save store" }).click();
     await expect(page).toHaveURL(/\/app\/stores\/[0-9a-f-]{36}$/);
     await sidebar.getByRole("link", { name: "Stores" }).click();
@@ -208,18 +222,11 @@ test("a merchant creates an invoice, finds it in the list and opens its detail w
   await page.getByRole("main").getByRole("link", { name: "Edit", exact: true }).click();
   await expect(page).toHaveURL(/\/app\/stores\/[0-9a-f-]{36}\/edit$/);
   await expect(page.getByRole("textbox", { name: "Store name" })).toHaveValue("E2E shop");
-  // Editing opens any step from the stepper, and Save is on each one.
-  const step = (name: RegExp) =>
-    page
-      .getByRole("navigation", { name: "Store form steps" })
-      .getByRole("button", { name })
-      .click();
   const origins = page.getByRole("textbox", { name: "Allowed origins (optional)" });
   await origins.fill("https://shop.example/thanks");
   await page.getByRole("button", { name: "Save store" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "without a path" })).toBeVisible();
   await origins.fill("https://shop.example");
-  await step(/Brand/);
   // R-135: the logo uploads at once; the color saves with the store. Any PNG will do: a screenshot of a corner.
   await page.locator('input[type="file"]').setInputFiles({
     name: "logo.png",
@@ -231,7 +238,6 @@ test("a merchant creates an invoice, finds it in the list and opens its detail w
   await expect(page.getByRole("button", { name: "Replace logo" })).toBeVisible();
   await page.getByRole("textbox", { name: "Accent color (optional)" }).fill("#1F6A8C");
   // R-136: the store narrows the profile's tokens; Base Sepolia, used below, stays on.
-  await step(/Accepted assets/);
   await page.getByRole("button", { name: "USDC networks" }).click();
   await expect(page.getByRole("checkbox", { name: /^USDC on Base Sepolia/ })).toBeChecked();
   await page.getByRole("button", { name: "Save store" }).click();
@@ -245,11 +251,11 @@ test("a merchant creates an invoice, finds it in the list and opens its detail w
   let due = "";
   let supplied = "";
   let lastDue = "";
-  const next = page.getByRole("main").getByRole("button", { name: "Continue" });
+  const create = page.getByRole("button", { name: "Create invoice" });
   const invoice = await createInvoice(page, {
     customer: async () => {
-      // No client is filled in yet: its name is the step's error.
-      await next.click();
+      // No client is filled in yet.
+      await create.click();
       await expect(
         page.getByRole("alert").filter({ hasText: "Enter a customer name or email" }),
       ).toBeVisible();
@@ -266,7 +272,7 @@ test("a merchant creates an invoice, finds it in the list and opens its detail w
       // An amount the token can't hold.
       const amount = page.getByRole("textbox", { name: "Amount" });
       await amount.fill("1.1234567");
-      await next.click();
+      await create.click();
       await expect(page.getByRole("alert").filter({ hasText: /has 6 decimals/ })).toBeVisible();
       await amount.fill("12.5");
       // R-93
@@ -339,15 +345,12 @@ test("a merchant creates an invoice, finds it in the list and opens its detail w
       await page.keyboard.press("Enter");
       lastDue = await page.locator('input[name="repeatEndDate"]').inputValue();
       expect(lastDue > due).toBe(true);
-      // Create checks every step again and opens the one with the first error.
-      await next.click();
-      await page.getByRole("button", { name: "Create invoice" }).click();
+      await create.click();
       await expect(
         page.getByRole("alert").filter({ hasText: "Enter an https link" }),
       ).toBeVisible();
       await link.fill("https://elsewhere.example/thanks");
-      await next.click();
-      await page.getByRole("button", { name: "Create invoice" }).click();
+      await create.click();
       await expect(
         page.getByRole("alert").filter({ hasText: "one of this store's allowed origins" }),
       ).toBeVisible();
@@ -408,6 +411,7 @@ test("a merchant creates an invoice, finds it in the list and opens its detail w
       const response = await route.fetch({ url, method: "GET" });
       // From now on the owner's reads list the send, as the API's would.
       await page.route(`${owned}**`, async (read) => {
+        if (read.request().method() !== "GET") return read.fallback();
         const answer = await read.fetch();
         await read.fulfill({
           response: answer,
@@ -478,10 +482,8 @@ test("a merchant creates an invoice, finds it in the list and opens its detail w
     await expect(page.getByRole("textbox", { name: /^(Legal|Full) name$/ })).toHaveValue(
       clientName,
     );
-    await next.click();
     await expect(page.getByRole("textbox", { name: "Amount", exact: true })).toHaveValue("12.5");
     await expect(page.getByRole("textbox", { name: "Agreed amount" })).toHaveValue("1150.5");
-    await next.click();
     await expect(page.getByRole("textbox", { name: "Title (optional)" })).toHaveValue(title);
     await expect(page.getByRole("textbox", { name: "PO or reference (optional)" })).toHaveValue(po);
     await expect(page.getByRole("textbox", { name: "Note to the client (optional)" })).toHaveValue(
@@ -698,7 +700,7 @@ test("on a phone a merchant creates an invoice with items and duplicates it", as
       "E2E logo",
     );
     await page.goBack();
-    await page.getByRole("link", { name: "Invoices" }).click();
+    await page.getByRole("banner").getByRole("link", { name: "Back" }).click();
     await expect(
       page.getByRole("link", { name: new RegExp(`\\b${invoice.number}\\b`) }),
     ).toBeVisible();

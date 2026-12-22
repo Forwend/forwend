@@ -52,7 +52,7 @@ export function ReceivedCard({
         ) : (
           <>
             {COPY.transfersIn(transfers.count, transfers.more)}
-            <span className="ml-3">{rangeName}</span>
+            <span className="ml-2"> {rangeName}</span>
           </>
         )
       }

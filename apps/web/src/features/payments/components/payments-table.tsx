@@ -144,9 +144,9 @@ export function PaymentsTable({ rows, attention, showStore, footer }: PaymentsTa
         value: <PaymentReceived payment={p} compact />,
         detail: (
           <>
-            {customer(p) ?? <span className="text-subtle">{COPY.noCustomer}</span>}
+            {customer(p) ?? <span className="text-subtle">{COPY.noCustomer}</span>}{" "}
             {p.crossChain ? (
-              <span className="ml-1.5 border-l border-line-strong pl-2">
+              <span className="ml-0.5 border-l border-line-strong pl-2">
                 <ViaNearIntents bare />
               </span>
             ) : null}
@@ -201,7 +201,7 @@ function PaymentWords({ payment }: { payment: Payment }) {
       {anyNetwork(payment) || hasChainBadge(payment.chainId) ? (
         <span className="sr-only">, {network}</span>
       ) : (
-        <span className="ml-2 font-normal text-muted">{network}</span>
+        <span className="ml-1 font-normal text-muted"> {network}</span>
       )}
     </>
   );

@@ -108,6 +108,8 @@ test("the owner lists payment links with their activity, makes an open one and t
 
   await main.getByRole("link", { name: "New link" }).click();
   await expect(page).toHaveURL(/\/app\/links\/new$/);
+  // The form goes in steps, with Continue, only on a phone.
+  await page.setViewportSize({ width: 390, height: 844 });
   await main.getByRole("textbox", { name: "Title" }).fill("Donations");
   await main.getByRole("button", { name: "Continue" }).click();
   await main.getByText("The payer enters it", { exact: true }).click();
@@ -135,9 +137,13 @@ test("the owner lists payment links with their activity, makes an open one and t
   });
   await expect(main.getByText(/\/l\/n4m7v2c9x3qa$/)).toBeVisible();
 
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto(`/app/links/${FIXED}`);
   await main.getByRole("button", { name: "More actions" }).click();
   await page.getByRole("menuitem", { name: "Edit payment link" }).click();
+  await expect(page).toHaveURL(/\/edit$/);
+  // Editing opens any step from the stepper, and Save is on each one.
+  await page.setViewportSize({ width: 390, height: 844 });
   await main
     .getByRole("navigation", { name: "Payment link form steps" })
     .getByRole("button", { name: /Limits/ })

@@ -40,10 +40,11 @@ test("transactions show their type, take a label, and export the days chosen", a
       readsAfterLabel++;
   });
   await page.goto("/app/transactions");
-  // R-224: a send that paid its own gas shows the fee in its own column, to the last digit.
-  await expect(page.getByRole("cell", { name: "0.003908 USDC" }).first()).toBeVisible({
-    timeout: 30_000,
-  });
+  // R-224: a send that paid its own gas shows the fee in its own column, cut to 4 decimals with the exact fee on hover.
+  await expect(page.getByRole("cell").getByTitle("0.003908 USDC").first()).toHaveText(
+    "0.0039 USDC",
+    { timeout: 30_000 },
+  );
   const main = page.getByRole("main");
   const table = main.getByRole("table");
   // Transfer 0 paid an invoice, 1 is money in that Forwend can't classify, 3 went out.
@@ -70,8 +71,7 @@ test("transactions show their type, take a label, and export the days chosen", a
   await expect(dialog).toBeHidden();
 
   // R-113
-  // On a phone Export is in the top bar.
-  await page.getByRole("banner").getByRole("button", { name: "Export", exact: true }).click();
+  await main.getByRole("button", { name: "Export", exact: true }).click();
   await pickRange(dialog, FIRST, TODAY);
   const statement = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Download statement (PDF)" }).click();

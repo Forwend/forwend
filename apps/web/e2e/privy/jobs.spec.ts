@@ -8,8 +8,12 @@ async function chooseFreelancer(page: Page, open: () => Promise<void>) {
   const existing = page
     .getByRole("menuitemradio", { name: "E2E studio (Freelancer)" })
     .or(page.getByRole("dialog", { name: "Profiles" }).getByRole("button", { name: /E2E studio/ }));
+  const add = page
+    .getByRole("menuitem", { name: "New profile" })
+    .or(page.getByRole("dialog", { name: "Profiles" }).getByRole("link", { name: "New profile" }));
+  await expect(add).toBeVisible();
   if (await existing.count()) return existing.click();
-  await page.getByRole("menuitem", { name: "New profile" }).click();
+  await add.click();
   await page.getByRole("radio", { name: "Freelancer" }).check({ force: true });
   await page.getByRole("textbox", { name: "Name (optional)" }).fill("E2E studio");
   await page.getByRole("button", { name: "Create profile" }).click();
@@ -20,7 +24,7 @@ async function chooseFreelancer(page: Page, open: () => Promise<void>) {
 // R-92: the shared profile saves its billing details once, first.
 async function openNewJob(page: Page) {
   await page.getByRole("main").getByRole("link", { name: "New job" }).first().click();
-  const form = page.getByRole("navigation", { name: "New job steps" });
+  const form = page.getByRole("button", { name: "Create job" });
   const billing = page.getByRole("main").getByRole("link", { name: "Add billing details" });
   await expect(form.or(billing)).toBeVisible();
   if (await billing.isVisible()) {
@@ -57,16 +61,12 @@ test("a freelancer writes a quote, opens the job with the client's link, and del
   await sidebar.getByRole("link", { name: "Jobs" }).click();
 
   await openNewJob(page);
-  const next = () => page.getByRole("button", { name: "Continue" }).click();
-  await next();
   const title = `E2E job ${Date.now()}`;
   await page.getByRole("textbox", { name: "Title" }).fill(title);
   await page.getByRole("textbox", { name: "Scope (optional)" }).fill("A logo in three ideas.");
-  await next();
   await page.getByRole("textbox", { name: "Name", exact: true }).fill("E2E client");
   // Resend's test inbox, so an email from a test never reaches a real person.
   await page.getByRole("textbox", { name: "Billing email" }).fill("delivered@resend.dev");
-  await next();
   await page.getByRole("textbox", { name: "Amount in USD of payment 1" }).fill("300");
   await page.getByRole("textbox", { name: "Amount in USD of payment 2" }).fill("700.5");
   await expect(

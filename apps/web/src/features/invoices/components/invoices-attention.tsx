@@ -93,7 +93,7 @@ function Row({ owed: o, className = "" }: { owed: Owed; className?: string }) {
             {late ? COPY.overdue(OWED_COPY.kinds.overdue(o.daysLate)) : COPY.partlyPaid}
           </span>
           {o.dueDate ? (
-            <span className="ml-2">{COPY.dueDate(formatDueDateShort(o.dueDate, new Date()))}</span>
+            <span className="ml-1"> {COPY.dueDate(formatDueDateShort(o.dueDate, new Date()))}</span>
           ) : null}
         </span>
       </span>

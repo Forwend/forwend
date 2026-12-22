@@ -257,7 +257,7 @@ export function InvoicesTable({ profileId, tokens, onRequest }: InvoicesTablePro
                 <>
                   {invoiceNumber(inv.number)}
                   {label(inv) ? (
-                    <span className="ml-2 font-normal text-muted">{label(inv)}</span>
+                    <span className="ml-1 font-normal text-muted"> {label(inv)}</span>
                   ) : null}
                 </>
               ),
