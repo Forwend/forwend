@@ -151,14 +151,21 @@ test("each pending part of the business balance shows its amount and opens Payme
   await pending.getByRole("link", { name: "Moving to wallet 2.00 USD" }).click();
   await expect(page).toHaveURL("/app/payments?settlementStatus=pending");
   await listed;
-  await page.getByRole("button", { name: "Show all payments" }).click();
+  const status = page.getByRole("button", { name: /^Status:/ });
+  await expect(status).toHaveAccessibleName("Status: Moving to wallet");
+  await status.click();
+  await page.getByRole("menuitemradio", { name: "Paid", exact: true }).click();
+  await expect(page).toHaveURL("/app/payments?state=paid");
+  await status.click();
+  await page.getByRole("menuitemradio", { name: "Moving to wallet" }).click();
+  await expect(page).toHaveURL("/app/payments?settlementStatus=pending");
+  // The money can reach the wallet before the list loads: the empty list still clears the filter.
+  await page.getByRole("button", { name: "Clear filter and search" }).click();
   await expect(page).toHaveURL("/app/payments");
-  // With a payment link's purchases too, either line's Show all payments clears both.
-  await page.goto(
-    "/app/payments?linkId=33333333-3333-4333-8333-333333333333&settlementStatus=pending",
-  );
-  await page.getByRole("button", { name: "Show all payments" }).first().click();
-  await expect(page).toHaveURL("/app/payments");
+  // The report has no Status menu, so it must cover every payment.
+  const reported = page.waitForRequest("**/payments/reconciliation*");
+  await page.goto("/app/payments?view=reconciliation&settlementStatus=pending");
+  expect(new URL((await reported).url()).searchParams.has("settlementStatus")).toBe(false);
   await context.close();
 });
 

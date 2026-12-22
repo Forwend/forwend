@@ -1,0 +1,107 @@
+{
+  "id": "F538",
+  "type": "fix",
+  "behavior": "Payments' Status filter has Moving to wallet, and the overview's row opens it",
+  "acceptance": [
+    "The overview's Moving to wallet opens Payments with that status chosen in the Status menu, and the extra line with Show all payments is gone",
+    "Choosing another status, All or Clear filter and search removes it, and the balance report is never narrowed by it"
+  ],
+  "dependsOn": [],
+  "state": "verified",
+  "verification": [
+    "payments-live-e2e"
+  ],
+  "refs": [
+    "R-177",
+    "D-114"
+  ],
+  "keep": [
+    "apps/backend/*",
+    "packages/*"
+  ],
+  "review": false,
+  "notes": [
+    "2026-12-22 The whole live-e2e suite passed 49 of 59 tests, then hit its 900 s limit. 9 of the 10 failures were repeated on main without this change and fail there too: invoice, quote, payment link and money request forms, transactions, and two sends (the test wallet has no testnet tokens). The tenth, the Arc send, was not repeated.",
+    "2026-12-22 review pass by independent reviewer: Two rounds. Every path that sets or clears the status was traced: menu, phone sheet, empty list, direct URLs, three views, CSV and backend. No must-fix findings. Removed on request: a copy-text assertion. Accepted: the payment link line's Show all payments no longer clears Moving to wallet, which the menu now shows; payments-live-e2e replaces the whole live suite, whose 10 failures are outside this change. Seen, not part of this task: with one store, a storeId link filters the list with no visible Store menu."
+  ],
+  "blockedReason": null,
+  "evidence": {
+    "version": 3,
+    "status": "passed",
+    "at": "2026-12-22T10:32:49Z",
+    "checks": [
+      {
+        "id": "harness",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.1,
+        "log": ""
+      },
+      {
+        "id": "docs-check",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.0,
+        "log": ""
+      },
+      {
+        "id": "structure-check",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.2,
+        "log": ""
+      },
+      {
+        "id": "lint",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.2,
+        "log": ""
+      },
+      {
+        "id": "typecheck",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.2,
+        "log": ""
+      },
+      {
+        "id": "payments-live-e2e",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 111.6,
+        "log": ""
+      },
+      {
+        "id": "web-e2e",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 25.9,
+        "log": ""
+      },
+      {
+        "id": "keep",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.0,
+        "log": ""
+      }
+    ],
+    "taskHash": "278af62f480b7b15",
+    "filesHash": "8c32c39591105d1c",
+    "proof": {
+      "1": "payments-live-e2e: balances.spec opens the overview's Moving to wallet and reads Status: Moving to wallet; it failed before the change; screenshots in docs/runs/f538",
+      "2": "payments-live-e2e: the same test picks Paid, picks Moving to wallet again, clears it, and checks that the report request has no settlementStatus"
+    },
+    "review": {
+      "result": "pass",
+      "by": "independent reviewer",
+      "summary": "Two rounds. Every path that sets or clears the status was traced: menu, phone sheet, empty list, direct URLs, three views, CSV and backend. No must-fix findings. Removed on request: a copy-text assertion. Accepted: the payment link line's Show all payments no longer clears Moving to wallet, which the menu now shows; payments-live-e2e replaces the whole live suite, whose 10 failures are outside this change. Seen, not part of this task: with one store, a storeId link filters the list with no visible Store menu.",
+      "at": "2026-12-22T10:35:20Z",
+      "filesHash": "8c32c39591105d1c"
+    }
+  },
+  "branch": "fix/f538-payments-status-filter",
+  "baseCommit": "ad1f89425ced33a44dfd2376d61504e0f92d5df0",
+  "failedVerifies": 0
+}

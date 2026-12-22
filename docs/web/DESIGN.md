@@ -589,7 +589,9 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - All payments, Issues and Balance report use the segmented control; Export sits at the row's end.
   - One toolbar row: the search (order, invoice, customer or amount), then Status, Source and, with two or more
     stores, Store as select menus. Every filter stays in the URL.
-  - `settlementStatus=pending` shows paid payments still moving to the wallet, under a line with Show all payments.
+  - Status also offers Moving to wallet, after Paid: paid payments whose money is not in the wallet yet.
+    - Its URL is `settlementStatus=pending`. It replaces the payment status, so the menu shows one choice.
+    - The Balance report has no Status menu, so this filter never narrows it.
   - Columns: Payment, Customer, Store, Date, Status, Wallet, Amount.
     - Payment is the order reference, else the invoice number, else the title.
     - Its round icon is the source (invoice, checkout, request, payment link), with the network's logo on its corner.
