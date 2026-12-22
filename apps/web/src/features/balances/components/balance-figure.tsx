@@ -17,6 +17,7 @@ export interface BalanceFigureProps {
   balances: Balances | null;
   prices: readonly TokenPrice[] | undefined;
   failed: boolean;
+  retrying: boolean;
   onRetry: () => void;
   change?: ReactNode;
   pending?: boolean;
@@ -27,6 +28,7 @@ export function BalanceFigure({
   balances,
   prices,
   failed,
+  retrying,
   onRetry,
   change,
   pending = true,
@@ -68,6 +70,14 @@ export function BalanceFigure({
         </span>
       </p>
       {change}
+      {failed ? (
+        <LoadError
+          inline
+          message={BALANCES_COPY.balancesStale}
+          onRetry={onRetry}
+          retrying={retrying}
+        />
+      ) : null}
       {total === null ? (
         <p className="text-sm text-muted">
           {tokens.some((t) => t.wallet === null)

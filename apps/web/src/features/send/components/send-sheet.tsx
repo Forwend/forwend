@@ -271,6 +271,9 @@ export function SendSheet({
         onContinue={(to) => toMoney({ address: to })}
       />
     );
+  } else if (step === SEND_STEPS.asset && failed && options.length === 0) {
+    // The last balance may be old, so an empty one doesn't mean there is nothing to send.
+    body = <LoadError message={SEND_COPY.failedToPrepare} onRetry={onRetry} />;
   } else if (step === SEND_STEPS.asset) {
     body = (
       <SendAssetStep

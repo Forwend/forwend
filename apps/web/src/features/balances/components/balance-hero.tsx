@@ -19,6 +19,7 @@ export interface BalanceHeroProps {
   profileId: string;
   balances: Balances | null;
   failed: boolean;
+  retrying: boolean;
   onRetry: () => void;
   pending?: boolean;
   actions: ReactNode;
@@ -30,6 +31,7 @@ export function BalanceHero({
   profileId,
   balances,
   failed,
+  retrying,
   onRetry,
   pending,
   actions,
@@ -67,6 +69,7 @@ export function BalanceHero({
               balances={balances}
               prices={history.prices}
               failed={failed}
+              retrying={retrying}
               onRetry={onRetry}
               pending={pending}
               change={

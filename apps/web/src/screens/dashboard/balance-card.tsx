@@ -13,6 +13,7 @@ export interface BalanceCardProps {
   profileId: string;
   balances: Balances | null;
   failed: boolean;
+  retrying: boolean;
   onRetry: () => void;
   merchant: boolean;
   canBill: boolean;
@@ -24,6 +25,7 @@ export function BalanceCard({
   profileId,
   balances,
   failed,
+  retrying,
   onRetry,
   merchant,
   canBill,
@@ -49,6 +51,7 @@ export function BalanceCard({
       profileId={profileId}
       balances={balances}
       failed={failed}
+      retrying={retrying}
       onRetry={onRetry}
       pending={false}
       className="xl:min-h-72"

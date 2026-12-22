@@ -83,8 +83,8 @@ func run() error {
 		return err
 	}
 	balances := balance.NewChainReader(specs, cfg.RPCRate, budget)
-	balances.Recorded = func(ctx context.Context, chainID uint64) (chain.Block, error) {
-		return ledger.Head(ctx, pool, chainID)
+	balances.Recorded = func(ctx context.Context, chainID uint64) (chain.Block, time.Time, error) {
+		return ledger.HeadAndScan(ctx, pool, chainID)
 	}
 	defer balances.Close()
 

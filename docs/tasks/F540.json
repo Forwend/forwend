@@ -1,0 +1,129 @@
+{
+  "id": "F540",
+  "type": "fix",
+  "behavior": "Balances show at once on a return and load in about a second, and a sale's note stays visible beside its reference",
+  "acceptance": [
+    "With the worker running, a balance read asks a node only for the balance: the confirmed head comes from the database, and a node is asked for it only when the recorded one is old or missing",
+    "A balance read never waits for the routine health check of a node that already works, because it reads at a block hash; every other read, the api's send checks included, still checks first",
+    "Returning to the overview or My assets shows the last balance at once and updates it without a loading state; when that update fails, a notice says that the last balance is shown",
+    "A sale with a reference and a note shows both on the New sale button, on the sale's bar and on the payment's page"
+  ],
+  "dependsOn": [],
+  "state": "verified",
+  "verification": [
+    "backend-affected",
+    "payments-live-e2e"
+  ],
+  "refs": [
+    "R-133",
+    "R-39",
+    "D-45"
+  ],
+  "keep": [
+    "packages/contracts/*",
+    "apps/backend/internal/watcher/*",
+    "apps/backend/internal/settlement/*",
+    "apps/backend/internal/database/migrations/*",
+    "What the worker and signer accept as proof of a payment"
+  ],
+  "review": true,
+  "notes": [
+    "2026-12-22 review pass by independent subagent: Four rounds. Round 1 failed: the api skipped health checks for reads that decide a send's state; now only balance reads at a block hash skip them (chain.WithoutRecheck, used only by ChainReader.runBatch). Later rounds: a node's 'header for hash not found' now passes the read to the next node; a failed refresh keeps the last balance with a notice; the note shows on the sale button, the sale's bar and the payment page. Final verdict pass on the whole diff, no blocker. Known gap: runBatch's use of the mark is proven by reading, not by a test. Left as is: Try again in the send sheet shows no progress."
+  ],
+  "blockedReason": null,
+  "evidence": {
+    "version": 3,
+    "status": "passed",
+    "at": "2026-12-22T16:16:05Z",
+    "checks": [
+      {
+        "id": "harness",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.1,
+        "log": ""
+      },
+      {
+        "id": "docs-check",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.0,
+        "log": ""
+      },
+      {
+        "id": "structure-check",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.3,
+        "log": ""
+      },
+      {
+        "id": "lint",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.3,
+        "log": ""
+      },
+      {
+        "id": "typecheck",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 3.0,
+        "log": ""
+      },
+      {
+        "id": "backend-affected",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 64.6,
+        "log": ""
+      },
+      {
+        "id": "backend-e2e",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 21.3,
+        "log": ""
+      },
+      {
+        "id": "payments-live-e2e",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 119.9,
+        "log": ""
+      },
+      {
+        "id": "web-e2e",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 25.8,
+        "log": ""
+      },
+      {
+        "id": "keep",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.0,
+        "log": ""
+      }
+    ],
+    "taskHash": "cceebbf073f487b3",
+    "filesHash": "2e16e941c77daa94",
+    "proof": {
+      "1": "backend-affected: TestANodeIsAskedForTheHeadOnlyWhenTheRecordedOneIsOld reads a real cursor row through ledger.HeadAndScan and counts 0 head reads from the node with a fresh scan and 1 with an old one; it fails on the old code",
+      "2": "backend-affected: TestOnlyAReadWithoutRecheckSkipsTheRoutineHealthCheck: a read marked WithoutRecheck is answered while the due check would fail, any other read fails with that check and the node rests; TestABlockHashOneEndpointLacksGoesToTheNext: a node without the block hash passes the read on. Review confirms that only ChainReader.runBatch, which reads at a block hash, uses the mark",
+      "3": "payments-live-e2e: the test 'a page that opens again shows the last balance while the new one is read, and says when that fails' holds the new answer back and sees the last balance, then fails a refresh and sees the notice beside the last balance; it fails on the old code",
+      "4": "payments-live-e2e: 'a sale's reference and note both stay in view, before the sale and on its payment' checks the button and the payment page, and 'a sale paid from another chain hides its QR code until the money reaches Base' checks the sale's bar"
+    },
+    "review": {
+      "result": "pass",
+      "by": "independent subagent",
+      "summary": "Four rounds. Round 1 failed: the api skipped health checks for reads that decide a send's state; now only balance reads at a block hash skip them (chain.WithoutRecheck, used only by ChainReader.runBatch). Later rounds: a node's 'header for hash not found' now passes the read to the next node; a failed refresh keeps the last balance with a notice; the note shows on the sale button, the sale's bar and the payment page. Final verdict pass on the whole diff, no blocker. Known gap: runBatch's use of the mark is proven by reading, not by a test. Left as is: Try again in the send sheet shows no progress.",
+      "at": "2026-12-22T16:19:03Z",
+      "filesHash": "2e16e941c77daa94"
+    }
+  },
+  "branch": "fix/f540-balances-show-at",
+  "baseCommit": "a3d331ee265d01de5dd5643c94dfd81fd1138561",
+  "failedVerifies": 0
+}

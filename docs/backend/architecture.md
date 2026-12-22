@@ -178,7 +178,9 @@ and the limit buckets in `internal/httpapi/mid` would move to it. Nothing else i
   not kept: waiting callers get the error and the next call reads again. The read keeps the caller deadline without its
   cancel, so one closed tab does not fail others. `/balance-history` reads through the same cache. The worker reads
   balances through the selected provider at the watcher's recorded head, pre-fetched in batches per chain round.
-  - The api's head is the node's tag, or the worker's recorded head (`ledger.Head`) when that is higher.
+  - The api's head is the worker's recorded head (`ledger.HeadAndScan`), read from the database.
+  - It asks a node only when the worker's newest scanned block is over a minute old (`scanFresh`), or nothing is recorded.
+    - Then the higher of the node's tag and the recorded head counts.
   - So on Arbitrum the wallet shows a settle once In wallet does, not when `safe` reaches it.
 - The RPC pool keeps up to 100 idle connections per host (`internal/outbound`).
   - net/http's default keeps 2: each call beyond that opens a new connection and TLS session.
@@ -203,7 +205,7 @@ p50/p95/p99 per route, errors, unread balances and RPC calls per second. On one 
 10,000 users gave p95 2.4 ms, 0 errors and 1,333 RPC calls/s (334 when the head moves every 60 s). What
 keeps it there:
 
-- RPC demand ≈ users × tokens ÷ max(15 s, how long a head stays) + chains ÷ 3 s. It has to fit
+- RPC demand ≈ users × tokens ÷ max(15 s, how long a head stays) + chains ÷ 3 s while the worker is behind. It has to fit
   the endpoint limits and the api's share of the weighted budget described below. These figures exclude worker and signer traffic.
 - The test sets `RPC_RATE_PER_SECOND=100000`, so the budget never slows it down.
   - With the default of 10, the api's share is 2 calls a second.
@@ -468,6 +470,7 @@ never holds the app's load.
 - Health checks validate chain identity, latest-head freshness and finalized-header support.
   - On a `safe` or `arbitrum_batch` chain they also need a `safe` block below latest.
   - A node calling latest safe would confirm too early.
+  - The api's balance reads don't wait for a working endpoint's routine recheck ([routing](rpc.md#routing-and-health)).
 - Error responses retain codes and safe categories; provider text, URLs and error data cannot enter logs or public errors.
 - Node-managed signing and unknown RPC methods are refused; signed transaction retries retain identical bytes.
 - Every batch stays together on one endpoint per attempt.

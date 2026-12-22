@@ -70,7 +70,7 @@ export function CheckoutForm({ profileId, stores, onStarted }: CheckoutFormProps
   const [error, setError] = useState("");
   const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState(false);
-  const note = reference.trim() || title.trim();
+  const named = Boolean(reference.trim() || title.trim());
 
   const press = (next: string) => {
     setAmount(next);
@@ -203,15 +203,15 @@ export function CheckoutForm({ profileId, stores, onStarted }: CheckoutFormProps
           className={cx("w-full [&_input+span]:text-xl [&_input+span]:font-normal", size)}
         />
         <Button
-          variant={note ? "secondary" : "ghost"}
+          variant={named ? "secondary" : "ghost"}
           size="sm"
           onClick={() => setDetails(true)}
           className="max-w-full"
         >
-          {note ? (
+          {named ? (
             <>
               <Hash aria-hidden className="size-3.5 shrink-0 text-muted" />
-              <span className="truncate">{note}</span>
+              <SaleName reference={reference.trim()} note={title.trim()} />
               <Pencil aria-hidden className="size-3.5 shrink-0 text-subtle" />
             </>
           ) : (
@@ -249,6 +249,19 @@ export function CheckoutForm({ profileId, stores, onStarted }: CheckoutFormProps
         </div>
       </Sheet>
     </Form>
+  );
+}
+
+// A short part shows whole and a long one keeps some width, so neither the reference nor the note hides the other.
+const part = (text: string) => (text.length > 12 ? "min-w-20 truncate" : "shrink-0");
+
+function SaleName({ reference, note }: { reference: string; note: string }) {
+  return (
+    <span className="flex min-w-0 overflow-hidden">
+      {reference ? <span className={part(reference)}>{reference}</span> : null}
+      {reference && note ? <span className="shrink-0 whitespace-pre">, </span> : null}
+      {note ? <span className={part(note)}>{note}</span> : null}
+    </span>
   );
 }
 

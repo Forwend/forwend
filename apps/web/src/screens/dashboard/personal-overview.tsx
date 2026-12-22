@@ -16,7 +16,7 @@ const ROW = "grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,2fr)_mi
 
 export function PersonalOverview() {
   const { profile, openReceive, openRequest, openSend, openTransfer } = useAppSession();
-  const { balances, prices, failed, retry } = usePricedBalances(profile.profileId);
+  const { balances, prices, failed, retrying, retry } = usePricedBalances(profile.profileId);
   return (
     <div className="flex flex-col gap-4">
       <h1 className="sr-only">{profileLabel(profile)} overview</h1>
@@ -25,6 +25,7 @@ export function PersonalOverview() {
           profileId={profile.profileId}
           balances={balances}
           failed={failed}
+          retrying={retrying}
           onRetry={retry}
           className="xl:self-start"
           actions={

@@ -139,6 +139,7 @@ export const PAYMENT_DETAIL_COPY = {
   returned: "Returned to the payer",
   details: "Details",
   reference: "Order reference",
+  what: "What it's for",
   invoice: "Invoice",
   request: "Request",
   link: "Payment link",

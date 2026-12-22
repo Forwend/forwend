@@ -11,6 +11,9 @@ import (
 	"github.com/ethereum/go-ethereum/ethclient"
 	"github.com/forwend/forwend/apps/backend/internal/chain"
 	"github.com/forwend/forwend/apps/backend/internal/chaintest"
+	"github.com/forwend/forwend/apps/backend/internal/database"
+	"github.com/forwend/forwend/apps/backend/internal/database/databasetest"
+	"github.com/forwend/forwend/apps/backend/internal/ledger"
 )
 
 const (
@@ -137,11 +140,77 @@ func TestBalanceIsReadAtTheRecordedHeadWhenItIsAheadOfTheTag(t *testing.T) {
 	}, 1000, nil)
 	defer c.Close()
 	// Arbitrum's batch head: the worker recorded the transfer's block, while the node's tag is still 2 blocks behind.
-	c.Recorded = func(context.Context, uint64) (chain.Block, error) {
-		return chain.Block{Number: latest.Number.Uint64(), Hash: latest.Hash(), Time: latest.Time}, nil
+	c.Recorded = func(context.Context, uint64) (chain.Block, time.Time, error) {
+		return chain.Block{Number: latest.Number.Uint64(), Hash: latest.Hash(), Time: latest.Time}, time.Now().Add(-time.Hour), nil
 	}
 	got, block, err := c.Read(t.Context(), chaintest.ChainID, token, holder)
 	if err != nil || got.String() != "5000000" || block != latest.Number.Uint64() {
 		t.Fatalf("balance %v at block %d, %v; want 5000000 at the recorded block %d", got, block, err, latest.Number)
+	}
+}
+
+func TestANodeIsAskedForTheHeadOnlyWhenTheRecordedOneIsOld(t *testing.T) {
+	anvil := chaintest.Start(t)
+	token := anvil.DeployToken()
+	anvil.Mint(token, "5000000")
+	anvil.Transfer(token, holder, "2000000")
+	client, err := ethclient.Dial(anvil.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	recorded, err := client.HeaderByNumber(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	anvil.Transfer(token, holder, "1000000")
+	anvil.Mine(2)
+	pool, err := database.Open(t.Context(), databasetest.Migrated(t, database.Migrate))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if _, err := pool.Exec(t.Context(), `INSERT INTO chains (chain_id, chain_family, name, enabled)
+		VALUES ($1, 'evm', 'anvil', true)`, chaintest.ChainID); err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]struct {
+		age     time.Duration
+		balance string
+		headers int
+	}{
+		"fresh": {5 * time.Second, "2000000", 0},
+		"old":   {time.Hour, "3000000", 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			proxy := anvil.Proxy()
+			c := NewChainReader(map[uint64]chain.Spec{
+				chaintest.ChainID: {ChainID: chaintest.ChainID, AllowLoopback: true, ConfirmTag: "finalized", Endpoints: []chain.Endpoint{{ID: "rpc-0", Provider: "provider-0", Role: chain.Primary, Tier: chain.Public, Priority: 0, URL: proxy.URL, BudgetGroup: "budget-0"}}},
+			}, 1000, nil)
+			defer c.Close()
+			// The confirmed head's own time is old in both cases: only the scan's time says whether the worker keeps up.
+			if _, err := pool.Exec(t.Context(), `INSERT INTO chain_cursors (chain_id, last_scanned_block, last_finalized_block,
+				last_finalized_hash, last_finalized_time, last_scanned_time) VALUES ($1, $2, $2, $3, $4, $5)
+				ON CONFLICT (chain_id) DO UPDATE SET last_scanned_time = excluded.last_scanned_time`, chaintest.ChainID,
+				recorded.Number.Int64(), recorded.Hash().Hex(), time.Now().Add(-time.Hour).Unix(), time.Now().Add(-want.age).Unix()); err != nil {
+				t.Fatal(err)
+			}
+			c.Recorded = func(ctx context.Context, chainID uint64) (chain.Block, time.Time, error) {
+				return ledger.HeadAndScan(ctx, pool, chainID)
+			}
+			got, _, err := c.Read(t.Context(), chaintest.ChainID, token, holder)
+			if err != nil || got.String() != want.balance {
+				t.Fatalf("balance %v, %v; want %s", got, err, want.balance)
+			}
+			headers := 0
+			for _, call := range proxy.Calls() {
+				if call.Method == "eth_getBlockByNumber" {
+					headers++
+				}
+			}
+			if headers != want.headers {
+				t.Fatalf("%d head reads from the node, want %d", headers, want.headers)
+			}
+		})
 	}
 }

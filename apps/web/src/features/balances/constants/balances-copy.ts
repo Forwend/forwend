@@ -32,6 +32,7 @@ export const BALANCES_COPY = {
   unavailable: "We could not read this balance just now. It updates on its own.",
   noTokens: "No networks are enabled yet.",
   balancesFailed: "We could not load the balances.",
+  balancesStale: "We could not refresh the balances. The last ones are shown.",
   actions: "Actions",
   request: "Request",
   send: "Send",
