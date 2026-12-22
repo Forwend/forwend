@@ -1,9 +1,9 @@
 import type { LucideIcon } from "lucide-react";
 import type { Permission, ProfileKind } from "@/features/profiles/types/profile";
 
-/** A page in the sidebar; href null is a page not built yet, shown as coming. */
+/** A page in the sidebar. */
 export interface NavItem {
-  href: string | null;
+  href: string;
   label: string;
   icon: LucideIcon;
   permission?: Permission; // none: every role sees it

@@ -61,7 +61,6 @@ export function AppOverview() {
                 key={item.label}
                 className={styles.navItem}
                 data-current={(groupIndex === 0 && index === 0) || undefined}
-                data-soon={!item.href || undefined}
               >
                 <item.icon className="size-4" />
                 {item.label}

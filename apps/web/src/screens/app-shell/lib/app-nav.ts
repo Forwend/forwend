@@ -50,8 +50,8 @@ export function pageAllowed(profile: Profile, pathname: string): boolean {
     ...SETTINGS_PAGES,
   ];
   const page = pages
-    .filter((item) => item.href && isCurrentPage(pathname, item.href))
-    .sort((a, b) => (b.href?.length ?? 0) - (a.href?.length ?? 0))[0];
+    .filter((item) => isCurrentPage(pathname, item.href))
+    .sort((a, b) => b.href.length - a.href.length)[0];
   return !page?.permission || can(profile, page.permission);
 }
 
@@ -68,11 +68,7 @@ export function settingsGroups(profile: Profile): { label: string; items: Settin
 
 /** Where a role lands instead of a page it can't open. */
 export function firstPage(profile: Profile): string {
-  return (
-    navFor(profile)
-      .flatMap((group) => group.items)
-      .find((item) => item.href)?.href ?? APP_ROUTES.networks
-  );
+  return navFor(profile).flatMap((group) => group.items)[0]?.href ?? APP_ROUTES.networks;
 }
 
 /** Pages with no parent in the trail. */
@@ -130,8 +126,8 @@ export function breadcrumb(
   const page =
     APP_NAV[kind]
       .flatMap((group) => group.items)
-      .find((item) => item.href && isCurrentPage(pathname, item.href)) ?? NAV.overview;
-  const crumb = { label: page.label, href: page.href ?? APP_ROUTES.home };
+      .find((item) => isCurrentPage(pathname, item.href)) ?? NAV.overview;
+  const crumb = { label: page.label, href: page.href };
   if (pathname === APP_ROUTES.newInvoice) {
     return {
       trail: [

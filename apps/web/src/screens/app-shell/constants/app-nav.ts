@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { ACTIVITY_COPY } from "@/features/activity/constants/activity-copy";
 import { AGENTS_COPY } from "@/features/agents/constants/agents-copy";
+import { ANALYTICS_COPY } from "@/features/analytics/constants/analytics-copy";
 import { API_KEYS_COPY } from "@/features/api-keys/constants/api-keys-copy";
 import { BALANCES_COPY } from "@/features/balances/constants/balances-copy";
 import { CHECKOUT_COPY } from "@/features/checkout/constants/checkout-copy";
@@ -131,7 +132,12 @@ export const NAV = {
     icon: Bot,
     permission: PERMISSIONS.invoicesRead,
   },
-  analytics: { href: null, label: "Analytics", icon: ChartLine },
+  analytics: {
+    href: APP_ROUTES.analytics,
+    label: ANALYTICS_COPY.title,
+    icon: ChartLine,
+    permission: PERMISSIONS.invoicesRead,
+  },
 } satisfies Record<string, NavItem>;
 
 const MONEY: NavGroup = { label: "Money", items: [NAV.overview, NAV.transactions, NAV.balances] };

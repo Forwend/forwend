@@ -2,10 +2,11 @@
 
 import { memo, useId, useMemo } from "react";
 import { BALANCES_COPY } from "@/features/balances/constants/balances-copy";
-import { useChart } from "@/features/balances/hooks/use-chart";
 import { smoothPath, toNumber } from "@/features/balances/lib/chart";
 import type { HistorySeries } from "@/features/balances/types/balance-history";
+import { ChartTip } from "@/shared/components/chart-tip";
 import { USD_DECIMALS } from "@/shared/constants/money";
+import { useChart } from "@/shared/hooks/use-chart";
 import { usdText } from "@/shared/lib/money";
 
 // A point is the end of a UTC day (00:00 the next day), labeled with the day it closes.
@@ -228,19 +229,13 @@ function ChartReadout({
   return (
     <>
       {active === null ? null : (
-        <div
-          aria-hidden
-          className="pointer-events-none absolute top-0 left-0 z-10 flex flex-col gap-0.5 rounded-lg border border-line bg-surface px-3 py-2 shadow-lg transition-transform duration-[var(--fw-duration-fast)] ease-[var(--fw-ease-out)] motion-safe:animate-[fw-fade-in_var(--fw-duration-fast)_var(--fw-ease-out)]"
-          style={{
-            transform: `translate(clamp(0px, calc(${left}px - 50%), calc(${width}px - 100%)), max(-0.5rem, calc(${top}px - 100% - 0.875rem)))`,
-          }}
-        >
+        <ChartTip left={left} top={top} width={width}>
           <span className="text-sm font-medium whitespace-nowrap text-ink tabular-nums">
             {amountLabel(series, active)}
           </span>
           {note ? <span className="text-xs text-ink">{note(active)}</span> : null}
           <span className="text-xs text-muted">{dayLabel(series, active)}</span>
-        </div>
+        </ChartTip>
       )}
       <p aria-live="polite" className="sr-only">
         {active === null || !announce

@@ -92,31 +92,17 @@ export function AppSidebar({ pathname, email, collapsed, pending, menu }: AppSid
             <ul className="flex flex-col gap-0.5">
               {group.items.map(({ href, label, icon: Icon }) => (
                 <li key={label} className={collapsed ? "grid justify-center" : ""}>
-                  {href
-                    ? named(
-                        label,
-                        <Link
-                          href={href}
-                          aria-current={isCurrentPage(pathname, href) ? "page" : undefined}
-                          className={`${ROW} text-muted hover:transition-colors hover:bg-surface-2 active:bg-[color-mix(in_oklab,var(--fw-ink)_6%,var(--fw-surface-2))] hover:text-ink aria-[current=page]:bg-surface-2 aria-[current=page]:font-medium aria-[current=page]:text-ink ${collapsed ? "w-9 justify-center" : "px-3"}`}
-                        >
-                          <Icon aria-hidden className="size-[var(--fw-icon-sm)] shrink-0" />
-                          <span className={collapsed ? "sr-only" : ""}>{label}</span>
-                        </Link>,
-                      )
-                    : named(
-                        AUTH_COPY.comingSoon(label),
-                        <span
-                          tabIndex={collapsed ? 0 : undefined}
-                          className={`${ROW} text-subtle ${collapsed ? "w-9 justify-center" : "px-3"}`}
-                        >
-                          <Icon aria-hidden className="size-[var(--fw-icon-sm)] shrink-0" />
-                          <span className={collapsed ? "sr-only" : ""}>{label}</span>
-                          <span className={collapsed ? "sr-only" : "ml-auto text-xs"}>
-                            {AUTH_COPY.soon}
-                          </span>
-                        </span>,
-                      )}
+                  {named(
+                    label,
+                    <Link
+                      href={href}
+                      aria-current={isCurrentPage(pathname, href) ? "page" : undefined}
+                      className={`${ROW} text-muted hover:transition-colors hover:bg-surface-2 active:bg-[color-mix(in_oklab,var(--fw-ink)_6%,var(--fw-surface-2))] hover:text-ink aria-[current=page]:bg-surface-2 aria-[current=page]:font-medium aria-[current=page]:text-ink ${collapsed ? "w-9 justify-center" : "px-3"}`}
+                    >
+                      <Icon aria-hidden className="size-[var(--fw-icon-sm)] shrink-0" />
+                      <span className={collapsed ? "sr-only" : ""}>{label}</span>
+                    </Link>,
+                  )}
                 </li>
               ))}
             </ul>

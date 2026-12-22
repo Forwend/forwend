@@ -138,6 +138,7 @@ Every control comes from `@forwend/ui-web`; a link that looks like a button uses
 - Tabs (`Tabs`) that switch panels in place use the same track and sliding pill, at 40px, full width on phones.
 - A longer choice (the status of payments, invoices, requests and activity) is a select menu: a secondary button showing the
   choice with its icon (and the filter's name from small screens up), opening a menu of every option.
+  - An option can sit in under the one above it (`nested`), as a store under its profile. A long list scrolls.
   - Each option has its status pill's label and icon: Waiting for payment a circle, Paid a check, Closed unpaid a clock,
     Canceled a ban.
 - A long list to choose from (a country, a saved client) is a search select (`ComboboxField`): the field looks like a
@@ -318,8 +319,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   while steps remain, then one card with the profile row (avatar, name, Switch profile and an up/down selector icon)
   and Settings, then the remaining
   sidebar pages for the profile type as grouped cards of rows with an icon tile (white cards with hairlines, neutral
-  tiles; the current page's icon is olive), then unbuilt pages as small
-  Coming soon chips that are not links. Current-page links include nested pages; More stays selected for those pages.
+  tiles; the current page's icon is olive). Current-page links include nested pages; More stays selected for those pages.
   The bar and page padding include the bottom safe area, and toasts sit above it. A switch opens the new profile's overview (R-76).
 - A choice opened from the sidebar is a menu; the same choice on a phone is a bottom sheet, which becomes a centered
   panel from small screens up. Both are solid surface panels with the float shadow; modal backdrops use a scrim without blur. Menus rise from the edge they
@@ -403,6 +403,20 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   Pointer, tap or arrow keys choose a point; only keyboard moves are announced, and a hidden table gives screen
   readers every value. Range choice is a segmented control. Reduced motion shows every chart in place. A failed figure shows "—" with Try again,
   never an endless skeleton.
+- Analytics (R-266) is the Insights group's page, for everyone who can read payments.
+  - One row leads: the View menu on the left and the period (1W, 1M, 3M, 1Y) on the right. On phones each takes a full row.
+    - View is a tree: All profiles, each profile, and the open profile's stores set in under it.
+    - It shows only with more than one choice. The place and the period stay in the URL.
+    - Rows of Profiles and Stores lead down; View and Back lead up. The period stays on the way.
+  - The Volume card leads with one large figure and its change from the period before.
+    - Each day, week or month is an ink bar in front of a wider quiet bar: the same one of the period before.
+    - A legend names both. The readout gives the volume, the payment count and the volume before.
+    - Payments, Average payment and Paid rate follow in a quiet strip; on phones they are rows.
+  - Then cards split the volume: Profiles or Stores, Ways to get paid, Tokens and networks, Top payment links.
+    - A row has its name, volume, share bar, payment count and percent, largest first. Past 5 rows, Show all opens the rest.
+    - A lone last card takes the full width. Under 256 px of row, the row's icon goes, so its name has room.
+  - A new period or place keeps the old figures, dimmed, until the new ones come. The first load has placeholders of the same shape.
+  - No payments is one empty state in place of the cards. A token without a price shows "—" with the reason.
 - My assets: Total balance (`BalanceFigure`, as on the overview, centered on phones), then one row per held token.
   - Tokens with nothing in them wait behind Show n empty tokens. Past 10 tokens a Search tokens field leads the list.
   - Below large screens, round Receive (lime) and Send sit under the total, as the header's buttons are hidden there.
@@ -1050,8 +1064,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   Request (also in ⌘K) opens the Request money page (R-71) with amount, note, checkout expiry and the name the payer
   sees, then opens the new request with its pay link. A personal profile's invoices are Requests in the sidebar, list
   and breadcrumb.
-- In the desktop sidebar, a feature that is not built yet keeps its place in the subtle text color, with "Soon" as
-  plain text at the end: no badge, no link. A disabled action says why in its accessible name and shows "Coming soon" in a tooltip on
+- A disabled action says why in its accessible name and shows "Coming soon" in a tooltip on
   hover, focus or tap; no notice text is added to the page.
 - A toast reports a payment detected or settled while the app is open, or confirms a finished save or change.
   A payment toast uses the bell's

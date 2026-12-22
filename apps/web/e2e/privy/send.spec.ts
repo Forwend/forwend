@@ -71,6 +71,7 @@ async function pickMoney(page: Page, screenshot?: string, network?: RegExp) {
 
 // Sent shows once the transfer is in a block, but the wallet's next send on that network waits until the block is
 // confirmed. Until then the server answers send_in_progress, and the app asks to try again.
+// Base Sepolia confirms a block up to four minutes after it is made.
 async function toSummary(page: Page) {
   await expect
     .poll(
@@ -83,7 +84,7 @@ async function toSummary(page: Page) {
         const answer = await prepared;
         return answer.status() === 409 ? (await answer.json()).error.code : "";
       },
-      { timeout: 150_000, intervals: [5_000] },
+      { timeout: 300_000, intervals: [5_000] },
     )
     .not.toBe("send_in_progress");
   await expect(sheet(page)).toHaveAccessibleName("Summary", { timeout: 20_000 });
@@ -119,7 +120,7 @@ async function confirmIfAsked(page: Page) {
 test("Transfer moves testnet money to the owner's other profile and follows it to Sent", async ({
   browser,
 }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(600_000);
   const context = await browser.newContext({ storageState: fresh });
   const page = await context.newPage();
   await page.goto("/app");
@@ -140,7 +141,7 @@ test("Transfer moves testnet money to the owner's other profile and follows it t
     sheet(page)
       .getByText(/^≈ .* (USDC|OUSD)$/)
       .first(),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 20_000 });
   await expect(sheet(page).getByText("Free", { exact: true })).toHaveCount(0);
   await expect(sheet(page).getByText(/ available$/)).toBeVisible();
   await shot(page, "../../docs/runs/f425-transfer-amount-1440.png");
@@ -176,7 +177,7 @@ test("Transfer moves testnet money to the owner's other profile and follows it t
 test("Send to a new address warns and asks to check the address before it can be signed", async ({
   browser,
 }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(600_000);
   const context = await browser.newContext({ storageState: fresh });
   const page = await context.newPage();
   await page.setViewportSize({ width: 390, height: 844 });
@@ -228,7 +229,7 @@ test("Send to a new address warns and asks to check the address before it can be
 test("On Arc the wallet pays its own fee in USDC, shown before the send, and the send reaches Sent", async ({
   browser,
 }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(600_000);
   const context = await browser.newContext({ storageState: fresh });
   const page = await context.newPage();
   await page.goto("/app");
@@ -274,7 +275,7 @@ test("On Arc the wallet pays its own fee in USDC, shown before the send, and the
 test("A stale session confirms it's you with Forwend's emailed code, and the send goes on", async ({
   browser,
 }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(600_000);
   // A session of its own: the shared one may have confirmed a code in an earlier test, which keeps it fresh for 15
   // minutes whatever happens elsewhere.
   const context = await browser.newContext();

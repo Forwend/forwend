@@ -86,7 +86,12 @@ func (a Access) InStores(storeID string) bool {
 
 // onProfileSQL finds profile $1 for Privy user $2 only when they own it or are a member.
 const (
-	roleSQL      = "CASE WHEN p.user_id = u.id THEN 'owner' ELSE m.role END"
+	roleSQL = "CASE WHEN p.user_id = u.id THEN 'owner' ELSE m.role END"
+	// memberStoresSQL is null for the owner and an Admin, who reach every store.
+	memberStoresSQL = `CASE WHEN m.role IN ('developer', 'finance') THEN coalesce((
+		           SELECT array_agg(ms.store_id::text ORDER BY s.created_at, s.id)
+		           FROM member_stores ms JOIN stores s ON s.id = ms.store_id
+		           WHERE ms.profile_id = p.id AND ms.user_id = u.id), '{}') END`
 	onProfileSQL = `FROM profiles p JOIN users u ON u.privy_user_id = $2
 		LEFT JOIN profile_members m ON m.profile_id = p.id AND m.user_id = u.id
 		WHERE p.id = $1 AND (p.user_id = u.id OR m.user_id IS NOT NULL)`
@@ -101,10 +106,7 @@ func (s *Service) CheckAccess(ctx context.Context, privyUserID, profileID string
 	var a Access
 	var live bool
 	err := s.pool.QueryRow(ctx, `SELECT p.livemode, `+roleSQL+`,
-		       CASE WHEN m.role IN ('developer', 'finance') THEN coalesce((
-		           SELECT array_agg(ms.store_id::text ORDER BY s.created_at, s.id)
-		           FROM member_stores ms JOIN stores s ON s.id = ms.store_id
-		           WHERE ms.profile_id = p.id AND ms.user_id = u.id), '{}') END
+		       `+memberStoresSQL+`
 		`+onProfileSQL, id, privyUserID).Scan(&live, &a.Role, &a.Stores)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Access{}, ErrForbidden
@@ -114,6 +116,35 @@ func (s *Service) CheckAccess(ctx context.Context, privyUserID, profileID string
 	}
 	a.Livemode = &live
 	return a, nil
+}
+
+// ProfileAccess is a person's access to one of their profiles.
+type ProfileAccess struct {
+	ProfileID string
+	Access
+}
+
+// Accesses is the person's access to every profile they own or are a member of.
+func (s *Service) Accesses(ctx context.Context, privyUserID string) ([]ProfileAccess, error) {
+	rows, err := s.pool.Query(ctx, `SELECT p.id::text, p.livemode, `+roleSQL+`, `+memberStoresSQL+`
+		FROM users u JOIN profiles p ON p.user_id = u.id
+		     OR p.id IN (SELECT profile_id FROM profile_members WHERE user_id = u.id)
+		LEFT JOIN profile_members m ON m.profile_id = p.id AND m.user_id = u.id
+		WHERE u.privy_user_id = $1`, privyUserID)
+	if err != nil {
+		return nil, fmt.Errorf("list profile access: %w", err)
+	}
+	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (ProfileAccess, error) {
+		var a ProfileAccess
+		var live bool
+		err := row.Scan(&a.ProfileID, &live, &a.Role, &a.Stores)
+		a.Livemode = &live
+		return a, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list profile access: %w", err)
+	}
+	return list, nil
 }
 
 // CheckUserAccess checks session revocation and profile access in one query.

@@ -25,6 +25,9 @@ func splitCoinIDs(m map[string]string) ([]string, []string) {
 	return symbols, coins
 }
 
+// Coins pairs each allowlist symbol with its coin_prices id, for a query that values tokens itself.
+func Coins() (symbols, coins []string) { return coinSymbols, coinIDList }
+
 // Token is an enabled token's price; USD is "" without one.
 type Token struct {
 	ChainID uint64

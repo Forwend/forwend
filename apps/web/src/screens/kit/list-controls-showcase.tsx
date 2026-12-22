@@ -1,7 +1,16 @@
 "use client";
 
 import { SearchField, SegmentedControl, SelectMenu } from "@forwend/ui-web";
-import { Ban, Circle, CircleCheck, Clock, ListFilter, Wallet } from "lucide-react";
+import {
+  Ban,
+  Circle,
+  CircleCheck,
+  Clock,
+  ListFilter,
+  Store,
+  UserRound,
+  Wallet,
+} from "lucide-react";
 import { useState } from "react";
 import { KitGroup } from "@/screens/kit/kit-section";
 
@@ -10,6 +19,7 @@ const noop = () => {};
 export function ListControlsShowcase() {
   const [range, setRange] = useState("1M");
   const [status, setStatus] = useState("All");
+  const [view, setView] = useState("Shop");
   const [search, setSearch] = useState("");
   return (
     <>
@@ -46,6 +56,16 @@ export function ListControlsShowcase() {
             { value: "In wallet", label: "In wallet", icon: Wallet },
             { value: "Expired", label: "Expired", icon: Clock },
             { value: "Canceled", label: "Canceled", icon: Ban },
+          ]}
+        />
+        <SelectMenu
+          label="View"
+          value={view}
+          onValueChange={setView}
+          options={[
+            { value: "Shop", label: "Shop", icon: UserRound },
+            { value: "Online", label: "Online", icon: Store, nested: true },
+            { value: "Market stall", label: "Market stall", icon: Store, nested: true },
           ]}
         />
       </KitGroup>

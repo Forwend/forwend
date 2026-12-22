@@ -339,6 +339,12 @@ Built in `internal/database/migrations` (R-17). Postgres enforces the rules belo
 - `x402_daily` (R-261): settled agent payments summed per profile, mode, store, UTC day, token and route.
   - A route is the resource without its query and fragment, so an API's inputs don't each make a row.
   - A trigger adds each payment as it becomes settled, on any path; the summary reads these rows, never the payments.
+- `payments_daily` (R-266, D-131): payments summed on the UTC day each became paid.
+  - One row per profile, mode, store, source, payment link and token, with the count and the amount asked.
+  - Only the option an invoice shows counts, so money held on another option is never a second sale.
+- `payments_started_daily` (R-266): payments made on a UTC day per profile, mode and store, and how many are paid by now.
+  - Triggers on `invoices` keep both tables. They run at commit: creating a payment and booking money lock the profile
+    row in different orders, so an earlier lock on a sum could deadlock.
 - `service_heartbeats` (R-262): the last finished round of the signer, the webhooks sender and the worker's email round.
   - Each writes at most every 15 s; `GET /v1/status` reads them, and payment detection from `chain_cursors.updated_at`.
 - `sends.fee_asset` and `sends.privy_transaction_id`: a paymaster send, and the Privy transaction that carries it.

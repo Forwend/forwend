@@ -10,6 +10,7 @@ import (
 	"strconv"
 
 	"github.com/forwend/forwend/apps/backend/internal/activity"
+	"github.com/forwend/forwend/apps/backend/internal/analytics"
 	"github.com/forwend/forwend/apps/backend/internal/apikey"
 	"github.com/forwend/forwend/apps/backend/internal/auth"
 	"github.com/forwend/forwend/apps/backend/internal/balance"
@@ -218,7 +219,7 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 		errors.Is(err, activity.ErrInvalid), errors.Is(err, team.ErrInvalid), errors.Is(err, link.ErrInvalid),
 		errors.Is(err, apikey.ErrInvalid), errors.Is(err, webhook.ErrInvalid),
 		errors.Is(err, balance.ErrInvalid), errors.Is(err, search.ErrInvalid), errors.Is(err, send.ErrInvalid),
-		errors.Is(err, x402.ErrInvalid):
+		errors.Is(err, x402.ErrInvalid), errors.Is(err, analytics.ErrInvalid):
 		status, code, message = http.StatusUnprocessableEntity, "invalid_value", err.Error()
 	case errors.Is(err, activity.ErrTooMany):
 		status, code, message = http.StatusUnprocessableEntity, "too_many_transactions",

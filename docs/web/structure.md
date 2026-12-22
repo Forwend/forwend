@@ -33,7 +33,7 @@ features/invoices/
   types/        invoices.ts             interfaces and type aliases; unions derived from constants/ with `typeof`
   constants/    invoices.ts             finite values and limits (`as const`); invoices-copy.ts: the feature's text
   lib/          invoices.ts             pure functions: no React, no requests
-  hooks/        (balances: use-chart.ts) one hook per file, named after it; a React context lives with its hook
+  hooks/        (balances: use-priced-balances.ts) one hook per file, named after it; a React context lives with its hook
   components/   invoice-detail.tsx      React components, and nothing else is .tsx
 ```
 

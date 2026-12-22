@@ -172,6 +172,7 @@ A helper that several features use lives in `shared/` instead ([shared owners](s
 | Feature | Imports | For |
 |---|---|---|
 | activity | invoices | The invoice events and numbers its rows and toasts show |
+| analytics | balances | How a USD figure under a cent reads (`usdFigure`) |
 | api-keys | auth, profiles, stores | The in-place fresh sign-in; the permission names its scopes reuse (R-145); a merchant key's store |
 | balances | prices | My assets values each token at its market price (R-178) |
 | checkout | invoices, payments, stores | `ConfirmingStatus`; the payment schema, status words and the cache tag a new checkout refreshes; the stores a sale can belong to |

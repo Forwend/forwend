@@ -395,6 +395,23 @@ R-178, D-115; the full schema is in openapi.yaml.
 - The api only reads `coin_prices`; the worker keeps it ([architecture](architecture.md#processes)).
 - The prices are for display only: invoice amounts, the ledger, records and exports never read them.
 
+## Analytics
+
+R-266, D-131; the full schema is in openapi.yaml.
+
+- `GET /v1/profiles/{profileId}/analytics` answers for one profile, or with `storeId` for one of its stores.
+  - It needs `invoices.read`, so a key reads it too. A store's member or key gets only its own stores.
+  - A store out of the caller's reach answers zeros, as the payments list answers no rows.
+- `GET /v1/analytics?livemode=` adds up every profile the signed-in person can read in that mode.
+  - A secret API key answers 401. `stores` and `links` are empty.
+- `range` is required: `1w` is 7 days, `1m` 30 days, `3m` 13 weeks and `1y` 12 calendar months, today included.
+  - Days are in UTC. `series` has a point for each day, week or month.
+  - The period before has the same length. For `1y` it is the same dates a year earlier.
+- The api computes every figure, change, share and sum; a client only formats them.
+  - USD is a decimal cut to the cent, at the latest market price. It is null when a token in the sum has no price.
+  - Shares, changes and the paid rate are integers in basis points; null means there is nothing to compare with.
+- Reads use daily sums only ([data model](architecture.md#data-model)), so the cost doesn't grow with payments.
+
 ## Service status
 
 - `GET /v1/status` is the health of each Forwend service, for anyone and with no key (R-262).
