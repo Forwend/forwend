@@ -1149,3 +1149,47 @@ func TestBadRequestArchiveRefusalIsMissingAndUnmeasured(t *testing.T) {
 		t.Fatalf("HTTP 400 missing recorded usedAt=%v (before=%v); want unmeasured", afterMissing, usedAt)
 	}
 }
+
+func TestOnlyAReadWithoutRecheckSkipsTheRoutineHealthCheck(t *testing.T) {
+	a := chaintest.Start(t)
+	proxy := a.Proxy()
+	r, err := NewRPCs(testSpec(chaintest.ChainID, proxy.URL), 1000, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	number(t, t.Context(), r.Client)
+	e := r.pool.endpoints[0]
+	r.pool.mu.Lock()
+	e.checkedAt = time.Time{}
+	r.pool.mu.Unlock()
+	proxy.Fail(func(c chaintest.Call) chaintest.Fault {
+		if c.Method == "eth_chainId" {
+			return chaintest.HTTP503
+		}
+		return chaintest.Forward
+	})
+	if _, err := tryNumber(WithoutRecheck(t.Context()), r.Client); err != nil {
+		t.Fatalf("a read that needs no check waited for one: %v", err)
+	}
+	if _, err := tryNumber(t.Context(), r.Client); err == nil {
+		t.Fatal("a read was answered by an endpoint that fails its due check")
+	}
+	if !r.pool.resting(e) {
+		t.Fatal("an endpoint that fails its check still serves")
+	}
+}
+
+func TestABlockHashOneEndpointLacksGoesToTheNext(t *testing.T) {
+	lagging, _ := rpcServer(t, func(w http.ResponseWriter, id json.RawMessage, _ string, _ []json.RawMessage) {
+		fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"error":{"code":-32000,"message":"header for hash not found"}}`, id)
+	})
+	full, _ := rpcServer(t, func(w http.ResponseWriter, id json.RawMessage, _ string, _ []json.RawMessage) {
+		fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"result":"0x01"}`, id)
+	})
+	r := newRPCs(t, lagging.URL, localhost(full.URL))
+	var out string
+	if err := r.Client.CallContext(t.Context(), &out, "eth_call", map[string]string{}, map[string]any{"blockHash": "0x" + strings.Repeat("a", 64)}); err != nil || out != "0x01" {
+		t.Fatalf("got %q %v; want the endpoint that has the block to answer", out, err)
+	}
+}

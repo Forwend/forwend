@@ -212,9 +212,12 @@ export function CheckoutLive({ profileId, session, amountUsd, onNewSale }: Check
               id="checkout-scan"
               ref={heading}
               tabIndex={-1}
-              className="ml-auto min-w-0 truncate text-sm text-muted outline-none"
+              className="ml-auto min-w-0 text-sm text-muted outline-none"
             >
-              {paymentLabel(payment)}
+              <span className="block truncate">{paymentLabel(payment)}</span>
+              {payment.reference && payment.title ? (
+                <span className="block truncate">{payment.title}</span>
+              ) : null}
             </h2>
             {payment.livemode ? null : <Badge tone={TONES.warning}>{COPY.testMode}</Badge>}
             <CheckoutActions

@@ -13,7 +13,7 @@ import (
 const missing = "block or state not available"
 
 func lacksData(m string) bool {
-	for _, lacks := range []string{"header not found", "unknown block", "block not found", "missing trie node", "historical state",
+	for _, lacks := range []string{"header not found", "header for hash not found", "unknown block", "block not found", "missing trie node", "historical state",
 		"state not available", "state is not available", "pruned", "archive requests require", "archive node", "requires archive"} {
 		if strings.Contains(m, lacks) {
 			return true

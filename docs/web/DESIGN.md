@@ -542,10 +542,13 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - The keys are 56px tiles; they never open the phone's keyboard, so Show QR code stays in view.
     - A keyboard still types into the amount.
     - Add a reference or note opens a sheet with Order reference and What it's for, then Done.
-    - Once one is set, a chip with it takes the button's place and opens the sheet again.
+    - Once one is set, a chip takes the button's place and opens the sheet again.
+      - With both set it shows both: "order-42, Blue jacket".
+      - Each is cut on its own, so a long reference never hides the note.
     - Show QR code (lime, 56px) sits at the foot; a failed start shows its notice above the keys.
   - Without billing details it shows the same empty state as New invoice, which comes back here.
   - The sale's bar: Cancel sale at its start while nothing is paid, its name, Test mode and More actions at its end.
+    - With a reference and a note, the note is a second line under the reference.
   - Waiting: the store, the amount in USD at one size, cents included, then one 300px QR code of the pay link.
     - At the foot a line says the customer is to pay, or part is paid, with the close time under it.
     - Then Copy payment link.
@@ -665,8 +668,8 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - Example: "0.50 USDC over the amount is held for the customer, and Forwend support handles any return."
     - The owner has no return button.
   - The body is two columns from extra-large screens: three fifths for the main column, two fifths (at least 24rem) beside it.
-    - Main: How the money moved, then the items. Side: Details (reference, invoice, link, store, customer, checkout
-      close, metadata, PDFs).
+    - Main: How the money moved, then the items. Side: Details (reference, what it's for, invoice, link, store, customer,
+      checkout close, metadata, PDFs).
     - Held is the ledger's held money once booked, so it is gone after the return.
   - While it loads, placeholders keep the page's shape: the header, the sum's three cells, four rows, the details.
     The loaded body fades in once (`fw-fade-in`, base duration); reduced motion shows it at once.

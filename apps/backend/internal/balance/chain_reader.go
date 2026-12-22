@@ -15,8 +15,10 @@ import (
 )
 
 const (
-	// One header read per chain per 3 s, however many users; the balance label is at most 3 s behind.
+	// One head per chain per 3 s, however many users.
 	headTTL = 3 * time.Second
+	// scanFresh is how old the watcher's newest scanned block may be for its recorded head to stand for the chain's.
+	scanFresh = time.Minute
 	// Coalesce concurrent balanceOf misses for the same chain and block hash into one JSON-RPC batch.
 	balanceBatchWindow = 3 * time.Millisecond
 	// Keep each batch at or below the WebSocket batch limit so wss endpoints can serve it too.
@@ -56,9 +58,10 @@ type ChainReader struct {
 	batchWindow time.Duration
 	closed      bool
 
-	// Recorded is the head the worker recorded (ledger.Head). Read reaches it when the node's tag trails it, as
-	// Arbitrum's safe trails its batch head, so the wallet shows what In wallet already says.
-	Recorded func(ctx context.Context, chainID uint64) (chain.Block, error)
+	// Recorded is the head the worker recorded and its newest scanned block's time (ledger.HeadAndScan). While the
+	// worker keeps up, Read uses that head and asks no node for one. Otherwise Read takes the newer of it and the
+	// node's tag: a node can name a block below the recorded one, as Arbitrum's safe trails its batch head.
+	Recorded func(ctx context.Context, chainID uint64) (chain.Block, time.Time, error)
 }
 
 // NewChainReader sends each RPC at most rate calls per second.
@@ -99,20 +102,25 @@ func (c *ChainReader) Client(chainID uint64) (*ethclient.Client, error) {
 
 func (c *ChainReader) head(ctx context.Context, chainID uint64, client *ethclient.Client) (chain.Block, error) {
 	return c.heads.get(ctx, chainID, headTTL, func(ctx context.Context) (chain.Block, error) {
+		var recorded chain.Block
+		if c.Recorded != nil {
+			head, scanned, err := c.Recorded(ctx, chainID)
+			switch {
+			case errors.Is(err, ledger.ErrNoHead) || errors.Is(err, chain.ErrHalted):
+				// Nothing recorded to reach, or nothing to trust there.
+			case err != nil:
+				return chain.Block{}, err
+			case time.Since(scanned) < scanFresh:
+				return head, nil
+			default:
+				recorded = head
+			}
+		}
 		final, err := chain.Head(ctx, client, c.tags[chainID])
 		if err != nil {
 			return chain.Block{}, fmt.Errorf("chain %d: read %s block: %w", chainID, c.tags[chainID], err)
 		}
-		if c.Recorded == nil {
-			return final, nil
-		}
-		recorded, err := c.Recorded(ctx, chainID)
-		switch {
-		case errors.Is(err, ledger.ErrNoHead) || errors.Is(err, chain.ErrHalted):
-			return final, nil // nothing recorded to reach, or nothing to trust there
-		case err != nil:
-			return chain.Block{}, err
-		case recorded.Number > final.Number:
+		if recorded.Number > final.Number {
 			return recorded, nil
 		}
 		return final, nil
@@ -208,7 +216,7 @@ func (c *ChainReader) runBatch(bk batchKey, client *ethclient.Client, jobs []bal
 	for i, j := range jobs {
 		calls[i] = chain.BalanceCall{Token: j.key.token, Holder: j.key.holder}
 	}
-	results, err := chain.TokenBalancesAtHash(ctx, client, bk.chainID, calls, bk.hash)
+	results, err := chain.TokenBalancesAtHash(chain.WithoutRecheck(ctx), client, bk.chainID, calls, bk.hash)
 	c.balances.finish(jobs, results, err)
 }
 

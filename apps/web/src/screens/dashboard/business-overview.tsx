@@ -29,7 +29,7 @@ export function BusinessOverview() {
   const [range, setRange] = useState<HistoryRange>(DEFAULT_RANGE);
   const days = HISTORY_RANGES[range];
   const rangeName = BALANCES_COPY.rangeNames[range];
-  const { balances, prices, failed, retry } = usePricedBalances(profile.profileId);
+  const { balances, prices, failed, retrying, retry } = usePricedBalances(profile.profileId);
   const history = usePricedHistory(profile.profileId, days);
 
   // data keeps the last range's line while the next loads; figures wait for their own range.
@@ -63,6 +63,7 @@ export function BusinessOverview() {
           profileId={profile.profileId}
           balances={balances}
           failed={failed}
+          retrying={retrying}
           onRetry={retry}
           merchant={profile.kind === PROFILE_KINDS.merchant}
           canBill={can(profile, PERMISSIONS.invoicesWrite)}

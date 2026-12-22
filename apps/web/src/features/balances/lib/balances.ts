@@ -55,3 +55,12 @@ export function marketUsd(
   }
   return totalUsdCents(prices, amounts);
 }
+
+/** With a balance on screen the error stays until a read succeeds, so its notice doesn't blink at each retry. */
+export function balancesFailed(read: {
+  currentData?: Balances;
+  error?: unknown;
+  isError: boolean;
+}): boolean {
+  return read.currentData ? read.error !== undefined : read.isError;
+}

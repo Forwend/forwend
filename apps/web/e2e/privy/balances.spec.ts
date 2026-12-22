@@ -224,3 +224,70 @@ test("pending and held summaries open the exact token balances", async ({ browse
   await expect(ousd.getByText("0.02", { exact: true })).toBeVisible();
   await context.close();
 });
+
+test("a page that opens again shows the last balance while the new one is read, and says when that fails", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    storageState: session,
+  });
+  const page = await context.newPage();
+  await page.clock.install();
+  await mockApi(page);
+  let wallet = "18420350000";
+  let answer = Promise.resolve();
+  let broken = false;
+  await page.route("**/api/v1/profiles/*/balances", async (route) => {
+    await answer;
+    if (broken) {
+      const error = { code: "internal", message: "broken" };
+      return route.fulfill({ status: 500, json: { error } });
+    }
+    await route.fulfill({
+      json: {
+        tokens: [
+          {
+            chainId: 84532,
+            token: "0x036cbd53842c5426634e7929541ec2318f3dcf7e",
+            symbol: "USDC",
+            decimals: 6,
+            wallet,
+            pending: "0",
+            held: "0",
+          },
+        ],
+      },
+    });
+  });
+  const sidebar = page.locator("aside");
+  const usdc = page.getByRole("main").getByRole("listitem").filter({ hasText: "USDC" });
+  await page.goto("/app/balances");
+  await expect(usdc.getByText("18,420.35", { exact: false }).first()).toBeVisible();
+  await sidebar.getByRole("link", { name: "Payments" }).click();
+  await expect(page).toHaveURL("/app/payments");
+  await page.clock.fastForward(5 * 60_000);
+
+  let release = () => {};
+  answer = new Promise((resolve) => {
+    release = resolve;
+  });
+  wallet = "20000000000";
+  const asked = page.waitForRequest(/\/profiles\/[^/]+\/balances$/);
+  await sidebar.getByRole("link", { name: "My assets" }).click();
+  await asked;
+  await expect(usdc.getByText("18,420.35", { exact: false }).first()).toBeVisible();
+  release();
+  await expect(usdc.getByText("20,000.00", { exact: false }).first()).toBeVisible();
+
+  // A failed refresh keeps the last balance and says that it is not a new one.
+  broken = true;
+  await page.clock.fastForward(20_000);
+  const stale = page.getByRole("main").getByRole("alert");
+  await expect(stale).toBeVisible();
+  await expect(usdc.getByText("20,000.00", { exact: false }).first()).toBeVisible();
+  broken = false;
+  await stale.getByRole("button", { name: "Try again" }).click();
+  await expect(stale).toHaveCount(0);
+  await context.close();
+});

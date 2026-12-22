@@ -10,6 +10,8 @@ import { PaymentToasts } from "@/features/activity/components/payment-toasts";
 import { AUTH_COPY } from "@/features/auth/constants/auth-copy";
 import { loginEmail, passkeyIds } from "@/features/auth/lib/privy-user";
 import { useGetBalancesQuery } from "@/features/balances/api/balances-api";
+import { BALANCES_QUERY } from "@/features/balances/constants/balances";
+import { balancesFailed } from "@/features/balances/lib/balances";
 import { rememberReturnPage, takeReturnPage } from "@/features/onboarding/lib/onboarding";
 import { useSignUpQuery } from "@/features/profiles/api/profiles-api";
 import { PERMISSIONS, PROFILE_KINDS, ROLES } from "@/features/profiles/constants/profile";
@@ -35,7 +37,6 @@ import { PhoneTabBar } from "@/screens/app-shell/phone-tab-bar";
 import type { ShellOutline } from "@/screens/app-shell/types/shell-outline";
 import { useRetryUnreachable, useServerUnreachable } from "@/shared/api/server-reach";
 import { ServerStrip } from "@/shared/components/server-strip";
-import { LIVE_QUERY } from "@/shared/config/refresh";
 import { APP_ROUTES } from "@/shared/config/routes";
 
 const FirstRun = dynamic(
@@ -98,7 +99,7 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
     moves && active && profiles ? transferTargets(profiles, active).length > 0 : false;
   const balances = useGetBalancesQuery(
     active && money && (receiving || sending) ? active.profileId : skipToken,
-    LIVE_QUERY,
+    BALANCES_QUERY,
   );
   const down = useServerUnreachable();
   useRetryUnreachable(down);
@@ -327,7 +328,7 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
                 onOpenChange={setReceiving}
                 address={live.profile.walletAddress}
                 balances={balances.currentData ?? null}
-                failed={balances.isError}
+                failed={balancesFailed(balances)}
                 onRetry={balances.refetch}
               />
             ) : null}
@@ -339,7 +340,7 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
                 profile={live.profile}
                 profiles={live.profiles}
                 balances={balances.currentData ?? null}
-                failed={balances.isError}
+                failed={balancesFailed(balances)}
                 onRetry={balances.refetch}
                 onSent={() => {
                   if (!balances.isUninitialized) balances.refetch();

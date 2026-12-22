@@ -97,6 +97,10 @@ VALUES
 - Caller cancellation and request deadlines release the endpoint without changing its health; the separate HTTP attempt timeout still triggers failover.
 - One probe per endpoint validates recovery; healthy recovered private endpoints are preferred again automatically.
 - Identity and health are rechecked on demand at least every 30 seconds of use, plus after failures.
+  - The request that finds the check due waits for it.
+  - The api's balance reads don't (`chain.WithoutRecheck`): the check stays due for the next other request.
+    - They read at a block hash. A node that fell behind misses that block, so it can't answer wrong.
+  - A new endpoint, or one that failed, is checked first for every request.
 - A wrong chain ID quarantines that endpoint until restart after operator correction.
 - Probes require the configured chain ID, a recent latest header and a valid finalized header.
   - On a chain whose `confirm_tag` is `safe` or `arbitrum_batch`, they also need a `safe` header below latest (D-45).

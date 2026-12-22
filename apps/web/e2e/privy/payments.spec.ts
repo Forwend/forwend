@@ -527,6 +527,8 @@ test("a sale paid from another chain hides its QR code until the money reaches B
   const cancel = main.getByRole("button", { name: "Cancel sale" });
   await expect(qr).toBeVisible();
   await expect(cancel).toBeVisible();
+  const name = main.getByRole("heading", { name: payment.reference });
+  await expect(name).toContainText(payment.title);
   crossStatus = "PROCESSING";
   await expect(main.getByText("Payment seen", { exact: true })).toBeVisible();
   await expect(qr).toHaveCount(0);
@@ -1082,5 +1084,30 @@ test("payment detail tracks settlement finality and keeps its transaction link",
     "href",
     `https://sepolia.basescan.org/tx/${hash("8")}`,
   );
+  await context.close();
+});
+
+test("a sale's reference and note both stay in view, before the sale and on its payment", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 1000 },
+    storageState: session,
+  });
+  const page = await context.newPage();
+  await mockPayments(page);
+  await page.goto("/app/checkout");
+  const main = page.getByRole("main");
+  await main.getByRole("button", { name: "Add a reference or note" }).click();
+  const sheet = page.getByRole("dialog", { name: "Reference and note" });
+  await sheet.getByLabel("Order reference").fill(payment.reference);
+  await sheet.getByLabel("What it's for").fill(payment.title);
+  await sheet.getByRole("button", { name: "Done" }).click();
+  const chip = main.getByRole("button", { name: payment.reference });
+  await expect(chip).toContainText(payment.title);
+
+  await page.goto(`/app/payments/${payment.paymentId}`);
+  await expect(main.getByRole("heading", { name: payment.reference, exact: true })).toBeVisible();
+  await expect(main.getByText(payment.title, { exact: true })).toBeVisible();
   await context.close();
 });

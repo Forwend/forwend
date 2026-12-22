@@ -307,6 +307,14 @@ func (p *pool) release(e *endpoint, kind probeKind) {
 	}
 }
 
+type noRecheckKey struct{}
+
+// WithoutRecheck lets a read skip a working endpoint's routine check, which stays due for the next other request.
+// Only for reads at a block hash: a node that fell behind misses the block instead of answering wrong.
+func WithoutRecheck(ctx context.Context) context.Context {
+	return context.WithValue(ctx, noRecheckKey{}, true)
+}
+
 // pick prefers an endpoint not known to refuse the size, then a private one, then the soonest expected answer.
 func (p *pool) pick(ctx context.Context, r request, tried map[*endpoint]bool) (*endpoint, time.Time, probeKind, error) {
 	p.mu.Lock()
@@ -354,7 +362,7 @@ func (p *pool) pick(ctx context.Context, r request, tried map[*endpoint]bool) (*
 		case !best.checked || best.failures > 0:
 			best.probing = true
 			return best, bestAt, probeInitial, nil
-		case now.Sub(best.checkedAt) >= healthInterval && !best.rechecking:
+		case now.Sub(best.checkedAt) >= healthInterval && !best.rechecking && ctx.Value(noRecheckKey{}) == nil:
 			best.rechecking = true
 			return best, bestAt, probeRecheck, nil
 		default:

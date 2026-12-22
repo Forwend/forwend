@@ -230,6 +230,9 @@ export function PaymentDetail({ profileId, paymentId, actions, notFound }: Payme
                 {payment.reference ? (
                   <DetailRow term={COPY.reference}>{payment.reference}</DetailRow>
                 ) : null}
+                {payment.title && !payment.linkId ? (
+                  <DetailRow term={COPY.what}>{payment.title}</DetailRow>
+                ) : null}
                 {payment.documentKind !== DOCUMENT_KINDS.none && payment.number ? (
                   <DetailRow
                     term={

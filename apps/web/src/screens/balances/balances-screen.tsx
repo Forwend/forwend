@@ -11,7 +11,7 @@ import { PageTitle } from "@/shared/components/page-title";
 
 export function BalancesScreen() {
   const { profile, openReceive, openSend } = useAppSession();
-  const { balances, prices, failed, retry } = usePricedBalances(profile.profileId);
+  const { balances, prices, failed, retrying, retry } = usePricedBalances(profile.profileId);
   const total = balances ? balances.tokens.length > 0 : !failed;
   return (
     <div className="flex flex-col gap-6">
@@ -23,6 +23,7 @@ export function BalancesScreen() {
             balances={balances}
             prices={prices}
             failed={failed}
+            retrying={retrying}
             onRetry={retry}
             pending={false}
           />
