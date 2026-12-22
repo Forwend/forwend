@@ -22,7 +22,8 @@
   "review": false,
   "notes": [
     "2026-12-22 The whole live-e2e suite passed 49 of 59 tests, then hit its 900 s limit. 9 of the 10 failures were repeated on main without this change and fail there too: invoice, quote, payment link and money request forms, transactions, and two sends (the test wallet has no testnet tokens). The tenth, the Arc send, was not repeated.",
-    "2026-12-22 review pass by independent reviewer: Two rounds. Every path that sets or clears the status was traced: menu, phone sheet, empty list, direct URLs, three views, CSV and backend. No must-fix findings. Removed on request: a copy-text assertion. Accepted: the payment link line's Show all payments no longer clears Moving to wallet, which the menu now shows; payments-live-e2e replaces the whole live suite, whose 10 failures are outside this change. Seen, not part of this task: with one store, a storeId link filters the list with no visible Store menu."
+    "2026-12-22 review pass by independent reviewer: Two rounds. Every path that sets or clears the status was traced: menu, phone sheet, empty list, direct URLs, three views, CSV and backend. No must-fix findings. Removed on request: a copy-text assertion. Accepted: the payment link line's Show all payments no longer clears Moving to wallet, which the menu now shows; payments-live-e2e replaces the whole live suite, whose 10 failures are outside this change. Seen, not part of this task: with one store, a storeId link filters the list with no visible Store menu.",
+    "2026-12-22 The 9 tests the time limit cut off ran apart: 7 passed. A Developer's page test failed on the Invoices list, after its landing on Payments passed; the webhook test expects a middle dot the app no longer shows."
   ],
   "blockedReason": null,
   "evidence": {
