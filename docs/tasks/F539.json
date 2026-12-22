@@ -7,7 +7,7 @@
     "Each failure's cause is known: a stale test is brought up to today's app, and a real app bug is fixed in the app"
   ],
   "dependsOn": [],
-  "state": "verified",
+  "state": "passing",
   "verification": [
     "live-e2e"
   ],
@@ -100,9 +100,17 @@
       "summary": "Two passes. The first covered the whole diff: two tests that checked too little were fixed, then Pass. The second covered the later send test changes: Pass. Only 409 send_in_progress is tried again, any other answer fails; the hold waits for the sheet's animations; the tooltip check still proves the whole address. Its low finding, a time limit on the wait for the server's answer, is in.",
       "at": "2026-12-22T14:17:19Z",
       "filesHash": "9134e54862ced3cf"
-    }
+    },
+    "commit": "ce03117c",
+    "doneAt": "2026-12-22T14:17:24Z"
   },
   "branch": "test/f539-live-browser-tests",
   "baseCommit": "8b33671883cb89cb561b1c260cb513eb1f586876",
-  "failedVerifies": 0
+  "failedVerifies": 0,
+  "ownerMerges": false,
+  "delivery": {
+    "mode": "pr",
+    "branch": "test/f539-live-browser-tests",
+    "base": "main"
+  }
 }
