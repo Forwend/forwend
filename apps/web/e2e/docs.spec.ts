@@ -1,5 +1,12 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { PUBLIC_URL } from "./servers";
+
+/** Opens a docs page and waits until it takes keys: the search button shows its shortcut only from then on. */
+async function openDocs(page: Page, path: string) {
+  await page.goto(`${PUBLIC_URL}${path}`);
+  const search = page.getByRole("button", { name: "Search docs", exact: true });
+  await expect(search.locator("kbd")).toBeVisible();
+}
 
 test("public guides preserve nested routes, refresh, history and old anchors", async ({ page }) => {
   await page.goto(`${PUBLIC_URL}/docs`);
@@ -26,7 +33,7 @@ test("public guides preserve nested routes, refresh, history and old anchors", a
 });
 
 test("⌘K and / open the docs search, and a search finds the page", async ({ page }) => {
-  await page.goto(`${PUBLIC_URL}/docs`);
+  await openDocs(page, "/docs");
   const dialog = page.getByRole("dialog", { name: "Search documentation", exact: true });
   const input = dialog.getByRole("combobox", { name: "Search documentation" });
   await page.keyboard.press("ControlOrMeta+k");
@@ -48,7 +55,7 @@ test("⌘K and / open the docs search, and a search finds the page", async ({ pa
 });
 
 test("arrow keys and Enter open the chosen section", async ({ page }) => {
-  await page.goto(`${PUBLIC_URL}/docs/start/first-test-payment`);
+  await openDocs(page, "/docs/start/first-test-payment");
   const dialog = page.getByRole("dialog", { name: "Search documentation", exact: true });
   const input = dialog.getByRole("combobox");
   const active = dialog.locator('[role="option"][aria-selected="true"]');
@@ -72,7 +79,7 @@ test("arrow keys and Enter open the chosen section", async ({ page }) => {
   const heading = page.locator(`[id="${destination.split("#")[1]}"]`);
   await expect(heading).toBeInViewport();
 
-  await page.goto(`${PUBLIC_URL}/docs/start/first-test-payment`);
+  await openDocs(page, "/docs/start/first-test-payment");
   await page.keyboard.press("/");
   await input.fill("verify completion");
   await expect(active).toHaveAttribute("href", /^\/docs\/start\/first-test-payment#/);

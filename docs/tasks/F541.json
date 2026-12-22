@@ -1,0 +1,103 @@
+{
+  "id": "F541",
+  "type": "test",
+  "behavior": "The docs search test waits until the page takes keys, so a slow start can't fail it",
+  "acceptance": [
+    "Each docs search test opens the search only after the search button shows its shortcut, which the page adds when it starts to take keys; with the page's scripts slowed down the tests pass, and the old ones fail"
+  ],
+  "dependsOn": [],
+  "state": "passing",
+  "verification": [
+    "web-e2e"
+  ],
+  "refs": [],
+  "keep": [
+    "apps/web/src/*",
+    "apps/backend/*",
+    "packages/*"
+  ],
+  "review": false,
+  "notes": [
+    "2026-12-22 review pass by independent subagent: Pass. Read in the code: the shortcut hint commits only after the effect that attaches the keydown listener, and it is visible at the tests' 1280px width; a broken listener still fails both tests. Named, not fixed: landing.spec.ts:22 and first clicks at docs.spec.ts:94, :107 and landing.spec.ts:8 act right after a page load, with a smaller window."
+  ],
+  "blockedReason": null,
+  "evidence": {
+    "version": 3,
+    "status": "passed",
+    "at": "2026-12-22T16:28:53Z",
+    "checks": [
+      {
+        "id": "harness",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.1,
+        "log": ""
+      },
+      {
+        "id": "docs-check",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.0,
+        "log": ""
+      },
+      {
+        "id": "structure-check",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.2,
+        "log": ""
+      },
+      {
+        "id": "lint",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.3,
+        "log": ""
+      },
+      {
+        "id": "typecheck",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 1.3,
+        "log": ""
+      },
+      {
+        "id": "web-e2e",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 25.1,
+        "log": ""
+      },
+      {
+        "id": "keep",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.0,
+        "log": ""
+      }
+    ],
+    "taskHash": "e316da73d3d419f3",
+    "filesHash": "00775c5d453e4de8",
+    "proof": {
+      "1": "web-e2e"
+    },
+    "review": {
+      "result": "pass",
+      "by": "independent subagent",
+      "summary": "Pass. Read in the code: the shortcut hint commits only after the effect that attaches the keydown listener, and it is visible at the tests' 1280px width; a broken listener still fails both tests. Named, not fixed: landing.spec.ts:22 and first clicks at docs.spec.ts:94, :107 and landing.spec.ts:8 act right after a page load, with a smaller window.",
+      "at": "2026-12-22T16:30:42Z",
+      "filesHash": "00775c5d453e4de8"
+    },
+    "commit": "9155c0c7",
+    "doneAt": "2026-12-22T16:30:46Z"
+  },
+  "branch": "test/f541-docs-search-test",
+  "baseCommit": "964306575bb6e43e4fa7d5743332312c1acbf530",
+  "failedVerifies": 0,
+  "ownerMerges": false,
+  "delivery": {
+    "mode": "pr",
+    "branch": "test/f541-docs-search-test",
+    "base": "main"
+  }
+}
