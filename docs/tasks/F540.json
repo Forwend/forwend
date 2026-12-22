@@ -9,7 +9,7 @@
     "A sale with a reference and a note shows both on the New sale button, on the sale's bar and on the payment's page"
   ],
   "dependsOn": [],
-  "state": "verified",
+  "state": "passing",
   "verification": [
     "backend-affected",
     "payments-live-e2e"
@@ -110,10 +110,10 @@
     "taskHash": "cceebbf073f487b3",
     "filesHash": "2e16e941c77daa94",
     "proof": {
-      "1": "backend-affected: TestANodeIsAskedForTheHeadOnlyWhenTheRecordedOneIsOld reads a real cursor row through ledger.HeadAndScan and counts 0 head reads from the node with a fresh scan and 1 with an old one; it fails on the old code",
-      "2": "backend-affected: TestOnlyAReadWithoutRecheckSkipsTheRoutineHealthCheck: a read marked WithoutRecheck is answered while the due check would fail, any other read fails with that check and the node rests; TestABlockHashOneEndpointLacksGoesToTheNext: a node without the block hash passes the read on. Review confirms that only ChainReader.runBatch, which reads at a block hash, uses the mark",
-      "3": "payments-live-e2e: the test 'a page that opens again shows the last balance while the new one is read, and says when that fails' holds the new answer back and sees the last balance, then fails a refresh and sees the notice beside the last balance; it fails on the old code",
-      "4": "payments-live-e2e: 'a sale's reference and note both stay in view, before the sale and on its payment' checks the button and the payment page, and 'a sale paid from another chain hides its QR code until the money reaches Base' checks the sale's bar"
+      "1": "backend-affected",
+      "2": "backend-affected",
+      "3": "payments-live-e2e",
+      "4": "payments-live-e2e"
     },
     "review": {
       "result": "pass",
@@ -121,9 +121,17 @@
       "summary": "Four rounds. Round 1 failed: the api skipped health checks for reads that decide a send's state; now only balance reads at a block hash skip them (chain.WithoutRecheck, used only by ChainReader.runBatch). Later rounds: a node's 'header for hash not found' now passes the read to the next node; a failed refresh keeps the last balance with a notice; the note shows on the sale button, the sale's bar and the payment page. Final verdict pass on the whole diff, no blocker. Known gap: runBatch's use of the mark is proven by reading, not by a test. Left as is: Try again in the send sheet shows no progress.",
       "at": "2026-12-22T16:19:03Z",
       "filesHash": "2e16e941c77daa94"
-    }
+    },
+    "commit": "4645101e",
+    "doneAt": "2026-12-22T16:19:18Z"
   },
   "branch": "fix/f540-balances-show-at",
   "baseCommit": "a3d331ee265d01de5dd5643c94dfd81fd1138561",
-  "failedVerifies": 0
+  "failedVerifies": 0,
+  "ownerMerges": false,
+  "delivery": {
+    "mode": "pr",
+    "branch": "fix/f540-balances-show-at",
+    "base": "main"
+  }
 }
