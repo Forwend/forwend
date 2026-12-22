@@ -1,8 +1,9 @@
 "use client";
 import { Button, buttonClasses, SearchField, SegmentedControl } from "@forwend/ui-web";
-import { ArrowLeftRight, Link2, Store } from "lucide-react";
+import { ArrowLeftRight, Link2, Store, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { BALANCES_COPY } from "@/features/balances/constants/balances-copy";
 import { NewInvoiceLink } from "@/features/invoices/components/new-invoice-link";
 import { LINKS_COPY } from "@/features/links/constants/links-copy";
 import { ExportPayments } from "@/features/payments/components/export-payments";
@@ -21,19 +22,25 @@ import { PERMISSIONS, PROFILE_KINDS } from "@/features/profiles/constants/profil
 import { useAppSession } from "@/features/profiles/hooks/use-app-session";
 import { can } from "@/features/profiles/lib/profile";
 import { useListStoresQuery } from "@/features/stores/api/stores-api";
-import { ListFilters } from "@/shared/components/list-filters";
+import { type FilterGroup, ListFilters } from "@/shared/components/list-filters";
 import { ListToolbar } from "@/shared/components/list-toolbar";
 import { LoadError } from "@/shared/components/load-error";
 import { PageTitle } from "@/shared/components/page-title";
 import { PhoneBarAction } from "@/shared/components/phone-bar";
 import { APP_ROUTES } from "@/shared/config/routes";
-import { API_SETTLEMENT_STATUSES, PAYMENT_STATE_FILTERS } from "@/shared/constants/payment-state";
+import {
+  API_PAYMENT_STATES,
+  API_SETTLEMENT_STATUSES,
+  PAYMENT_STATE_FILTERS,
+} from "@/shared/constants/payment-state";
+import { PAYMENT_STATE_COPY } from "@/shared/constants/payment-state-copy";
 import { useListFilters } from "@/shared/hooks/use-list-filters";
 import { narrowedBy } from "@/shared/lib/payment-state";
 import { paymentStateGroup } from "@/shared/lib/payment-state-filter";
 import { setParam } from "@/shared/lib/url-params";
 
 const ALL = "all";
+const MOVING = API_SETTLEMENT_STATUSES.pending;
 const STATES = Object.values(PAYMENT_STATE_FILTERS);
 
 export function PaymentsScreen() {
@@ -48,20 +55,34 @@ export function PaymentsScreen() {
   const source = PAYMENT_SOURCES.find((value) => value === params.get(PAYMENT_PARAMS.source));
   const storeId = params.get(PAYMENT_PARAMS.storeId) || undefined;
   const linkId = params.get(PAYMENT_PARAMS.linkId) || undefined;
-  const moving = params.get(PAYMENT_PARAMS.settlementStatus) === API_SETTLEMENT_STATUSES.pending;
-  const named: PaymentFilters = {
-    linkId,
-    settlementStatus: moving ? API_SETTLEMENT_STATUSES.pending : undefined,
-  };
+  const moving = params.get(PAYMENT_PARAMS.settlementStatus) === MOVING;
   // The report has no toolbar: a filter it doesn't show would make "Everything adds up" and its export untrue.
   const filters: PaymentFilters =
     view === PAYMENT_VIEWS.reconciliation
-      ? named
-      : { q: list.apiQuery, state: list.apiFilter, source, storeId, ...named };
+      ? { linkId }
+      : {
+          q: list.apiQuery,
+          state: moving ? undefined : list.apiFilter,
+          settlementStatus: moving ? MOVING : undefined,
+          source,
+          storeId,
+          linkId,
+        };
   const set = (name: string, value: string) => setParam(name, value === ALL ? "" : value);
-  const showAll = () => {
-    set(PAYMENT_PARAMS.linkId, "");
-    set(PAYMENT_PARAMS.settlementStatus, "");
+  const states = paymentStateGroup(list.filter, list.setFilter);
+  // A settlement status, not a payment state: it has its own URL parameter, and one menu holds both.
+  const status: FilterGroup = {
+    ...states,
+    value: moving ? MOVING : states.value,
+    onValueChange: (value) => {
+      set(PAYMENT_PARAMS.settlementStatus, value === MOVING ? MOVING : "");
+      states.onValueChange(value === MOVING ? ALL : value);
+    },
+    options: states.options.flatMap((option) =>
+      option.value === API_PAYMENT_STATES.paid
+        ? [option, { value: MOVING, label: BALANCES_COPY.movingLabel, icon: Wallet }]
+        : [option],
+    ),
   };
   const clear = () => {
     list.clear();
@@ -128,7 +149,7 @@ export function PaymentsScreen() {
           filter={
             <ListFilters
               groups={[
-                paymentStateGroup(list.filter, list.setFilter),
+                status,
                 {
                   label: COPY.source,
                   value: source ?? ALL,
@@ -174,15 +195,7 @@ export function PaymentsScreen() {
           >
             {COPY.viewLink}
           </Link>
-          <Button variant="link" size="sm" onClick={showAll}>
-            {COPY.clearLink}
-          </Button>
-        </p>
-      ) : null}
-      {moving ? (
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
-          {COPY.movingFilter}
-          <Button variant="link" size="sm" onClick={showAll}>
+          <Button variant="link" size="sm" onClick={() => set(PAYMENT_PARAMS.linkId, "")}>
             {COPY.clearLink}
           </Button>
         </p>
@@ -234,7 +247,8 @@ export function PaymentsScreen() {
           onClear={clear}
           narrowed={narrowedBy(
             list.apiQuery,
-            list.filter,
+            moving ? PAYMENT_STATE_FILTERS.all : list.filter,
+            moving ? PAYMENT_STATE_COPY.statusIs(BALANCES_COPY.movingLabel) : null,
             source ? COPY.sourceIs(SOURCE_LABELS[source]) : null,
             storeName ? COPY.storeIs(storeName) : null,
           )}
