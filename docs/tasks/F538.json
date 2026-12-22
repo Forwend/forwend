@@ -7,7 +7,7 @@
     "Choosing another status, All or Clear filter and search removes it, and the balance report is never narrowed by it"
   ],
   "dependsOn": [],
-  "state": "verified",
+  "state": "passing",
   "verification": [
     "payments-live-e2e"
   ],
@@ -100,9 +100,16 @@
       "summary": "Two rounds. Every path that sets or clears the status was traced: menu, phone sheet, empty list, direct URLs, three views, CSV and backend. No must-fix findings. Removed on request: a copy-text assertion. Accepted: the payment link line's Show all payments no longer clears Moving to wallet, which the menu now shows; payments-live-e2e replaces the whole live suite, whose 10 failures are outside this change. Seen, not part of this task: with one store, a storeId link filters the list with no visible Store menu.",
       "at": "2026-12-22T10:35:20Z",
       "filesHash": "8c32c39591105d1c"
-    }
+    },
+    "commit": "e64ca615",
+    "doneAt": "2026-12-22T10:36:42Z"
   },
   "branch": "fix/f538-payments-status-filter",
   "baseCommit": "ad1f89425ced33a44dfd2376d61504e0f92d5df0",
-  "failedVerifies": 0
+  "failedVerifies": 0,
+  "delivery": {
+    "mode": "pr",
+    "branch": "fix/f538-payments-status-filter",
+    "base": "main"
+  }
 }
