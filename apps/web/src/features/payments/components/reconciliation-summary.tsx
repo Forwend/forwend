@@ -93,7 +93,7 @@ export function ReconciliationSummarySkeleton() {
 /** What came in leads; where it is now stays quiet beside it. Each stablecoin counts as $1. */
 export function ReconciliationTotals({ assets }: { assets: readonly ReconciliationAsset[] }) {
   return (
-    <dl className="flex flex-col gap-y-2.5 py-2 md:flex-row md:items-end md:gap-x-8">
+    <dl className="flex flex-col gap-y-2.5 py-2 phone:grid phone:grid-cols-2 phone:gap-2 phone:[&>:last-child]:col-span-2 md:flex-row md:items-end md:gap-x-8">
       {TOTALS.map((part, i) => {
         const cents = totalCents(assets, part);
         const lead = i === 0;
@@ -103,17 +103,22 @@ export function ReconciliationTotals({ assets }: { assets: readonly Reconciliati
             className={cx(
               "flex min-w-0",
               lead
-                ? "flex-col gap-1 max-md:pb-1"
-                : "items-baseline justify-between gap-4 border-line max-md:border-t max-md:pt-2.5 md:flex-col md:gap-1 md:border-l md:pl-8",
+                ? "flex-col gap-1 max-md:pb-1 phone:col-span-2 phone:gap-1 phone:pb-2"
+                : "items-baseline justify-between gap-4 border-line max-md:border-t max-md:pt-2.5 md:flex-col md:gap-1 md:border-l md:pl-8 phone:rounded-tile phone:border phone:border-line phone:p-3.5 phone:not-last:flex-col phone:not-last:gap-1",
             )}
           >
             <dt className="text-sm text-muted">{RECONCILIATION_COPY.flow[part]}</dt>
             <dd
               title={usdText(cents)}
-              className={cx("font-medium text-ink tabular-nums", lead ? "text-3xl" : "text-base")}
+              className={cx(
+                "font-medium text-ink tabular-nums",
+                lead ? "text-3xl phone:text-4xl phone:tracking-tighter" : "text-base",
+              )}
             >
               {shortUsd(cents)}{" "}
-              <span className="text-unit font-normal text-muted">{MONEY_COPY.usd}</span>
+              <span className="text-unit font-normal text-muted phone:text-sm phone:tracking-normal">
+                {MONEY_COPY.usd}
+              </span>
             </dd>
           </div>
         );

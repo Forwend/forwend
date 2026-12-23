@@ -18,7 +18,7 @@ export function InvoiceMoneyLine({ terms, money, className }: InvoiceMoneyLinePr
   return (
     <dl
       className={cx(
-        "flex flex-col overflow-hidden rounded-md border border-line text-sm",
+        "flex flex-col overflow-hidden rounded-md border border-line text-sm phone:rounded-none phone:border-0 phone:text-row",
         className,
       )}
     >
@@ -28,8 +28,8 @@ export function InvoiceMoneyLine({ terms, money, className }: InvoiceMoneyLinePr
           <div
             key={term.label}
             className={cx(
-              "flex items-baseline justify-between gap-4 px-3.5 py-2.5",
-              result && "border-t border-line bg-surface-2",
+              "flex items-baseline justify-between gap-4 px-3.5 py-2.5 phone:px-0 phone:py-2",
+              result && "border-t border-line bg-surface-2 phone:border-0 phone:bg-transparent",
             )}
           >
             <dt className={result ? "font-medium text-ink" : "text-muted"}>{term.label}</dt>

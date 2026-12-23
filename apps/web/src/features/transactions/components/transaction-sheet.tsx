@@ -14,6 +14,8 @@ import {
 } from "@/features/transactions/lib/transactions";
 import type { Transaction } from "@/features/transactions/types/transactions";
 import { ExplorerLink } from "@/shared/components/chains/explorer-link";
+import { TokenIcon } from "@/shared/components/chains/token-mark";
+import { PHONE_FIGURE } from "@/shared/constants/phone-figure";
 import { chainName } from "@/shared/lib/chains";
 import { dateTime } from "@/shared/lib/dates";
 import { exactDigits } from "@/shared/lib/money";
@@ -48,12 +50,15 @@ function SheetBody({ t }: { t: Transaction }) {
     />
   );
   return (
-    <div className="flex flex-col gap-4">
-      <div>
-        <SignedAmount t={t} className="text-amount" />
-        <p className="mt-1 flex flex-wrap gap-x-4 text-sm text-muted">
+    <div className="flex flex-col gap-4 phone:gap-6">
+      <div className="phone:flex phone:flex-col phone:items-center phone:gap-2 phone:pt-3">
+        <span className="hidden phone:mb-2 phone:block phone:scale-125">
+          <TokenIcon chainId={t.chainId} symbol={t.symbol} />
+        </span>
+        <SignedAmount t={t} className={`text-amount ${PHONE_FIGURE}`} />
+        <p className="mt-1 flex flex-wrap gap-x-4 text-sm text-muted phone:gap-x-1.5 phone:text-base">
           <span>{typeName(t)}</span>
-          <span>{chainName(t.chainId)}</span>
+          <span className="phone:before:content-['on_']">{chainName(t.chainId)}</span>
         </p>
       </div>
       {fee ? (
@@ -75,7 +80,7 @@ function SheetBody({ t }: { t: Transaction }) {
           </div>
         </dl>
       ) : null}
-      <DetailList className="-mx-5 border-y border-line sm:mx-0 sm:rounded-md sm:border">
+      <DetailList className="-mx-5 border-y border-line phone:border-0 sm:mx-0 sm:rounded-md sm:border">
         <DetailRow term={COPY.columns.status}>
           <StatusPill quiet status={transactionStatus(t)} />
         </DetailRow>

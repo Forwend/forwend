@@ -41,7 +41,7 @@ export async function readPayPage(page: Page, web: string, id: string): Promise<
   const amountText = await page.locator('section[aria-labelledby="pay-amount"]').innerText();
   await gate.getByRole("button").click();
   const send = page.locator('section[aria-labelledby="pay-send"]');
-  await send.locator("svg[role=img]").first().waitFor();
+  await send.locator("svg[role=img]:visible").first().waitFor();
   const shown = Array.from((await send.innerText()).matchAll(ADDRESS), ([address]) => address);
   const addresses = new Set(shown.map((address) => address.toLowerCase()));
   const codes = await send.locator("svg[role=img] path").all();

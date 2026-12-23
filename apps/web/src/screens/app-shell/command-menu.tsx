@@ -1,6 +1,7 @@
 "use client";
 
-import { CornerDownLeft, Search } from "lucide-react";
+import { IconButton } from "@forwend/ui-web";
+import { CornerDownLeft, Search, X } from "lucide-react";
 import {
   Fragment,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -71,9 +72,9 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
       onClick={(event) => {
         if (event.target === ref.current) close();
       }}
-      className="mx-auto mt-[12dvh] w-[calc(100vw-2rem)] max-w-xl overflow-hidden rounded-lg border border-line bg-surface p-0 text-ink shadow-lg backdrop:bg-[var(--fw-scrim)]"
+      className="mx-auto mt-[12dvh] w-[calc(100vw-2rem)] max-w-xl overflow-hidden rounded-lg border border-line bg-surface p-0 text-ink shadow-lg backdrop:bg-[var(--fw-scrim)] phone:mt-0 phone:w-full phone:max-w-none phone:rounded-t-none phone:rounded-b-xl phone:border-0 phone:pt-[env(safe-area-inset-top,0px)]"
     >
-      <div className="flex items-center gap-3 border-b border-line px-4">
+      <div className="flex items-center gap-3 border-b border-line px-4 phone:border-0">
         <Search aria-hidden className="size-[var(--fw-icon-md)] shrink-0 text-muted" />
         <input
           role="combobox"
@@ -90,9 +91,17 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
           onKeyDown={onKeyDown}
           className="h-14 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-subtle"
         />
-        <kbd className="rounded-sm border border-line bg-surface-2 px-1.5 font-mono text-2xs text-muted">
+        <kbd className="rounded-sm border border-line bg-surface-2 px-1.5 font-mono text-2xs text-muted phone:hidden">
           Esc
         </kbd>
+        <IconButton
+          label={COMMAND_COPY.close}
+          size="md"
+          onClick={close}
+          className="-mr-2 sm:hidden"
+        >
+          <X aria-hidden className="size-[var(--fw-icon-md)]" />
+        </IconButton>
       </div>
       {/* Always mounted: a live region added together with its text is often not read. */}
       <p
@@ -105,7 +114,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
         id={listId}
         role="listbox"
         aria-label={COMMAND_COPY.title}
-        className="max-h-[50dvh] overflow-y-auto overscroll-contain p-2 empty:hidden"
+        className="max-h-[50dvh] phone:max-h-[60dvh] overflow-y-auto overscroll-contain p-2 empty:hidden"
       >
         {shown.map((c, i) => (
           <Fragment key={c.id}>
@@ -122,7 +131,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
               aria-selected={i === current}
               onClick={c.run}
               onPointerMove={() => setIndex(i)}
-              className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-3 text-sm aria-selected:bg-surface-2"
+              className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-3 text-sm phone:min-h-12 phone:text-row aria-selected:bg-surface-2"
             >
               <c.icon aria-hidden className="size-[var(--fw-icon-sm)] shrink-0 text-muted" />
               <span className="min-w-0 flex-1">
@@ -132,7 +141,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                 ) : null}
               </span>
               {i === current ? (
-                <span className="flex items-center gap-1 text-xs text-subtle">
+                <span className="flex items-center gap-1 text-xs text-subtle phone:hidden">
                   <CornerDownLeft aria-hidden className="size-[var(--fw-icon-sm)]" />
                   {COMMAND_COPY.hint}
                 </span>

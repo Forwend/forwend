@@ -18,7 +18,7 @@ Read only the sections your change touches. Any new control also needs
 | [API docs](#api-docs) | The public developer docs `/docs` |
 | [Emails](#emails) | The email layout |
 | [Theme and behavior](#theme-and-behavior) | Empty lists, theme, loading, motion, touch targets, accessibility, width checks |
-| [Interaction and device rules](#interaction-and-device-rules) | Phone titles, filters, Receive, safe areas, skip link |
+| [Interaction and device rules](#interaction-and-device-rules) | [Phones](#phones), phone titles, Receive, Send, safe areas, skip link |
 
 ## Composition
 
@@ -122,9 +122,10 @@ Every control comes from `@forwend/ui-web`; a link that looks like a button uses
 
 - One height scale: 32px (`sm`) in dense rows and panel headers, 40px (`md`, the default) in toolbars, the header,
   fields and forms, 48px (`lg`) for the actions of a standalone screen (sign-in, first run, checkout).
-  On touch screens fields grow to 44px and every control's hit area reaches 44px.
+  On touch screens fields grow to 44px and every control's hit area reaches 44px. Phones add a step (see [Phones](#phones)).
 - Buttons, fields and icon buttons are rounded rectangles (`radius-md`, 10px); panels use `radius-lg` (16px).
 - Pills are only for avatars, dots, the round money actions, and the tracks of segmented controls and tabs.
+  Phones use square tiles for the avatars and money actions.
 - Primary is the lime fill with ink text and an olive inset edge. Secondary is the surface with a hairline and no
   lift; dark grounds use the strong line. Ghost has no edge until hovered. Icon buttons tint whatever lies under
   them with the ink on hover and press, so they read the same on a page, a card or a filled row. Anything pressed
@@ -139,6 +140,8 @@ Every control comes from `@forwend/ui-web`; a link that looks like a button uses
   - It is 40px in toolbars and forms, and 32px beside a chart or in a panel's header.
   - If it still can't fit, the track scrolls sideways, fading at the edge that has more (a scroll-driven mask).
   - The raised pill sits inside the track, so it scrolls with the options.
+  - On phones it has no track: the chosen option is a flat gray tile, 44px tall, and the options share the full width.
+  - With more than four options, a phone shows a select menu instead.
 - Tabs (`Tabs`) that switch panels in place use the same track and sliding pill, at 40px, full width on phones.
 - A longer choice (the status of payments, invoices, requests and activity) is a select menu: a secondary button showing the
   choice with its icon (and the filter's name from small screens up), opening a menu of every option.
@@ -167,13 +170,12 @@ Every control comes from `@forwend/ui-web`; a link that looks like a button uses
   fields and both header search triggers.
 - A list's toolbar (Invoices or Requests, Activity, Transactions, Payments): the search on the left, the filters beside
   it, the actions at the row's end.
-- On phones a list's head reads like an app screen (`ListToolbar`, `ListFilters`).
-  - The title row carries the page's action: New invoice or request, or Export as an icon.
-  - The search fills its row. A segmented control (Transactions' direction, Payments' views) takes a full row.
-  - Filter menus fold into one Filters button with a count. It opens a sheet with each filter's choices as chips.
-  - A chip applies at once; Clear all resets every filter, and Done closes the sheet.
-- A form ends with its primary action, then Cancel or Skip as a ghost button. On phones both run the full width,
-  primary first.
+- On phones a list's search and its filter share one row (`ListToolbar`, `ListFilters`).
+  - Filter menus fold into one icon button with a count. It opens a sheet with each filter's choices as chips.
+  - A chip applies at once, and the list behind updates. With a single filter, a tap also closes the sheet.
+  - The first chip of a filter, All, clears it.
+- A form ends with its primary action, then Cancel or Skip as a ghost button.
+  - On phones the bar on top closes the form, and only the main action stays at the foot.
 - A setting that applies when flipped is a row in a panel: what it does on the left, the switch at the row's end and
   a quiet line under it. On, the switch's thumb is the lightest thing on it in both themes (white on the olive
   `accent`, the ink on the lime in dark mode); off, it is the quiet gray.
@@ -205,8 +207,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - The search field reads "Search or jump to"; the bell's unread dot is the olive mark.
   - In Developer mode a small warning badge, "Test mode" with a flask icon, follows the breadcrumb.
     - Its tooltip says test networks only and that tokens have no value; for owners and Admins it opens Developer mode.
-    - Phones show it in the header beside search, and in the bar of a full-screen phone flow. No strip runs under
-      the header.
+    - Phones show it in the top bar and in the bar of a full-screen form. No strip runs under the header.
     - Beside a page's name in the phone's top bar only the flask shows; its name stays for screen readers.
   - Send is a secondary button with a send icon, only for the profile's owner; Receive is the lime button with a QR
     icon.
@@ -219,8 +220,8 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - Until then the page, search, bell, Send, Receive and More are inert, with no dimming. Page links still open.
 - On desktop a page does not repeat the breadcrumb's last step as a visible heading; its h1 is for screen readers
   only, except an invoice with no title, whose number is its heading since nothing else names it. Tablets have no
-  breadcrumb, so they show the h1 (and a back link on a record). Phones name the page in the top bar (see Phones
-  below). Page actions, status filters and search sit in one slim toolbar row at the top.
+  breadcrumb, so they show the h1 (and a back link on a record). Phones name the page in the top bar (see
+  [Phones](#phones)). Page actions, status filters and search sit in one slim toolbar row at the top.
 - ⌘K (or the search field) opens one command dialog: pages, actions, other profiles and recent transactions,
   filtered as you type. Arrow keys move, Enter opens, Escape closes.
   - Pages are the role's sidebar pages, then Settings.
@@ -233,6 +234,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - View all opens Payments for a business and Transactions for a personal profile.
 - The account menu holds the email, the app's one theme control (a Dark mode switch item), Settings and Sign out.
   - Settings shows only when the role may open it. Phones reach it from More.
+  - On phones the profile sheet also ends with the email, Dark mode and Sign out.
   - Sign out of all devices (R-137) lives in Settings, Security, never in the menu.
 - The sidebar's foot, above the account row: the setup guide while steps remain.
   - The setup guide is a small card that starts closed: "Get started" and "n of m done".
@@ -243,6 +245,8 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - `/app/settings` opens the first section there, Security (`/app/account`).
   - Phones open `/app/settings` as a list of the sections, like a phone's settings app: grouped rows with an icon
     and a chevron. Each section page goes back to that list: from the top bar on phones, a back link on tablets.
+  - Billing details is a full-screen form there, and its X goes back to the list.
+  - A section's one action, such as Add a passkey or Invite, sits at the phone's foot.
   - No row of tabs scrolls sideways.
   - Your account: Security, Notifications. This profile (its name): Billing details, Accepted assets,
     Developer mode, Team (merchants), Wallet.
@@ -259,7 +263,8 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - With no mainnet on, turning it off is refused, and a line says the profile stays in Developer mode.
   - An invoice or payment page that finds nothing says a live or test one shows only in the other mode.
     - It offers Turn on (or Turn off) Developer mode to owners and Admins.
-  - Wallet (R-218, the owner's only): the full address, then Export private key.
+  - Wallet (R-218, the owner's only): the address with Copy, then Export private key.
+    - Phones lead with the address's QR code, then the short address, with Copy address at the foot.
     - Export asks in a dialog with the warning, then opens Privy's export window.
       - With two-step on, it is asked in place of the dialog's buttons; without it, Confirm it's you when stale.
       - Until two-step is set up (wallet MFA on), Set up two-step verification takes the place of Show the key.
@@ -316,27 +321,27 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - A wrong or expired code reads "That code is wrong or expired.", and the step stays open.
   - A user with no email login reads that they need one.
   - A request no form claimed asks in a dialog of its own.
-- Phones: the header becomes a top bar with the account initial, a search field and notifications.
-  - On every page but the overview the bar names the page instead of the search field (see [Phone page titles](#interaction-and-device-rules)).
-- A bottom tab bar has Home, Transactions, My assets and More;
-  large icons over labels, with the whole current tab on the second surface. More opens a sheet: first the setup guide
-  while steps remain, then one card with the profile row (avatar, name, Switch profile and an up/down selector icon)
-  and Settings, then the remaining
-  sidebar pages for the profile type as grouped cards of rows with an icon tile (white cards with hairlines, neutral
-  tiles; the current page's icon is olive). Current-page links include nested pages; More stays selected for those pages.
-  The bar and page padding include the bottom safe area, and toasts sit above it. A switch opens the new profile's overview (R-76).
-- A choice opened from the sidebar is a menu; the same choice on a phone is a bottom sheet, which becomes a centered
-  panel from small screens up. Both are solid surface panels with the float shadow; modal backdrops use a scrim without blur. Menus rise from the edge they
-  open on and close at once (a fade-out would return focus late and shut a menu reopened meanwhile); the phone sheet
-  slides up from the screen edge; the centered panel fades in like a dialog. Reduced
-  motion removes the movement. Behind a modal the page darkens with the `scrim` token in both themes.
+- Below large screens the header becomes a top bar with the account initial, a search field and notifications.
+  - Phones show a search icon in the field's place, and the bar names the page (see [Phone page titles](#phones)).
+- A bottom tab bar has Home, Transactions, My assets and More, as large icons over labels.
+  - Tablets put the current tab on the second surface. Phones have no fill or line there: its label turns semibold.
+  - More opens a sheet, first with the setup guide while steps remain.
+  - Then the profile row (avatar, name, Switch profile and an up/down selector icon) and Settings.
+  - Then the remaining sidebar pages of the profile type, in named groups: rows on tablets, tiles on phones.
+  - The current page's icon is olive on tablets, and its tile is lime on phones.
+  - Current-page links include nested pages; More stays selected for those pages.
+  - The bar and page padding include the bottom safe area, and toasts sit above it.
+  - A switch opens the new profile's overview (R-76).
+- A choice opened from the sidebar is a menu; the same choice on a phone is a bottom sheet (see [Phones](#phones)).
+  - `Sheet` becomes a centered panel from small screens up, and fades in like a dialog.
+  - All are solid surface panels with the float shadow. Modal backdrops use the `scrim` token, without blur.
+  - Menus rise from the edge they open on and close at once.
+    - A fade-out would return focus late and shut a menu reopened meanwhile.
+  - Reduced motion removes the movement.
   - A sheet's header stays put; its body is the one part that scrolls, so a tall step shows one scrollbar.
 - Panels are solid surface with a hairline border, large corners and no shadow; a panel's header row is ruled off.
   Figure strips and tables use hairline rules between cells and rows, not separate cards.
-  - A panel is a card at every width (`fw-panel`, `fw-panel-head`): on a phone it keeps the page's 1rem margin.
-  - It never touches the screen's edge there (R-251).
-  - The overview's balance is the one edge-to-edge block, for every profile kind.
-  - A panel's header row is ruled off on phones too, with the rows' own side padding.
+  - A panel (`fw-panel`, `fw-panel-head`) is a card from small screens up, and a plain section on phones (R-251).
 - Holdings across tokens (the total balance, the pending parts, On hold) are USD at market prices
   (D-115). An info icon after "USD" says so in a tooltip. Pages name no price provider.
   - A value uses the latest known price, even an old one: stablecoins move little.
@@ -344,31 +349,35 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - While the prices load, the total keeps its placeholder; it never shows the no-prices line meanwhile.
   - Payment flows and history (Received, Sent, money in and out, the charts) value each day's tokens at the same
     latest prices: there is no price history (R-178).
-  - On the personal overview the icon hangs after USD and takes no width, so the total sits on the center line on
-    phones. A row for one token keeps its symbol.
+  - A row for one token keeps its symbol.
 - Personal overview is rows of cards, like the business overview:
   - Row 1: the balance card beside My assets; then the Balance chart beside Money in and out. The setup guide is in
     the sidebar, never on the overview.
-  - Recent transactions spans the width below. Phones stack them in that order.
+  - Recent transactions spans the width below.
+  - Phones stack the balance, Recent transactions, My assets, then Money in and out.
   - The balance card: Total balance, the total (`BigAmount`, cents subtle), its change over the past month.
   - Under them the no-prices line when there is no total, the pending and held links, then the round actions at the card's foot.
   - The mountain art (`BalanceArt`) is a static image per theme, listed in [images](images.md).
   - From small screens it fades in from the right, past the actions, so the total and actions sit on the plain surface.
-  - On phones it is a low band at the block's foot, under the actions.
+  - Phones leave it out. The balance line takes its place, between the total and the actions.
+    - The line runs with no labels, and its periods sit under it. The Balance chart card is left out there.
+    - A finger on the line shows that day's balance in the total's place, and its day in place of the change.
+    - With no axis it need not start at zero, so a small change is still visible.
   - Every text keeps at least 4.5:1 contrast, art included.
   - From small screens the card is at least 16rem tall. The total scales with its column (container units).
   - Its placeholders keep the loaded height, so nothing moves when the figures arrive.
   - It keeps its own height: a taller My assets beside it doesn't stretch it.
   - Pending and held money each use one USD summary link to Balances; never list every token in the card.
   - Positive totals below a cent read `<0.01 USD`.
-  - Phones center the total with the actions under it.
+  - Phones set the total at the start, with the change under it as a tinted tag. Moving and held money are rows under the actions.
   - The Balance chart card holds the range control; beside it Money in and out stacks In over Out.
 - Business overview (merchant, freelancer, R-63) is three rows of cards (`Card`, unruled headers):
   - Row 1: the Balance card and Pending payments, both at the row's height.
     - Balance: the personal overview's balance (`BalanceHero`) with the business actions.
-      - On phones it is the same edge-to-edge block, with no card around it.
+      - Phones draw it as on the personal overview: the total, the balance line, then the actions.
       - Its pending and held links stay off: Pending payments sits beside it.
     - Then round actions: New invoice (lime), Payment link, Checkout (merchants), Receive, Send (roles that move money).
+      - Phones say Invoice and Pay link, and leave Checkout to More, so four tiles fit.
     - Pending payments: the USD total not in the wallet yet, then one row per part, each with its icon.
       - Moving to wallet (paid), Confirming, then Partially paid: surest first.
       - Each row shows its USD amount and opens Payments at its status.
@@ -381,12 +390,13 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
       - Under it: "Extra or late payments. Not part of your balance." No wording says who owes whom.
   - Row 2: the Received card (range control in its header, the range total, Sent, the running-total chart) beside
     My assets (each token's amount, market value and share).
-    - On phones the range control has its own line under the title, so the transfer count never moves it (R-203).
+    - On phones the range control sits under the chart, so the transfer count never moves it (R-203).
     - My assets' placeholder is two rows, in a body with its empty state's minimum height.
   - Row 3: Latest payments beside Unpaid; each sizes to its rows instead of matching the other's height.
   - Latest payments: six rows from the Payments list's first page, with a source icon (the payment always comes in).
     - A row is the payment and its day, then the customer under it; the source is the icon.
-  - Phones stack the cards in that order. Filters, search and CSV export live on Transactions.
+  - Phones put Latest payments right under the balance, then the other cards in that order.
+  - Filters, search and CSV export live on Transactions.
   - A range with nothing received draws a flat line at zero, as a real zero should.
   - A failed or missing history keeps the chart's frame and dates, faded, under a centered error or note.
 - My assets' rows each carry their share in percent ("<1%" for a sliver).
@@ -398,7 +408,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - Five rows, then Show all n, which moves focus to the first row it adds.
   - Nothing unpaid is a compact empty state: "Nothing unpaid right now."
 - Charts are drawn by us, with no grid lines and no value axis: the readout gives each exact amount and the dates
-  (first, middle, last; first and last on phones) sit under the plot. The balance is one smooth ink line (monotone, so
+  (first, middle, last; first and last on phones) sit under the plot. A phone's balance line has neither. The balance is one smooth ink line (monotone, so
   it never overshoots a real value or dips under zero) over a wash that fades down, from zero with a little headroom;
   it draws itself in. Today's point is an olive (`accent`) dot with a soft ring that leaves it now and then (it is live).
   While a point is chosen, the line up to it stays ink and the rest steps back, a dotted vertical cursor drops from
@@ -408,14 +418,17 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   readers every value. Range choice is a segmented control. Reduced motion shows every chart in place. A failed figure shows "—" with Try again,
   never an endless skeleton.
 - Analytics (R-266) is the Insights group's page, for everyone who can read payments.
-  - One row leads: the View menu on the left and the period (1W, 1M, 3M, 1Y) on the right. On phones each takes a full row.
+  - One row leads: the View menu on the left and the period (1W, 1M, 3M, 1Y) on the right.
+    - On phones the row is "Volume" and the View menu, and the period sits under the chart.
     - View is a tree: All profiles, each profile, and the open profile's stores set in under it.
     - It shows only with more than one choice. The place and the period stay in the URL.
     - Rows of Profiles and Stores lead down; View and Back lead up. The period stays on the way.
   - The Volume card leads with one large figure and its change from the period before.
     - Each day, week or month is an ink bar in front of a wider quiet bar: the same one of the period before.
     - A legend names both. The readout gives the volume, the payment count and the volume before.
-    - Payments, Average payment and Paid rate follow in a quiet strip; on phones they are rows.
+    - Payments, Average payment and Paid rate follow in a quiet strip.
+    - Phones have no card: the figure, its change, the bars and the period, then rows.
+      - The rows are the strip's three figures and Busiest time.
   - Then cards split the volume: Profiles or Stores, Ways to get paid, Tokens and networks, Top payment links.
     - Profiles, stores and links are ranked rows: the name, volume, payment count and percent, largest first.
       - Each has a tag with its change from the period before. Past 5 rows, Show all opens the rest.
@@ -423,14 +436,16 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
       - The middle counts the payments; a slice or legend row under the pointer shows its percent there.
     - Tokens and networks are columns that fill from the foot, each over its token icon. More than fit scroll sideways.
     - A lone last card takes the full width. Under 256 px of row, the row's icon goes, so its name has room.
-  - When customers pay is a grid: seven weekdays by twelve two-hour squares, darker with more payments.
+    - Phones show one list at a time in place of the cards, with a control to switch (`PhoneBreakdown`).
+      - A row has the name and payment count, then the volume and percent. Empty lists are left out.
+  - From small screens, When customers pay is a grid: seven weekdays by twelve two-hour squares, darker with more payments.
     - It is in the viewer's own time zone. The line above names the busiest time, or the square chosen.
     - Pointer, tap or arrow keys choose a square; only keyboard moves are announced. A hidden list gives screen readers every one.
   - A new period or place keeps the old figures, dimmed, until the new ones come. The first load has placeholders of the same shape.
   - No payments is one empty state in place of the cards. A token without a price shows "—" with the reason.
-- My assets: Total balance (`BalanceFigure`, as on the overview, centered on phones), then one row per held token.
+- My assets: Total balance (`BalanceFigure`), then one row per held token. Phones lead with the overview's balance block.
   - Tokens with nothing in them wait behind Show n empty tokens. Past 10 tokens a Search tokens field leads the list.
-  - Below large screens, round Receive (lime) and Send sit under the total, as the header's buttons are hidden there.
+  - Below large screens, Receive (lime) and Send sit under the total, as the header's buttons are hidden there.
   - So a business reaches Send on a phone from the My assets tab.
   - Wide screens: columns Asset, In wallet, Moving to wallet, Not final, On hold.
   - The in-wallet amount carries its token ("12,400.10 USDC"), with its market value under it.
@@ -439,8 +454,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - Nothing in a column is a quiet dash on wide screens.
   - Phones: each token is one row, as in a wallet app: its mark and network, then the amount and its value on the
     right.
-    - Money moving, not final or on hold shows in a small box under the row, one labelled line per kind.
-    - A token with none of it has no box.
+    - A token with money moving, not final or on hold has a chevron: a tap opens one labelled line per kind.
   - The placeholder is two rows of that shape, under the column titles on wide screens.
 - Invoices and Activity: the shared status filter (below) and a search; an Invoices row opens its
   invoice. An Activity row is a past-tense event ("Invoice created", "Payment received", "Held for the customer");
@@ -458,7 +472,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - An end column (an amount) is never cut: it takes its content's width, and the text columns give way.
   - Narrower than 48rem the rows become two short lines, each with a part at its end.
     - First what it is and the amount, then the details and the status.
-    - Only the title, time and details are cut.
+    - Only the title, time and details are cut. Under 22.4rem of screen the time goes, so the title has room.
   - A table never breaks into day bands: the date is a column.
     - Activity and Payments write it "Today, 2:14 PM", as Transactions does.
     - Their phone rows sit under day headings, with the time after the title.
@@ -477,7 +491,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
 - A period is one `DateRangePicker` field, never a From and a To:
   - The trigger reads "Oct 1 – Oct 31, 2026"; empty, "Any time"; Clear sits at its end.
   - Its popover: presets (Last 7 days, Last 30 days, This month, Last month, This year) beside two months.
-  - Phones show the presets as a row over one month.
+  - Phones open it as a sheet, with the presets as chips over one month.
   - The first press starts the period and the second ends it, the days between shaded; a press before the start
     starts again. The time zone is one quiet line in the popover's foot, not in the label.
   - Date popovers are placed by the viewport, so a scrolling dialog never clips them.
@@ -518,8 +532,9 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - The title names the invoice and client it paid, else "From", "To", "Payment from" or "Own transfer to" and the address.
   - The network is its logo on the direction icon's corner, and in words for screen readers.
   - The type ends the second line: Income, Invoice payment, Sent and so on.
-  - A tap opens a sheet: the amount, a sum of the amount and its fee to the last digit, then status, date, the other
-    side's address, the transaction link, the records value and the type.
+  - A tap opens a sheet, centered at its top: the token's logo, the amount and the network.
+    - Then a sum of the amount and its fee to the last digit.
+    - Then status, date, the other side's address, the transaction link, the records value and the type.
 - Transactions' Type column (R-109) follows the Transaction column; on phones the type is in the row and in the opened row.
   - An invoice payment is an underlined link: the invoice number, then the client after a middle dot.
   - Income, Own transfer and Sent are quiet text.
@@ -545,8 +560,10 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   title:
   - A client's tile holds its initials, as its avatar in the list; a store's holds the store icon.
   - Payments and invoices add their amount as the figure beside the actions.
-  - A 44px back link on phones, the title with its badges, one quiet meta line and the actions at the row's end.
-  - Then the figure with its statuses.
+  - Tablets add a 44px back link; phones go back from the top bar.
+  - The title with its badges, one quiet meta line, the figure and the actions at the row's end.
+  - Phones have no icon tile. The name and status share one row, then the facts, the figure and the actions as tiles.
+  - A payment and an invoice draw a centered top of their own on phones, and the title is for screen readers.
   - The payment page has no next-step sentence: its badges, Amount figures and any notice say the state.
   - The body is a main column with a Details panel on the side; phones stack it.
   - Link, client and store pages give the side 22rem and keep it in view while the main column scrolls.
@@ -588,7 +605,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - A checkout's payment page has the same Cancel checkout in its More actions.
   - A retried tap reuses the idempotency key; any change makes a new one.
 - Clients (R-86) is laid out like Invoices: the toolbar's search (name, email, tax ID) with Add client at its end
-  (beside the title on phones), then a table of the client with its initials avatar, billing email, country and tax
+  (in the top bar on phones), then a table of the client with its initials avatar, billing email, country and tax
   ID, where a row opens the client (a long country gives way to the name on phones).
   - A client's page is a record page: New invoice (lime, `?client=<id>` fills the client), Edit and More actions.
     Its main column lists invoices that mention the client; Details sit on the side.
@@ -599,10 +616,11 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - Delete sits in the client page's More actions and asks to confirm in a dialog, as Cancel does on an invoice.
 - Stores (R-134) sits in a merchant's Get paid group after Clients. It is laid out like Clients, without search.
   A store's page is a record page (project ID with Copy, Edit for stores.write) with its payments:
-  - Add store sits at the right above the table (beside the title on phones). No intro line.
+  - Add store sits at the right above the table (in the top bar on phones). No intro line.
   - The table shows the store, its project ID, when its checkout closes and its allowed origins.
   - New store and Edit store are step forms, as New client is (see the step form layout).
   - The store's page shows the project ID with a Copy button; the form does not. A store has no delete.
+    - Phones show the ID short, and a tap shows it whole. Payments leads the page's tiles.
   - The Accepted assets step (R-136) uses the accepted-assets selector over the tokens the profile has on; one must
     stay chosen.
   - The Brand step holds the logo and the accent color (R-135).
@@ -639,10 +657,12 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - The header has no figure: the sum under it is the figure.
     - Open checkout or Open receipt and Export (both 40px) sit beside the header from large screens.
     - Below large screens they sit under the sum, each as wide as the others: Receipt or Checkout, Invoice, Export.
+    - Phones show them as tiles under the figure, before the sum's other lines.
     - Invoice opens the invoice PDF and shows only there; Details keeps the same link. Each button leads with its icon.
     - They are one element after the sum in the page, placed beside the header by the page's grid from large screens.
   - A notice under the header names each problem no other part shows, once (R-192).
     - Payment records to review, an unexpected transfer, a webhook that fails.
+    - On the Payments list, phones show failing webhooks as one outlined row that opens Developers.
     - The wallet transfer and what is still due are never repeated.
   - Under the header, the money is one sum (R-248): Customer paid, each amount taken from it, In your wallet.
     - The figures taken are Refunded, Held for the customer, Network fee and Platform fee, each only above 0.
@@ -654,8 +674,10 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - The signs show only when the first figure less the others equals the last. A part payment shows Still due and no signs.
     - Customer paid adds "of 1.23 USDC requested" when the money that came differs from the request.
     - The sum shows only the figures; token, chain, origin conversion and transfer times live in How the money moved.
-    - The sum is a bordered card with the large radius on every width; it never bleeds to the screen's edge.
+    - The sum is a bordered card with the large radius from small screens up.
     - Below large screens the last figure is the headline, and the others are lines under it with a minus sign.
+    - On phones the page's top is centered with no card: the token's logo, the headline, the status, the payment and its time.
+      - Once settled the headline reads In your wallet, so the status shows only while money is held.
     - Before money the first figure is Requested.
     - Until a token is locked, a last cell reads Accepts: an `AssetStack` and "4 options, the customer picks".
     - The owner sees no fee or wallet figure on a payment canceled or closed unpaid.
@@ -745,13 +767,13 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - The table shows the link with its `/l/<slug>`, the amount, a status badge and visits, paid purchases and reserved slots.
   - The status is On, Off, Ended, Limit reached or Setup needed; only On is green.
   - Test links keep their mode label in lists and details; public checkout shows Testnet beside the payee.
-  - On phones the link form shows its Test mode badge under the title.
   - The link page reads one link (`GET /links/{id}`) and opens with `DetailHeader`: a link icon tile, the title with
     status and mode badges, "Payment link" and "Created …", the price as the figure and More actions.
   - More actions holds Edit payment link and Turn off or Turn on, which saves at once with a toast.
   - Main column: Visits, Paid (with its share of visits) and Slots held, then the purchases.
   - Side column (first on narrower screens): Share, with the address in a `CopyValue` (Open in a new tab, Copy) and a
     QR code with no caption; then Details with the store, last day, payment limit and last update.
+  - On phones Copy link and Open are the page's first tiles, and the purchases come last.
   - Open in Payments shows the same purchases on the Payments page with search and filters.
   - New and Edit use the step form layout; `/app/links/<id>/edit` edits the offer, and `/app/links/<id>` stays its page.
   - Amount is a segmented control: A fixed amount, or The payer enters it.
@@ -773,6 +795,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
 - Developers (R-145) is in the sidebar's Build group for a freelancer's or merchant's owner and Admins.
   - A Read the API docs link to `/docs` sits under the title.
   - The profile ID follows, with Copy: the API's routes name it. API keys is a panel with a table, New key (lime) in its head.
+    - On phones New key sits at the page's foot.
   - Columns: Name, Key (`fw_live_…` or `fw_test_…` and the last 4), Store (merchants), Access, Last used.
   - The list is the profile's mode; in Developer mode Test mode shows once, on the panel.
   - New key is a dialog: Name, a Store select when there are two or more, and scope checkboxes.
@@ -802,7 +825,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     follows them.
   - The summary is a panel of three figures, as on a payment link: Today, 7 days and 30 days.
     - Each is USD at market prices, `<0.01` below a cent, over its payment count. Days are UTC.
-    - Below 640 px the three stack, so no amount is cut off.
+    - On phones the summary leads the page: Today is large, and 7 and 30 days are rows under it.
   - Top routes follows when there are any: the 5 routes paid most in 30 days, each with its USD and payment count.
   - Set up a route is three numbered steps.
     - First, an API key: Make an API key opens Developers. Without the keys permission, it says to ask an owner or admin.
@@ -811,7 +834,8 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - Agent payments: a compact table, newest first, with Show more.
     - Columns: Paid for (the route's description over its address), Amount with the token's logo, Network with the
       chain's logo, Agent wallet (short, full in a tooltip, also on phones), Date.
-    - The last cell is the explorer link, or a Settling badge. On phones the facts sit under Paid for.
+    - The last cell is the explorer link, or a Settling badge.
+    - On phones the facts sit under Paid for, and the amount leads the row's end.
 - Team (R-139) is a Settings section for a merchant profile's owner and members.
   - It is laid out like the other sections: a title, then panels. No open invites is one quiet line.
   - An Admin sees Members, then Open invites, each a panel with a compact table.
@@ -827,7 +851,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
 - Navigation by role (D-93): the sidebar, the phone tabs, ⌘K and the account menu show only the pages a role can use.
   - A role without the money pages has no Receive button and a bell with invoice events only.
 - Jobs (R-101) sits in a freelancer's Get paid group after Payment links. It is laid out like Clients:
-  - The toolbar searches the title and client, with New job at its end (beside the title on phones).
+  - The toolbar searches the title and client, with New job at its end (in the top bar on phones).
   - The table shows the job, client, total, state and created day.
   - Below xl the rows stack, as on Clients: the title, then the client and state, with the total on the right.
   - The state is "Waiting for acceptance" or "Accepted, 1 of 3 paid".
@@ -841,6 +865,10 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   accepts, Delete job in the More actions menu. It has no next-step sentence: each payment's row says what to do.
   - From extra-large screens, Payments and Scope take two thirds; Client's link, Record and Billed to take the rest.
   - A delete the client's acceptance beat says so in a toast, and focus moves to the heading.
+  - On phones Mark done (lime), Change, Copy and Open are the page's tiles, as each applies, with More actions last.
+    - A payment is two lines beside its number: its title and amount, then its invoice or trigger and its status or days to pay.
+    - Payments, Scope, Client and Record follow in that order. Record is one line that opens.
+    - Who accepted is in the Record there.
   - Once accepted, the next payment without an invoice has a small secondary Mark done button (R-103).
   - It opens a dialog: what it bills and to whom, an optional delivery link, Not yet and Mark done and send.
   - Marked done, focus moves to the new invoice's number, and a toast says whether the email went.
@@ -876,9 +904,10 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - Needs attention sits above the search: what is left to pay in the late and partly paid invoices.
     - From wide panels it is one card: the total, then the two most urgent invoices, each opening its page.
     - Narrower, it is one warning-tinted strip that opens to every invoice it counts.
+    - On phones the strip is one line: how many are late or partly paid, and the total.
     - Nothing shows while it loads or when nothing needs attention. Requests have none.
-  - Phone rows: "INV-0012" and "Mara Ilić" over the status pill, and the amount over "Due Nov 20" on the right.
-    - No avatar. A request names its note after the number.
+  - Phone rows: the client's initials, then "Mara Ilić" and a quiet "INV-0012" with the amount at the end.
+    - Under them the status, and "Due Nov 20" at the end. A request shows its note in the client's place.
 - Activity rows name what happened in Event, and who and what for in For ("Mara Ilić" then a quiet "INV-0012", or "order-1042").
   - So two invoices for one client never read the same.
   - A deposit split between the owner and the payer reads "Payment received" with an "Extra held" label.
@@ -892,18 +921,22 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
 - Activity on phones: the event, its time and the amount, then who it was for and the status.
   - A confirmed payment names no status.
   - An invoice in several tokens leaves out "Any network": its USD amount says so.
-- Invoice detail on phones reads like an app screen (see the invoice page under Checkout).
-  - Back and More actions share the first row. More actions opens a sheet: Edit, Check status and the menu's items.
-  - A small quiet line, "INV-0008" and the title, sits over the large title: the client, or the number without one.
-  - The amount card stacks its money line under the money.
-  - While the checkout takes money, a group of rows follows: Show QR code and Open pay page.
-    - Show QR code opens a sheet with the pay link's QR.
-  - Then Progress, the record as a vertical timeline.
-  - Then Billed to (with Email the client), Items, Details and Document history.
-  - The main actions wait in a bar above the tab bar, by state.
-    - Copy link and Share while it takes money; Reopen checkout and New invoice once closed part paid.
-    - New invoice once closed or canceled; View payment and Receipt PDF once paid.
-  - Until paid, View payment sits in the More actions sheet.
+- Invoice detail below large screens reads like an app screen (see the invoice page under Checkout).
+  - On phones its top is centered: the token's logo, the money's label, the figure, then the status.
+    - Then the client and the number, and the one sentence when the state adds a fact.
+    - Once settled the label is In your wallet with a check, and no status follows.
+    - The invoice's title is a Details row there.
+  - The main actions are tiles under it on phones, by state, with More last.
+    - Copy link (lime), QR code and Pay page while it takes money. Share is in the More sheet.
+    - Reopen checkout and New invoice once closed part paid; New invoice once closed or canceled.
+    - View payment and Receipt PDF once paid.
+  - Tablets lead with Back and More actions, then the client as the large title, or the number without one.
+    - Show QR code and Open pay page are rows under the amount card, and the main actions wait in a bar above the tab bar.
+  - The QR code opens in a sheet.
+  - More actions opens a sheet: Edit, Check status and the menu's items. Until paid, View payment is there too.
+  - The money line follows the tiles on phones, and sits in the amount card on tablets.
+  - Then Progress as a vertical timeline, Billed to, Items, Details and Document history.
+  - On phones Document history shows its title, and a tap opens it. Its All, Changes or Emails control is left out.
   - Details are statement rows, the term on the left and its value on the right; a note stacks under its term.
 - Notifications: one switch row, Payment emails, with the address under it (see Controls).
 - First run (R-50): while `/v1/me` has no `onboardedAt`, `/app/onboarding` shows standalone steps instead of the shell.
@@ -911,15 +944,15 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     then the question and its fields in one column.
   - Motion: each step rises in (`fw-pop-in`, slow).
   - The step sits in the middle of the space below the logo's row from sm up.
-  - The heading is 28px on phones and 30px from sm up, balanced across its lines.
+  - The heading is 30px, semibold on phones, balanced across its lines.
   - The footer: Back on the left, the main action on the right; Skip for now or Not now sits left of the main action.
-  - Phones: the main action spans the foot; Back and Skip share one row under it, in two equal outlined buttons.
+  - Phones: the main action spans the foot; Back and Skip share one row under it, in two equal quiet buttons.
   - Back shows on every step after the first. After the save, the details stay editable and save again as billing details.
   - Once the save made the profiles, Back stops at the first details step: the uses can't change.
   - Passkey and Ready are centered; on phones their content sits in the middle of the space above the footer.
-  - Getting paid shows `AssetSelection` as a card: the list keeps the page's side margins on phones.
+  - Getting paid shows `AssetSelection` as a card, and as a plain section on phones.
   - Use: four choice cards (any number) in two columns, the profile each sets up as a badge by its mark.
-    Phones drop the hints so all four fit. Skip setup sits at the footer's left.
+    - Phones stack them, with the mark beside the title and the badge under the hint. Skip setup sits at the footer's left.
   - Details, once per new freelancer or business profile: name, contact email (the sign-in email first), country and
     address, with no hints under them, beside the invoice they make (`InvoiceDocument`).
     The preview's client, items and total are an example, said under it.
@@ -940,9 +973,10 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - New invoice and Request money use the full content width. Settings pages sit in the settings frame (48rem).
 - New profile: "Add a profile" over the form (37.5rem), beside a preview (22.5rem) from lg up, centered in the page.
   - The heading shows at every width; the header's breadcrumb still names the page.
-  - Two type cards side by side, each with what it includes (hidden on phones), then the optional name.
+  - Two type cards side by side, each with what it includes, then the optional name.
+  - On phones it is a full-screen form: the cards stack without that list, and Create profile sits at the foot.
   - No intro line under the heading.
-  - The preview lists the user's profiles with the new one marked New; phones show only the new row.
+  - The preview lists the user's profiles with the new one marked New. Tablets show only the new row, and phones none.
     - A row shows the kind under the name only when the name is not the kind itself.
     - Three one-line notes follow: its own wallet address, its own balances and clients, billing details next.
   - The footer: Cancel on the left; the owned count ("5 of 10 profiles") and Create profile on the right.
@@ -979,14 +1013,13 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - Create opens the step that holds the first error and focuses that field.
     - Below large screens a Preview button sits before the main button; from large screens the preview is always
       beside the form and Review is not a step.
-  - On a phone the form is the whole screen (R-252): the app's header and tab bar step aside.
-    - Its own bar stays on top: Cancel (an X) on the first step, Back on the others, the page's name, "Step 2 of 4".
-    - The stepper itself shows from small screens up.
-    - The footer stays at the bottom of the screen with Preview and the main button.
+  - On a phone the form is the whole screen (R-252, see [Phones](#phones)), and the footer holds Preview and the main button.
+    - The client's address, country and tax ID wait behind one button, unless one is filled in or wrong (`OptionalFields`).
 - New invoice, clients, stores, payment links and jobs share the step form layout (`shared/components/step-form.tsx`):
   - No intro line under the page title, and no note under the preview's title.
-  - Below large screens the form is one card: the stepper in its head, the step's fields, the footer with its
-    buttons at its foot. The page scrolls; the footer sticks to the bottom, above the phone tab bar.
+  - On tablets the form is one card: the stepper in its head, the step's fields, the footer with its
+    buttons at its foot. The page scrolls; the footer sticks to the bottom, above the tab bar.
+  - On phones it is the whole screen, with no card and only the main button at the foot. Continue goes back to the top.
   - From large screens (1024px) the page is an editor that fills the screen; the sidebar and header step aside.
     - A bar on top: Close (an X), the page's name, the Test mode badge, then Cancel and the main action.
     - Every section shows at once, a hairline between them, in a 40rem column on the left; no stepper, no Continue.
@@ -1006,6 +1039,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - The link is on is the second card.
   - Jobs: Work, Client, Payments; the preview is the quote with its schedule and total.
   - Editing opens every step from the stepper (numbers, no checks) and puts Save on each step beside Continue.
+    - On phones the steps are tabs under the bar, and Save is the one button.
   - Continue checks the step on screen; Save checks everything and opens the step of the first error.
 - New invoice and Request money: each field group is a titled section of the form's card (`FlatFieldGroups`).
   - New invoice opens with Customer, because who is billed comes first.
@@ -1028,6 +1062,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - Picking a due date switches Checkout closes after to Custom on the due date plus 60 days (D-80).
     - One quiet line says why. A close the owner picks before that day stays allowed, with the warning box.
   The Items step reads like the invoice (R-252): How the client pays beside Network and token, then one bordered box.
+  - Phones drop the box and its soft ground: the parts sit on the page.
   - The box holds the amount field, or the item rows; then the totals on a soft ground; then the agreed value.
   - It opens on the amount; Add item turns it into the first row, the amount becoming its price (R-88).
     - A row's price counts toward the subtotal at once; Continue asks for its description.
@@ -1063,10 +1098,9 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - Below extra-large screens the footer's Preview button opens it as a sheet over the form.
     - In the sheet the three views span its width; zoom out, the level, zoom in and Fit sit on a row under them.
     - The sheet ends with "Back to Items, where you left it"; the form stays as it was.
-- Money actions are round icon buttons with the label underneath, on desktop and phones. Only the view's main
-  action is filled with the lime; other working actions are surface circles, and coming ones are subtle.
-  - `ActionRow` sets them in equal columns of at most 6rem, centered as a group on phones.
-  - So any number of actions has the same room on both sides. From small screens up they start at the left.
+- Money actions are round icon buttons with the label underneath; on phones, square tiles that share the full width.
+  - Only the view's main action is filled with the lime. Other working actions are quiet, and coming ones are subtle.
+  - `ActionRow` starts them at the left from small screens up.
 - Personal overview actions: Receive (lime, the QR icon), Request, Send, Transfer, Withdraw, in one row with a narrow
   gap on phones. Send and Transfer open the Send sheet; Withdraw is coming. Transfer shows only when the owner has
   another profile with a wallet.
@@ -1105,6 +1139,8 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - Uncertain failures preserve that identity; changed offers require reviewing a new purchase.
   - Pay keeps the link's page as it is, with the button busy, until the checkout's invoice is read.
   - The checkout then opens whole: no placeholder or empty page between the two.
+  - On phones the payee, title and amount are centered, and Pay sits at the foot.
+    - An open link's amount is typed as large as the figure, with its limits under it.
   - A failed Pay shows the pending purchase and moves focus to its heading.
   - Start another purchase moves focus to the amount or offer heading.
   - A bad amount shows on the field and focuses it; a busy or failed Pay says so under the button.
@@ -1126,8 +1162,10 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
       last 30 minutes). The pay panel, at most 28rem and starting 4rem right of the center, stands in the middle of the
       screen's height.
     - "Send only <token> on <network>." sits small under the amount, beside the code.
-  - Phones: the pay panel comes right after the amount; the title, dates, note and PDF link follow it. The payer reaches
-    the address first.
+  - Phones: the payee's tile, name and the amount are centered, then the pay panel, so the payer reaches the address first.
+    - The title, items, reference, dates, note and PDF link follow it. The reference and dates are rows with both ends used.
+    - The panel is the page's one outlined card. "Closes in …" sits centered over it, until money is on its way.
+    - The one action waits at the foot: Show address, then Copy address, then the receipt or the way back.
   - Left, top. It says only who asks and how much:
     - The payee name beside a square ink tile with its initial in the page color. No border or ring.
     - A merchant store's logo (R-135) takes the tile's place, in a light box as tall as the tile, without a border.
@@ -1152,15 +1190,19 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
       document are in the summary, so its box holds the token and the button, and repeats none of them.
     - A Show address button.
     - The QR, and beside it You send, the exact amount, with the warning "Send only USDC on Base Sepolia." under it.
-      - The warning has a warning icon and the small size; on phones it wraps within the amount's column.
+      - The warning has a warning icon and the small size.
       - Where a bridged look-alike exists, it adds "Native USDC, not USDC.e."
     - The address, full width.
     - The token contract as a short explorer link, and one exchange hint that names the network to withdraw on.
+    - Phones stack them, centered (`PhoneSend`): the QR, a row each for the amount and the address, then the warning.
+      - Each row has a copy icon at its end.
+      - The exchange hint opens from "Paying from an exchange?". The contract link shows from small screens up.
   - Amount and address boxes:
     - On the surface, with the fields' quiet edge. Icon-only Copy actions. No nested button outlines.
     - The address is Geist Mono. First 6 and last 4 characters in the ink (medium weight); the rest quieter.
-    - The address is always whole and on one line (R-78). Text scales with the field's width.
-    - The copy icon sits beside the label, so the address keeps its full width on phones and in Receive.
+    - From small screens up the address is whole and on one line (R-78). Text scales with the field's width.
+    - The copy icon sits beside the label, so the address keeps its full width.
+    - Phones show it short, by the shared [Phones](#phones) rule.
     - A successful copy turns the icon into a check and announces the result.
   - After the address shows:
     - The picked network and token fold into one row with a quiet Change.
@@ -1240,7 +1282,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
       - The question icon's tooltip says "NEAR Intents fee + network fee".
       - "Powered by NEAR Intents" follows, centered and muted: NEAR's mark and the words (`PoweredByNearIntents`).
       - Picking a token on another chain clears the refund address: one chain's address is not another's.
-      - The refund field's hint: "The unused buffer comes back here, less the refund fee. Use your own wallet, not an exchange."
+      - The refund field's hint: "Use your own wallet, not an exchange."
       - Amounts a payer sends round up: a stablecoin to the cent, another token to 5 significant digits.
     - The deposit address shows as the direct one does: QR, You send, "Send only USDT on Tron.", the address.
       - Under it, three lines in You send's style: Price held (mm:ss), Refunds go to (the short address), Refund fee.
@@ -1284,6 +1326,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - A closed option keeps the selector when another option remains available. Each address uses its own effective close.
   - Closed: one line that says so.
   - Paid: a left-aligned receipt replaces the panel.
+    - On phones one green line with Paid and the time leads it. The Amount and Date rows go, as the page says both.
     - The Amount row leads with the token's small logo; the logo adds no height to the row.
     - The kit's `SuccessCheck` beside "Paid" and "You can close this page.": the circle draws, then the check.
     - Ruled label and value rows: Amount, Paid to, Date, and Transaction with a View transaction link to the explorer.
@@ -1311,7 +1354,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - It says "Can't reach the server. Retrying…", centered, with no button: the page retries on its own.
   - From large screens it spans both halves.
 - PDFs open through the same-origin `/api` path. The invoice detail lists the invoice PDF under Documents.
-  - Once paid, Receipt PDF sits in the header, on phones in the bottom bar; Details lists both PDFs.
+  - Once paid, Receipt PDF sits with the page's main actions; Details lists both PDFs.
 - While a payment confirms, the owner sees "Confirming (4/12)" and a small info icon (`ConfirmingStatus`).
   - It sits in the invoice header's status slot and on the payment page's deposit row.
   - The icon's tooltip gives the time left; it opens on hover, keyboard focus or tap.
@@ -1328,6 +1371,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - Five or more stack below 28rem of width: one upright list of markers beside larger labels.
 - A test-mode invoice's page (R-143) has a warning Testnet badge beside its number, before the status.
 - The invoice page (R-60) uses few words and says each fact once.
+  - These rules are for large screens; smaller ones follow Invoice detail in [App shell](#app-shell).
   - The header: the file tile, the number, the status badges (the confirming count while confirming).
   - One quiet line under it: "<title>" and "Billed to <client>".
   - At its right, the next step, View payment, then Edit (R-127) and one More actions menu.
@@ -1386,8 +1430,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - Your memo (R-127) is a Details row after the note: the owner's own text, stacked under its term.
   - Replaced by and Replaces (R-129) are Details rows after Canceled on, each the other invoice's number as a link.
   - From shows "None on this invoice" with a link to add billing details when there are none.
-  - Below large screens: the amount card, the pay link's rows, Progress, Billed to, Items, Details, then Document history.
-- An expired or canceled invoice's next step sits in the header, and on phones in the bar at the bottom (R-77).
+- An expired or canceled invoice's next step sits with the page's main actions (R-77).
   - New invoice (lime) opens New invoice filled from it; the status badge and Details say what happened.
   - While the API's `reopenUntil` is set, Reopen checkout (lime) sits before it, and New invoice turns secondary (R-130).
   - Neither shows while its records are in review or the final ones are still being read.
@@ -1425,7 +1468,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - While it runs, a small secondary Stop repeating button. It asks in a dialog, since it can't be undone.
   - Once stopped, focus moves to that line.
 - The stop reminders page `/reminders/<token>` is public, like the pay page: the logo, then one centered panel.
-  - It asks "Stop payment reminders?" with one primary button, since mail scanners open links.
+  - It asks "Stop payment reminders?" with one primary button, since mail scanners open links. On phones it sits at the foot.
   - Once stopped, focus moves to the heading "Reminders stopped", and one line names the invoice and its sender.
 - The quote page `/w/<token>` (R-102) is public too, split as the checkout pages, with Forwend only in the footer.
   - Left half, on the same backdrop: the issuer tile and name with "Quote", the job's title as the heading, the total
@@ -1433,6 +1476,11 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - Payments list how each is invoiced, its due days and amount, with the total under them.
   - Right half, in the middle of the screen's height: Accept this quote (what accepting agrees to, Your name, Your
     email, Accept quote), then the Record.
+  - Phones read as the pay page does (`PhoneQuote`): the issuer, title and total centered, then one outlined card.
+    - The card holds the payments as numbered steps. Once accepted, it leads with where the job stands.
+    - The foot has the one action: Accept quote, then the payment to make, or Accept change.
+    - An accept opens its form in a sheet, which says the total it agrees to.
+    - The work follows the card. Then who accepted and when, From and Record, the last two as lines that open.
   - While it loads, both halves show placeholders of these parts, with two payment steps.
   - Once accepted, Quote accepted takes the form's place and focus: who accepted and when.
   - Pay the deposit is then the page's main button.
@@ -1580,8 +1628,8 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - The current page's mark (sidebar, tab bar, settings, profile sheet) moves with the page at once; only hover
     fades.
   - The raised pill of a segmented control or tabs slides to a new choice on `duration-slow` and `ease-out`.
-  - Enter from an edge: menus and the phone sheet rise from where they open on `duration-base` with `ease-out` and
-    close at once.
+  - Enter from an edge: a menu rises from where it opens on `duration-base` with `ease-out`, and closes at once.
+    - A phone sheet slides up on `duration-sheet` with `ease-sheet`, and back down on `duration-base`.
     - Toasts enter and expand their stack on `duration-slow` with `ease-out`, and leave on `duration-base`.
   - A modal dialog and the centered sheet fade in on `duration-base`, and close at once.
     - No scale or translate: either would misplace a date picker opened inside while it runs.
@@ -1592,6 +1640,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - The first step shows at once: the sheet itself fades in. Reduced motion shows each step at once.
   - Disclosure: the chevron turns on `duration-fast`; the content appears without a height animation, since
     tables inside can be long.
+    - A phone's `Fold` opens by height on `duration-sheet`, so what is below slides instead of jumping.
     - The landing's FAQ accordion is the exception: its chevron turns and its answer opens on `duration-base`.
   - A first-run step rises in (`fw-pop-in`) on `duration-slow`.
   - Data: typing, filtering, polling and new rows never animate. A list waiting for a new filter dims its last rows
@@ -1604,7 +1653,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
 - Touch targets are at least 44px on touch screens; small controls keep their look and grow only their hit area. A
   segmented track, the list search and the header search triggers grow to 44px themselves (a scrolling track would
   clip a hit area beyond it).
-  Icons that sit side by side on a phone use the 40px size, so their hit areas don't overlap.
+  Icons that sit side by side on a phone use the `md` size, so their hit areas don't overlap.
 - Target WCAG 2.2 AA, including text contrast, keyboard access and accessible status announcements.
 - Keyboard focus stays visible. Errors identify the field and explain the correction; loading and success states are
   accessible to screen readers. Copy controls confirm successful copying and handle unavailable clipboard access.
@@ -1617,15 +1666,6 @@ Product wording: [PRODUCT.md](PRODUCT.md). Code rules: [rules.md](rules.md). Ima
 
 - Keep the overview landscape and breadcrumb-only desktop page headers.
   - The overview shows no page title at any width: the balance leads it. Its h1 is for screen readers only.
-- Phone page titles (below 640px): the top bar names the page, as a phone app does. No big title sits under the bar.
-  - The name is one line, semibold, in the base size. It truncates before any icon moves.
-  - A page from the tab bar or More: the account, the name, then a search icon and the bell.
-  - The search icon opens the same search as the overview's field.
-  - A page under another (a record, a form, a settings section): Back, the name, then search and the bell.
-  - Back is a link to the parent page; an edit form goes back to its record.
-  - A record page's bar names its kind (Invoice, Client, Payment details); its content leads with the record.
-  - The overview keeps the account, the search field and the bell, with no name.
-  - Full-screen phone flows, such as New invoice, keep their own bar.
 - Each page has one h1. Where the bar names the page, the h1 is for screen readers only.
   - The bar's name is hidden from screen readers, so the name is read once.
   - A record page keeps its own visible h1, the record's name.
@@ -1640,8 +1680,9 @@ Product wording: [PRODUCT.md](PRODUCT.md). Code rules: [rules.md](rules.md). Ima
 - Receive walks token, then network: one step at a time, each fading in place, with Back.
   - The title names the token once it is chosen ("Receive USDC"); a step with one choice is skipped.
   - Then Send's chip (token mark, symbol, network) centered over a QR on a surface-2 tile that follows the theme; the
-    code alone stays dark on light.
-  - Then the full address with a copy icon, the network warning and a short note. Avoid nested cards around the QR.
+    code alone stays dark on light. Phones have no tile around it.
+  - Then the address, the network warning and a short note. Avoid nested cards around the QR.
+    - From small screens the address is whole, with a copy icon. Phones show it short over a full-width Copy address.
 - Send (R-213) is one sheet for Send and Transfer, a sibling of Receive. Transfer starts on the owner's other profiles;
   Send also offers Wallet address.
   - Steps: To, Wallet address, What to send, Amount, Summary, Confirm it's you when asked, then the progress.
@@ -1655,7 +1696,7 @@ Product wording: [PRODUCT.md](PRODUCT.md). Code rules: [rules.md](rules.md). Ima
     with the symbol as a muted suffix (`AmountField bare`).
     - Under it "1.2665 USDC available" (cut to 4 decimals, never rounded up) and a Max button.
     - Then one ruled line: Network fee, "≈ 0.0025 USDC" (D-121). Max leaves room for that fee, and waits until it is read.
-  - Summary: the amount large and centered, then a ruled box: From, To, Network, Network fee.
+  - Summary: the amount large and centered, then a ruled box (plain rows on phones): From, To, Network, Network fee.
     - Total (≈ amount plus fee) follows, since the wallet pays the fee from the same token (R-216, R-225).
     - A fee of 0 reads Free, with no Total.
   - An estimated fee rounds up to 4 decimals and leads with ≈. No "Up to", no "They receive": the amount says it.
@@ -1687,3 +1728,38 @@ Product wording: [PRODUCT.md](PRODUCT.md). Code rules: [rules.md](rules.md). Ima
   dialogs contain scrolling and lock the page behind them; the scrollbar's room stays reserved, so the page never
   shifts sideways when one opens. Close buttons use the shared icon control.
 - An open select list keeps the page's scrollbar and width. Until it closes, only that scrollbar scrolls the page.
+
+### Phones
+
+- These rules hold below 640px, through the `phone:` variant in `apps/web/src/app/globals.css`.
+  - It works on pages whose layout has `data-app`: the app, sign-in, invite, pay, link, quote and reminder pages.
+  - The landing, the docs and an embedded checkout keep their own look.
+- The page is one surface, and no line touches the screen's edge.
+  - `fw-panel` has no border, ground or corners there. Its rows line up with the page's text.
+  - Groups have no gray ground, and rows have no dividers: space holds them apart.
+  - Gray fills only what is pressed or typed in: a tile, a quiet button, the search field, the chosen segment.
+  - The pay page and the quote have one outlined card each, for what is to be paid.
+- A row uses both of its ends.
+  - A record's row leads with a 44px square tile (`fw-row-tile`): its icon or initials.
+  - A status always shows: in a row it is its icon and word in color, with no pill.
+- A page has one main action, fixed at the foot above the tab bar, or above an open keyboard (`PHONE_ACTION`).
+  - The element carries `data-phone-action`, which keeps room for it under the page.
+- A record's actions are equal tiles, each icon over its word (`fw-tiles`). The main one is lime, and More is last.
+- Menus, selects, date pickers and dialogs all open as bottom sheets.
+  - Each has a grip and a title. A drag down, the back gesture, a tap outside or Escape closes it.
+  - It stays above the keyboard. Its answers fill the width, 56px tall, with the main one on top.
+- A form is the whole screen (`data-phone-flow`), with no app header or tab bar.
+  - Its bar (`FlowBar`) has an X, or Back after the first step, then the form's name and "Step 1 of 3".
+  - Fields and default buttons are 48px tall, and the main action is 56px. A field's edge has 3:1 contrast.
+- Long or rare content waits behind a line that opens in place (`Fold`).
+- A record's, pay page's and quote's key figure is centered, as large as its characters leave room for (`PHONE_FIGURE`).
+  - The balance and Analytics set their figure at the start, over the chart.
+- An address to pay or receive on shows short, first 6 and last 4 characters. A tap shows it whole, and Copy takes it whole.
+- No page scrolls sideways at 320px.
+- Page titles: the top bar names the page. No big title sits under the bar.
+  - The name is one line, semibold. It truncates before any icon moves.
+  - The overview: the account, the profile's name, then search and the bell. The name opens the profile sheet.
+  - A page from the tab bar or More: the account, the name, then search and the bell.
+  - A page under another (a record, a settings section): Back and the name in the middle, with no search or bell.
+  - Back is a link to the parent page.
+  - A record page's bar names its kind (Invoice, Client, Payment details); its content leads with the record.

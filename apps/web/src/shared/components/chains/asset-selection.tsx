@@ -189,7 +189,7 @@ function NetworkRows({
 }) {
   const [shown, setShown] = useState(NETWORKS_SHOWN);
   return (
-    <ul className="border-t border-line bg-sunken/40 py-1">
+    <ul className="border-t border-line bg-sunken/40 py-1 phone:border-0 phone:bg-transparent phone:pt-0">
       {options.slice(0, shown).map((option) => {
         const key = tokenKey(option);
         const network = chainName(option.chainId);

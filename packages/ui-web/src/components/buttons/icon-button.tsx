@@ -18,7 +18,7 @@ export interface IconButtonProps extends ComponentPropsWithRef<"button"> {
 const SIZES: Record<IconButtonSize, string> = {
   xs: "size-6 text-subtle before:-inset-2.5",
   sm: "size-8 text-muted pointer-coarse:before:-inset-1.5",
-  md: "size-10 text-muted pointer-coarse:before:-inset-0.5",
+  md: "size-10 text-muted pointer-coarse:before:-inset-0.5 phone:size-11 phone:rounded-pill phone:text-ink phone:[&>svg]:size-[1.375rem]",
 };
 
 // The tint mixes ink into whatever lies beneath, so it reads the same on any surface.

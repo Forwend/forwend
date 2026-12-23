@@ -1,7 +1,7 @@
 "use client";
 
-import { Button, Notice, Skeleton, TextField, TruncatedAddress } from "@forwend/ui-web";
-import { TriangleAlert } from "lucide-react";
+import { Button, cx, Notice, Skeleton, TextField, TruncatedAddress } from "@forwend/ui-web";
+import { ChevronDown, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { PublicInvoice } from "@/features/invoices/types/invoices";
 import {
@@ -30,6 +30,7 @@ import { CrossChainIcon } from "@/shared/components/chains/token-mark";
 import { LineSkeleton } from "@/shared/components/rows-skeleton";
 import { CROSS_CHAIN_STATUSES, CROSS_CHAIN_TARGET } from "@/shared/constants/chains";
 import { ENTER, FADE_IN } from "@/shared/constants/motion";
+import { PHONE_ACTION } from "@/shared/constants/phone-action";
 import { useNow } from "@/shared/hooks/use-now";
 import { blockchainName } from "@/shared/lib/chains";
 import { amountText } from "@/shared/lib/money";
@@ -206,7 +207,7 @@ export function CrossChainPay({
           id="pay-cross"
           ref={heading}
           tabIndex={-1}
-          className={`text-sm outline-none ${shown ? "w-20 shrink-0 text-muted" : "font-medium text-ink"}`}
+          className={`text-sm outline-none ${shown ? "w-20 shrink-0 text-muted" : "font-medium text-ink"} phone:sr-only`}
         >
           {PAY_COPY.payWith}
         </h2>
@@ -234,10 +235,11 @@ export function CrossChainPay({
               <Button
                 variant="secondary"
                 size="lg"
-                className="w-full"
+                className="w-full phone:justify-between phone:bg-transparent phone:ring-1 phone:ring-field phone:ring-inset phone:px-4 phone:font-normal phone:text-muted"
                 onClick={() => setPicking(true)}
               >
                 {PAY_COPY.chooseToken}
+                <ChevronDown aria-hidden className="hidden size-[var(--fw-icon-sm)] phone:block" />
               </Button>
             )}
           </>
@@ -273,15 +275,17 @@ export function CrossChainPay({
             spellCheck={false}
             inputClassName="font-mono"
           />
-          <Button
-            size="lg"
-            className="w-full"
-            loading={creating.isLoading}
-            disabled={!price.data || refundTo.trim() === ""}
-            onClick={() => ask(false)}
-          >
-            {PAY_COPY.showAddress}
-          </Button>
+          <div data-phone-action className={cx("contents", PHONE_ACTION)}>
+            <Button
+              size="lg"
+              className="w-full"
+              loading={creating.isLoading}
+              disabled={!price.data || refundTo.trim() === ""}
+              onClick={() => ask(false)}
+            >
+              {PAY_COPY.showAddress}
+            </Button>
+          </div>
         </>
       ) : null}
       {shown && deposit === null ? (
@@ -390,7 +394,7 @@ function Send({
         {/* An expired price must not be paid: its address and QR blur behind the way to a new one. */}
         <div
           inert={expired}
-          className={`flex flex-col gap-4 ${expired ? "select-none blur-sm" : ""}`}
+          className={`flex flex-col gap-4 ${expired ? "select-none blur-sm [&_[data-phone-action]]:hidden" : ""}`}
         >
           <SendAddress
             address={deposit.depositAddress}
@@ -415,7 +419,7 @@ function Send({
         ) : null}
       </div>
       <AmountRows
-        className="border-t border-line pt-3"
+        className="border-t border-line pt-3 phone:-mt-1 phone:pt-0"
         rows={[
           ...(expired
             ? []
@@ -428,7 +432,12 @@ function Send({
               ]),
           {
             term: COPY.refundsTo,
-            value: <TruncatedAddress address={shown.refundTo} className="text-xs" />,
+            value: (
+              <TruncatedAddress
+                address={shown.refundTo}
+                className="text-xs phone:font-sans phone:text-base"
+              />
+            ),
           },
           { term: COPY.refundFeeRow, value: amountText(deposit.refundFee, shown.token) },
         ]}

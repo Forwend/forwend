@@ -40,7 +40,7 @@ export function InvoiceDetailSkeleton({ back, request }: { back: ReactNode; requ
     <div className="flex flex-col gap-4 lg:gap-6">
       <div className={HEADER}>
         {back}
-        <div aria-hidden className={`${HEADER_MORE} flex gap-2`}>
+        <div aria-hidden className={`${HEADER_MORE} flex gap-2 phone:hidden!`}>
           <Skeleton className="h-10 w-28 max-lg:hidden" />
           <Skeleton className="h-10 w-32 max-lg:hidden" />
           <Skeleton className="h-10 w-20 max-lg:hidden" />
@@ -59,9 +59,10 @@ export function InvoiceDetailSkeleton({ back, request }: { back: ReactNode; requ
       </div>
       <div aria-hidden className={GRID}>
         <div className={MAIN_COLUMN}>
-          <div className="fw-panel overflow-hidden">
+          <div className="fw-panel overflow-hidden phone:contents">
             <div className={AMOUNT_BODY}>
-              <div className="flex min-w-0 flex-col items-start">
+              <div className="flex min-w-0 flex-col items-start phone:items-center phone:pt-3">
+                <Skeleton className="mb-3 hidden size-11 rounded-pill phone:block" />
                 <LineSkeleton size="text-sm" className="w-24" />
                 <LineSkeleton size="mt-1 text-4xl sm:text-5xl" className="w-56 max-w-full" />
                 <span className="mt-2 flex items-center gap-2">
@@ -69,7 +70,12 @@ export function InvoiceDetailSkeleton({ back, request }: { back: ReactNode; requ
                   <LineSkeleton size="text-sm" className="w-28" />
                 </span>
               </div>
-              <Skeleton className="h-32 w-full" />
+              <Skeleton className="h-32 w-full phone:hidden" />
+              <div className="hidden fw-tiles phone:grid">
+                <Skeleton />
+                <Skeleton />
+                <Skeleton />
+              </div>
             </div>
             <div className="grid auto-cols-fr grid-flow-col gap-4 border-t border-line px-6 py-5 max-lg:hidden">
               {markers(4)}

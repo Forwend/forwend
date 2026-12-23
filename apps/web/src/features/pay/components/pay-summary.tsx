@@ -10,6 +10,7 @@ import type { PayStatus, PayToken } from "@/features/pay/types/pay";
 import { Payee } from "@/features/stores/components/payee";
 import { TokenIcon } from "@/shared/components/chains/token-mark";
 import { MONEY_COPY } from "@/shared/constants/money-copy";
+import { PHONE_FIGURE } from "@/shared/constants/phone-figure";
 import { chainName } from "@/shared/lib/chains";
 import { amountText, exactDigits } from "@/shared/lib/money";
 
@@ -38,8 +39,11 @@ export function PaySummary({ invoice, token, pay, picking }: PaySummaryProps) {
         ])
       : null;
   return (
-    <section aria-labelledby="pay-amount" className="order-1 flex min-w-0 flex-col gap-5 lg:gap-6">
-      <div className="flex items-center justify-between gap-3">
+    <section
+      aria-labelledby="pay-amount"
+      className="order-1 flex min-w-0 flex-col gap-5 phone:gap-9 phone:pt-2 phone:text-center lg:gap-6"
+    >
+      <div className="flex items-center justify-between gap-3 phone:flex-col">
         <Payee
           name={payeeName(invoice) ?? COPY.noIssuer}
           subtitle={
@@ -53,8 +57,8 @@ export function PaySummary({ invoice, token, pay, picking }: PaySummaryProps) {
         />
         {invoice.livemode ? null : <TestnetBadge />}
       </div>
-      <div className="flex flex-col gap-1.5">
-        <h2 id="pay-amount" className="text-sm text-muted">
+      <div className="flex flex-col gap-1.5 phone:items-center phone:gap-3">
+        <h2 id="pay-amount" className="text-sm text-muted phone:text-base">
           {done
             ? COPY.amountPaid
             : partial
@@ -68,7 +72,7 @@ export function PaySummary({ invoice, token, pay, picking }: PaySummaryProps) {
           decimals={token.decimals}
           fractionDigits={exactDigits(shown, token.decimals)}
           token={picking ? MONEY_COPY.usd : token.symbol}
-          className="min-w-0 text-amount-lg text-ink"
+          className={`min-w-0 text-amount-lg text-ink ${PHONE_FIGURE}`}
         />
         <p
           className={`flex items-center gap-2 text-sm text-muted ${picking && !feeLine ? "invisible" : ""}`}

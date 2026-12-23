@@ -12,6 +12,7 @@ import type { TokenPrice } from "@/features/prices/types/prices";
 import { LoadError } from "@/shared/components/load-error";
 import { APP_ROUTES } from "@/shared/config/routes";
 import { MONEY_COPY } from "@/shared/constants/money-copy";
+import { formatUsd } from "@/shared/lib/money";
 
 export interface BalanceFigureProps {
   balances: Balances | null;
@@ -21,6 +22,7 @@ export interface BalanceFigureProps {
   onRetry: () => void;
   change?: ReactNode;
   pending?: boolean;
+  reading?: bigint | null; // the day a finger reads on the chart, in USD cents, in place of the balance
 }
 
 // Never a made-up 0 while loading or after a failed read.
@@ -32,12 +34,18 @@ export function BalanceFigure({
   onRetry,
   change,
   pending = true,
+  reading = null,
 }: BalanceFigureProps) {
   const tokens = balances?.tokens ?? [];
   const total = balances ? marketUsd(balances, BALANCE_FIELDS.wallet, prices) : null;
   const text =
-    !balances || total === null ? "—" : usdFigure(total, holds(balances, BALANCE_FIELDS.wallet));
-  const align = "items-center text-center sm:items-start sm:text-left";
+    reading !== null
+      ? formatUsd(reading)
+      : !balances || total === null
+        ? "—"
+        : usdFigure(total, holds(balances, BALANCE_FIELDS.wallet));
+  const align =
+    "items-center text-center sm:items-start sm:text-left phone:items-start phone:text-left";
 
   if (!balances && failed) {
     return <LoadError message={BALANCES_COPY.balancesFailed} onRetry={onRetry} />;
@@ -55,14 +63,14 @@ export function BalanceFigure({
   return (
     <div className={`flex w-full flex-col gap-2 ${align}`}>
       <p
-        className="max-w-full px-7 sm:px-0"
+        className="max-w-full px-7 sm:px-0 phone:px-0"
         style={{ "--chars": text.length + MONEY_COPY.usd.length / 3 } as CSSProperties}
       >
         <span className="relative inline-block">
           <BigAmount
             value={text}
             unit={MONEY_COPY.usd}
-            className="text-[length:clamp(2.5rem,min(13cqi,150cqi_/_var(--chars)),4rem)] leading-none"
+            className="text-[length:clamp(2.5rem,min(13cqi,150cqi_/_var(--chars)),4rem)] leading-none phone:text-[length:clamp(2rem,min(15cqi,135cqi_/_var(--chars)),3.5rem)]"
           />
           <span className="absolute bottom-0 left-full ml-1">
             <EstimateHint />
@@ -90,12 +98,15 @@ export function BalanceFigure({
   );
 }
 
-function PendingHeld({
+/** Money that is not in the wallet yet: links under the figure, or on phones rows under the hero. */
+export function PendingHeld({
   balances,
   prices,
+  rows,
 }: {
   balances: Balances;
   prices: readonly TokenPrice[] | undefined;
+  rows?: boolean;
 }) {
   const summaries = [
     { field: BALANCE_FIELDS.settling, label: BALANCES_COPY.moving },
@@ -103,11 +114,30 @@ function PendingHeld({
     { field: BALANCE_FIELDS.held, label: BALANCES_COPY.held },
   ];
   return (
-    <div className="flex max-w-full flex-wrap justify-center gap-x-3 gap-y-1 empty:hidden lg:justify-start">
+    <div
+      className={
+        rows
+          ? "hidden flex-col empty:hidden phone:not-empty:flex"
+          : "flex max-w-full flex-wrap justify-center gap-x-3 gap-y-1 empty:hidden phone:hidden lg:justify-start"
+      }
+    >
       {summaries.map(({ field, label }) => {
         if (!balances.tokens.some((t) => BigInt(fieldUnits(t, field) ?? "0") > 0n)) return null;
         const total = marketUsd(balances, field, prices);
         if (total === null) return null;
+        if (rows)
+          return (
+            <Link
+              key={field}
+              href={APP_ROUTES.balances}
+              className="flex min-h-12 items-center justify-between gap-4 px-4 text-row text-muted outline-none active:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+            >
+              <span>{`${label.charAt(0).toUpperCase()}${label.slice(1)}`}</span>
+              <span className="font-semibold text-ink tabular-nums">
+                {usdFigure(total, true)} {MONEY_COPY.usd}
+              </span>
+            </Link>
+          );
         return (
           <Link
             key={field}

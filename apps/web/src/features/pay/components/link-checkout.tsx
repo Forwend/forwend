@@ -26,6 +26,9 @@ import { checkLinkAmount, purchaseSearch, readPurchase } from "@/features/pay/li
 import type { LinkPurchase } from "@/features/pay/types/link-pay";
 import { Payee } from "@/features/stores/components/payee";
 import { apiError, errorStatus, HTTP_STATUS } from "@/shared/api/api-error";
+import { PHONE_ACTION } from "@/shared/constants/phone-action";
+import { PHONE_AMOUNT_FIELD, PHONE_FIGURE } from "@/shared/constants/phone-figure";
+import { useKeyboardRoom } from "@/shared/hooks/use-keyboard-room";
 import { usdCents, usdFromCents } from "@/shared/lib/money";
 
 export function LinkCheckout({ slug }: { slug: string }) {
@@ -53,6 +56,7 @@ export function LinkCheckout({ slug }: { slug: string }) {
 }
 
 function Loaded({ link, onClosed }: { link: PublicLink; onClosed: () => void }) {
+  useKeyboardRoom();
   const router = useRouter();
   const [pay] = usePayLinkMutation();
   const [purchase, setPurchase] = useState(() => readPurchase(window.location.search));
@@ -158,19 +162,24 @@ function Loaded({ link, onClosed }: { link: PublicLink; onClosed: () => void }) 
   };
 
   const amountSummary = fixed ? (
-    <div className="flex flex-col gap-1.5">
-      <h2 id="link-amount" tabIndex={-1} className="text-sm text-muted outline-none">
+    <div className="flex flex-col gap-1.5 phone:items-center phone:gap-3">
+      <h2
+        id="link-amount"
+        tabIndex={-1}
+        className="text-sm text-muted outline-none phone:text-base"
+      >
         {COPY.amount}
       </h2>
       <Money
         baseUnits={usdCents(link.amountUsd ?? "0")}
         decimals={2}
         token="USD"
-        className="min-w-0 text-amount-lg text-ink"
+        className={`min-w-0 text-amount-lg text-ink ${PHONE_FIGURE}`}
       />
     </div>
   ) : (
-    <div className="flex flex-col gap-1.5">
+    // A phone types the amount in its place, with the limits under it.
+    <div className="flex flex-col gap-1.5 phone:hidden">
       <p className="text-sm text-muted">{COPY.amount}</p>
       <p className="text-2xl font-medium tracking-tight text-ink tabular-nums">{limits}</p>
     </div>
@@ -183,20 +192,24 @@ function Loaded({ link, onClosed }: { link: PublicLink; onClosed: () => void }) 
       className="flex flex-col gap-8 lg:col-span-2 lg:grid lg:grid-cols-subgrid lg:gap-0 lg:self-stretch"
     >
       <Backdrop color={link.brand?.color} />
-      <div className={`flex min-w-0 flex-col gap-6 lg:pt-8 ${LEFT_PAD}`}>
-        <div className="flex items-center justify-between gap-3">
+      <div
+        className={`flex min-w-0 flex-col gap-6 phone:gap-9 phone:pt-2 phone:text-center lg:pt-8 ${LEFT_PAD}`}
+      >
+        <div className="flex items-center justify-between gap-3 phone:flex-col">
           <Payee name={link.payee ?? link.title} subtitle={COPY.title} brand={link.brand} />
           {link.livemode ? null : <TestnetBadge />}
         </div>
         {link.payee ? (
-          <p className="text-base font-medium break-words text-ink">{link.title}</p>
+          <p className="text-base font-medium break-words text-ink phone:-mb-4 phone:text-lg">
+            {link.title}
+          </p>
         ) : null}
         {!purchase && link.state === LINK_STATES.on ? amountSummary : null}
       </div>
       <div className={`flex min-w-0 flex-col lg:self-stretch lg:py-8 lg:pl-16 ${RIGHT_PAD}`}>
         <div className="fw-panel flex flex-col gap-4 p-4 sm:p-5 lg:my-auto">
           {purchase ? (
-            <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-4 phone:items-center">
               <h2 id="link-amount" tabIndex={-1} className="text-sm text-muted outline-none">
                 {COPY.previous}
               </h2>
@@ -204,9 +217,12 @@ function Loaded({ link, onClosed }: { link: PublicLink; onClosed: () => void }) 
                 baseUnits={BigInt(purchase.cents)}
                 decimals={2}
                 token="USD"
-                className="text-amount-lg text-ink"
+                className={`text-amount-lg text-ink ${PHONE_FIGURE}`}
               />
-              <div className="flex flex-col gap-2 sm:flex-row sm:gap-3">
+              <div
+                data-phone-action
+                className={`flex flex-col gap-2 sm:flex-row sm:gap-3 ${PHONE_ACTION}`}
+              >
                 <Button size="lg" loading={busy} onClick={() => void startPurchase(purchase)}>
                   {COPY.continue}
                 </Button>
@@ -225,7 +241,7 @@ function Loaded({ link, onClosed }: { link: PublicLink; onClosed: () => void }) 
             </div>
           ) : link.state === LINK_STATES.on ? (
             <Form onSubmit={submit} noValidate gap="md">
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col gap-1 phone:order-last phone:text-center">
                 <p className="text-sm font-medium text-ink">{COPY.payPanel}</p>
                 <p className="text-sm text-muted">{COPY.next}</p>
               </div>
@@ -241,12 +257,15 @@ function Loaded({ link, onClosed }: { link: PublicLink; onClosed: () => void }) 
                     autoComplete="off"
                     hint={hint}
                     error={error}
+                    className={`phone:text-center ${PHONE_AMOUNT_FIELD}`}
                   />
                 </>
               )}
-              <Button type="submit" size="lg" loading={busy} className="w-full">
-                {COPY.pay}
-              </Button>
+              <div data-phone-action className={PHONE_ACTION}>
+                <Button type="submit" size="lg" loading={busy} className="w-full">
+                  {COPY.pay}
+                </Button>
+              </div>
               <p role="alert" className="text-sm text-danger empty:hidden">
                 {formError || (fixed ? error : "")}
               </p>

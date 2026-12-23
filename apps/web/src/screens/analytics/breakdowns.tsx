@@ -1,8 +1,9 @@
 import { Link2, type LucideIcon, Store, UserRound } from "lucide-react";
 import type { ReactNode } from "react";
 import { AGENTS_COPY } from "@/features/agents/constants/agents-copy";
-import { BreakdownCard } from "@/features/analytics/components/breakdown-card";
+import { BreakdownCard, type BreakdownRow } from "@/features/analytics/components/breakdown-card";
 import { BusyGrid } from "@/features/analytics/components/busy-grid";
+import { PhoneBreakdown } from "@/features/analytics/components/phone-breakdown";
 import { SourceDonut } from "@/features/analytics/components/source-donut";
 import { TokenColumns } from "@/features/analytics/components/token-columns";
 import { ANALYTICS_SOURCES } from "@/features/analytics/constants/analytics";
@@ -30,7 +31,7 @@ const OTHER_SOURCE = { label: COPY.otherSource, color: "var(--fw-line-strong)" }
 
 function tile(Icon: LucideIcon): ReactNode {
   return (
-    <span className="grid size-9 place-items-center rounded-sm bg-surface-2 text-muted">
+    <span className="grid size-9 place-items-center rounded-sm bg-surface-2 text-muted phone:size-11 phone:rounded-md">
       <Icon aria-hidden className="size-[var(--fw-icon-md)]" />
     </span>
   );
@@ -54,7 +55,7 @@ export function Breakdowns({
   loadingStores,
   onProfile,
 }: BreakdownsProps) {
-  const byProfile = data?.profiles.map((part) => {
+  const byProfile: BreakdownRow[] | undefined = data?.profiles.map((part) => {
     const profile = profiles.find((p) => p.profileId === part.profileId);
     return {
       id: part.profileId,
@@ -64,7 +65,7 @@ export function Breakdowns({
       open: profile ? () => onProfile(part.profileId) : undefined,
     };
   });
-  const byStore = data?.stores.map((part) => ({
+  const byStore: BreakdownRow[] | undefined = data?.stores.map((part) => ({
     id: part.storeId ?? "",
     label: part.name ?? COPY.noStore,
     icon: tile(Store),
@@ -81,30 +82,51 @@ export function Breakdowns({
     icon: <TokenIcon chainId={part.chainId} symbol={part.symbol} />,
     part,
   }));
-  const byLink = data?.links.map((part) => ({
+  const byLink: BreakdownRow[] | undefined = data?.links.map((part) => ({
     id: part.linkId,
     label: part.title,
     icon: tile(Link2),
     part,
     open: `${APP_ROUTES.links}/${part.linkId}`,
   }));
+  const plain = (rows: typeof byStore) => (rows ?? []).map(({ icon: _, ...row }) => row);
+  const lists = data && [
+    { value: "profiles", label: COPY.lists.profiles, rows: plain(byProfile) },
+    {
+      value: "stores",
+      label: COPY.lists.stores,
+      rows: data.stores.length > 1 ? plain(byStore) : [],
+    },
+    { value: "sources", label: COPY.lists.sources, rows: bySource ?? [] },
+    {
+      value: "tokens",
+      label: COPY.lists.tokens,
+      rows: (byToken ?? []).map((t) => ({ ...t, label: `${t.symbol} on ${t.network}` })),
+    },
+    { value: "links", label: COPY.lists.links, rows: plain(byLink) },
+  ];
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[repeat(2,minmax(0,1fr))]">
-      {(data ? data.profiles.length > 0 : loadingAll) ? (
-        <BreakdownCard id="analytics-profiles" title={COPY.profiles} rows={byProfile} />
-      ) : null}
-      {(data ? data.stores.length > 1 : loadingStores) ? (
-        <BreakdownCard id="analytics-stores" title={COPY.stores} rows={byStore} />
-      ) : null}
-      <SourceDonut
-        id="analytics-sources"
-        title={COPY.sources}
-        rows={bySource}
-        payments={data?.figures.payments ?? 0}
-      />
-      <TokenColumns id="analytics-tokens" title={COPY.tokens} columns={byToken} />
-      <BusyGrid id="analytics-busy" title={COPY.busy} slots={data?.busy} />
-      {byLink ? <BreakdownCard id="analytics-links" title={COPY.links} rows={byLink} /> : null}
-    </div>
+    <>
+      <div className="hidden phone:block">
+        <PhoneBreakdown lists={lists} />
+      </div>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 phone:hidden lg:grid-cols-[repeat(2,minmax(0,1fr))]">
+        {(data ? data.profiles.length > 0 : loadingAll) ? (
+          <BreakdownCard id="analytics-profiles" title={COPY.profiles} rows={byProfile} />
+        ) : null}
+        {(data ? data.stores.length > 1 : loadingStores) ? (
+          <BreakdownCard id="analytics-stores" title={COPY.stores} rows={byStore} />
+        ) : null}
+        <SourceDonut
+          id="analytics-sources"
+          title={COPY.sources}
+          rows={bySource}
+          payments={data?.figures.payments ?? 0}
+        />
+        <TokenColumns id="analytics-tokens" title={COPY.tokens} columns={byToken} />
+        <BusyGrid id="analytics-busy" title={COPY.busy} slots={data?.busy} />
+        {byLink ? <BreakdownCard id="analytics-links" title={COPY.links} rows={byLink} /> : null}
+      </div>
+    </>
   );
 }

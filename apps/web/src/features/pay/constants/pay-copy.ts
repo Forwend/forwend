@@ -24,6 +24,7 @@ export const PAY_COPY = {
   reference: (reference: string) => `Reference ${reference}`,
   agreed: (value: string, date: string) => `Agreed value ${value} on ${date}`,
   due: (date: string) => `Due ${date}`,
+  terms: { due: "Due", reference: "Reference", agreed: "Agreed value" },
   updates: {
     title: "Updates",
     reference: "Reference updated",
@@ -83,11 +84,18 @@ export const PAY_COPY = {
     return line ? `${line[0]?.toUpperCase()}${line.slice(1)}` : "Confirming";
   },
   exactAmount: "You send",
+  address: "Address",
+  copyAddress: "Copy address",
+  addressCopied: "Address copied",
+  copyAddressFailed: "Copy failed: open the full address",
   copyAmount: "Copy amount",
   amountCopied: "Amount copied",
   copyAmountFailed: "Copy failed: type the amount instead",
   exchange: (amount: string, network: string) =>
     `Paying from an exchange? Withdraw on ${network}, and make sure ${amount} arrives after its fee.`,
+  exchangeShort: (amount: string, network: string) =>
+    `Withdraw on ${network}, and make sure ${amount} arrives after its fee.`,
+  fromExchange: "Paying from an exchange?",
   closingSoon: "Less than 30 minutes left.",
   qr: "QR code of the address to pay",
   mismatch: "This payment page does not match the payment. Do not pay; contact the recipient.",
@@ -194,6 +202,7 @@ export const PAY_COPY = {
     estimate: (amount: string) => `About ${amount}`,
     needsAtLeast: (amount: string) => `Needs at least ${amount}`,
     youSend: "You send",
+    fee: "Fee",
     conversionFee: "Conversion and network fee",
     feeApprox: (usd: string) => `≈ ${usd} USD`,
     buffer: (percent: number) => `Price buffer of ${percent}%`,
@@ -205,8 +214,7 @@ export const PAY_COPY = {
     gettingPrice: "Getting a price",
     feeHint: "NEAR Intents fee + network fee",
     refund: (chain: string) => `Refund address on ${chain}`,
-    refundHint:
-      "The unused buffer comes back here, less the refund fee. Use your own wallet, not an exchange.",
+    refundHint: "Use your own wallet, not an exchange.",
     slippageUnderFee: "The unused buffer is less than the refund fee, so it may not come back.",
     priceHeldRow: "Price held",
     refundsTo: "Refunds go to",
@@ -241,6 +249,9 @@ export const PAY_COPY = {
     overpaidTitle: (extra: string) => `Overpaid by ~${extra}`,
     overpaidPending: "NEAR Intents returns unused extra to",
     overpaidLessFee: "less the refund fee.",
+    sendMore: (amount: string) => `Send ${amount} more`,
+    shortArrived: (received: string, time: string) =>
+      `${received} arrived. NEAR Intents holds it until ${time}.`,
     topUpDeadline: "Top up by",
     incompleteStep: (time: string) => `Holds received amount until ${time}.`,
     incompleteHoldsTo: (deposited: string, time: string) =>

@@ -4,6 +4,14 @@ import { CalendarDays, X } from "lucide-react";
 import { useId } from "react";
 import { cx } from "../../../lib/cx";
 import { IconButton } from "../../buttons/icon-button";
+import {
+  PHONE_POPOVER_CLASSES,
+  PHONE_POPOVER_PLACE,
+  SheetGestures,
+  SheetGrip,
+  SheetTitle,
+  SheetVeil,
+} from "../../overlays/phone-sheet";
 import { FIELD_CONTROL_CLASSES } from "../field-classes";
 import { FieldMessage, fieldMessageId } from "../field-message";
 import { Calendar, type CalendarProps } from "./calendar";
@@ -78,14 +86,24 @@ export function DatePicker({
             </IconButton>
           ) : null}
         </div>
+        {open ? <SheetVeil onClose={close} /> : null}
         {open ? (
           <div
             ref={popover}
+            data-phone-sheet
+            data-open
             role="dialog"
             aria-labelledby={`${id}-label`}
             style={position}
-            className="z-[var(--fw-z-overlay)] max-w-[calc(100vw-1rem)] rounded-md border border-line bg-surface p-3 text-ink shadow-lg"
+            className={cx(
+              "z-[var(--fw-z-overlay)] max-w-[calc(100vw-1rem)] rounded-md border border-line bg-surface p-3 text-ink shadow-lg",
+              PHONE_POPOVER_CLASSES,
+              PHONE_POPOVER_PLACE,
+            )}
           >
+            <SheetGestures panel={popover} onClose={close} />
+            <SheetGrip />
+            <SheetTitle>{label}</SheetTitle>
             <Calendar
               label={label}
               value={value}

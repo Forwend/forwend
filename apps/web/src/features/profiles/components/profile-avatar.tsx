@@ -16,7 +16,7 @@ export interface ProfileAvatarProps {
 export function ProfileAvatar({ kind }: ProfileAvatarProps) {
   const Icon = ICONS[kind];
   return (
-    <span className="grid size-8 shrink-0 place-items-center rounded-sm bg-primary text-on-primary">
+    <span className="grid size-8 shrink-0 place-items-center rounded-sm bg-primary text-on-primary phone:size-11 phone:rounded-md">
       <Icon aria-hidden className="size-[var(--fw-icon-md)]" />
     </span>
   );

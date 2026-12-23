@@ -12,10 +12,16 @@ export interface RowsSkeletonProps {
 /** An overview card's rows while they load. */
 export function RowsSkeleton({ count, children }: RowsSkeletonProps) {
   return (
-    <ul aria-hidden className="-mx-4 divide-y divide-line border-t border-line sm:-mx-5">
+    <ul
+      aria-hidden
+      className="-mx-4 divide-y divide-line border-t border-line phone:border-0 sm:-mx-5"
+    >
       {Array.from({ length: count }, (_, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: placeholder rows have nothing else to tell them apart
-        <li key={i} className="flex min-h-14 items-center gap-3 px-4 py-2.5 sm:px-5">
+        <li
+          // biome-ignore lint/suspicious/noArrayIndexKey: placeholder rows have nothing else to tell them apart
+          key={i}
+          className="flex min-h-14 items-center gap-3 px-4 py-2.5 phone:min-h-17 phone:gap-3.5 sm:px-5"
+        >
           {children}
         </li>
       ))}

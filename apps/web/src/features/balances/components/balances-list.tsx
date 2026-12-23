@@ -1,7 +1,7 @@
 "use client";
 
-import { Button, EmptyState, Money, SearchField, Skeleton } from "@forwend/ui-web";
-import { Wallet } from "lucide-react";
+import { Button, cx, EmptyState, Money, SearchField, Skeleton } from "@forwend/ui-web";
+import { ChevronDown, Wallet } from "lucide-react";
 import { useState } from "react";
 import { BALANCE_FIELDS } from "@/features/balances/constants/balances";
 import { BALANCES_COPY } from "@/features/balances/constants/balances-copy";
@@ -13,7 +13,7 @@ import { TokenMark } from "@/shared/components/chains/token-mark";
 import { LoadError } from "@/shared/components/load-error";
 import { NoMatch } from "@/shared/components/no-match";
 import { LineSkeleton } from "@/shared/components/rows-skeleton";
-import { TOKEN_SEARCH_FROM, tokenMatches } from "@/shared/lib/chains";
+import { chainName, TOKEN_SEARCH_FROM, tokenMatches } from "@/shared/lib/chains";
 
 export interface BalancesListProps {
   balances: Balances | null;
@@ -34,10 +34,14 @@ const PARTS = [
 const COLUMNS = "md:grid-cols-[minmax(0,1.2fr)_repeat(4,minmax(0,1fr))]";
 const ROW = `grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-3 text-sm sm:px-5 md:min-h-16 md:gap-4 ${COLUMNS}`;
 const AMOUNT = "text-ink md:text-base";
+// Phones: an asset opens to show the money that is not in the wallet yet.
+const OPENS =
+  "phone:pointer-events-none phone:relative phone:invisible phone:grid phone:grid-rows-[0fr] phone:transition-[grid-template-rows,visibility] phone:duration-[var(--fw-duration-base)] phone:ease-out phone:group-data-open:visible phone:group-data-open:grid-rows-[1fr]";
 
 export function BalancesList({ balances, prices, failed, onRetry }: BalancesListProps) {
   const [query, setQuery] = useState("");
   const [showEmpty, setShowEmpty] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
   if (!balances && failed)
     return <LoadError message={BALANCES_COPY.balancesFailed} onRetry={onRetry} />;
   if (!balances)
@@ -68,6 +72,7 @@ export function BalancesList({ balances, prices, failed, onRetry }: BalancesList
   const found = balances.tokens.filter((t) => tokenMatches(t, query));
   const shown = query || showEmpty ? found : found.filter((t) => !isEmpty(t));
   const hidden = found.length - shown.length;
+  const opens = shown.some((t) => PARTS.some(({ field }) => (fieldUnits(t, field) ?? "0") !== "0"));
   return (
     <div className="flex flex-col gap-3">
       {balances.tokens.length > TOKEN_SEARCH_FROM ? (
@@ -87,11 +92,32 @@ export function BalancesList({ balances, prices, failed, onRetry }: BalancesList
               label,
               value: fieldUnits(t, field) ?? "0",
             }));
+            const key = `${t.chainId}:${t.token}`;
+            const more = parts.some((p) => p.value !== "0");
+            const expanded = open === key;
             const usd = latestUsd(findPrice(prices ?? [], t.chainId, t.token));
             return (
-              <li key={`${t.chainId}:${t.token}`} className={ROW}>
+              <li
+                key={key}
+                data-open={expanded || undefined}
+                className={cx(ROW, "group phone:relative phone:gap-y-0", opens && "phone:pr-11")}
+              >
+                {more ? (
+                  <button
+                    type="button"
+                    aria-expanded={expanded}
+                    aria-label={BALANCES_COPY.notYet(t.symbol, chainName(t.chainId))}
+                    onClick={() => setOpen(expanded ? null : key)}
+                    className="absolute inset-0 hidden outline-none active:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus phone:block"
+                  >
+                    <ChevronDown
+                      aria-hidden
+                      className="absolute top-5.5 right-4 size-4 text-muted transition-transform duration-[var(--fw-duration-base)] group-data-open:rotate-180"
+                    />
+                  </button>
+                ) : null}
                 <TokenMark chainId={t.chainId} symbol={t.symbol} />
-                <div className="flex flex-col items-end text-right">
+                <div className="relative flex flex-col items-end text-right phone:pointer-events-none">
                   <span className="sr-only">{BALANCES_COPY.inWallet}: </span>
                   {t.wallet === null ? (
                     <span className="max-w-44 text-xs text-subtle md:max-w-none">
@@ -116,12 +142,12 @@ export function BalancesList({ balances, prices, failed, onRetry }: BalancesList
                     </>
                   )}
                 </div>
-                <div
-                  className={`${parts.some((p) => p.value !== "0") ? "col-span-2 ml-12 flex flex-col gap-1 rounded-md bg-surface-2 px-3 py-2" : "hidden"} md:contents`}
-                >
-                  {parts.map((p) => (
-                    <Part key={p.label} label={p.label} value={p.value} decimals={t.decimals} />
-                  ))}
+                <div className={cx("col-span-2 md:contents", more ? OPENS : "hidden")}>
+                  <div className="ml-12 flex flex-col gap-1 rounded-md bg-surface-2 px-3 py-2 phone:min-h-0 phone:gap-1.5 phone:overflow-hidden phone:rounded-none phone:bg-transparent phone:p-0 phone:*:first:pt-2 md:contents">
+                    {parts.map((p) => (
+                      <Part key={p.label} label={p.label} value={p.value} decimals={t.decimals} />
+                    ))}
+                  </div>
                 </div>
               </li>
             );
@@ -168,7 +194,7 @@ function Part({ label, value, decimals }: { label: string; value: string; decima
     );
   }
   return (
-    <div className="flex items-baseline justify-between gap-4 text-xs md:justify-end md:text-sm">
+    <div className="flex items-baseline justify-between gap-4 text-xs phone:text-note md:justify-end md:text-sm">
       <span className="text-muted md:sr-only">{label}</span>
       <Money baseUnits={BigInt(value)} decimals={decimals} className="text-ink md:text-muted" />
     </div>

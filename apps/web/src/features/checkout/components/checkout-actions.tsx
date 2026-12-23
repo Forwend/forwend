@@ -19,6 +19,7 @@ import { type MouseEvent, useRef } from "react";
 import { useExpireCheckoutMutation } from "@/features/checkout/api/checkout-api";
 import { CHECKOUT_COPY as COPY } from "@/features/checkout/constants/checkout-copy";
 import { errorStatus, failureText, HTTP_STATUS } from "@/shared/api/api-error";
+import { MoreLabel } from "@/shared/components/detail-header";
 import { APP_ROUTES } from "@/shared/config/routes";
 
 export interface CheckoutActionsProps {
@@ -64,6 +65,7 @@ export function CheckoutActions({
       <MenuTrigger asChild ref={trigger}>
         <IconButton label={COPY.moreActions} title={COPY.moreActions} size="md">
           <Ellipsis aria-hidden className="size-[var(--fw-icon-md)]" />
+          {sale ? null : <MoreLabel />}
         </IconButton>
       </MenuTrigger>
       <MenuContent

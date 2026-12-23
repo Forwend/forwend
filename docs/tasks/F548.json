@@ -1,0 +1,110 @@
+{
+  "id": "F548",
+  "type": "feat",
+  "behavior": "Every page on a phone shares one calm app design",
+  "acceptance": [
+    "Below 640 px every signed-in, pay, quote and reminder page uses one phone design: no line touches the screen edge, no gray fill behind groups, forms without bottom navigation, and nothing overflows at 320 px.",
+    "Every record still shows its status, and every action of the old phone layout can still be reached.",
+    "From 640 px up the pages look and work as before."
+  ],
+  "dependsOn": [],
+  "state": "passing",
+  "verification": [
+    "web-e2e",
+    "unit"
+  ],
+  "refs": [
+    "R-267",
+    "D-132"
+  ],
+  "keep": [],
+  "review": true,
+  "notes": [
+    "2026-12-23 review fail by reviewer: Fail, one blocking fault. packages/ui-web/src/lib/sheet-history.ts:56-60 calls history.back() 500 ms after a sheet closes, also while a link tapped in that sheet is still loading. The step back cancels the navigation and the user stays on the old page. Seen at 390 px on /app: with page data delayed by 600, 800 or 1500 ms, More then Payments stays on /app, also after waiting 3 to 4 s before the tap; with 450 ms or less it works. A link in Notifications fails the same way at 800 ms. The Transactions tab, which opens no sheet, works at 1500 ms. The same timer makes the test 'a freelancer can reach invoices, activity and billing from the mobile menu' (apps/web/e2e/privy/navigation.spec.ts:924) fail 4 of 5 runs; web-e2e does not run it. This breaks acceptance line 2. The earlier findings on the embed, My assets, the webhook count, the token contract and the Analytics chart are fixed, and a filter picked in a sheet stays after Back. Acceptance line 1: no page is wider than 320 px and no line or fill touches the edge. Acceptance line 3: 640, 700 and 768 px are the same as before; at 1280 px Transactions no longer breaks long amounts.",
+    "2026-12-23 review pass by reviewer: Pass. The blocking fault is fixed: packages/ui-web/src/lib/sheet-history.ts has no timer now. At 390 px with page data delayed by 1500 ms, a link in More, a link in Notifications, a store in the Analytics view menu and a client deleted from a dialog all open the next page, and Back returns past the closed sheet. Also checked in the browser: a filter stays after Back, a quick Back after closing, another profile in Analytics, a menu that opens a dialog, a sheet inside a sheet, opening a sheet again, reload with the sheet open or closed, Forward, list search, and a locked sheet, which stays open on Back. An embedded checkout and a 1280 px page add no history entry. The three phone tests in apps/web/e2e/privy/navigation.spec.ts passed 5 of 5 runs each. Acceptance lines 1 and 3 were checked on the build before this change, and only the sheet history file and its tests changed after that. Minor, not blocking: Forward pressed while a sheet is open again on the same page shows the next page under the old URL (sheet-history.ts, onPop). Not tested: Safari and a real phone."
+  ],
+  "blockedReason": null,
+  "evidence": {
+    "version": 3,
+    "status": "passed",
+    "at": "2026-12-23T22:28:48Z",
+    "checks": [
+      {
+        "id": "harness",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.2,
+        "log": ""
+      },
+      {
+        "id": "docs-check",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.0,
+        "log": ""
+      },
+      {
+        "id": "structure-check",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.3,
+        "log": ""
+      },
+      {
+        "id": "lint",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.0,
+        "log": "",
+        "cached": true
+      },
+      {
+        "id": "typecheck",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.0,
+        "log": "",
+        "cached": true
+      },
+      {
+        "id": "unit",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 63.4,
+        "log": ""
+      },
+      {
+        "id": "web-e2e",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.0,
+        "log": "",
+        "cached": true
+      }
+    ],
+    "taskHash": "e7a165b4f7825d6b",
+    "filesHash": "ac819084789ef89d",
+    "proof": {
+      "1": "web-e2e: phone e2e at 320 and 390 px pass; every page's screens at 390 light, 390 dark and 320 px show no overflow, edge line, gray fill or form navigation",
+      "2": "web-e2e: phone pay, quote and link flows pass; signed-in tests on sample data show that a sheet's link opens on a slow connection and that Back keeps a picked filter",
+      "3": "web-e2e: desktop flows pass; a pixel comparison of every page at 640, 700 and 1280 px changes only Transactions, where long amounts no longer break over two lines"
+    },
+    "review": {
+      "result": "pass",
+      "by": "reviewer",
+      "summary": "Pass. The blocking fault is fixed: packages/ui-web/src/lib/sheet-history.ts has no timer now. At 390 px with page data delayed by 1500 ms, a link in More, a link in Notifications, a store in the Analytics view menu and a client deleted from a dialog all open the next page, and Back returns past the closed sheet. Also checked in the browser: a filter stays after Back, a quick Back after closing, another profile in Analytics, a menu that opens a dialog, a sheet inside a sheet, opening a sheet again, reload with the sheet open or closed, Forward, list search, and a locked sheet, which stays open on Back. An embedded checkout and a 1280 px page add no history entry. The three phone tests in apps/web/e2e/privy/navigation.spec.ts passed 5 of 5 runs each. Acceptance lines 1 and 3 were checked on the build before this change, and only the sheet history file and its tests changed after that. Minor, not blocking: Forward pressed while a sheet is open again on the same page shows the next page under the old URL (sheet-history.ts, onPop). Not tested: Safari and a real phone.",
+      "at": "2026-12-23T22:37:37Z",
+      "filesHash": "ac819084789ef89d"
+    },
+    "commit": "796b3dc2",
+    "doneAt": "2026-12-23T22:37:59Z"
+  },
+  "branch": "feat/f548-every-page-phone",
+  "baseCommit": "c198f3d276540b926dd9b93854126d4480a10284",
+  "failedVerifies": 0,
+  "delivery": {
+    "mode": "pr",
+    "branch": "feat/f548-every-page-phone",
+    "base": "main"
+  }
+}

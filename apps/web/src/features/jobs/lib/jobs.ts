@@ -47,6 +47,12 @@ export function isPendingChange(payment: JobPayment): boolean {
   return payment.proposedAt !== null && payment.acceptedAt === null;
 }
 
+/** The client can pay it now: its invoice is made and still takes money. */
+export const payable = (p: PublicJob["payments"][number]) =>
+  p.payToken !== null && p.status === PAYMENT_STATUS.open;
+
+export const payHref = (p: PublicJob["payments"][number]) => `/pay/${p.payToken}`;
+
 export function paymentStep(payment: JobPayment): PaymentStep {
   if (isPendingChange(payment)) return PAYMENT_STEPS.change;
   if (payment.status === PAYMENT_STATUS.paid || payment.status === PAYMENT_STATUS.settled)

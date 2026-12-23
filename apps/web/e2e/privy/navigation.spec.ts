@@ -125,6 +125,63 @@ const LONG_TRANSFERS = Array.from({ length: 45 }, (_, i) => ({
   ...(i === 40 ? { counterparty: PAST_PAGE_PARTY } : {}),
 }));
 
+test("on a phone a link in a sheet opens on a slow connection, and Back returns past the sheet", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    storageState: session,
+  });
+  const page = await context.newPage();
+  await mockApi(page);
+  await page.route(/[?&]_rsc=/, async (route) => {
+    await new Promise((done) => setTimeout(done, 1500));
+    await route.continue();
+  });
+  await page.goto("/app/activity");
+  await page.goto("/app");
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("dialog").getByRole("link", { name: "Payments" }).click();
+  await expect(page).toHaveURL("/app/payments");
+  await page.goBack();
+  await expect(page).toHaveURL("/app");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL("/app/activity");
+  await context.close();
+});
+
+test("on a phone Back closes a filter sheet and keeps the filter picked in it", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    storageState: session,
+  });
+  const page = await context.newPage();
+  await mockApi(page);
+  await page.goto("/app/activity");
+  await expect(page.getByRole("heading", { level: 1 })).toBeAttached();
+  await page.goto("/app/invoices");
+  const sheet = page.getByRole("dialog", { name: "Filters" });
+  await page.getByRole("button", { name: "Filters" }).click();
+  // The arrow keys pick without closing the sheet; a tap picks and closes it.
+  await sheet.getByRole("radio").first().press("ArrowDown");
+  await expect(page).toHaveURL(/state=/);
+  const picked = page.url();
+  await page.goBack();
+  await expect(sheet).toHaveCount(0);
+  await expect(page).toHaveURL(picked);
+
+  await page.getByRole("button", { name: "Filters, 1 on" }).click();
+  await sheet.getByRole("radio", { name: "Paid", exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page).toHaveURL("/app/invoices?state=paid");
+  await page.goBack();
+  await expect(page).toHaveURL("/app/activity");
+  await context.close();
+});
+
 test("Invoices, Activity and Transactions filter and search on the API: a match past the first page shows, and the URL keeps them", async ({
   browser,
 }) => {

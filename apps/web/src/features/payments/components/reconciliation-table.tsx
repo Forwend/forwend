@@ -104,7 +104,7 @@ function AssetRow({
   const id = useId();
   const said = notes(asset);
   return (
-    <tbody className="border-line [tbody+&]:border-t">
+    <tbody className="border-line phone:border-0 [tbody+&]:border-t phone:[tbody+&]:border-0">
       <tr className={ROW}>
         <td>
           <span className="flex min-w-0 items-center gap-2">
@@ -116,7 +116,7 @@ function AssetRow({
             )}
           </span>
           {state === ASSET_STATES.clear ? null : (
-            <span className="mt-1 block text-xs md:hidden">
+            <span className="mt-1 block text-xs phone:mt-0 phone:pl-12 phone:text-sm md:hidden">
               <State state={state} />
             </span>
           )}
@@ -165,7 +165,7 @@ function AssetRow({
             )}
           >
             <div className="min-h-0 overflow-hidden">
-              <div className="flex flex-col gap-x-12 gap-y-5 border-t border-line bg-surface-2/50 px-4 py-5 sm:px-5 lg:flex-row">
+              <div className="flex flex-col gap-x-12 gap-y-5 border-t border-line bg-surface-2/50 px-4 py-5 phone:bg-transparent phone:pt-1 sm:px-5 lg:flex-row">
                 <Statement asset={asset} flow={flow} />
                 {said.length > 0 || showStore ? (
                   <div className="flex min-w-0 flex-col gap-2 text-sm lg:flex-1 lg:pt-1.5">
@@ -228,7 +228,7 @@ function Statement({ asset, flow }: { asset: ReconciliationAsset; flow: MoneyFlo
     </div>
   );
   return (
-    <dl className="w-full text-sm text-muted lg:max-w-md">
+    <dl className="w-full text-sm phone:text-base text-muted lg:max-w-md">
       {flow.start === 0n ? null : line("start", "")}
       {line("received", "+")}
       {flow.fees === 0n ? null : line("fees", "−")}

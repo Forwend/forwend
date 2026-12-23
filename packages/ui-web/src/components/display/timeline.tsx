@@ -62,7 +62,7 @@ export function Timeline({ entries, label, className }: TimelineProps) {
                 <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
                   <span
                     className={cx(
-                      "text-sm",
+                      "text-sm phone:text-base",
                       entry.state === TIMELINE_STATES.upcoming
                         ? "text-subtle"
                         : "font-medium text-ink",
@@ -71,7 +71,9 @@ export function Timeline({ entries, label, className }: TimelineProps) {
                     {entry.title}
                   </span>
                   {entry.time ? (
-                    <span className="text-xs text-muted tabular-nums">{entry.time}</span>
+                    <span className="text-xs text-muted tabular-nums phone:text-sm">
+                      {entry.time}
+                    </span>
                   ) : null}
                 </p>
                 {entry.aside}

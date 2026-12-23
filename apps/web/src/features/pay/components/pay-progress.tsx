@@ -13,10 +13,13 @@ import { txLink } from "@/shared/lib/chains";
 
 export function NothingMore() {
   return (
-    <div className="flex items-start gap-3 rounded-md bg-surface-2 px-3.5 py-3">
-      <ShieldCheck aria-hidden className="mt-px size-[var(--fw-icon-md)] shrink-0 text-accent" />
+    <div className="flex items-start gap-3 rounded-md bg-surface-2 px-3.5 py-3 phone:flex-col phone:items-center phone:gap-2.5 phone:bg-transparent phone:pt-2 phone:pb-3 phone:text-center">
+      <ShieldCheck
+        aria-hidden
+        className="mt-px size-[var(--fw-icon-md)] shrink-0 text-accent phone:size-9"
+      />
       <div className="flex min-w-0 flex-col gap-0.5">
-        <p className="text-sm font-semibold text-ink">{COPY.nothingMore}</p>
+        <p className="text-sm font-semibold text-ink phone:text-lg">{COPY.nothingMore}</p>
         <p className="text-sm text-muted">{COPY.nothingMoreNote}</p>
       </div>
     </div>
@@ -28,7 +31,7 @@ export function TxLink({
   ...where
 }: { hash: string } & ({ chainId: number } | { link: { name: string; href: string } | null })) {
   const link = "link" in where ? where.link : txLink(where.chainId, hash);
-  const short = <span className="font-mono text-xs">{shortAddress(hash)}</span>;
+  const short = <span className="font-mono text-xs phone:sr-only">{shortAddress(hash)}</span>;
   return link ? (
     <ExplorerLink txHash={hash} link={link} className="-my-1">
       {short}

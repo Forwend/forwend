@@ -19,10 +19,11 @@ export interface ProposeChangeProps {
   profileId: string;
   jobId: string;
   onProposed: () => void;
+  tile?: boolean; // one of the record's tiles on phones
 }
 
 // One idempotency key per filled-in form, so a double click or retry adds one change.
-export function ProposeChange({ profileId, jobId, onProposed }: ProposeChangeProps) {
+export function ProposeChange({ profileId, jobId, onProposed, tile }: ProposeChangeProps) {
   const [propose, { isLoading }] = useProposeChangeMutation();
   const toast = useToast();
   const keys = useRef(new Map<string, string>());
@@ -80,12 +81,24 @@ export function ProposeChange({ profileId, jobId, onProposed }: ProposeChangePro
     <Dialog
       triggerLabel={COPY.propose}
       title={COPY.propose}
-      trigger={(open) => (
-        <Button size="sm" variant={BUTTON_VARIANTS.secondary} onClick={open}>
-          <Plus aria-hidden className="size-[var(--fw-icon-sm)]" />
-          {COPY.propose}
-        </Button>
-      )}
+      trigger={(open) =>
+        tile ? (
+          <Button
+            variant={BUTTON_VARIANTS.secondary}
+            aria-label={COPY.propose}
+            onClick={open}
+            className="sm:hidden"
+          >
+            <Plus aria-hidden className="size-[var(--fw-icon-sm)]" />
+            {COPY.changeShort}
+          </Button>
+        ) : (
+          <Button size="sm" variant={BUTTON_VARIANTS.secondary} onClick={open}>
+            <Plus aria-hidden className="size-[var(--fw-icon-sm)]" />
+            {COPY.propose}
+          </Button>
+        )
+      }
     >
       <p>{COPY.proposeBody}</p>
       <div className="mt-4 flex flex-col gap-4">

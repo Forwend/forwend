@@ -4,3 +4,11 @@ export const COPY_VALUE_COPY = {
   copied: "Copied",
   failed: "Copy failed",
 } as const;
+
+/** The words of a Copy link button (shared/components/copy-link.tsx). */
+export const COPY_LINK_COPY = {
+  copy: "Copy link",
+  copied: "Link copied",
+  copyFailed: "Copy failed",
+  share: "Share",
+} as const;

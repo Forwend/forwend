@@ -62,7 +62,7 @@ export interface ReadyStepProps {
 }
 
 const CARD =
-  "flex items-center gap-3 rounded-lg border bg-surface p-4 text-left sm:gap-4 sm:p-5 text-ink transition-colors duration-[var(--fw-duration-fast)] hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+  "flex items-center gap-3 rounded-lg border bg-surface p-4 text-left phone:border-transparent phone:bg-surface-2 sm:gap-4 sm:p-5 text-ink transition-colors duration-[var(--fw-duration-fast)] hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 const TILE =
   "grid size-10 shrink-0 place-items-center rounded-md bg-surface-2 text-accent sm:size-11";

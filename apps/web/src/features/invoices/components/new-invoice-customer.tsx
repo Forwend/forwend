@@ -10,6 +10,7 @@ import { INVOICE_FIELDS, INVOICE_LIMITS } from "@/features/invoices/constants/in
 import { NEW_INVOICE_COPY as COPY } from "@/features/invoices/constants/invoices-copy";
 import type { InvoiceField } from "@/features/invoices/types/invoices";
 import { FieldGroup } from "@/shared/components/field-group";
+import { OptionalFields } from "@/shared/components/optional-fields";
 
 export interface NewInvoiceCustomerProps {
   clientSearch?: ClientSearch;
@@ -67,7 +68,7 @@ export function NewInvoiceCustomer({
             clear(INVOICE_FIELDS.clientCountry);
             clear(INVOICE_FIELDS.clientTaxId);
           }}
-          className="self-start"
+          className="self-start max-sm:self-stretch"
           options={Object.values(CLIENT_KINDS).map((value) => ({
             value,
             label: COPY.clientKinds[value],
@@ -101,37 +102,50 @@ export function NewInvoiceCustomer({
             }}
           />
         </div>
-        <TextAreaField
-          label={COPY.clientAddress}
-          name="clientAddress"
-          defaultValue={fill.client.address}
-          maxLength={INVOICE_LIMITS.clientAddress}
-          error={errors[INVOICE_FIELDS.clientAddress]}
-        />
-        <div className="grid gap-5 sm:grid-cols-2">
-          <ComboboxField
-            label={COPY.clientCountry}
-            options={countries}
-            placeholder={COPY.noCountry}
-            searchLabel={COPY.searchCountries}
-            value={country}
-            onValueChange={(next) => {
-              onCountry(next);
-              clear(INVOICE_FIELDS.clientCountry);
-            }}
-            error={errors[INVOICE_FIELDS.clientCountry]}
-          />
-          {kind === CLIENT_KINDS.person ? null : (
-            <TextField
-              label={COPY.clientTaxId}
-              name="clientTaxId"
-              defaultValue={fill.client.taxId}
-              autoComplete="off"
-              maxLength={INVOICE_LIMITS.clientTaxId}
-              error={errors[INVOICE_FIELDS.clientTaxId]}
-            />
+        <OptionalFields
+          label={COPY.clientMore}
+          className="flex flex-col gap-5"
+          needed={Boolean(
+            country ||
+              fill.client.address ||
+              fill.client.taxId ||
+              errors[INVOICE_FIELDS.clientAddress] ||
+              errors[INVOICE_FIELDS.clientCountry] ||
+              errors[INVOICE_FIELDS.clientTaxId],
           )}
-        </div>
+        >
+          <TextAreaField
+            label={COPY.clientAddress}
+            name="clientAddress"
+            defaultValue={fill.client.address}
+            maxLength={INVOICE_LIMITS.clientAddress}
+            error={errors[INVOICE_FIELDS.clientAddress]}
+          />
+          <div className="grid gap-5 sm:grid-cols-2">
+            <ComboboxField
+              label={COPY.clientCountry}
+              options={countries}
+              placeholder={COPY.noCountry}
+              searchLabel={COPY.searchCountries}
+              value={country}
+              onValueChange={(next) => {
+                onCountry(next);
+                clear(INVOICE_FIELDS.clientCountry);
+              }}
+              error={errors[INVOICE_FIELDS.clientCountry]}
+            />
+            {kind === CLIENT_KINDS.person ? null : (
+              <TextField
+                label={COPY.clientTaxId}
+                name="clientTaxId"
+                defaultValue={fill.client.taxId}
+                autoComplete="off"
+                maxLength={INVOICE_LIMITS.clientTaxId}
+                error={errors[INVOICE_FIELDS.clientTaxId]}
+              />
+            )}
+          </div>
+        </OptionalFields>
       </div>
     </FieldGroup>
   );

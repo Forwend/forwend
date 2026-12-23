@@ -42,6 +42,15 @@ export function ReceivedCard({
   failed,
   onRetry,
 }: ReceivedCardProps) {
+  const periods = (
+    <SegmentedControl
+      label={BALANCES_COPY.chartRange}
+      options={RANGE_OPTIONS}
+      value={range}
+      onValueChange={onRange}
+      size="sm"
+    />
+  );
   return (
     <Card
       id="received-title"
@@ -56,17 +65,9 @@ export function ReceivedCard({
           </>
         )
       }
-      action={
-        <SegmentedControl
-          label={BALANCES_COPY.chartRange}
-          options={RANGE_OPTIONS}
-          value={range}
-          onValueChange={onRange}
-          size="sm"
-        />
-      }
+      action={<div className="max-sm:hidden">{periods}</div>}
       actionBelow
-      className="flex flex-col"
+      className="flex flex-col phone:order-2"
     >
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
         {receivedNow ? (
@@ -108,6 +109,7 @@ export function ReceivedCard({
           />
         )}
       </div>
+      <div className="mt-2 sm:hidden">{periods}</div>
     </Card>
   );
 }

@@ -13,7 +13,7 @@ export interface PayeeProps {
 export function Payee({ name, subtitle, brand, as: Name = "h1", logoSrc }: PayeeProps) {
   const src = logoSrc ?? (brand?.logoAt ? storeLogoUrl(brand.storeId, brand.logoAt) : null);
   return (
-    <div className="flex min-w-0 items-center gap-3">
+    <div className="flex min-w-0 items-center gap-3 phone:flex-col phone:text-center">
       {/* Light in both themes: most logos are drawn for a light page. */}
       {src ? (
         <span
@@ -33,7 +33,7 @@ export function Payee({ name, subtitle, brand, as: Name = "h1", logoSrc }: Payee
       ) : (
         <span
           aria-hidden
-          className="grid size-10 shrink-0 place-items-center rounded-md bg-ink text-base font-semibold text-bg sm:size-11 sm:text-lg"
+          className="grid size-10 shrink-0 place-items-center rounded-md bg-ink text-base phone:size-14 phone:text-xl font-semibold text-bg sm:size-11 sm:text-lg"
         >
           {name.trim().charAt(0).toUpperCase()}
         </span>

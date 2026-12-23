@@ -80,7 +80,8 @@ export function Tooltip({ content, children, side = "top" }: TooltipProps) {
           }}
           side={side}
           sideOffset={6}
-          className="z-[var(--fw-z-overlay)] max-w-xs rounded-md bg-primary px-3 py-1.5 text-xs text-on-primary shadow-md"
+          collisionPadding={16}
+          className="z-[var(--fw-z-overlay)] max-w-xs rounded-md bg-primary px-3 py-1.5 text-xs [overflow-wrap:anywhere] text-on-primary shadow-md"
         >
           {content}
           <RadixTooltip.Arrow className="fill-[var(--fw-primary)]" />

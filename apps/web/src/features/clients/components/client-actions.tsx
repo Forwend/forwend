@@ -18,6 +18,7 @@ import { useRef } from "react";
 import { useDeleteClientMutation } from "@/features/clients/api/clients-api";
 import { CLIENTS_COPY as COPY } from "@/features/clients/constants/clients-copy";
 import type { Client } from "@/features/clients/types/clients";
+import { MoreLabel } from "@/shared/components/detail-header";
 import { APP_ROUTES } from "@/shared/config/routes";
 
 export interface ClientActionsProps {
@@ -54,6 +55,7 @@ export function ClientActions({ profileId, client, onDeleted }: ClientActionsPro
           <MenuTrigger asChild>
             <IconButton label={COPY.moreActions} title={COPY.moreActions} size="md">
               <Ellipsis aria-hidden className="size-[var(--fw-icon-md)]" />
+              <MoreLabel />
             </IconButton>
           </MenuTrigger>
           <MenuContent

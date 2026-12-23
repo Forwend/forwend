@@ -1,6 +1,6 @@
 "use client";
 import { Button, EmptyState } from "@forwend/ui-web";
-import { ArrowLeftRight, CircleCheck } from "lucide-react";
+import { ArrowLeftRight, ChevronRight, CircleCheck, Webhook } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import {
@@ -142,40 +142,56 @@ export function PaymentList({
           />
         )}
         {endpoints?.webhooks.length ? (
-          <section aria-labelledby="endpoint-problems" className="fw-panel">
-            <div className="fw-panel-head">
-              <h2 id="endpoint-problems" className="font-medium text-ink">
-                {COPY.webhooks}
-              </h2>
-              <p className="ml-auto text-xs text-muted">{COPY.webhooksNote}</p>
-            </div>
-            <ul className="divide-y divide-line">
-              {endpoints.webhooks.map((endpoint) => (
-                <li
-                  key={endpoint.endpointId}
-                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-sm sm:px-5"
-                >
-                  <span className="flex flex-wrap gap-x-3">
-                    <span className="text-ink">{endpoint.description || COPY.webhookName}</span>
-                    <span className="text-muted">
-                      {COPY.webhookFailed(endpoint.failed, endpoint.disabledPending)}
-                    </span>
-                  </span>
-                  <Link
-                    href={APP_ROUTES.developers}
-                    className="text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink"
+          <>
+            <Link
+              href={APP_ROUTES.developers}
+              className="hidden items-center gap-3 rounded-lg border border-line px-4 py-3 outline-none active:bg-surface-2 focus-visible:outline-2 focus-visible:outline-focus phone:order-first phone:flex"
+            >
+              <Webhook aria-hidden className="size-[var(--fw-icon-md)] shrink-0 text-warning" />
+              <span className="min-w-0 flex-1 text-row font-medium text-ink">
+                {COPY.webhooksFailing(
+                  endpoints.webhooks.reduce((n, w) => n + w.failed + w.disabledPending, 0),
+                )}
+              </span>
+              <ChevronRight aria-hidden className="size-[var(--fw-icon-sm)] shrink-0 text-muted" />
+            </Link>
+            <section aria-labelledby="endpoint-problems" className="fw-panel phone:hidden">
+              <div className="fw-panel-head phone:flex-col phone:items-start phone:gap-0.5">
+                <h2 id="endpoint-problems" className="font-medium text-ink phone:font-semibold">
+                  {COPY.webhooks}
+                </h2>
+                <p className="ml-auto text-xs text-muted phone:ml-0 phone:text-sm">
+                  {COPY.webhooksNote}
+                </p>
+              </div>
+              <ul className="divide-y divide-line">
+                {endpoints.webhooks.map((endpoint) => (
+                  <li
+                    key={endpoint.endpointId}
+                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-sm phone:text-base sm:px-5"
                   >
-                    {COPY.checkWebhooks}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-            {endpoints.webhooksTruncated ? (
-              <p className="border-t border-line px-4 py-2.5 text-sm text-muted sm:px-5">
-                {COPY.moreWebhooks}
-              </p>
-            ) : null}
-          </section>
+                    <span className="flex flex-wrap gap-x-3">
+                      <span className="text-ink">{endpoint.description || COPY.webhookName}</span>
+                      <span className="text-muted">
+                        {COPY.webhookFailed(endpoint.failed, endpoint.disabledPending)}
+                      </span>
+                    </span>
+                    <Link
+                      href={APP_ROUTES.developers}
+                      className="text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink"
+                    >
+                      {COPY.checkWebhooks}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              {endpoints.webhooksTruncated ? (
+                <p className="border-t border-line px-4 py-2.5 text-sm text-muted sm:px-5">
+                  {COPY.moreWebhooks}
+                </p>
+              ) : null}
+            </section>
+          </>
         ) : null}
       </div>
     </>

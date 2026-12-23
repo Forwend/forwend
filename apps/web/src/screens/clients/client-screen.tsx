@@ -110,6 +110,7 @@ export function ClientScreen({ clientId }: ClientScreenProps) {
             {can(profile, PERMISSIONS.invoicesWrite) ? (
               <Link
                 href={`${APP_ROUTES.newInvoice}?${RESTART_PARAMS.client}=${encodeURIComponent(client.clientId)}`}
+                data-main=""
                 className={buttonClasses({ variant: "primary" })}
               >
                 <FilePlus2 aria-hidden className="size-[var(--fw-icon-sm)]" />

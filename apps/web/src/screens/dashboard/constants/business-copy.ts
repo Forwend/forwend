@@ -3,6 +3,8 @@ export const BUSINESS_COPY = {
   actions: "Actions",
   newInvoice: "New invoice",
   newLink: "Payment link",
+  invoiceShort: "Invoice",
+  linkShort: "Pay link",
   checkout: "Checkout",
   receive: "Receive",
   onItsWay: "Pending payments",

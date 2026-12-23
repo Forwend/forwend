@@ -9,6 +9,9 @@ import { AssetStack } from "@/shared/components/chains/asset-stack";
 import { chainName } from "@/shared/lib/chains";
 import { amountText } from "@/shared/lib/money";
 
+const ROW =
+  "border-line py-3 max-lg:mx-4 max-lg:border-t phone:-order-1 phone:mx-0 phone:border-0 phone:py-2 phone:not-first:-mt-4";
+
 export interface PaymentSumProps {
   payment: PaymentDetail;
   money: PaymentMoney;
@@ -32,9 +35,9 @@ export function PaymentSum({ payment, money }: PaymentSumProps) {
   return (
     <section
       aria-label={COPY.amount}
-      className="overflow-hidden rounded-lg border border-line bg-surface"
+      className="overflow-hidden rounded-lg border border-line bg-surface phone:contents"
     >
-      <dl className="flex flex-col lg:flex-row">
+      <dl className="flex flex-col phone:contents lg:flex-row">
         {cells.map((cell, i) => {
           const end = cell.id === SUM_CELLS.wallet;
           const top = cell === headline;
@@ -45,15 +48,15 @@ export function PaymentSum({ payment, money }: PaymentSumProps) {
               className={cx(
                 "relative flex min-w-0 gap-x-4 gap-y-1.5 lg:flex-1 lg:flex-col lg:border-l lg:border-line lg:px-6 lg:py-5 lg:first:border-l-0",
                 top
-                  ? "flex-col px-4 py-4 max-lg:order-first"
-                  : "border-line py-3 max-lg:mx-4 max-lg:items-baseline max-lg:justify-between max-lg:border-t",
+                  ? "flex-col px-4 py-4 max-lg:order-first phone:-order-5 phone:items-center phone:gap-y-2 phone:p-0 phone:text-center"
+                  : cx(ROW, "max-lg:items-baseline max-lg:justify-between"),
                 end && "lg:flex-[1.25] lg:bg-surface-2",
               )}
             >
               <dt
                 className={cx(
                   "flex items-center gap-1.5 text-sm",
-                  top ? "max-lg:font-medium max-lg:text-ink" : "",
+                  top ? "max-lg:font-medium max-lg:text-ink phone:text-base" : "",
                   end ? "lg:font-medium lg:text-ink" : "text-muted",
                 )}
               >
@@ -87,13 +90,15 @@ export function PaymentSum({ payment, money }: PaymentSumProps) {
               <dd
                 className={cx(
                   "flex min-w-0 flex-col gap-1 text-ink tabular-nums",
-                  top ? "" : "max-lg:items-end",
+                  top ? "phone:items-center" : "max-lg:items-end",
                 )}
               >
                 <span
                   className={cx(
                     "font-medium tracking-tight",
-                    top ? "max-lg:text-4xl" : "max-lg:text-sm max-lg:tracking-normal",
+                    top
+                      ? "max-lg:text-4xl phone:text-5xl phone:tracking-tighter"
+                      : "max-lg:text-sm max-lg:tracking-normal",
                     end
                       ? dense
                         ? "lg:text-3xl"
@@ -108,6 +113,11 @@ export function PaymentSum({ payment, money }: PaymentSumProps) {
                     amount={cell.units.toString()}
                     decimals={cell.decimals}
                     symbol={cell.symbol}
+                    className={
+                      top
+                        ? "phone:[&>:last-child]:text-base phone:[&>:last-child]:tracking-normal"
+                        : undefined
+                    }
                   />
                 </span>
                 {notes[cell.id] ? (
@@ -120,7 +130,9 @@ export function PaymentSum({ payment, money }: PaymentSumProps) {
           );
         })}
         {paidWith ? null : (
-          <div className="flex min-w-0 items-center justify-between gap-x-4 gap-y-1.5 border-line py-3 max-lg:mx-4 max-lg:border-t lg:flex-1 lg:flex-col lg:items-start lg:justify-start lg:border-l lg:px-6 lg:py-5">
+          <div
+            className={`flex min-w-0 items-center justify-between gap-x-4 gap-y-1.5 ${ROW} lg:flex-1 lg:flex-col lg:items-start lg:justify-start lg:border-l lg:px-6 lg:py-5`}
+          >
             <dt className="text-sm text-muted">{COPY.accepts}</dt>
             <dd className="min-w-0 text-sm text-ink">
               <AssetStack assets={payment.options} label={COPY.options(payment.optionCount)} />

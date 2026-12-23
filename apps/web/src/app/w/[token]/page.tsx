@@ -19,7 +19,9 @@ export default async function JobQuotePage({ params }: PageProps<"/w/[token]">) 
   return (
     <PublicStoreProvider>
       <TooltipProvider>
-        <JobQuoteScreen token={token} />
+        <div data-app className="contents">
+          <JobQuoteScreen token={token} />
+        </div>
       </TooltipProvider>
     </PublicStoreProvider>
   );

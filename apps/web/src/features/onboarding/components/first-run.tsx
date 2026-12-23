@@ -34,7 +34,7 @@ import { offRefs, selectionSummary, toggled } from "@/shared/lib/asset-selection
 import { tokenKey } from "@/shared/lib/chains";
 
 const PHONE_OUTLINE =
-  "max-sm:border max-sm:border-line max-sm:bg-surface dark:max-sm:border-line-strong";
+  "max-sm:border max-sm:border-line max-sm:bg-surface dark:max-sm:border-line-strong phone:border-transparent! phone:bg-surface-2!";
 
 const DETAILS_STEPS = {
   [ONBOARDING_STEPS.freelancerDetails]: PROFILE_KINDS.freelancer,

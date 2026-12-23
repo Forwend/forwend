@@ -49,7 +49,7 @@ export function StepTransition({ step, label, children, className }: StepTransit
           key={step}
           className={
             moved.current
-              ? "motion-safe:animate-[fw-step-in_var(--fw-duration-base)_var(--fw-ease-out)]"
+              ? "motion-safe:animate-[fw-step-in_var(--fw-duration-base)_var(--fw-ease-out)] motion-safe:phone:animate-[fw-fade-in_var(--fw-duration-base)_var(--fw-ease-out)]"
               : undefined
           }
         >

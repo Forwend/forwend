@@ -4,9 +4,7 @@ import {
   Badge,
   buttonClasses,
   cx,
-  PAYMENT_STATUS,
   type PaymentStatus,
-  StatusPill,
   TONES,
   WalletStateLabel,
 } from "@forwend/ui-web";
@@ -15,7 +13,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { InvoiceActions } from "@/features/invoices/components/invoice-actions";
 import { InvoicePayLinkActions } from "@/features/invoices/components/invoice-pay-link";
-import { ConfirmingStatus } from "@/features/invoices/components/invoice-progress";
+import { InvoiceStatusMark } from "@/features/invoices/components/invoice-progress";
 import { ReopenInvoice } from "@/features/invoices/components/reopen-invoice";
 import {
   HEADER,
@@ -29,7 +27,7 @@ import {
 import { INVOICE_EXCEPTIONS, INVOICE_PDFS } from "@/features/invoices/constants/invoices";
 import { INVOICE_COPY as COPY } from "@/features/invoices/constants/invoices-copy";
 import type { CheckStatusState } from "@/features/invoices/hooks/use-check-status";
-import { invoiceCopyHref, invoicePdfUrl, invoiceProgress } from "@/features/invoices/lib/invoices";
+import { invoiceCopyHref, invoicePdfUrl } from "@/features/invoices/lib/invoices";
 import type { Invoice, InvoiceExceptionKind } from "@/features/invoices/types/invoices";
 import { walletStateOf } from "@/shared/lib/payment-state";
 
@@ -75,7 +73,6 @@ export function InvoiceDetailHeader({
   const paidAt = invoice.paidAt;
   const reopen =
     restart === INVOICE_EXCEPTIONS.closedPartial ? (invoice.reopenUntil ?? null) : null;
-  const { blocksLeft, blocksTotal, secondsLeft } = invoiceProgress(invoice);
   const receiptLink = (className: string) =>
     receipt ? (
       <a href={invoicePdfUrl(receipt, INVOICE_PDFS.receipt)} className={className}>
@@ -89,7 +86,7 @@ export function InvoiceDetailHeader({
       {back}
       <div className={`${HEADER_MORE} flex flex-wrap items-center justify-end gap-2`}>
         {payLink ? (
-          <div className="flex items-center gap-2 max-lg:hidden">
+          <div className="flex items-center gap-2 max-lg:hidden phone:contents">
             <InvoicePayLinkActions payToken={payLink} />
           </div>
         ) : paidAt ? (
@@ -116,6 +113,7 @@ export function InvoiceDetailHeader({
             ) : null}
             <Link
               href={invoiceCopyHref(invoice.invoiceId, false)}
+              data-main={reopen ? undefined : ""}
               className={cx(
                 buttonClasses({ variant: reopen ? "secondary" : "primary" }),
                 "max-lg:h-11 max-lg:flex-1",
@@ -132,6 +130,7 @@ export function InvoiceDetailHeader({
               href={paymentHref}
               className={cx(buttonClasses({ variant: "secondary" }), "h-11 flex-1")}
             >
+              <ArrowLeftRight aria-hidden className={cx(ICON, "sm:hidden")} />
               {COPY.viewPayment}
             </Link>
             {receiptLink(cx(buttonClasses({ variant: "secondary" }), "h-11 flex-1"))}
@@ -139,7 +138,7 @@ export function InvoiceDetailHeader({
         ) : (
           <Link
             href={paymentHref}
-            className={cx(buttonClasses({ variant: "secondary" }), "max-lg:hidden")}
+            className={cx(buttonClasses({ variant: "secondary" }), "max-lg:hidden phone:hidden!")}
           >
             <ArrowLeftRight aria-hidden className={ICON} />
             {COPY.viewPayment}
@@ -154,6 +153,7 @@ export function InvoiceDetailHeader({
           recheck={recheck}
           cancelable={beforePayment}
           onCanceled={onCanceled}
+          payLink={payLink}
           editable={
             mine
               ? {
@@ -192,16 +192,10 @@ export function InvoiceDetailHeader({
                 number
               )}
             </h1>
-            <span className="flex flex-wrap items-center gap-2">
+            <span className="flex flex-wrap items-center gap-2 phone:hidden">
               {/* Testnet money must never pass for real money. */}
               {invoice.livemode ? null : <Badge tone={TONES.warning}>{COPY.testnet}</Badge>}
-              {status === PAYMENT_STATUS.confirming ? (
-                <span role="status" aria-label={COPY.confirmation}>
-                  <ConfirmingStatus blocks={blocksLeft} total={blocksTotal} seconds={secondsLeft} />
-                </span>
-              ) : (
-                <StatusPill status={status} />
-              )}
+              <InvoiceStatusMark invoice={invoice} status={status} />
               {invoice.settlementStatus !== "none" ? (
                 <WalletStateLabel state={walletStateOf(invoice)} />
               ) : null}

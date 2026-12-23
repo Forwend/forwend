@@ -5,6 +5,7 @@ import {
   Button,
   Dialog,
   EmptyState,
+  QrCode,
   ReceiveAddress,
   TONES,
   useToast,
@@ -20,8 +21,10 @@ import { useMfaStep } from "@/features/auth/hooks/use-mfa-step";
 import { useWalletMfa } from "@/features/auth/hooks/use-wallet-mfa";
 import { mfaCancelled } from "@/features/auth/lib/two-step";
 import { useAppSession } from "@/features/profiles/hooks/use-app-session";
+import { RECEIVE_COPY } from "@/features/receive/constants/receive-copy";
 import { SETTINGS_COPY } from "@/screens/settings/constants/settings-copy";
 import { SETTINGS_ROW, SETTINGS_TITLE, SettingsGroup } from "@/shared/components/settings-group";
+import { PHONE_ACTION } from "@/shared/constants/phone-action";
 
 const COPY = SETTINGS_COPY.wallet;
 // Privy rejects with only this message, no code, when the owner closes its window while it still connects.
@@ -95,8 +98,19 @@ export function WalletScreen() {
         <EmptyState compact icon={WalletMinimal} title={COPY.noWallet} />
       ) : (
         <>
-          <SettingsGroup note={COPY.addressNote}>
-            <ReceiveAddress address={address} label={COPY.yourAddress} />
+          <SettingsGroup
+            note={<span className="phone:block phone:text-center">{COPY.addressNote}</span>}
+          >
+            <QrCode
+              value={address}
+              label={RECEIVE_COPY.receiveQrLabel}
+              className="mx-auto mb-3 hidden w-56 p-3 phone:block"
+            />
+            <ReceiveAddress
+              address={address}
+              label={COPY.yourAddress}
+              footClassName={PHONE_ACTION}
+            />
           </SettingsGroup>
           <SettingsGroup note={COPY.exportHint}>
             <div className="fw-panel overflow-hidden">
@@ -113,11 +127,11 @@ export function WalletScreen() {
                   <button
                     type="button"
                     onClick={open}
-                    className={`${SETTINGS_ROW} w-full text-left text-sm font-medium text-ink outline-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus`}
+                    className={`${SETTINGS_ROW} w-full text-left text-sm font-medium text-ink outline-none phone:text-base hover:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus`}
                   >
                     <KeyRound
                       aria-hidden
-                      className="size-[var(--fw-icon-md)] shrink-0 text-muted"
+                      className="size-[var(--fw-icon-md)] shrink-0 text-muted phone:size-11 phone:rounded-md phone:bg-surface-2 phone:p-3 phone:text-ink"
                     />
                     <span className="min-w-0 flex-1">{COPY.export}</span>
                     <ChevronRight aria-hidden className="size-4 shrink-0 text-muted" />

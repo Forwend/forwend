@@ -6,7 +6,11 @@ import { PublicStoreProvider } from "@/providers/public-store-provider";
 export default function CheckoutLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <PublicStoreProvider>
-      <TooltipProvider>{children}</TooltipProvider>
+      <TooltipProvider>
+        <div data-app className="contents">
+          {children}
+        </div>
+      </TooltipProvider>
     </PublicStoreProvider>
   );
 }

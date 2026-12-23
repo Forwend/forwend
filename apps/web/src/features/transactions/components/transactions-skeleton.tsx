@@ -49,13 +49,13 @@ export function TransactionsSkeleton({ count, preview }: TransactionsSkeletonPro
         </tbody>
       </table>
       <div className="@3xl:hidden">
-        <p className="border-b border-line px-4 pt-4 pb-1.5 sm:px-5">
+        <p className="border-b border-line px-4 pt-4 pb-1.5 sm:px-5 phone:border-b-0">
           <Skeleton className="h-2.5 w-16" />
         </p>
-        <ul className="divide-y divide-line">
+        <ul className="divide-y divide-line phone:divide-y-0">
           {rows.map((i) => (
             <li key={i} className="flex items-start gap-3 px-4 py-3 sm:px-5">
-              <Skeleton className="mt-0.5 size-9 shrink-0 rounded-pill" />
+              <Skeleton className="mt-0.5 size-9 shrink-0 rounded-pill phone:fw-row-tile" />
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="flex min-h-5.5 items-center justify-between gap-2">
                   <Skeleton className="h-3 w-33" />

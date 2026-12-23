@@ -272,6 +272,14 @@ export function CrossChainProgress({
       </h2>
       {topUp && canTopUp ? (
         <div className={`flex flex-col gap-4 border-b border-line p-4 sm:p-5 ${FADE_IN}`}>
+          <div className="hidden phone:flex phone:flex-col phone:gap-1 phone:pt-1 phone:text-center">
+            <p className="text-lg font-semibold text-balance text-ink">
+              {COPY.sendMore(amountText(amounts.shortfall, crossChain))}
+            </p>
+            <p className="text-sm text-balance text-muted">
+              {COPY.shortArrived(receivedText, deadline)}
+            </p>
+          </div>
           <SendAddress
             address={topUp.depositAddress}
             amount={amounts.shortfall}
@@ -279,12 +287,17 @@ export function CrossChainProgress({
             network={chain}
           />
           <AmountRows
-            className="border-t border-line pt-3"
+            className="border-t border-line pt-3 phone:-mt-1 phone:pt-0"
             rows={[
               { term: COPY.topUpDeadline, value: deadline },
               {
                 term: COPY.refundsTo,
-                value: <TruncatedAddress address={crossChain.refundTo} className="text-xs" />,
+                value: (
+                  <TruncatedAddress
+                    address={crossChain.refundTo}
+                    className="text-xs phone:font-sans phone:text-base"
+                  />
+                ),
               },
             ]}
           />
@@ -349,7 +362,7 @@ export function CrossChainRefundNote({
 }) {
   if (amounts.refunded > 0n) {
     return (
-      <div className="flex items-start gap-2.5 rounded-md bg-surface-2 px-3.5 py-2.5 text-xs">
+      <div className="flex items-start gap-2.5 rounded-md bg-surface-2 px-3.5 py-2.5 text-xs phone:border phone:border-line phone:bg-transparent phone:text-sm">
         <Undo2 aria-hidden className="mt-0.5 size-3.5 shrink-0 text-muted" />
         <p className="min-w-0 leading-relaxed text-muted">
           <span className="font-medium text-ink tabular-nums">
@@ -369,7 +382,7 @@ export function CrossChainRefundNote({
   }
   if (amounts.overpaid <= 0n) return null;
   return (
-    <div className="flex items-start gap-2.5 rounded-md bg-surface-2 px-3.5 py-2.5 text-xs">
+    <div className="flex items-start gap-2.5 rounded-md bg-surface-2 px-3.5 py-2.5 text-xs phone:border phone:border-line phone:bg-transparent phone:text-sm">
       <Undo2 aria-hidden className="mt-0.5 size-3.5 shrink-0 text-warning" />
       <p className="min-w-0 leading-relaxed text-muted">
         <span className="font-medium text-warning tabular-nums">

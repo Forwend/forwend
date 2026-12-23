@@ -56,7 +56,7 @@ export function OnboardingFrame({
         <SiteBarRow>
           <SiteBrand />
           <div className="col-start-3 flex items-center gap-2 justify-self-end sm:gap-4">
-            <span className="text-sm text-muted tabular-nums">
+            <span className="text-sm whitespace-nowrap text-muted tabular-nums">
               {COPY.stepCount(step + 1, steps)}
             </span>
             <Button variant="ghost" size="sm" onClick={onSignOut}>
@@ -84,7 +84,7 @@ export function OnboardingFrame({
               <h1
                 ref={heading}
                 tabIndex={-1}
-                className="text-[1.75rem] leading-[1.15] font-medium tracking-tight text-balance text-ink outline-none sm:text-3xl"
+                className="text-[1.75rem] leading-[1.15] font-medium tracking-tight text-balance text-ink outline-none phone:text-3xl phone:font-semibold sm:text-3xl"
               >
                 {title}
               </h1>
@@ -99,7 +99,7 @@ export function OnboardingFrame({
           <p role="alert" className="text-sm text-danger empty:hidden">
             {error}
           </p>
-          <div className="sticky bottom-0 -mx-[var(--fw-page-gutter)] mt-auto grid grid-cols-2 items-center gap-x-3 gap-y-3 border-t border-line bg-bg px-[var(--fw-page-gutter)] pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:static sm:mx-0 sm:mt-0 sm:flex sm:justify-between sm:px-0 sm:pt-4 sm:pb-0">
+          <div className="sticky bottom-0 -mx-[var(--fw-page-gutter)] mt-auto grid grid-cols-2 items-center gap-x-3 gap-y-3 border-t border-line bg-bg phone:border-0 px-[var(--fw-page-gutter)] pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:static sm:mx-0 sm:mt-0 sm:flex sm:justify-between sm:px-0 sm:pt-4 sm:pb-0">
             <div
               className={`order-2 sm:order-none ${skip ? "max-sm:[&>*]:w-full" : "col-span-2 justify-self-center"}`}
             >

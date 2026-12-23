@@ -50,7 +50,7 @@ export function AssetsCard({ balances, failed, onRetry, prices }: AssetsCardProp
           {COPY.viewAll}
         </Link>
       }
-      className="flex flex-col"
+      className="flex flex-col phone:order-2"
     >
       <div className="flex min-h-40 flex-1 flex-col">
         {!balances && failed ? (

@@ -12,7 +12,7 @@ export function InitialsAvatar({ name, small = false, fallback, children }: Init
   return (
     <span
       aria-hidden
-      className={`relative grid shrink-0 place-items-center rounded-pill bg-surface-2 font-medium text-muted ${small ? "size-7 text-xs" : "size-9 text-sm"}`}
+      className={`relative grid shrink-0 place-items-center rounded-pill bg-surface-2 font-medium text-muted phone:fw-row-tile phone:text-sm phone:font-semibold phone:text-ink ${small ? "size-7 text-xs" : "size-9 text-sm"}`}
     >
       {letters || fallback}
       {children}

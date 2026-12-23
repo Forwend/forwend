@@ -66,7 +66,7 @@ export function Webhooks({ profileId, merchant }: WebhooksProps) {
           {allTest ? <Badge tone={TONES.warning}>{COPY.testMode}</Badge> : null}
         </div>
         {loading ? null : <EndpointDialog profileId={profileId} stores={storeList} />}
-        <p className="w-full text-xs text-muted">{COPY.intro}</p>
+        <p className="w-full text-xs text-muted phone:text-sm">{COPY.intro}</p>
       </div>
       {loading ? (
         <EndpointsSkeleton />
@@ -118,10 +118,18 @@ export function Webhooks({ profileId, merchant }: WebhooksProps) {
                       ) : null}
                     </span>
                     {endpoint.description ? (
-                      <code className="block truncate font-mono text-xs text-muted">{where}</code>
+                      <code className="block truncate font-mono text-xs text-muted phone:text-sm">
+                        {where}
+                      </code>
                     ) : null}
                     <span className={NARROW}>
-                      {merchant ? `${store(endpoint)} · ` : null}
+                      {merchant ? (
+                        <>
+                          {store(endpoint)}
+                          <span className="phone:sr-only"> · </span>
+                          <span className="hidden phone:inline">, </span>
+                        </>
+                      ) : null}
                       {events(endpoint)}
                     </span>
                     <span className="mt-1 block @3xl:hidden">

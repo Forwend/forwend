@@ -30,7 +30,7 @@ export interface InvoicePayLinkProps {
 // The page never prints the link: it is long, and the QR, Copy link and Share carry it.
 const OUTLINED = "border border-line bg-surface text-ink hover:bg-surface-2";
 
-/** Desktop: in the page header. */
+/** In the page header from large screens; on phones, tiles under the figure. */
 export function InvoicePayLinkActions({ payToken }: InvoicePayLinkProps) {
   const link = payLinkUrl(payToken);
   const [qr, setQr] = useState(false);
@@ -45,6 +45,7 @@ export function InvoicePayLinkActions({ payToken }: InvoicePayLinkProps) {
         className={OUTLINED}
       >
         <QrIcon aria-hidden className={ICON} />
+        <span className="sm:hidden">{COPY.qrShort}</span>
       </IconButton>
       <a
         href={`${link}?preview=1`}
@@ -54,22 +55,23 @@ export function InvoicePayLinkActions({ payToken }: InvoicePayLinkProps) {
         className={cx(iconButtonClasses("md"), OUTLINED)}
       >
         <ExternalLink aria-hidden className={ICON} />
+        <span className="sm:hidden">{COPY.payPageShort}</span>
         <span className="sr-only">
-          {COPY.openPayPage} {COPY.inNewTab}
+          <span className="max-sm:hidden">{COPY.openPayPage}</span> {COPY.inNewTab}
         </span>
       </a>
-      <CopyLink link={link} />
+      <CopyLink link={link} className="phone:order-first" />
       <QrSheet link={link} open={qr} onOpenChange={setQr} />
     </>
   );
 }
 
-/** Phones: rows under the amount panel, with Copy link and Share in the bottom bar. */
+/** Tablets: rows under the amount panel, with Copy link and Share in the bottom bar. */
 export function InvoicePayLinkPhone({ payToken }: InvoicePayLinkProps) {
   const link = payLinkUrl(payToken);
   const [qr, setQr] = useState(false);
   return (
-    <div className="col-span-full flex flex-col gap-2 lg:hidden">
+    <div className="col-span-full flex flex-col gap-2 phone:hidden lg:hidden">
       <ul className="fw-panel flex flex-col p-1.5">
         <li>
           <RowButton aria-haspopup="dialog" onClick={() => setQr(true)}>
@@ -134,7 +136,14 @@ function CopyLink({ link, className }: { link: string; className?: string }) {
         ) : (
           <Copy aria-hidden className={ICON} />
         )}
-        {label}
+        {status === COPY_STATUS.copied ? (
+          <>
+            <span className="sm:hidden">{COPY.copiedShort}</span>
+            <span className="max-sm:hidden">{label}</span>
+          </>
+        ) : (
+          label
+        )}
       </Button>
       <span role="status" className="sr-only">
         {status === COPY_STATUS.idle ? "" : label}

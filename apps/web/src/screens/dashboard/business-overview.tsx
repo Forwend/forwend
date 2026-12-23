@@ -22,7 +22,9 @@ import { OnItsWayCard } from "@/screens/dashboard/on-its-way-card";
 import { ReceivedCard } from "@/screens/dashboard/received-card";
 import { PageTitle } from "@/shared/components/page-title";
 
-const ROW = "grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]";
+// Phones flatten the rows into one column, with the latest payments right under the balance.
+const ROW =
+  "grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] phone:contents";
 
 export function BusinessOverview() {
   const { profile, openReceive, openSend } = useAppSession();
@@ -53,7 +55,7 @@ export function BusinessOverview() {
   );
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 phone:gap-7">
       <PageTitle className="sr-only">
         {profileLabel(profile)} {COPY.overview}
       </PageTitle>

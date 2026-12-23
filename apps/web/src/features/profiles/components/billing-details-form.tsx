@@ -21,6 +21,7 @@ import { billingErrors } from "@/features/profiles/lib/billing-details";
 import type { BillingDetailsBody } from "@/features/profiles/types/billing-details";
 import { namedField } from "@/shared/api/api-error";
 import { FieldGroup } from "@/shared/components/field-group";
+import { PHONE_ACTION } from "@/shared/constants/phone-action";
 import { countryOptions } from "@/shared/lib/countries";
 
 type Field = keyof BillingDetailsBody;
@@ -134,11 +135,14 @@ export function BillingDetailsForm({ profileId, saved, next, business }: Billing
           />
         </div>
       </FieldGroup>
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+      <div
+        data-phone-action
+        className={`flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3 ${PHONE_ACTION}`}
+      >
         <Button type="submit" loading={busy}>
           {COPY.save}
         </Button>
-        <Link href={next} className={buttonClasses({ variant: "ghost" })}>
+        <Link href={next} className={`${buttonClasses({ variant: "ghost" })} phone:hidden`}>
           {COPY.cancel}
         </Link>
       </div>

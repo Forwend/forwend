@@ -292,7 +292,7 @@ test("merchant separates payment, held funds, delivery and store records", async
   await main.getByRole("link", { name: payment.reference, exact: true }).click();
   await expect(main.getByRole("heading", { name: payment.reference, exact: true })).toBeVisible();
   // Paid with 0.50 held for the payer reads Overpaid (D-114); the held part is never the merchant's.
-  await expect(main.getByText("Overpaid", { exact: true })).toBeVisible();
+  await expect(main.getByText("Overpaid", { exact: true }).filter({ visible: true })).toBeVisible();
   await expect(main.getByRole("link", { name: /Basescan/ })).toHaveAttribute(
     "href",
     `https://sepolia.basescan.org/tx/${hash("c")}`,

@@ -11,7 +11,7 @@ import { SETTINGS_TITLE, SettingsGroup } from "@/shared/components/settings-grou
 import { DESKTOP_QUERY } from "@/shared/config/breakpoints";
 
 const ROW =
-  "flex min-h-14 items-center gap-3 px-3 text-base text-ink outline-none hover:bg-surface-2 active:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
+  "flex min-h-14 items-center gap-3 px-3 text-base phone:px-4 phone:text-row phone:font-medium text-ink outline-none hover:bg-surface-2 active:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
 
 /** Phones: Settings lists its pages. Large screens already list them, so this opens the first. */
 export function SettingsIndex() {

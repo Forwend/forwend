@@ -25,6 +25,7 @@ export interface SelectMenuProps<T extends string> {
   options: readonly SelectMenuOption<T>[];
   value: T;
   onValueChange: (value: T) => void;
+  triggerLabel?: string; // what the button is, before the label in its accessible name
   className?: string;
 }
 
@@ -34,6 +35,7 @@ export function SelectMenu<T extends string>({
   options,
   value,
   onValueChange,
+  triggerLabel,
   className,
 }: SelectMenuProps<T>) {
   const chosen = options.find((option) => option.value === value) ?? options[0];
@@ -43,8 +45,8 @@ export function SelectMenu<T extends string>({
       <MenuTrigger asChild>
         <Button
           variant="secondary"
-          aria-label={`${label}: ${chosen?.label ?? ""}`}
-          className={cx("gap-2 pr-3 pl-3.5", className)}
+          aria-label={`${triggerLabel ? `${triggerLabel}, ` : ""}${label}: ${chosen?.label ?? ""}`}
+          className={cx("gap-2 pr-3 pl-3.5 phone:pr-3.5 phone:pl-4", className)}
         >
           {Icon ? (
             <Icon aria-hidden className="size-[var(--fw-icon-sm)] shrink-0 text-muted" />
@@ -56,9 +58,10 @@ export function SelectMenu<T extends string>({
       </MenuTrigger>
       <MenuContent
         align="end"
-        className="max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-48 overflow-y-auto overscroll-contain"
+        sheetTitle={label}
+        className="max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-48 overflow-y-auto overscroll-contain phone:max-h-[80dvh]"
       >
-        <MenuLabel>{label}</MenuLabel>
+        <MenuLabel className="phone:hidden">{label}</MenuLabel>
         <MenuRadioGroup value={value} onValueChange={(next) => onValueChange(next as T)}>
           {options.map(({ value: option, label: optionLabel, icon: OptionIcon, nested }) => (
             <MenuRadioItem key={option} value={option}>

@@ -72,7 +72,7 @@ export function OnItsWayCard({ balances, prices, failed, onRetry }: OnItsWayCard
   const held = usd(BALANCE_FIELDS.held);
   const holding = !!balances && holds(balances, BALANCE_FIELDS.held);
   return (
-    <Card id="on-its-way" title={COPY.onItsWay} className="flex flex-col">
+    <Card id="on-its-way" title={COPY.onItsWay} className="flex flex-col phone:order-2">
       {!balances && failed ? (
         <LoadError message={COPY.waysFailed} onRetry={onRetry} />
       ) : (

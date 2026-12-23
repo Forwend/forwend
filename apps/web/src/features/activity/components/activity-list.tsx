@@ -228,6 +228,7 @@ function ProfileActivity({ profileId, emptyAction }: ActivityListProps) {
                 <Button
                   variant="secondary"
                   size="sm"
+                  className="phone:w-full"
                   loading={list.isFetchingNextPage}
                   onClick={() => void list.fetchNextPage()}
                 >
@@ -255,7 +256,7 @@ function Lead({ item, large = false }: { item: ActivityItem; large?: boolean }) 
   const Icon = deposit ? ArrowDownLeft : FileText;
   return (
     <span
-      className={`relative grid shrink-0 place-items-center rounded-pill ${large ? "size-9" : "size-7"} ${deposit && !item.held ? "bg-success-soft text-success" : "bg-surface-2 text-muted"}`}
+      className={`relative grid shrink-0 place-items-center rounded-pill ${large ? "size-9 phone:fw-row-tile phone:[&>svg]:size-5" : "size-7"} ${deposit && !item.held ? "bg-success-soft text-success" : "bg-surface-2 text-muted"}`}
     >
       <Icon aria-hidden className="size-[var(--fw-icon-sm)]" />
       {anyOption(item) ? null : <ChainBadge chainId={item.chainId} />}

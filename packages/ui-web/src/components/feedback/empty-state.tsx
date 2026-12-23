@@ -29,13 +29,20 @@ export function EmptyState({
           ? "flex-1 py-10"
           : page
             ? "min-h-64 grow py-10"
-            : "min-h-[min(16rem,40dvh)] rounded-lg border border-line bg-surface py-10",
+            : "min-h-[min(16rem,40dvh)] rounded-lg border border-line bg-surface py-10 phone:border-0 phone:bg-transparent",
       )}
     >
-      <span className="grid size-10 place-items-center rounded-md bg-surface-2">
+      <span className="grid size-10 place-items-center rounded-md bg-surface-2 phone:size-16 phone:rounded-lg">
         <Icon aria-hidden className="size-[var(--fw-icon-lg)] text-muted" />
       </span>
-      <p className={cx("font-medium text-ink", compact ? "mt-3 text-sm" : "mt-4 text-lg")}>
+      <p
+        className={cx(
+          "font-medium text-ink",
+          compact
+            ? "mt-3 text-sm phone:text-base"
+            : "mt-4 text-lg phone:text-xl phone:font-semibold",
+        )}
+      >
         {title}
       </p>
       {description ? (

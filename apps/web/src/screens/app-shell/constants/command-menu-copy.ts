@@ -1,5 +1,6 @@
 export const COMMAND_COPY = {
   title: "Search",
+  close: "Close",
   placeholder: "Search pages, profiles, transactions",
   pages: "Pages",
   actions: "Actions",

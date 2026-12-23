@@ -115,9 +115,9 @@ test("analytics goes from all profiles to one profile to one store and back, and
   await mockAnalytics(page);
   await page.goto("/app");
   await page.getByRole("link", { name: "Analytics" }).click();
-  const volume = page.getByRole("region", { name: "Volume" });
+  const volume = page.getByRole("region", { name: "Volume", exact: true });
   await expect(volume).toContainText("1,000.00 USD");
-  await page.getByText("1W", { exact: true }).click();
+  await page.getByText("1W", { exact: true }).filter({ visible: true }).click();
   await expect(volume).toContainText("from the 7 days before");
   await expect(page.getByText("Saturday, 10 PM – 12 AM", { exact: true })).toBeVisible();
 
@@ -165,7 +165,9 @@ test("a store whose name can't load shows no figures, and Try again loads both",
   await expect(page.getByText("250.00")).toHaveCount(0);
   down = false;
   await retry.click();
-  await expect(page.getByRole("region", { name: "Volume" })).toContainText("250.00 USD");
+  await expect(page.getByRole("region", { name: "Volume", exact: true })).toContainText(
+    "250.00 USD",
+  );
   await expect(page.getByRole("button", { name: "View: Market stall" })).toBeVisible();
   await context.close();
 });
@@ -180,6 +182,8 @@ test("a phone opens analytics from More", async ({ browser }) => {
   await page.goto("/app");
   await page.getByRole("button", { name: "More" }).click();
   await page.getByRole("dialog").getByRole("link", { name: "Analytics" }).click();
-  await expect(page.getByRole("region", { name: "Volume" })).toContainText("1,000.00 USD");
+  await expect(page.getByRole("region", { name: "Volume", exact: true })).toContainText(
+    /1,000\.00\s*USD/,
+  );
   await context.close();
 });

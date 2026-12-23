@@ -29,8 +29,11 @@ export interface TeamMembersProps {
 }
 
 const WIDE = "hidden @2xl:table-cell";
-const NARROW = "block truncate text-xs text-muted @2xl:hidden";
-const ROW = cx(TABLE_ROW_CLASSES, "max-sm:[&>td:first-child]:pl-4 max-sm:[&>td:last-child]:pr-3");
+const NARROW = "block truncate text-xs text-muted phone:text-sm @2xl:hidden";
+const ROW = cx(
+  TABLE_ROW_CLASSES,
+  "max-sm:[&>td:first-child]:pl-4 max-sm:[&>td:last-child]:pr-3 phone:text-base phone:[&>td]:py-2.5",
+);
 
 export function TeamMembers({ profileId }: TeamMembersProps) {
   const team = useGetTeamQuery(profileId);
@@ -105,21 +108,24 @@ export function TeamMembers({ profileId }: TeamMembersProps) {
                     <td>
                       <span
                         className={cx(
-                          "block truncate font-medium",
+                          "block truncate font-medium phone:whitespace-normal phone:wrap-anywhere",
                           member.email ? "text-ink" : "text-muted",
                         )}
                       >
                         {who}
                       </span>
-                      <span className={NARROW}>{reach(member.stores)}</span>
+                      <span className={NARROW}>
+                        <span className="mr-2 hidden phone:inline">{ROLE_LABELS[member.role]}</span>
+                        {reach(member.stores)}
+                      </span>
                     </td>
                     <td className={cx(WIDE, "truncate text-muted")}>{reach(member.stores)}</td>
-                    <td className="w-28 @max-2xl:text-right">
+                    <td className="w-28 @max-2xl:text-right phone:hidden">
                       <Badge tone={member.role === ROLES.owner ? TONES.info : TONES.neutral}>
                         {ROLE_LABELS[member.role]}
                       </Badge>
                     </td>
-                    <td className="w-14">
+                    <td className="w-14 phone:pl-0!">
                       {/* Not text-right: the row's dialogs live in this cell and would inherit it. */}
                       <div className="flex justify-end">
                         {member.role === ROLES.owner ? null : (
@@ -147,7 +153,9 @@ export function TeamMembers({ profileId }: TeamMembersProps) {
         {!loaded ? (
           <RowsSkeleton />
         ) : loaded.invites.length === 0 ? (
-          <p className="px-4 py-3.5 text-sm text-muted sm:px-5">{COPY.noInvites}</p>
+          <p className="px-4 py-3.5 text-sm text-muted phone:py-1 phone:text-base sm:px-5">
+            {COPY.noInvites}
+          </p>
         ) : (
           <table className="w-full table-fixed text-sm">
             <thead className="hidden @2xl:table-header-group">
@@ -171,7 +179,9 @@ export function TeamMembers({ profileId }: TeamMembersProps) {
               {loaded.invites.map((invite) => (
                 <tr key={invite.inviteId} className={ROW}>
                   <td>
-                    <span className="block truncate font-medium text-ink">{invite.email}</span>
+                    <span className="block truncate font-medium text-ink phone:whitespace-normal phone:wrap-anywhere">
+                      {invite.email}
+                    </span>
                     <span className={NARROW}>
                       {ROLE_LABELS[invite.role]}
                       <span className="ml-2"> {reach(invite.stores)}</span>
@@ -185,7 +195,7 @@ export function TeamMembers({ profileId }: TeamMembersProps) {
                   <td className={WIDE}>
                     <Badge>{ROLE_LABELS[invite.role]}</Badge>
                   </td>
-                  <td className="w-24 text-right">
+                  <td className="w-24 text-right phone:pr-4!">
                     <Button
                       size="sm"
                       variant="secondary"

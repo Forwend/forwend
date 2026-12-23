@@ -111,11 +111,7 @@ async function pickTronUSDT(page: Page) {
   await expect(page.getByRole("button", { name: "NEAR Intents fee + network fee" })).toBeVisible();
   await expect(covers(page, "Price buffer of 1%")).toHaveText("Unused part returns to you");
   await expect(covers(page, "Arrives in")).toHaveText("About a minute");
-  await expect(
-    page.getByText(
-      "The unused buffer comes back here, less the refund fee. Use your own wallet, not an exchange.",
-    ),
-  ).toBeVisible();
+  await expect(page.getByText("Use your own wallet, not an exchange.")).toBeVisible();
   await page.getByLabel("Refund address on Tron").fill(REFUND);
   await page.getByRole("button", { name: "Show address" }).click();
 }
@@ -138,7 +134,7 @@ test.describe("pay with another token (R-236 to R-238)", () => {
     await pickTronUSDT(page);
 
     await expect(page.getByText(DEPOSIT_ADDRESS)).toBeVisible();
-    await expect(page.locator("[data-money]").filter({ hasText: "USDT" })).toHaveText(
+    await expect(page.locator("[data-money]:visible").filter({ hasText: "USDT" })).toHaveText(
       /^1,263\.00\s*USDT$/,
     );
     // A 15-minute price, counting down: the clock runs while the steps before this one are taken.
@@ -616,7 +612,7 @@ test.describe("pay with another token (R-236 to R-238)", () => {
     ] as const);
     await page.reload();
     await expect(page.getByText(DEPOSIT_ADDRESS)).toBeVisible();
-    await expect(page.locator("[data-money]").filter({ hasText: "USDT" })).toHaveText(
+    await expect(page.locator("[data-money]:visible").filter({ hasText: "USDT" })).toHaveText(
       /^12\.12\s*USDT$/,
     );
     await expect(covers(page, "Refunds go to")).toHaveText(/^TJRabP/);

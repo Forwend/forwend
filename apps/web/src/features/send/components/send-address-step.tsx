@@ -84,7 +84,7 @@ export function SendAddressStep({
           )
         }
       />
-      <Button type="submit" className="w-full" disabled={!isWalletAddress(address)}>
+      <Button type="submit" className="w-full phone:h-14" disabled={!isWalletAddress(address)}>
         {SEND_COPY.continue}
       </Button>
     </form>

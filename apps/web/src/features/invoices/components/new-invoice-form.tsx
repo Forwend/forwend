@@ -6,7 +6,6 @@ import {
   ComboboxField,
   DatePicker,
   Form,
-  IconButton,
   SegmentedControl,
   SelectField,
   Sheet,
@@ -14,7 +13,7 @@ import {
   TextAreaField,
   TextField,
 } from "@forwend/ui-web";
-import { ArrowLeft, Eye, Plus, X } from "lucide-react";
+import { Eye, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
@@ -84,6 +83,7 @@ import {
   EDITOR_FIELDS_CLASSES,
   EDITOR_FORM_CLASSES,
   EditorBar,
+  FlowBar,
   STEP_HEAD_CLASSES,
 } from "@/shared/components/step-form";
 import { APP_ROUTES } from "@/shared/config/routes";
@@ -116,7 +116,7 @@ const CARD =
 const STEP_HIDDEN = "hidden lg:flex lg:flex-col lg:gap-8";
 const INVOICE_ASIDE = "min-h-0 border-l border-line max-lg:hidden lg:h-full";
 const FOOTER =
-  "sticky bottom-0 z-[1] flex flex-wrap items-center gap-2 border-t border-line bg-surface py-3 max-sm:-mx-4 max-sm:bg-bg max-sm:px-4 max-sm:pb-[calc(.75rem+env(safe-area-inset-bottom,0px))] sm:gap-3 sm:rounded-b-lg sm:px-5 sm:max-lg:bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))]";
+  "sticky bottom-0 z-[1] flex flex-wrap items-center gap-2 border-t border-line bg-surface py-3 max-sm:-mx-4 max-sm:bg-bg max-sm:px-4 max-sm:pb-[calc(.75rem+env(safe-area-inset-bottom,0px))] phone:border-t-0 phone:pt-2 sm:gap-3 sm:rounded-b-lg sm:px-5 sm:max-lg:bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))]";
 
 const badEmail = (email: string) => email !== "" && !EMAIL_PATTERN.test(email);
 const textOf = (form: HTMLFormElement) => {
@@ -615,32 +615,20 @@ export function NewInvoiceForm({
       <div className={EDITOR_BODY_CLASSES}>
         <Form id={formId} onSubmit={submit} onInput={readTyped} className={EDITOR_FORM_CLASSES}>
           <div className={CARD}>
-            <div className="sticky top-0 z-[2] -mx-4 bg-bg pt-[env(safe-area-inset-top)] sm:hidden">
-              <div className="flex items-center gap-1 border-b border-line px-2 py-2">
-                {step > 0 ? (
-                  <IconButton label={COPY.back} onClick={() => setStep(step - 1)}>
-                    <ArrowLeft aria-hidden className="size-[var(--fw-icon-md)]" />
-                  </IconButton>
-                ) : (
-                  <Link
-                    href={APP_ROUTES.invoices}
-                    aria-label={COPY.cancel}
-                    className={`${buttonClasses({ variant: "ghost" })} w-10 px-0!`}
-                  >
-                    <X aria-hidden className="size-[var(--fw-icon-md)]" />
-                  </Link>
-                )}
-                <p className="min-w-0 flex-1 truncate text-base font-semibold text-ink">
-                  {COPY.title}
-                </p>
-                <DeveloperModeBadge />
-                <p className="pr-2 text-sm text-muted">{COPY.stepOf(step + 1, steps.length)}</p>
-              </div>
-            </div>
-            <div className={`${STEP_HEAD_CLASSES} max-sm:hidden`}>
+            <FlowBar
+              title={COPY.title}
+              status={<DeveloperModeBadge />}
+              step={step}
+              steps={steps.length}
+              cancelHref={APP_ROUTES.invoices}
+              cancel={COPY.cancel}
+              back={COPY.back}
+              onBack={step > 0 ? () => setStep(step - 1) : undefined}
+            />
+            <div className={STEP_HEAD_CLASSES}>
               <Stepper label={COPY.stepsLabel} steps={steps} current={step} onStepClick={setStep} />
             </div>
-            <div className={`${EDITOR_FIELDS_CLASSES} max-sm:flex-1 max-sm:px-0`}>
+            <div className={EDITOR_FIELDS_CLASSES}>
               {notice}
               <FlatFieldGroups value>
                 {unavailableToken ? (
@@ -713,7 +701,7 @@ export function NewInvoiceForm({
                         />
                       )}
                     </div>
-                    <div className="overflow-hidden rounded-lg border border-line">
+                    <div className="overflow-hidden rounded-lg border border-line phone:flex phone:flex-col phone:gap-5 phone:overflow-visible phone:rounded-none phone:border-0">
                       {items.length > 0 ? (
                         <LineItems
                           id={itemsId}
@@ -731,7 +719,7 @@ export function NewInvoiceForm({
                           error={errors[INVOICE_FIELDS.lines]}
                         />
                       ) : (
-                        <div className="flex flex-col gap-2 p-4">
+                        <div className="flex flex-col gap-2 p-4 phone:gap-3 phone:p-0">
                           <TextField
                             id={amountId}
                             label={any ? COPY.amountUsdLabel : COPY.amountLabel}
@@ -757,7 +745,7 @@ export function NewInvoiceForm({
                             <Button
                               variant="ghost"
                               size="sm"
-                              className="-ml-1 self-start"
+                              className="-ml-1 self-start phone:ml-0 phone:bg-surface-2"
                               onClick={() => {
                                 setItems([
                                   {
@@ -776,7 +764,7 @@ export function NewInvoiceForm({
                           )}
                         </div>
                       )}
-                      <div className="border-t border-line">
+                      <div className="border-t border-line phone:border-t-0">
                         <FeeSummary
                           totals
                           profileId={profileId}
@@ -794,7 +782,7 @@ export function NewInvoiceForm({
                         />
                       </div>
                       {request ? null : (
-                        <div className="border-t border-line px-4 py-3">
+                        <div className="border-t border-line px-4 py-3 phone:border-t-0 phone:p-0">
                           <AgreedValue
                             value={agreed}
                             today={today}

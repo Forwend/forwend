@@ -14,7 +14,7 @@ export function Closes({ invoice }: { invoice: PublicInvoice }) {
   const iso = new Date(closesAt).toISOString();
   return (
     <p
-      className={`flex items-center gap-1.5 self-end text-sm max-lg:self-start ${closesAt - now < CLOSING_SOON_MS ? "text-warning" : "text-muted"}`}
+      className={`flex items-center gap-1.5 self-end text-sm max-lg:self-start phone:self-center ${closesAt - now < CLOSING_SOON_MS ? "text-warning" : "text-muted"}`}
     >
       <Clock aria-hidden className="size-[var(--fw-icon-sm)]" />
       <time dateTime={iso} title={dateTime(iso)}>

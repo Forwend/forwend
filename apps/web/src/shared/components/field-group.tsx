@@ -14,7 +14,10 @@ export function FieldGroup({ title, children }: FieldGroupProps) {
     return (
       <fieldset className="flex min-w-0 flex-col gap-5">
         <legend className="sr-only">{title}</legend>
-        <p aria-hidden className="text-base font-semibold text-ink">
+        <p
+          aria-hidden
+          className="text-base font-semibold text-ink phone:text-[1.375rem] phone:leading-7 phone:tracking-tight"
+        >
           {title}
         </p>
         {children}

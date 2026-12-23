@@ -12,6 +12,7 @@ import {
   RowButton,
   rowButtonClasses,
   Skeleton,
+  SwitchTrack,
   useTheme,
 } from "@forwend/ui-web";
 import { ChevronsUpDown, LogOut, Moon, Settings } from "lucide-react";
@@ -51,7 +52,7 @@ export function AccountMenu({
           </RowButton>
         )}
       </MenuTrigger>
-      <MenuContent side={side} className="w-64">
+      <MenuContent side={side} sheetTitle={AUTH_COPY.account} className="w-64">
         <MenuLabel className="truncate">{email}</MenuLabel>
         <MenuCheckboxItem
           checked={theme === THEMES.dark}
@@ -78,6 +79,30 @@ export function AccountMenu({
   );
 }
 
+/** The account menu's rows for a phone's sheet. */
+export function AccountRows({ email, onSignOut }: Pick<AccountMenuProps, "email" | "onSignOut">) {
+  const [theme, setTheme] = useTheme();
+  const dark = theme === THEMES.dark;
+  return (
+    <section aria-label={AUTH_COPY.account} className="mt-3 border-t border-line pt-3 sm:hidden">
+      <p className="truncate px-2 pb-1 text-sm text-muted">{email}</p>
+      <RowButton
+        role="switch"
+        aria-checked={dark}
+        onClick={() => setTheme(dark ? THEMES.light : THEMES.dark)}
+      >
+        <Moon aria-hidden />
+        <span className="flex-1">{AUTH_COPY.darkMode}</span>
+        <SwitchTrack checked={dark} />
+      </RowButton>
+      <RowButton onClick={onSignOut}>
+        <LogOut aria-hidden />
+        {AUTH_COPY.signOut}
+      </RowButton>
+    </section>
+  );
+}
+
 export interface AccountInitialProps {
   email: string;
 }
@@ -86,7 +111,7 @@ export function AccountInitial({ email }: AccountInitialProps) {
   return (
     <span
       aria-hidden
-      className="grid size-8 shrink-0 place-items-center rounded-pill bg-surface-2 text-sm font-semibold text-ink ring-1 ring-line"
+      className="grid size-8 shrink-0 place-items-center rounded-pill bg-surface-2 text-sm font-semibold text-ink ring-1 ring-line phone:size-9 phone:ring-0"
     >
       {email.charAt(0).toUpperCase() || "?"}
     </span>

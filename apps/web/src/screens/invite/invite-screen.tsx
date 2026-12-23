@@ -13,7 +13,10 @@ import { APP_ROUTES } from "@/shared/config/routes";
 export function InviteScreen({ token }: { token: string }) {
   const { ready, authenticated } = usePrivy();
   return (
-    <div className="mx-auto flex min-h-svh w-full max-w-6xl flex-col gap-8 bg-bg fw-safe-x pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] lg:py-10">
+    <div
+      data-phone-flow
+      className="mx-auto flex min-h-svh w-full max-w-6xl flex-col gap-8 bg-bg fw-safe-x pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] phone:pb-[calc(1.5rem+var(--fw-phone-foot)+var(--fw-phone-action))] lg:py-10"
+    >
       <Link
         href={APP_ROUTES.site}
         className="self-start rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-focus"

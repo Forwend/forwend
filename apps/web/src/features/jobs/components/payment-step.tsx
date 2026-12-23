@@ -26,21 +26,53 @@ const MARKER = "grid size-6 shrink-0 place-items-center rounded-pill border-2";
 const body = (last: boolean) =>
   cx("flex min-w-0 flex-col items-start gap-1 pt-3", last ? "pb-4" : "pb-5");
 
-export function PaymentStep({ payment, first, last, children, amount }: PaymentStepProps) {
+function Rail({ payment, first, last }: Pick<PaymentStepProps, "payment" | "first" | "last">) {
   const step = paymentStep(payment);
   return (
-    <li className={ROW}>
-      <span aria-hidden className="flex flex-col items-center">
-        <span className={cx("h-3 w-px", first ? "bg-transparent" : "bg-line-strong")} />
-        <span className={cx(MARKER, "text-xs font-medium tabular-nums", MARK[step])}>
-          {step === PAYMENT_STEPS.paid ? (
-            <Check className="size-3.5" strokeWidth={3} />
-          ) : (
-            payment.position
-          )}
-        </span>
-        <span className={cx("w-px flex-1", last ? "bg-transparent" : "bg-line-strong")} />
+    <span aria-hidden className="flex flex-col items-center">
+      <span className={cx("h-3 w-px", first ? "bg-transparent" : "bg-line-strong")} />
+      <span className={cx(MARKER, "text-xs font-medium tabular-nums", MARK[step])}>
+        {step === PAYMENT_STEPS.paid ? (
+          <Check className="size-3.5" strokeWidth={3} />
+        ) : (
+          payment.position
+        )}
       </span>
+      <span className={cx("w-px flex-1", last ? "bg-transparent" : "bg-line-strong")} />
+    </span>
+  );
+}
+
+export interface PhoneStepProps extends Omit<PaymentStepProps, "children"> {
+  term: ReactNode; // when it is billed, or its invoice
+  end: ReactNode; // its days to pay, or its status
+  children?: ReactNode;
+}
+
+/** A payment on a phone, in two lines that use both ends: what and how much, then its bill and its state. */
+export function PhoneStep({ payment, first, last, amount, term, end, children }: PhoneStepProps) {
+  return (
+    <li className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-3">
+      <Rail payment={payment} first={first} last={last} />
+      <div className={cx("flex min-w-0 flex-col items-stretch gap-1 pt-3", !last && "pb-4")}>
+        <p className="flex items-baseline justify-between gap-4 font-medium text-ink">
+          <span className="min-w-0 break-words">{payment.title}</span>
+          <span className="shrink-0 tabular-nums">{amount}</span>
+        </p>
+        <div className="flex min-h-6 items-center justify-between gap-4 text-sm text-muted">
+          <span className="min-w-0">{term}</span>
+          <span className="flex shrink-0 items-center">{end}</span>
+        </div>
+        {children}
+      </div>
+    </li>
+  );
+}
+
+export function PaymentStep({ payment, first, last, children, amount }: PaymentStepProps) {
+  return (
+    <li className={ROW}>
+      <Rail payment={payment} first={first} last={last} />
       <div className={body(last)}>{children}</div>
       <p className="pt-3 text-right font-medium tabular-nums text-ink">{amount}</p>
     </li>

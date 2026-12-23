@@ -13,6 +13,10 @@ import { amountText } from "@/shared/lib/money";
 
 const ICON = "size-[var(--fw-icon-md)] shrink-0";
 
+/** Phones: the icon, the words and the way out stand one under the other. */
+const PHONE_STACK =
+  "phone:flex phone:flex-col phone:py-6 phone:text-center phone:[&_[role=status]]:flex-col phone:[&_[role=status]>svg]:size-9 phone:[&_[role=status]]:text-base phone:[&_[role=status]]:text-balance";
+
 export interface PayStatusLineProps {
   invoice: PublicInvoice;
   linkToken: string;
@@ -49,7 +53,7 @@ export function PayStatusLine({
       : null;
   return (
     <div
-      className={`${shut ? "" : "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 p-4 sm:p-5"} ${bordered ? "border-t border-line" : ""}`}
+      className={`${shut ? "" : `grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 p-4 sm:p-5 ${pay.state === PAY_STATES.closedPartial ? PHONE_STACK : ""}`} ${bordered ? "border-t border-line" : ""}`}
     >
       {/* One live region in every state, so a payer watching hears the payment close. */}
       <div
@@ -83,7 +87,7 @@ export function PayStatusLine({
               <span>{COPY.foundLine(amountText(missing, foundToken))}</span>
               {foundLink ? (
                 <>
-                  <span aria-hidden className="text-muted">
+                  <span aria-hidden className="text-muted phone:hidden">
                     /
                   </span>
                   <a

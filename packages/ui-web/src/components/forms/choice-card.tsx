@@ -29,7 +29,7 @@ export function ChoiceCard({
 }: ChoiceCardProps) {
   const id = useId();
   return (
-    <label className="group relative flex cursor-pointer flex-col items-start gap-1 rounded-lg border border-line-strong bg-surface p-4 text-ink transition-[border-color,background-color,box-shadow] duration-[var(--fw-duration-fast)] hover:bg-surface-2 has-checked:border-ink has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus sm:p-5">
+    <label className="group relative flex cursor-pointer flex-col items-start gap-1 rounded-lg border border-line-strong bg-surface p-4 text-ink transition-[border-color,background-color,box-shadow] duration-[var(--fw-duration-fast)] hover:bg-surface-2 has-checked:border-ink has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus phone:gap-0.5 phone:border-line phone:bg-transparent phone:py-4 phone:pl-18 phone:has-checked:border-ink phone:has-checked:shadow-none sm:p-5">
       <input
         type={type}
         name={name}
@@ -49,11 +49,11 @@ export function ChoiceCard({
       >
         <Check className="size-3.5 scale-50 opacity-0 transition-[opacity,scale] duration-[var(--fw-duration-fast)] ease-[var(--fw-ease-out)] group-has-checked:scale-100 group-has-checked:opacity-100" />
       </span>
-      <span className="mb-2 flex w-full items-center gap-2 pr-8">
+      <span className="mb-2 flex w-full items-center gap-2 pr-8 phone:absolute phone:top-5 phone:left-5 phone:mb-0 phone:w-auto phone:pr-0">
         <Icon aria-hidden className="size-[var(--fw-icon-lg)] shrink-0 text-accent" />
-        {tag ? <span className="ml-auto min-w-0">{tag}</span> : null}
+        {tag ? <span className="ml-auto min-w-0 phone:hidden">{tag}</span> : null}
       </span>
-      <span id={`${id}-title`} className="pr-8 font-medium">
+      <span id={`${id}-title`} className="pr-8 font-medium phone:font-semibold">
         {title}
       </span>
       {hint ? (
@@ -61,6 +61,7 @@ export function ChoiceCard({
           {hint}
         </span>
       ) : null}
+      {tag ? <span className="mt-1.5 hidden phone:block">{tag}</span> : null}
     </label>
   );
 }

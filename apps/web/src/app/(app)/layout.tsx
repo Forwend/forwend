@@ -12,7 +12,11 @@ export default function SignedInLayout({ children }: Readonly<{ children: ReactN
   return (
     <AuthProvider>
       <StoreProvider>
-        <TooltipProvider>{children}</TooltipProvider>
+        <TooltipProvider>
+          <div data-app className="contents">
+            {children}
+          </div>
+        </TooltipProvider>
       </StoreProvider>
     </AuthProvider>
   );

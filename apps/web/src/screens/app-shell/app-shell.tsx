@@ -7,6 +7,7 @@ import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { Fragment, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { PaymentToasts } from "@/features/activity/components/payment-toasts";
+import { AccountRows } from "@/features/auth/components/account-menu";
 import { AUTH_COPY } from "@/features/auth/constants/auth-copy";
 import { loginEmail, passkeyIds } from "@/features/auth/lib/privy-user";
 import { useGetBalancesQuery } from "@/features/balances/api/balances-api";
@@ -38,6 +39,7 @@ import type { ShellOutline } from "@/screens/app-shell/types/shell-outline";
 import { useRetryUnreachable, useServerUnreachable } from "@/shared/api/server-reach";
 import { ServerStrip } from "@/shared/components/server-strip";
 import { APP_ROUTES } from "@/shared/config/routes";
+import { useKeyboardRoom } from "@/shared/hooks/use-keyboard-room";
 
 const FirstRun = dynamic(
   () => import("@/features/onboarding/components/first-run").then((m) => m.FirstRun),
@@ -101,6 +103,7 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
     active && money && (receiving || sending) ? active.profileId : skipToken,
     BALANCES_QUERY,
   );
+  useKeyboardRoom();
   const down = useServerUnreachable();
   useRetryUnreachable(down);
 
@@ -257,7 +260,7 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
   const email = loginEmail(user) ?? AUTH_COPY.signedIn;
   return (
     // Phones: toasts sit above the tab bar, its border and the safe area.
-    <ToastProvider className="max-lg:bottom-[calc(5rem+1px+env(safe-area-inset-bottom)+1rem)]">
+    <ToastProvider className="max-lg:bottom-[calc(5rem+1px+env(safe-area-inset-bottom)+1rem)] phone:bottom-[calc(var(--fw-phone-foot)+var(--fw-phone-action)+0.75rem)]">
       <WaitingStoreProvider waiting={!live}>
         <AppSessionContext value={shown}>
           <div className="min-h-dvh bg-bg">
@@ -287,6 +290,7 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
                 pathname={pathname}
                 email={email}
                 onSearch={openSearch}
+                onProfiles={openProfiles}
                 collapsed={collapsed}
                 onToggleCollapsed={toggleCollapsed}
                 pending={!live}
@@ -294,7 +298,7 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
               />
               {down ? (
                 // Over an open editor, which covers the header, it sits at the foot of the screen.
-                <ServerStrip className="sticky top-[calc(4rem+env(safe-area-inset-top,0px))] z-[var(--fw-z-nav)] rounded-none lg:[body:has([data-editor])_&]:fixed lg:[body:has([data-editor])_&]:inset-x-0 lg:[body:has([data-editor])_&]:top-auto lg:[body:has([data-editor])_&]:bottom-0 lg:[body:has([data-editor])_&]:z-[var(--fw-z-overlay)]" />
+                <ServerStrip className="sticky phone:top-[calc(3.75rem+env(safe-area-inset-top,0px))] top-[calc(4rem+env(safe-area-inset-top,0px))] z-[var(--fw-z-nav)] rounded-none lg:[body:has([data-editor])_&]:fixed lg:[body:has([data-editor])_&]:inset-x-0 lg:[body:has([data-editor])_&]:top-auto lg:[body:has([data-editor])_&]:bottom-0 lg:[body:has([data-editor])_&]:z-[var(--fw-z-overlay)]" />
               ) : null}
               {/* Inert until the real profile is in: the page then starts over, so a key or press now would be lost. */}
               <main
@@ -303,7 +307,7 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
                 inert={!live}
                 aria-busy={!live || undefined}
                 // A page that is only an empty or error state fills the screen under the header.
-                className="fw-safe-x pt-6 pb-[calc(7rem+env(safe-area-inset-bottom,0px))] max-sm:[body:has([data-phone-flow])_&]:pt-0 max-sm:[body:has([data-phone-flow])_&]:pb-0 outline-none has-[[data-page-empty]]:flex has-[[data-page-empty]]:min-h-[calc(100dvh-4rem-env(safe-area-inset-top,0px))] has-[[data-page-empty]]:flex-col sm:pt-8 lg:pb-10 [&_*:has([data-page-empty])]:grow"
+                className="fw-safe-x pt-6 pb-[calc(7rem+env(safe-area-inset-bottom,0px))] outline-none phone:pt-3 phone:pb-[calc(var(--fw-phone-foot)+var(--fw-phone-action)+2rem)] max-sm:[body:has([data-phone-flow])_&]:pt-0 has-[[data-page-empty]]:flex has-[[data-page-empty]]:min-h-[calc(100dvh-4rem-env(safe-area-inset-top,0px))] has-[[data-page-empty]]:flex-col sm:pt-8 lg:pb-10 [&_*:has([data-page-empty])]:grow"
               >
                 {live ? (
                   <Fragment key="live">{children}</Fragment>
@@ -320,7 +324,9 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
                 onSwitch={switchProfile}
                 open={choosing}
                 onOpenChange={setChoosing}
-              />
+              >
+                <AccountRows email={email} onSignOut={() => void signOut()} />
+              </ProfileSheet>
             ) : null}
             {live && receiving ? (
               <ReceiveSheet

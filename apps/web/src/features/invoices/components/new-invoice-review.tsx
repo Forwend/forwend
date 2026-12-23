@@ -13,7 +13,7 @@ export interface NewInvoiceReviewProps {
 export function NewInvoiceReview({ rows, next, onEdit }: NewInvoiceReviewProps) {
   return (
     <FieldGroup title={COPY.reviewGroup}>
-      <DetailList className="rounded-md border border-line">
+      <DetailList className="rounded-md border border-line phone:-mx-4 phone:border-0">
         {rows.map((row) => (
           <DetailRow key={row.term} term={row.term}>
             <span className="flex items-baseline justify-end gap-3">
@@ -22,7 +22,7 @@ export function NewInvoiceReview({ rows, next, onEdit }: NewInvoiceReviewProps) 
                 variant="link"
                 aria-label={COPY.editStep(row.term)}
                 onClick={() => onEdit(row.step)}
-                className="shrink-0 text-xs"
+                className="shrink-0 text-xs phone:text-sm"
               >
                 {COPY.edit}
               </Button>

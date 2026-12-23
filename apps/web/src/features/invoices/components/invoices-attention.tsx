@@ -1,13 +1,14 @@
 "use client";
 
 import { ROW_INTERACTIVE_CLASSES } from "@forwend/ui-web";
-import { ChevronDown, ChevronRight, CircleDashed, TriangleAlert } from "lucide-react";
+import { ChevronRight, CircleDashed, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useGetOwedQuery } from "@/features/invoices/api/invoices-api";
 import { OWED_KINDS } from "@/features/invoices/constants/invoices";
 import { INVOICES_COPY, OWED_COPY } from "@/features/invoices/constants/invoices-copy";
 import { invoiceNumber, owedCents } from "@/features/invoices/lib/invoices";
 import type { Owed } from "@/features/invoices/types/invoices";
+import { Fold } from "@/shared/components/fold";
 import { LIVE_QUERY } from "@/shared/config/refresh";
 import { APP_ROUTES } from "@/shared/config/routes";
 import { MONEY_COPY } from "@/shared/constants/money-copy";
@@ -40,29 +41,37 @@ export function InvoicesAttention({ profileId }: { profileId: string }) {
           <Row key={`${o.invoiceId}-${o.kind}`} owed={o} className="min-w-0 flex-1" />
         ))}
       </div>
-      <details className="group overflow-hidden rounded-lg bg-warning-soft @3xl:hidden">
-        <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus [&::-webkit-details-marker]:hidden">
-          <TriangleAlert aria-hidden className="size-[var(--fw-icon-md)] shrink-0 text-warning" />
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold text-ink">{COPY.count(items.length)}</span>
-            <span className="flex flex-wrap gap-x-3 text-xs text-muted">
-              <span>{COPY.leftToPay(total)}</span>
-              <span>{COPY.kinds(overdue, items.length - overdue)}</span>
+      <Fold
+        className="overflow-hidden rounded-lg bg-warning-soft @3xl:hidden"
+        summaryClassName="cursor-pointer px-4 py-3"
+        summary={
+          <>
+            <TriangleAlert aria-hidden className="size-[var(--fw-icon-md)] shrink-0 text-warning" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold text-ink phone:hidden">
+                {COPY.count(items.length)}
+              </span>
+              <span className="flex flex-wrap gap-x-3 text-xs text-muted">
+                <span className="phone:hidden">{COPY.leftToPay(total)}</span>
+                <span className="phone:text-row phone:font-medium phone:text-ink">
+                  {COPY.kinds(overdue, items.length - overdue)}
+                </span>
+              </span>
             </span>
-          </span>
-          <ChevronDown
-            aria-hidden
-            className="size-[var(--fw-icon-sm)] shrink-0 text-muted transition-transform duration-[var(--fw-duration-fast)] group-open:rotate-180"
-          />
-        </summary>
-        <ul className="divide-y divide-line border-t border-line bg-surface">
+            <span className="hidden text-row font-semibold text-ink tabular-nums phone:block">
+              {total}
+            </span>
+          </>
+        }
+      >
+        <ul className="divide-y divide-line border-t border-line bg-surface phone:border-t-0">
           {items.map((o) => (
             <li key={`${o.invoiceId}-${o.kind}`}>
               <Row owed={o} />
             </li>
           ))}
         </ul>
-      </details>
+      </Fold>
     </section>
   );
 }

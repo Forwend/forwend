@@ -28,7 +28,9 @@ import { NEW_PROFILE_COPY as COPY } from "@/features/profiles/constants/profiles
 import { useAppSession } from "@/features/profiles/hooks/use-app-session";
 import type { NewProfileKind, ProfileKind } from "@/features/profiles/types/profile";
 import { apiError } from "@/shared/api/api-error";
+import { FlowBar } from "@/shared/components/step-form";
 import { APP_ROUTES } from "@/shared/config/routes";
+import { PHONE_ACTION } from "@/shared/constants/phone-action";
 
 const KIND_ICONS = {
   [PROFILE_KINDS.freelancer]: FreelancerIcon,
@@ -76,14 +78,20 @@ export function NewProfileForm() {
 
   const fresh = <NewRow kind={kind} name={name.trim()} />;
   return (
-    <div className="grid justify-center gap-x-18 gap-y-8 pt-2 lg:grid-cols-[minmax(0,37.5rem)_minmax(0,22.5rem)] lg:pt-6">
+    <div
+      data-phone-flow
+      className="grid justify-center gap-x-18 phone:justify-stretch gap-y-8 pt-2 phone:pt-0 lg:grid-cols-[minmax(0,37.5rem)_minmax(0,22.5rem)] lg:pt-6"
+    >
       <Form onSubmit={submit} className="w-full max-w-[37.5rem]">
+        <FlowBar title={COPY.title} cancelHref={APP_ROUTES.home} cancel={COPY.cancel} />
         <h1 className="text-[1.625rem] leading-tight font-medium tracking-tight text-ink max-sm:sr-only sm:text-[1.875rem]">
           {COPY.title}
         </h1>
         <fieldset className="flex flex-col gap-2.5">
-          <legend className="mb-2.5 text-sm font-medium text-ink">{COPY.kindLegend}</legend>
-          <div className="grid grid-cols-2 gap-3">
+          <legend className="mb-2.5 text-sm font-medium text-ink phone:mb-4 phone:text-xl phone:font-semibold phone:tracking-tight">
+            {COPY.kindLegend}
+          </legend>
+          <div className="grid grid-cols-2 gap-3 phone:grid-cols-1">
             {NEW_PROFILE_KINDS.map((value) => (
               <ChoiceCard
                 key={value}
@@ -121,30 +129,32 @@ export function NewProfileForm() {
           }}
           error={nameError || undefined}
         />
-        <div className="lg:hidden">{fresh}</div>
+        <div className="phone:hidden lg:hidden">{fresh}</div>
         <p role="alert" className="text-sm text-danger empty:hidden">
           {formError || (full ? COPY.errors.cap : "")}
         </p>
-        <div className="grid grid-cols-2 items-center gap-3 border-t border-line pt-4 sm:flex sm:justify-between">
+        <div className="grid grid-cols-2 items-center gap-3 border-t border-line pt-4 phone:border-0 phone:pt-0 sm:flex sm:justify-between">
           <Link
             href={APP_ROUTES.home}
-            className={`${buttonClasses({ variant: "ghost", size: "lg" })} order-2 justify-self-start sm:order-none`}
+            className={`${buttonClasses({ variant: "ghost", size: "lg" })} order-2 justify-self-start phone:hidden sm:order-none`}
           >
             {COPY.cancel}
           </Link>
           <div className="contents sm:flex sm:items-center sm:gap-4">
-            <span className="order-3 justify-self-end text-sm text-muted tabular-nums sm:order-none">
+            <span className="order-3 justify-self-end text-sm phone:order-first phone:col-span-2 phone:justify-self-start text-muted tabular-nums sm:order-none">
               {COPY.count(owned, PROFILES_MAX)}
             </span>
-            <Button
-              type="submit"
-              size="lg"
-              loading={busy}
-              disabled={full}
-              className="order-1 col-span-2 sm:order-none sm:min-w-40"
-            >
-              {COPY.create}
-            </Button>
+            <span data-phone-action className={`contents ${PHONE_ACTION}`}>
+              <Button
+                type="submit"
+                size="lg"
+                loading={busy}
+                disabled={full}
+                className="order-1 col-span-2 sm:order-none sm:min-w-40"
+              >
+                {COPY.create}
+              </Button>
+            </span>
           </div>
         </div>
       </Form>

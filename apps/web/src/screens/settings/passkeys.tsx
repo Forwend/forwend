@@ -11,6 +11,7 @@ import { forgetOnDevice, PasskeyOnDevice } from "@/features/auth/lib/passkeys";
 import { SETTINGS_COPY } from "@/screens/settings/constants/settings-copy";
 import { canRemovePasskey, type PasskeyRow, passkeysOf } from "@/screens/settings/lib/passkeys";
 import { SETTINGS_ROW } from "@/shared/components/settings-group";
+import { PHONE_ACTION } from "@/shared/constants/phone-action";
 import { shortDate } from "@/shared/lib/dates";
 
 const COPY = SETTINGS_COPY.account;
@@ -59,20 +60,25 @@ export function Passkeys() {
           ))}
         </ul>
       ) : null}
-      <div ref={addArea} className="flex flex-col gap-3 border-t border-line px-4 py-3 sm:px-5">
+      <div
+        ref={addArea}
+        className="flex flex-col gap-3 border-t border-line px-4 py-3 phone:py-0 sm:px-5"
+      >
         {fresh.step ?? (
           <div className="flex items-center gap-3">
             <p className="min-w-0 flex-1 text-sm text-muted">
               {passkeys.length > 0 ? null : COPY.passkeyHint}
             </p>
-            <Button
-              size="sm"
-              variant={BUTTON_VARIANTS.secondary}
-              loading={adding}
-              onClick={() => void add()}
-            >
-              {COPY.addPasskey}
-            </Button>
+            <span data-phone-action className={`contents ${PHONE_ACTION}`}>
+              <Button
+                size="sm"
+                variant={BUTTON_VARIANTS.secondary}
+                loading={adding}
+                onClick={() => void add()}
+              >
+                {COPY.addPasskey}
+              </Button>
+            </span>
           </div>
         )}
         {error ? (
@@ -129,11 +135,11 @@ function PasskeyItem({
 
   return (
     <li className={SETTINGS_ROW}>
-      <span className="grid size-10 shrink-0 place-items-center rounded-md bg-surface-2 text-muted max-sm:hidden">
+      <span className="grid size-10 shrink-0 place-items-center rounded-md bg-surface-2 text-muted max-sm:hidden phone:grid phone:size-11 phone:text-ink">
         <Fingerprint aria-hidden className="size-[var(--fw-icon-md)]" />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-ink">
+        <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-ink phone:text-base">
           {name}
           {passkey.twoStep ? <Badge>{COPY.twoStepBadge}</Badge> : null}
         </p>

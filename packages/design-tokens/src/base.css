@@ -186,6 +186,19 @@
   }
 }
 
+/* A menu, list or calendar as a phone's bottom sheet. */
+@keyframes fw-sheet-in {
+  from {
+    translate: 0 100%;
+  }
+}
+
+@keyframes fw-sheet-out {
+  to {
+    translate: 0 100%;
+  }
+}
+
 @keyframes fw-pop-out {
   to {
     opacity: 0;

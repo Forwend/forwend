@@ -55,6 +55,7 @@ export const API_KEYS_COPY = {
   actions: (name: string, last4: string, livemode: boolean) =>
     `Actions for ${name}, ${keyText(last4, livemode)}`,
   roll: "Roll",
+  rollHint: "Make a new key with the same access.",
   rollTitle: (name: string, last4: string, livemode: boolean) =>
     `Roll ${name}, ${keyText(last4, livemode)}`,
   rollBody:

@@ -35,7 +35,7 @@ export function Notice({
     <div
       role={role ?? (tone === NOTICE_TONES.danger ? "alert" : "status")}
       className={cx(
-        "flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-4 py-2 text-sm",
+        "flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-4 py-2 text-sm phone:py-3",
         center && "justify-center text-center",
         TONE_CLASSES[tone],
         className,

@@ -9,6 +9,7 @@ import {
   MenuContent,
   MenuItem,
   MenuTrigger,
+  RowText,
   SelectField,
   TONES,
   useToast,
@@ -91,6 +92,7 @@ export function KeyActions({ profileId, apiKey, onRolled }: KeyActionsProps) {
               </MenuTrigger>
               <MenuContent
                 align="end"
+                sheetTitle={apiKey.name}
                 className="w-56"
                 onCloseAutoFocus={(event) => {
                   const open = chosen.current;
@@ -110,7 +112,7 @@ export function KeyActions({ profileId, apiKey, onRolled }: KeyActionsProps) {
                     }}
                   >
                     <RefreshCw aria-hidden className="size-[var(--fw-icon-sm)]" />
-                    {COPY.roll}
+                    <RowText label={COPY.roll} hint={COPY.rollHint} />
                   </MenuItem>
                 )}
                 <MenuItem
@@ -120,7 +122,7 @@ export function KeyActions({ profileId, apiKey, onRolled }: KeyActionsProps) {
                   }}
                 >
                   <Trash2 aria-hidden className="size-[var(--fw-icon-sm)]" />
-                  {COPY.revoke}
+                  <RowText label={COPY.revoke} hint={COPY.revokeBody} />
                 </MenuItem>
               </MenuContent>
             </Menu>

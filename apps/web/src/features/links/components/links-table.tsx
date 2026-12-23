@@ -12,6 +12,7 @@ import { DataTable, DataTableSkeleton } from "@/shared/components/data-table";
 import { LoadError } from "@/shared/components/load-error";
 import { PageTitle } from "@/shared/components/page-title";
 import { PhoneBarCreate } from "@/shared/components/phone-bar";
+import { RowTile } from "@/shared/components/row-tile";
 import { APP_ROUTES } from "@/shared/config/routes";
 
 const linkHref = (link: PaymentLink) => `${APP_ROUTES.links}/${link.linkId}`;
@@ -28,7 +29,10 @@ function NewLinkLink({ className = "", size = "md" }: { className?: string; size
 function StateBadge({ link }: { link: PaymentLink }) {
   const state = linkState(link, Date.now());
   return (
-    <span className="inline-flex flex-wrap gap-2">
+    <span
+      data-status
+      className="inline-flex flex-wrap gap-2 phone:*:h-5 phone:*:bg-transparent phone:*:px-0"
+    >
       <Badge tone={state === LINK_STATES.on ? TONES.success : TONES.neutral}>
         {COPY.states[state]}
       </Badge>
@@ -118,6 +122,7 @@ export function LinksTable({ profileId, canWrite }: LinksTableProps) {
             },
           ]}
           phone={(link) => ({
+            leading: <RowTile icon={Link2} />,
             title: link.title,
             detail: COPY.activity(link.visits, link.paid, link.reserved),
             value: amountLabel(link),
@@ -128,6 +133,7 @@ export function LinksTable({ profileId, canWrite }: LinksTableProps) {
               <Button
                 variant="secondary"
                 size="sm"
+                className="phone:w-full"
                 loading={list.isFetchingNextPage}
                 onClick={() => void list.fetchNextPage()}
               >
