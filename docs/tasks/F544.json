@@ -1,0 +1,70 @@
+{
+  "id": "F544",
+  "type": "test",
+  "behavior": "The worker's mid-round 429 test no longer fails when the recovery scan of the round before is late",
+  "acceptance": [
+    "The test passes when the first round's recovery scan is still reading logs as the RPC starts to refuse, the order that failed on staging"
+  ],
+  "dependsOn": [],
+  "state": "verified",
+  "verification": [
+    "unit"
+  ],
+  "refs": [],
+  "keep": [],
+  "review": false,
+  "notes": [
+    "2026-12-23 review pass by subagent: The wait closes the failing order, cannot hang and does not weaken the test; other tests in the file already wait"
+  ],
+  "blockedReason": null,
+  "evidence": {
+    "version": 3,
+    "status": "passed",
+    "at": "2026-12-23T14:29:59Z",
+    "checks": [
+      {
+        "id": "docs-check",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.0,
+        "log": ""
+      },
+      {
+        "id": "structure-check",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.3,
+        "log": ""
+      },
+      {
+        "id": "unit",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 68.5,
+        "log": ""
+      },
+      {
+        "id": "backend-e2e",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 23.5,
+        "log": ""
+      }
+    ],
+    "taskHash": "744513edafae0aca",
+    "filesHash": "55a6f440374bc8cc",
+    "proof": {
+      "1": "unit: with sleeps that force that order in a temporary copy, the old test failed twice with staging's message (answered 0, refused 2) and the new one passed; the suite passes"
+    },
+    "review": {
+      "result": "pass",
+      "by": "subagent",
+      "summary": "The wait closes the failing order, cannot hang and does not weaken the test; other tests in the file already wait",
+      "at": "2026-12-23T14:32:39Z",
+      "filesHash": "55a6f440374bc8cc"
+    }
+  },
+  "branch": "test/f544-worker-mid-round",
+  "baseCommit": "2207d2af97debf718125adecf82ce9dc24045c0f",
+  "failedVerifies": 0
+}
