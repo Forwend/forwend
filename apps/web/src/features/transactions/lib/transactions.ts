@@ -34,9 +34,8 @@ export function mintOrBurn(t: Transaction): string | null {
 }
 
 export function typeName(t: Transaction): string {
-  if (t.invoice && !t.labelable)
+  if (t.invoice && t.classification === TRANSACTION_CLASSES.invoice)
     return TRANSACTIONS_COPY.invoicePaid(invoiceNumber(t.invoice.number), t.invoice.clientName);
-  if (t.payment && !t.labelable) return TRANSACTIONS_COPY.classes[TRANSACTION_CLASSES.payment];
   return TRANSACTIONS_COPY.classes[t.classification as TransactionClass] ?? t.classification;
 }
 
@@ -53,7 +52,6 @@ function sendingRow(s: PendingSend & { txHash: string }): Transaction {
     at: s.createdAt,
     status: TRANSACTION_STATUSES.sending,
     classification: s.toProfileId ? TRANSACTION_CLASSES.ownTransfer : TRANSACTION_CLASSES.sent,
-    labelable: false,
     invoice: null,
     recordsValue: null,
     feePaid: null,

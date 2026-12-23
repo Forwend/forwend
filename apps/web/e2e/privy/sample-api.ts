@@ -186,8 +186,7 @@ export const sampleTransfer = (i: number) => {
     logIndex: 0,
     at: new Date(NOW - i * 7_200_000).toISOString(),
     status: "confirmed",
-    classification: out ? "sent" : paid ? "invoice" : "unclassified",
-    labelable: !out && !paid,
+    classification: out ? "sent" : paid ? "invoice" : "income",
     invoice: paid
       ? {
           invoiceId: CONFIRMING_INVOICE.invoiceId,
@@ -362,8 +361,6 @@ export async function mockApi(
       }
       return route.fulfill({ json: { currency: recordsCurrency } });
     }
-    if (what?.startsWith("transactions/") && what.endsWith("/label"))
-      return route.fulfill({ status: 204 });
     if (what === "transactions.csv")
       return route.fulfill({ contentType: "text/csv", body: "Date (UTC),Direction\r\n" });
     if (what === "statement.pdf")

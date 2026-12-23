@@ -28,7 +28,6 @@ export const transactionSchema = z.object({
   at: apiTime,
   status: openEnum<(typeof TRANSACTION_STATUSES)[keyof typeof TRANSACTION_STATUSES]>(),
   classification: openEnum<TransactionClass>(),
-  labelable: z.boolean(),
   payment: z
     .object({
       paymentId: hash32,

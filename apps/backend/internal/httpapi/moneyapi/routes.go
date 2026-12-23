@@ -17,8 +17,6 @@ func Routes(mux *http.ServeMux, g mid.Guards, balances *balance.Service, activit
 	mux.Handle("GET /v1/profiles/{profileId}/activity", g.Can(auth.MoneyRead)(getActivity(activities)))
 	mux.Handle("GET /v1/profiles/{profileId}/transactions", g.Can(auth.MoneyRead)(getTransactions(activities)))
 	mux.Handle("GET /v1/profiles/{profileId}/transactions.csv", g.Can(auth.MoneyRead)(getTransactionsCSV(activities)))
-	mux.Handle("PUT /v1/profiles/{profileId}/transactions/{chainId}/{txHash}/{logIndex}/label",
-		g.Can(auth.MoneyWrite)(putTransactionLabel(activities)))
 	mux.Handle("GET /v1/profiles/{profileId}/records-currency", g.Can(auth.MoneyRead)(getRecordsCurrency(activities)))
 	mux.Handle("PUT /v1/profiles/{profileId}/records-currency", g.Can(auth.MoneyWrite)(putRecordsCurrency(activities)))
 	mux.Handle("GET /v1/profiles/{profileId}/statement.pdf", g.Can(auth.MoneyRead)(getStatement(activities, profiles)))

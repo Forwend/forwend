@@ -255,7 +255,7 @@ func TestRepeatedAuthorityReturnsConsumeHeldThenPayableAndBlockReopen(t *testing
 		t.Fatal(err)
 	}
 	page, err := activity.NewService(e.pool).Transfers(t.Context(), profile, "", 100, "", search.Query{})
-	if err != nil || len(page.Items) != 1 || page.Items[0].Classification() != activity.ClassUnclassified || page.Items[0].Payment != nil {
+	if err != nil || len(page.Items) != 1 || page.Items[0].Classification() != activity.ClassRefund || page.Items[0].Payment != nil {
 		t.Fatalf("refund-to-wallet misclassified: %+v %v", page, err)
 	}
 	e.anvil.Transfer(e.token, receive, "1000000")
@@ -345,7 +345,7 @@ func TestAuthoritySettlementOfHeldFundsIsAnExceptionWithoutPaid(t *testing.T) {
 		t.Fatal(err)
 	}
 	page, err := activity.NewService(e.pool).Transfers(t.Context(), profile, "", 100, "", search.Query{})
-	if err != nil || len(page.Items) != 1 || page.Items[0].Classification() != activity.ClassPaymentException || !page.Items[0].Labelable() {
+	if err != nil || len(page.Items) != 1 || page.Items[0].Classification() != activity.ClassPaymentException {
 		t.Fatalf("held settlement disguised as income: %+v %v", page, err)
 	}
 	var paidEvents, settledEvents int

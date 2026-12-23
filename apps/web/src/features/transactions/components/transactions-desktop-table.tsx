@@ -21,18 +21,12 @@ import { dayTime } from "@/shared/lib/dates";
 import { exactAmount, shortDigits } from "@/shared/lib/money";
 
 export interface TransactionsDesktopTableProps {
-  profileId: string;
   title: string;
   preview: boolean;
   rows: Transaction[];
 }
 
-export function TransactionsDesktopTable({
-  profileId,
-  title,
-  preview,
-  rows,
-}: TransactionsDesktopTableProps) {
+export function TransactionsDesktopTable({ title, preview, rows }: TransactionsDesktopTableProps) {
   return (
     <table className="w-full text-sm">
       <caption className="sr-only">{title}</caption>
@@ -47,8 +41,8 @@ export function TransactionsDesktopTable({
               <Party t={t} />
             </td>
             {preview ? null : (
-              <td className="whitespace-nowrap pointer-fine:[&_[role=combobox]]:h-8">
-                <TransactionType profileId={profileId} t={t} />
+              <td className="whitespace-nowrap">
+                <TransactionType t={t} />
               </td>
             )}
             <td className="hidden whitespace-nowrap text-muted @5xl:table-cell">

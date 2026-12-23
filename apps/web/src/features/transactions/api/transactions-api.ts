@@ -1,16 +1,11 @@
-import {
-  TRANSACTION_CLASSES,
-  TRANSACTIONS_PAGE_SIZE,
-} from "@/features/transactions/constants/transactions";
+import { TRANSACTIONS_PAGE_SIZE } from "@/features/transactions/constants/transactions";
 import {
   recordsCurrencySchema,
   transactionsPageSchema,
 } from "@/features/transactions/schemas/transactions";
 import type {
   RecordsCurrencySetting,
-  Transaction,
   TransactionDirection,
-  TransactionLabel,
   TransactionsPage,
 } from "@/features/transactions/types/transactions";
 import { apiSlice, PROFILE_MODE_TAG, profilePath } from "@/shared/api/api-slice";
@@ -62,61 +57,6 @@ export const transactionsApi = apiSlice
           { type: PROFILE_MODE_TAG, id: profileId },
         ],
       }),
-      labelTransaction: build.mutation<
-        void,
-        { profileId: string; transaction: Transaction; label: TransactionLabel | null }
-      >({
-        query: ({ profileId, transaction: t, label }) => ({
-          url: profilePath(profileId, `transactions/${t.chainId}/${t.txHash}/${t.logIndex}/label`),
-          method: "PUT",
-          body: { label },
-        }),
-        async onQueryStarted(
-          { profileId, transaction: target, label },
-          { dispatch, getState, queryFulfilled },
-        ) {
-          const next = label ?? TRANSACTION_CLASSES.unclassified;
-          const matches = (t: Transaction) =>
-            t.chainId === target.chainId &&
-            t.txHash === target.txHash &&
-            t.logIndex === target.logIndex;
-          const state = getState();
-          const patches = [
-            ...transactionsApi.util
-              .selectCachedArgsForQuery(state, "getTransactions")
-              .filter((arg) => arg.profileId === profileId)
-              .map((arg) =>
-                dispatch(
-                  transactionsApi.util.updateQueryData("getTransactions", arg, (draft) => {
-                    const row = draft.items.find(matches);
-                    if (row) row.classification = next;
-                  }),
-                ),
-              ),
-            ...transactionsApi.util
-              .selectCachedArgsForQuery(state, "getTransactionPages")
-              .filter((arg) => arg.profileId === profileId)
-              .map((arg) =>
-                dispatch(
-                  transactionsApi.util.updateQueryData("getTransactionPages", arg, (draft) => {
-                    for (const page of draft.pages) {
-                      const row = page.items.find(matches);
-                      if (row) row.classification = next;
-                    }
-                  }),
-                ),
-              ),
-          ];
-          try {
-            await queryFulfilled;
-          } catch {
-            for (const patch of patches) patch.undo();
-          }
-        },
-        invalidatesTags: (_result, _error, { profileId }) => [
-          { type: TRANSACTIONS_TAG, id: profileId },
-        ],
-      }),
       getRecordsCurrency: build.query<RecordsCurrencySetting, string>({
         query: (profileId) => profilePath(profileId, "records-currency"),
         responseSchema: recordsCurrencySchema,
@@ -158,7 +98,6 @@ export const transactionsApi = apiSlice
 export const {
   useGetTransactionsQuery,
   useGetTransactionPagesInfiniteQuery,
-  useLabelTransactionMutation,
   useLazyExportTransactionsQuery,
   useGetRecordsCurrencyQuery,
   useSetRecordsCurrencyMutation,

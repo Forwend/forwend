@@ -31,7 +31,7 @@ const (
 	ClientsRead   Permission = "clients.read"
 	ClientsWrite  Permission = "clients.write"
 	MoneyRead     Permission = "money.read"
-	MoneyWrite    Permission = "money.write" // labels and the records currency
+	MoneyWrite    Permission = "money.write" // the records currency
 	MoneyMove     Permission = "money.move"  // no role has it: only the owner moves money
 	BillingRead   Permission = "billing.read"
 	BillingWrite  Permission = "billing.write"

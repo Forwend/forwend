@@ -354,8 +354,8 @@ Built in `internal/database/migrations` (R-17). Postgres enforces the rules belo
   - A paymaster's fee Transfer in a send's transaction is not money sent: activity hides it and it tells nobody (R-224).
     - Only within 3 times the quoted fee all together, in a transaction that also moves the send (`chain.PaymasterFee`).
   - The balance history still counts it, as the balance does.
-- `transfer_labels` (R-108): the user's label for money in that Forwend can't classify, one per profile and transfer
-  log (chain, transaction, log index).
+- `transfer_labels` (R-108): types the user saved before for money in from outside, one per profile and transfer
+  log (chain, transaction, log index). Forwend reads them and saves no new ones.
 - `ecb_rates` (R-110, D-82): the ECB's daily euro reference rates, units per 1 EUR, one per currency and day.
   - A rate the ECB corrects replaces the kept one.
 - `coin_prices` (R-178, D-115): CoinGecko's USD price per coin, with its source time and the worker's read time.

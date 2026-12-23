@@ -25,18 +25,10 @@ export const TRANSACTION_CLASSES = {
   agentPayment: "agent_payment",
   ownTransfer: "own_transfer",
   sent: "sent",
-  unclassified: "unclassified",
   income: "income",
   refund: "refund",
   other: "other",
 } as const;
-
-export const TRANSACTION_LABELS = [
-  TRANSACTION_CLASSES.income,
-  TRANSACTION_CLASSES.ownTransfer,
-  TRANSACTION_CLASSES.refund,
-  TRANSACTION_CLASSES.other,
-] as const;
 
 // A select can't hold an empty value, so none needs its own.
 export const USD_ONLY = "usd-only";

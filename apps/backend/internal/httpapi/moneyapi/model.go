@@ -95,7 +95,6 @@ type transactionJSON struct {
 	At             string                  `json:"at"`
 	Status         string                  `json:"status"`
 	Classification string                  `json:"classification"`
-	Labelable      bool                    `json:"labelable"`
 	Payment        *transactionPaymentJSON `json:"payment,omitempty"`
 	Invoice        *transactionInvoiceJSON `json:"invoice"`
 	RecordsValue   *recordsValueJSON       `json:"recordsValue"`
@@ -124,7 +123,7 @@ type transactionInvoiceJSON struct {
 func toTransactionJSON(t activity.Transfer) transactionJSON {
 	out := transactionJSON{assetJSON: toAssetJSON(t.Asset), Direction: t.Direction, Amount: t.Amount.String(),
 		Counterparty: t.Counterparty, TxHash: t.TxHash, LogIndex: t.LogIndex, At: t.At.Format(time.RFC3339), Status: t.Status,
-		Classification: t.Classification(), Labelable: t.Labelable()}
+		Classification: t.Classification()}
 	if p := t.Payment; p != nil {
 		out.Payment = &transactionPaymentJSON{PaymentID: p.ID, PolicyException: httpio.OrNull(p.PolicyException),
 			Unreconciled: p.Unreconciled}

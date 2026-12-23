@@ -154,39 +154,6 @@ func getTransactionsCSV(activities *activity.Service) http.HandlerFunc {
 	}
 }
 
-func putTransactionLabel(activities *activity.Service) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		var body struct {
-			Label *string `json:"label"`
-		}
-		if err := httpio.DecodeJSON(w, r, &body); err != nil {
-			httpio.WriteError(w, r, err)
-			return
-		}
-		// Postgres bigint: a larger number is no transfer.
-		chainID, err := strconv.ParseUint(r.PathValue("chainId"), 10, 63)
-		if err != nil {
-			httpio.WriteError(w, r, activity.ErrNotFound)
-			return
-		}
-		logIndex, err := strconv.ParseUint(r.PathValue("logIndex"), 10, 63)
-		if err != nil {
-			httpio.WriteError(w, r, activity.ErrNotFound)
-			return
-		}
-		label := ""
-		if body.Label != nil {
-			label = *body.Label
-		}
-		if err := activities.SetLabel(r.Context(), r.PathValue("profileId"), chainID, r.PathValue("txHash"), logIndex,
-			label); err != nil {
-			httpio.WriteError(w, r, err)
-			return
-		}
-		w.WriteHeader(http.StatusNoContent)
-	}
-}
-
 type recordsCurrencyJSON struct {
 	Currency *string `json:"currency"`
 }
@@ -267,10 +234,17 @@ func getStatement(activities *activity.Service, profiles *profile.Service) http.
 					agents[key] = &agentDay{line: len(s.Lines), count: 1, sum: t}
 					s.Lines = append(s.Lines, document.StatementLine{})
 				}
-			case activity.ClassInvoice, activity.ClassPayment, activity.LabelIncome:
+			case activity.ClassInvoice, activity.ClassPayment:
 				s.Lines = append(s.Lines, statementLine(t))
-			case activity.ClassUnclassified, activity.ClassPaymentException:
-				s.Unclassified++
+			case activity.ClassIncome:
+				// A statement proves income, so money Forwend can't match counts only when the user labelled it.
+				if t.Label == "" {
+					s.LeftOut++
+					return nil
+				}
+				s.Lines = append(s.Lines, statementLine(t))
+			case activity.ClassPaymentException:
+				s.LeftOut++
 			}
 			return nil
 		})

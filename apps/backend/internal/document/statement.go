@@ -25,14 +25,14 @@ type StatementLine struct {
 
 // Statement is a profile's income for the UTC days From to To, both included, oldest first.
 type Statement struct {
-	Holder       profile.Issuer
-	From, To     time.Time
-	Issued       time.Time
-	Currency     string // records currency, "" for none
-	Decimals     int
-	Test         bool // testnet money
-	Lines        []StatementLine
-	Unclassified int // payments the statement leaves out
+	Holder   profile.Issuer
+	From, To time.Time
+	Issued   time.Time
+	Currency string // records currency, "" for none
+	Decimals int
+	Test     bool // testnet money
+	Lines    []StatementLine
+	LeftOut  int // payments in the statement leaves out
 }
 
 func StatementPDF(s Statement) ([]byte, error) {
@@ -188,11 +188,12 @@ func WriteStatementPDF(w io.Writer, s Statement) error {
 			s.Currency+" total is left out.")
 	}
 	switch {
-	case s.Unclassified == 1:
-		notes = append(notes, "1 payment in is unclassified and not listed: label it on Transactions to include it.")
-	case s.Unclassified > 1:
-		notes = append(notes, strconv.Itoa(s.Unclassified)+" payments in are unclassified and not listed: label "+
-			"them on Transactions to include them.")
+	case s.LeftOut == 1:
+		notes = append(notes, "1 more payment in is not listed: it matches no invoice, checkout or AI agent payment, "+
+			"or it needs review.")
+	case s.LeftOut > 1:
+		notes = append(notes, strconv.Itoa(s.LeftOut)+" more payments in are not listed: they match no invoice, "+
+			"checkout or AI agent payment, or they need review.")
 	}
 	notes = append(notes, "Income is confirmed money in that paid an invoice, a checkout or an AI agent's request, or "+
 		"that the account holder labelled income. AI agent payments are one line per day, network and token. A PDF can "+

@@ -2609,46 +2609,6 @@ paths:
         "422": { $ref: "#/components/responses/InvalidValue" }
         "429": { $ref: "#/components/responses/RateLimited" }
         "500": { $ref: "#/components/responses/Internal" }
-  /v1/profiles/{profileId}/transactions/{chainId}/{txHash}/{logIndex}/label:
-    put:
-      operationId: labelTransaction
-      summary: Label money in that Forwend can't classify, or clear the label (R-108)
-      parameters:
-        - $ref: "#/components/parameters/ProfileId"
-        - name: chainId
-          in: path
-          required: true
-          schema: { type: integer }
-        - name: txHash
-          in: path
-          required: true
-          schema: { type: string, pattern: "^0x[0-9a-fA-F]{64}$" }
-        - name: logIndex
-          in: path
-          required: true
-          schema: { type: integer, minimum: 0 }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              properties:
-                label:
-                  type: [string, "null"]
-                  enum: [income, own_transfer, refund, other, null]
-                  description: null or left out clears the label
-      responses:
-        "204": { description: Labelled }
-        "400": { $ref: "#/components/responses/MalformedRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/TransactionNotFound" }
-        "409": { $ref: "#/components/responses/NotLabelable" }
-        "422": { $ref: "#/components/responses/InvalidValue" }
-        "429": { $ref: "#/components/responses/RateLimited" }
-        "500": { $ref: "#/components/responses/Internal" }
   /v1/profiles/{profileId}/balance-history:
     get:
       operationId: getBalanceHistory
@@ -5964,7 +5924,7 @@ components:
     Transaction:
       type: object
       required: [chainId, symbol, decimals, direction, amount, counterparty, txHash, logIndex, at, status, classification,
-        labelable, invoice, recordsValue, feePaid]
+        invoice, recordsValue, feePaid]
       properties:
         chainId: { type: integer }
         symbol:
@@ -5991,15 +5951,14 @@ components:
           description: confirmed once the block is at or below the chain's confirmed head (D-45); an option of 10,000 USD or more also waits for finalized.
         classification:
           type: string
-          enum: [invoice, payment, payment_exception, agent_payment, own_transfer, sent, unclassified, income, refund, other]
+          enum: [invoice, payment, payment_exception, agent_payment, own_transfer, sent, income, refund, other]
           description: |
             invoice or payment requires the exact booked settlement event and token transfer.
             agent_payment is an AI agent's settled x402 payment to the profile: the same transaction, token, sender and amount.
-            payment_exception preserves a policy exception or unresolved attribution; it requires review or a manual label.
-            own_transfer is between the user's profiles; sent is other money out. Other receipts require a label.
-        labelable:
-          type: boolean
-          description: True for money in that Forwend can't classify, labelled or not; only those take a label.
+            payment_exception preserves a policy exception or unresolved attribution; it requires review.
+            own_transfer is between the user's profiles; sent is other money out; income is other money in.
+            refund is a payment sent back to the profile's own wallet. A type saved before stays: own_transfer, refund
+            or other.
         invoice:
           type: [object, "null"]
           description: The invoice money in paid; null for anything else.
@@ -7224,7 +7183,7 @@ components:
           properties:
             code:
               type: string
-              enum: [malformed_request, unauthorized, reauth_required, forbidden, not_signed_up, invoice_not_found, job_not_found, job_accepted, job_not_accepted, payment_out_of_order, change_not_accepted, change_pending, job_finished, payment_not_withdrawable, transaction_not_found, not_labelable, too_many_transactions,
+              enum: [malformed_request, unauthorized, reauth_required, forbidden, not_signed_up, invoice_not_found, job_not_found, job_accepted, job_not_accepted, payment_out_of_order, change_not_accepted, change_pending, job_finished, payment_not_withdrawable, too_many_transactions,
                 billing_details_not_found, billing_details_required, client_not_found, store_not_found, not_merchant, logo_not_found, idempotency_conflict, invoice_not_paid,
                 invoice_not_cancelable, invoice_not_editable, invoice_not_reopenable, receipt_sent, client_email_required, invoice_closed, due_date_required,
                 reminders_stopped, member_not_found, invite_not_found, invite_for_another_email, already_on_team,
@@ -7311,16 +7270,6 @@ components:
           schema: { $ref: "#/components/schemas/Error" }
     InvoiceNotFound:
       description: No invoice with this id (invoice_not_found)
-      content:
-        application/json:
-          schema: { $ref: "#/components/schemas/Error" }
-    TransactionNotFound:
-      description: The profile's wallet has no such transfer (transaction_not_found)
-      content:
-        application/json:
-          schema: { $ref: "#/components/schemas/Error" }
-    NotLabelable:
-      description: An invoice payment, a transfer between the user's profiles or money out takes no label (not_labelable)
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
-	"strings"
 	"testing"
 	"time"
 
@@ -83,15 +82,12 @@ func TestTransferClassification(t *testing.T) {
 				it.Invoice.Number != 1) {
 				t.Fatalf("%s paid %+v, want the main invoice %s, number 1", it.TxHash, it.Invoice, invoice)
 			}
-			if it.Labelable() != (out[it.TxHash] == ClassUnclassified || out[it.TxHash] == LabelIncome || out[it.TxHash] == ClassPaymentException) {
-				t.Fatalf("%s (%s) labelable %v", it.TxHash, out[it.TxHash], it.Labelable())
-			}
 		}
 		return out
 	}
 	want := map[string]string{paid: ClassInvoice, ownIn: ClassOwnTransfer, ownOut: ClassOwnTransfer, sent: ClassSent,
-		unknown: ClassUnclassified, fromBob: ClassUnclassified, theirInvoice: ClassUnclassified, option: ClassPaymentException,
-		agent: ClassAgentPayment, notAgent: ClassUnclassified}
+		unknown: ClassIncome, fromBob: ClassIncome, theirInvoice: ClassIncome, option: ClassPaymentException,
+		agent: ClassAgentPayment, notAgent: ClassIncome}
 	if got := classes(0, 2000); !reflect.DeepEqual(got, want) {
 		t.Fatalf("classes %v, want %v", got, want)
 	}
@@ -99,37 +95,10 @@ func TestTransferClassification(t *testing.T) {
 		t.Fatalf("the transfers from 200 to before 400: %v", got)
 	}
 
-	if err := s.SetLabel(ctx, profile, 84532, strings.ToUpper(unknown[2:]), 0, LabelIncome); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("a hash without 0x: %v, want ErrNotFound", err)
-	}
-	if err := s.SetLabel(ctx, profile, 84532, "0x"+strings.ToUpper(unknown[2:]), 0, LabelIncome); err != nil {
-		t.Fatal(err)
-	}
-	if got := classes(0, 2000)[unknown]; got != LabelIncome {
-		t.Fatalf("labelled %s, want income", got)
-	}
-	for _, hash := range []string{paid, ownIn, ownOut, sent, agent} {
-		if err := s.SetLabel(ctx, profile, 84532, hash, 0, LabelOther); !errors.Is(err, ErrNotLabelable) {
-			t.Fatalf("label %s (%s): %v, want ErrNotLabelable", hash, want[hash], err)
-		}
-	}
-	for _, c := range []struct {
-		profile, hash, label string
-		want                 error
-	}{
-		{profile, unknown, "salary", ErrInvalid},
-		{other, unknown, LabelIncome, ErrNotFound},
-		{profile, fmt.Sprintf("0x%064x", 99), LabelIncome, ErrNotFound},
-	} {
-		if err := s.SetLabel(ctx, c.profile, 84532, c.hash, 0, c.label); !errors.Is(err, c.want) {
-			t.Fatalf("label %+v: %v", c, err)
-		}
-	}
-	if err := s.SetLabel(ctx, profile, 84532, unknown, 0, ""); err != nil {
-		t.Fatal(err)
-	}
-	if got := classes(0, 2000)[unknown]; got != ClassUnclassified {
-		t.Fatalf("cleared %s, want unclassified", got)
+	exec(t, pool, `INSERT INTO transfer_labels (profile_id, chain_id, tx_hash, log_index, label)
+		VALUES ($1, 84532, $2, 0, 'refund')`, profile, unknown)
+	if got := classes(0, 2000)[unknown]; got != ClassRefund {
+		t.Fatalf("a type saved before reads %s, want refund", got)
 	}
 }
 

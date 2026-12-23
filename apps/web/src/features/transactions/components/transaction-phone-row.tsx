@@ -4,7 +4,7 @@ import {
   ROW_INTERACTIVE_CLASSES,
   shortAddress,
 } from "@forwend/ui-web";
-import { ChevronDown, LoaderCircle, Tag } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import type { ReactNode } from "react";
 import { DirectionIcon } from "@/features/transactions/components/direction-icon";
 import { SignedAmount } from "@/features/transactions/components/signed-amount";
@@ -22,10 +22,10 @@ import { timeOfDay } from "@/shared/lib/dates";
 function rowTitle(t: Transaction): ReactNode {
   const minted = mintOrBurn(t);
   if (minted) return minted;
-  if (t.invoice && !t.labelable) return typeName(t);
+  if (t.classification === TRANSACTION_CLASSES.invoice) return typeName(t);
   const incoming = t.direction === TRANSACTION_DIRECTIONS.in;
   const lead =
-    t.payment && !t.labelable
+    t.classification === TRANSACTION_CLASSES.payment
       ? TRANSACTIONS_COPY.paymentFrom
       : t.classification === TRANSACTION_CLASSES.agentPayment
         ? TRANSACTIONS_COPY.agentPaymentFrom
@@ -44,17 +44,11 @@ function rowTitle(t: Transaction): ReactNode {
 
 export interface TransactionPhoneRowProps {
   t: Transaction;
-  typed: boolean;
   onOpen: () => void;
 }
 
-export function TransactionPhoneRow({ t, typed, onOpen }: TransactionPhoneRowProps) {
+export function TransactionPhoneRow({ t, onOpen }: TransactionPhoneRowProps) {
   const status = transactionStatus(t);
-  const untyped =
-    typed &&
-    t.labelable &&
-    (t.classification === TRANSACTION_CLASSES.unclassified ||
-      t.classification === TRANSACTION_CLASSES.paymentException);
   return (
     <button
       type="button"
@@ -90,14 +84,12 @@ export function TransactionPhoneRow({ t, typed, onOpen }: TransactionPhoneRowPro
           ) : (
             <span className="ml-1.5">{chainName(t.chainId)}</span>
           )}
-        </span>
-        {untyped ? (
-          <span className="mt-1.5 inline-flex h-8 items-center gap-1.5 self-start rounded-md px-2.5 text-xs font-medium text-ink shadow-[inset_0_0_0_1px_var(--fw-line-strong)]">
-            <Tag aria-hidden className="size-3.5" />
-            {TRANSACTIONS_COPY.setType}
-            <ChevronDown aria-hidden className="size-3.5 text-muted" />
+          <span className="ml-auto truncate pl-2">
+            {t.classification === TRANSACTION_CLASSES.invoice
+              ? TRANSACTIONS_COPY.classes[TRANSACTION_CLASSES.invoice]
+              : typeName(t)}
           </span>
-        ) : null}
+        </span>
       </span>
     </button>
   );
