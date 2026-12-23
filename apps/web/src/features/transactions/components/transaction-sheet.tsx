@@ -9,7 +9,6 @@ import { TRANSACTION_DIRECTIONS } from "@/features/transactions/constants/transa
 import { TRANSACTIONS_COPY as COPY } from "@/features/transactions/constants/transactions-copy";
 import {
   transactionFee,
-  transactionKey,
   transactionStatus,
   typeName,
 } from "@/features/transactions/lib/transactions";
@@ -20,23 +19,21 @@ import { dateTime } from "@/shared/lib/dates";
 import { exactDigits } from "@/shared/lib/money";
 
 export interface TransactionSheetProps {
-  profileId: string;
   t: Transaction | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-export function TransactionSheet({ profileId, t, open, onOpenChange }: TransactionSheetProps) {
+export function TransactionSheet({ t, open, onOpenChange }: TransactionSheetProps) {
   const incoming = t?.direction === TRANSACTION_DIRECTIONS.in;
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title={incoming ? COPY.received : COPY.sent}>
-      {/* Keyed per transfer: a type chosen for one never shows on the next. */}
-      {t ? <SheetBody key={transactionKey(t)} profileId={profileId} t={t} /> : null}
+      {t ? <SheetBody t={t} /> : null}
     </Sheet>
   );
 }
 
-function SheetBody({ profileId, t }: { profileId: string; t: Transaction }) {
+function SheetBody({ t }: { t: Transaction }) {
   const incoming = t.direction === TRANSACTION_DIRECTIONS.in;
   const fee = transactionFee(t);
   const amount = BigInt(t.amount);
@@ -100,7 +97,7 @@ function SheetBody({ profileId, t }: { profileId: string; t: Transaction }) {
           </DetailRow>
         ) : null}
         <DetailRow term={COPY.columns.type}>
-          <TransactionType profileId={profileId} t={t} />
+          <TransactionType t={t} />
         </DetailRow>
       </DetailList>
     </div>

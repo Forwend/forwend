@@ -34,6 +34,7 @@ type Transfer struct {
 	fx              *rates
 	own             bool
 	agent           bool
+	refund          bool // a payment sent back to the profile's own wallet
 	id              int64
 }
 
@@ -51,6 +52,9 @@ var transferBaseSQL = `
 	               WHERE op.user_id = p.user_id AND op.id <> p.id AND ow.chain_family = t.chain_family
 	                 AND ow.address = t.counterparty),
 	       ` + agentPaymentSQL + `,
+	       EXISTS (SELECT 1 FROM receiver_outflows rf WHERE t.direction = 'in' AND rf.kind = 'refund'
+	               AND rf.chain_id = t.chain_id AND rf.block_hash = t.block_hash AND rf.transfer_log_index = t.log_index
+	               AND rf.destination = t.wallet_address),
 	       coalesce(l.label, ''), coalesce(p.records_currency, ''), fx.day, fx.usd::text, fx.cur::text,
 	       (SELECT x.fee_paid::text FROM sends x WHERE t.direction = 'out' AND x.chain_id = t.chain_id
 	            AND x.tx_hash = t.tx_hash AND x.from_address = t.wallet_address AND x.token_contract = t.token_contract
@@ -182,7 +186,7 @@ func scanTransfer(row pgx.CollectableRow) (Transfer, error) {
 		usd, cur, fee, fees           *string
 	)
 	err := row.Scan(&t.id, &t.ChainID, &t.Token, &t.Symbol, &t.Decimals, &t.Direction, &amount, &t.Counterparty,
-		&t.TxHash, &t.LogIndex, &at, &t.Status, &invoiceID, &number, &client, &documentKind, &policyException, &unreconciled, &fees, &t.own, &t.agent, &t.Label,
+		&t.TxHash, &t.LogIndex, &at, &t.Status, &invoiceID, &number, &client, &documentKind, &policyException, &unreconciled, &fees, &t.own, &t.agent, &t.refund, &t.Label,
 		&t.RecordsCurrency, &day, &usd, &cur, &fee)
 	if err != nil {
 		return t, err

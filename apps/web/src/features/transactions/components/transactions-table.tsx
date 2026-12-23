@@ -166,12 +166,7 @@ function ProfileTransactions({ profileId, title, preview, emptyAction }: Transac
           className={`@container ${page ? "fw-panel overflow-hidden" : ""} ${stale ? "opacity-60 transition-opacity duration-[var(--fw-duration-fast)]" : ""}`}
         >
           {container.matches ? (
-            <TransactionsDesktopTable
-              profileId={profileId}
-              title={title}
-              preview={!page}
-              rows={rows}
-            />
+            <TransactionsDesktopTable title={title} preview={!page} rows={rows} />
           ) : (
             <div>
               {(days ?? []).map((group) => (
@@ -187,7 +182,6 @@ function ProfileTransactions({ profileId, title, preview, emptyAction }: Transac
                       <li key={transactionKey(t)}>
                         <TransactionPhoneRow
                           t={t}
-                          typed={page}
                           onOpen={() => {
                             setOpenedKey(transactionKey(t));
                             setSnapshot(t);
@@ -215,12 +209,7 @@ function ProfileTransactions({ profileId, title, preview, emptyAction }: Transac
           ) : null}
         </div>
       )}
-      <TransactionSheet
-        profileId={profileId}
-        t={opened}
-        open={sheetOpen}
-        onOpenChange={setSheetOpen}
-      />
+      <TransactionSheet t={opened} open={sheetOpen} onOpenChange={setSheetOpen} />
       {list.error && data ? (
         <div className={page ? undefined : "px-4 pb-4 sm:px-5"}>
           <LoadError

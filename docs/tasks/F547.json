@@ -1,0 +1,115 @@
+{
+  "id": "F547",
+  "type": "feat",
+  "behavior": "Money from outside shows as Income, with no type to choose",
+  "acceptance": [
+    "Money in from outside that Forwend can't match is income in the API, the CSV and every screen, and no screen asks for a type.",
+    "The statement PDF still lists only invoices, payments, AI agent payments and money already labelled income, and its note says how many other payments in it leaves out."
+  ],
+  "dependsOn": [],
+  "state": "passing",
+  "verification": [
+    "web-e2e",
+    "unit"
+  ],
+  "refs": [
+    "R-108",
+    "R-109",
+    "R-112"
+  ],
+  "keep": [],
+  "review": true,
+  "notes": [
+    "2026-12-23 review fail by reviewer: Classification, CSV and statement totals are right, and types saved before stay. Three fixes needed. 1) statement.go:190-196 and docs/backend/api.md:1311 say the left-out payments matched nothing or can't be explained, but the count includes payment_exception, which is always tied to a known invoice or payment. 2) The developer docs changelog (docs-reference.ts) does not list the removed label route, the labelable field, the unclassified value and the two error codes, which D-91 and D-104 require. 3) docs/web/DESIGN.md:508 still describes the type select. Minor: stale comments in transaction-sheet.tsx:31 and auth/access.go:34; a booked refund from the profile's own invoice address to its wallet now reads Income.",
+    "2026-12-23 review fail by reviewer: One line left. The new refund SQL, the order of cases and all seven earlier findings check out, and the targeted tests pass. But apps/backend/api/openapi.yaml:5960 still says refund is only a type the user saved before; since this change the API also sets refund for a payment sent back to the profile's own wallet, so the contract contradicts the code, R-108, api.md and the changelog.",
+    "2026-12-23 review pass by reviewer: The API contract now says what refund means and that saved types stay, matching the code, R-108, api.md and the changelog. Only openapi.yaml changed since the last review. Classification, the refund SQL, CSV, statement and docs were checked in the earlier rounds, and no finding is open."
+  ],
+  "blockedReason": null,
+  "evidence": {
+    "version": 3,
+    "status": "passed",
+    "at": "2026-12-23T20:02:26Z",
+    "checks": [
+      {
+        "id": "harness",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.2,
+        "log": ""
+      },
+      {
+        "id": "docs-check",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.0,
+        "log": ""
+      },
+      {
+        "id": "structure-check",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.5,
+        "log": ""
+      },
+      {
+        "id": "lint",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.3,
+        "log": ""
+      },
+      {
+        "id": "typecheck",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.3,
+        "log": ""
+      },
+      {
+        "id": "unit",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 59.2,
+        "log": ""
+      },
+      {
+        "id": "backend-e2e",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 19.7,
+        "log": ""
+      },
+      {
+        "id": "web-e2e",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.0,
+        "log": "",
+        "cached": true
+      }
+    ],
+    "taskHash": "8503e5cbef26e0bc",
+    "filesHash": "58d7ebe82440e76d",
+    "proof": {
+      "1": "unit: TestTransferClassification makes money in from outside income; a refund to the own wallet is refund",
+      "2": "unit: TestStatement lists only money already labelled income and counts the outside and the held payment left out"
+    },
+    "review": {
+      "result": "pass",
+      "by": "reviewer",
+      "summary": "The API contract now says what refund means and that saved types stay, matching the code, R-108, api.md and the changelog. Only openapi.yaml changed since the last review. Classification, the refund SQL, CSV, statement and docs were checked in the earlier rounds, and no finding is open.",
+      "at": "2026-12-23T20:03:57Z",
+      "filesHash": "58d7ebe82440e76d"
+    },
+    "commit": "d0ec753d",
+    "doneAt": "2026-12-23T20:04:06Z"
+  },
+  "branch": "feat/f547-money-from-outside",
+  "baseCommit": "40cc5a41b75aca6263c31f57e79c5e31fb3537f7",
+  "failedVerifies": 0,
+  "delivery": {
+    "mode": "pr",
+    "branch": "feat/f547-money-from-outside",
+    "base": "main"
+  }
+}

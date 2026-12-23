@@ -111,7 +111,7 @@ func TestGetTransactions(t *testing.T) {
 	cursor, _ := page.body["nextCursor"].(string)
 	want := map[string]any{"chainId": float64(84532), "symbol": "USDC", "decimals": float64(6),
 		"direction": "out", "amount": "1000000", "counterparty": counterparty, "txHash": hash(2), "logIndex": float64(0),
-		"at": "2025-10-09T08:54:20Z", "status": "detected", "classification": "sent", "labelable": false, "invoice": nil,
+		"at": "2025-10-09T08:54:20Z", "status": "detected", "classification": "sent", "invoice": nil,
 		"recordsValue": nil, "feePaid": nil}
 	if page.status != http.StatusOK || len(items) != 1 || cursor == "" || !reflect.DeepEqual(items[0], want) {
 		t.Fatalf("page 1: %d %v\nwant item %v", page.status, page.body, want)
@@ -216,44 +216,13 @@ func TestTransactionRecords(t *testing.T) {
 	ledgertest.Settlement(t, e.pool, invoice, hash(1), false)
 	items := e.call(t, "GET", path, alice, "", "").body["items"].([]any)
 	paid, other := items[1].(map[string]any), items[0].(map[string]any)
-	if paid["classification"] != "invoice" || paid["labelable"] != false ||
+	if paid["classification"] != "invoice" ||
 		!reflect.DeepEqual(paid["invoice"],
 			map[string]any{"invoiceId": invoice, "number": float64(1), "clientName": "=Bob Ltd;=1+1;\"=2+2"}) {
 		t.Fatalf("the invoice payment %v", paid)
 	}
-	if other["classification"] != "unclassified" || other["labelable"] != true ||
-		other["invoice"] != nil {
+	if other["classification"] != "income" || other["invoice"] != nil {
 		t.Fatalf("money in from a stranger %v", other)
-	}
-
-	label := func(n int, body string) reply {
-		return e.call(t, "PUT", fmt.Sprintf("%s/84532/%s/0/label", path, hash(n)), alice, "", body)
-	}
-	if r := label(2, `{"label": "income"}`); r.status != http.StatusNoContent {
-		t.Fatalf("label: %d %v", r.status, r.body)
-	}
-	if got := e.call(t, "GET", path, alice, "", "").body["items"].([]any)[0].(map[string]any); got["classification"] != "income" ||
-		got["labelable"] != true {
-		t.Fatalf("labelled %v, want income and still labelable", got)
-	}
-	for _, c := range []struct {
-		n          int
-		body, code string
-		status     int
-	}{
-		{1, `{"label": "income"}`, "not_labelable", http.StatusConflict},
-		{9, `{"label": "income"}`, "transaction_not_found", http.StatusNotFound},
-		{2, `{"label": "salary"}`, "invalid_value", http.StatusUnprocessableEntity},
-	} {
-		if r := label(c.n, c.body); r.status != c.status || errorCode(r) != c.code {
-			t.Fatalf("label %d %s: %d %v, want %d %s", c.n, c.body, r.status, r.body, c.status, c.code)
-		}
-	}
-	for _, bad := range []string{"/x/" + hash(2) + "/0", "/9223372036854775808/" + hash(2) + "/0",
-		"/84532/" + hash(2) + "/9223372036854775808"} {
-		if r := e.call(t, "PUT", path+bad+"/label", alice, "", `{"label": null}`); r.status != http.StatusNotFound {
-			t.Fatalf("%s: %d %v, want 404", bad, r.status, r.body)
-		}
 	}
 
 	export := e.call(t, "GET", path+".csv", alice, "", "")
@@ -333,6 +302,10 @@ func TestStatement(t *testing.T) {
 	add(4, day(10, 10), "out", stranger, "1000000", "confirmed")
 	add(5, day(10, 11), "in", stranger, "3000000", "detected")
 	ledgertest.Settlement(t, e.pool, made.body["invoiceId"].(string), paid, false)
+	review := e.call(t, "POST", "/v1/profiles/"+e.aliceProfile+"/invoices", alice, "inv-2",
+		`{"chainId": 84532, "token": "`+usdc+`", "amount": "4000000"}`).body["invoiceId"].(string)
+	held := add(11, day(14, 9), "in", e.get(t, review).body["receiveAddress"].(string), "4000000", "confirmed")
+	ledgertest.Settlement(t, e.pool, review, held, true)
 	late := add(6, day(20, 9), "in", stranger, "1000000", "confirmed") // labelled income, no ECB rate within 7 days
 	add(7, day(1, 0).Add(-time.Second), "in", stranger, "9000000", "confirmed")
 	// Two half-cent lines: totals add the rounded lines, 1.01 twice, never 2.01.
@@ -356,10 +329,8 @@ func TestStatement(t *testing.T) {
 	}
 	label := func(hash string) {
 		t.Helper()
-		if r := e.call(t, "PUT", fmt.Sprintf("/v1/profiles/%s/transactions/84532/%s/0/label", e.aliceProfile, hash),
-			alice, "", `{"label": "income"}`); r.status != http.StatusNoContent {
-			t.Fatalf("label: %d %v", r.status, r.body)
-		}
+		e.exec(t, `INSERT INTO transfer_labels (profile_id, chain_id, tx_hash, log_index, label)
+			VALUES ($1, 84532, $2, 0, 'income')`, e.aliceProfile, hash)
 	}
 	label(income)
 	label(late)
@@ -385,9 +356,9 @@ func TestStatement(t *testing.T) {
 		"2025-10-13 19:00", "10 AI agent payments", "10 transactions, each in the CSV export",
 		"2025-10-20 09:00", "no rate", late,
 		"Total", "9.27", "—",
-		"no EUR value, so the EUR total is left out", "1 payment in is unclassified and not listed",
+		"no EUR value, so the EUR total is left out", "2 more payments in are not listed",
 		"Forwend\nTestnet\nStatement")
-	for _, never := range append([]string{fmt.Sprintf("0x%064x", 3), fmt.Sprintf("0x%064x", 4),
+	for _, never := range append([]string{held, fmt.Sprintf("0x%064x", 3), fmt.Sprintf("0x%064x", 4),
 		fmt.Sprintf("0x%064x", 5), fmt.Sprintf("0x%064x", 7)}, tiny...) {
 		if strings.Contains(text, never) {
 			t.Fatalf("the statement lists %s:\n%s", never, text)

@@ -25,20 +25,10 @@ async function pickRange(dialog: Locator, from: string, to?: string) {
 }
 
 // R-109. On mocked answers: nothing is saved on the shared account (D-85).
-test("transactions show their type, take a label, and export the days chosen", async ({
-  browser,
-}) => {
+test("transactions show their type and export the days chosen", async ({ browser }) => {
   const context = await browser.newContext({ storageState: session });
   const page = await context.newPage();
   await mockApi(page);
-  const labels: { url: string; body: unknown }[] = [];
-  let readsAfterLabel = 0;
-  page.on("request", (r) => {
-    if (r.method() === "PUT" && r.url().endsWith("/label"))
-      labels.push({ url: r.url(), body: r.postDataJSON() });
-    if (r.method() === "GET" && /\/transactions\?/.test(r.url()) && labels.length > 0)
-      readsAfterLabel++;
-  });
   await page.goto("/app/transactions");
   // R-224: a send that paid its own gas shows the fee in its own column, cut to 4 decimals with the exact fee on hover.
   await expect(page.getByRole("cell").getByTitle("0.003908 USDC").first()).toHaveText(
@@ -47,20 +37,11 @@ test("transactions show their type, take a label, and export the days chosen", a
   );
   const main = page.getByRole("main");
   const table = main.getByRole("table");
-  // Transfer 0 paid an invoice, 1 is money in that Forwend can't classify, 3 went out.
+  // Transfer 0 paid an invoice, 1 is money in from outside, 3 went out.
   await expect(table.getByRole("link", { name: /INV-\d{4}/ }).first()).toBeVisible();
   await expect(table.getByText("Sent", { exact: true }).first()).toBeVisible();
-  await table.getByRole("combobox", { name: /^Type of [\d.,]+ USDC in from 0x01/ }).click();
-  await page.getByRole("option", { name: "Income" }).click();
-  await expect
-    .poll(() => labels)
-    .toEqual([
-      {
-        url: expect.stringMatching(/\/transactions\/84532\/0x019{62}\/0\/label$/),
-        body: { label: "income" },
-      },
-    ]);
-  await expect.poll(() => readsAfterLabel).toBeGreaterThan(0);
+  await expect(table.getByText("Income", { exact: true }).first()).toBeVisible();
+  await expect(table.getByRole("combobox")).toHaveCount(0);
 
   await main.getByRole("button", { name: "Export", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Export transactions" });

@@ -505,7 +505,6 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
 - Transactions table: a ruled table from 48rem of the list's own width, one line per transfer in 44px rows, with a
   Date column (Today or Yesterday, else the short date with the year only for another year, then the time, then the
   explorer link). The network has its own column from 64rem; narrower, its logo sits on the direction icon's corner.
-  The type select is 32px in a row with a fine pointer, so the row keeps one line.
   - A Fee column sits before Amount. The amount never includes the fee: money in shows what arrived, money out what
     the other side got.
   - The fee is cut to 4 decimals under 1 and 2 from 1 up, never rounded up; its title carries the exact fee.
@@ -518,15 +517,14 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - Each row is two lines: what it was and the amount, then the status and time. The fee is left to the opened row.
   - The title names the invoice and client it paid, else "From", "To", "Payment from" or "Own transfer to" and the address.
   - The network is its logo on the direction icon's corner, and in words for screen readers.
-  - A transfer with no type shows a Set type chip.
+  - The type ends the second line: Income, Invoice payment, Sent and so on.
   - A tap opens a sheet: the amount, a sum of the amount and its fee to the last digit, then status, date, the other
     side's address, the transaction link, the records value and the type.
-- Transactions' Type column (R-109) follows the Transaction column; on phones the type is in the opened row.
+- Transactions' Type column (R-109) follows the Transaction column; on phones the type is in the row and in the opened row.
   - An invoice payment is an underlined link: the invoice number, then the client after a middle dot.
-  - Own transfer and Sent are quiet text.
+  - Income, Own transfer and Sent are quiet text.
+  - The app sets the type, so no screen asks for one.
   - A signed send no block holds yet is the first row, with the Sending status, until its transfer's row replaces it.
-  - Money in that Forwend can't classify has a compact select: Unclassified, Income, Own transfer, Refund, Other.
-  - A label the API refuses or fails to save says so in a warning toast.
   - The overview's Recent transactions keeps its columns, with no type.
 - Export opens a dialog: what the file holds, the Records currency select, an optional period, then the buttons.
   - The buttons are Cancel, Download statement (PDF) and Download CSV.

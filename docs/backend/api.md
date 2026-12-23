@@ -1275,16 +1275,13 @@ Both read the transfers the worker records for profile wallets (R-38); the full 
   - Its USD value, in the CSV and statement, is the amount at 1 USD per USD stablecoin (D-75, D-82).
   - `invoice` and document-free `payment` require exact booked settlement evidence, including chain, token, transaction and transfer log.
   - `payment` references the source payment ID; billing documents retain `invoice` details.
-  - Policy exceptions or unresolved attribution produce `payment_exception`, requiring review or a manual label.
-  - A refund sent to the merchant wallet does not become invoice income.
+  - Policy exceptions or unresolved attribution produce `payment_exception`, requiring review.
+  - A refund sent to the merchant wallet is `refund`, not income.
   - An AI agent's settled x402 payment to the profile is `agent_payment` (R-260): same transaction, token, sender and amount.
   - Money between the user's own profiles is `own_transfer`, either way.
   - Other money out is `sent`.
-  - Other money in is `unclassified` until labelled `income`, `own_transfer`, `refund` or `other`.
-  - `labelable` is true for that money in, labelled or not, and false for anything else.
-- `PUT /v1/profiles/{profileId}/transactions/{chainId}/{txHash}/{logIndex}/label` takes `{"label": ...}`; null clears it.
-  - Only money in that Forwend can't classify takes a label; anything else is 409 `not_labelable`.
-  - A transfer the profile's wallet lacks is 404 `transaction_not_found`.
+  - Other money in is `income`.
+  - A type the user saved before stays: `income`, `own_transfer`, `refund` or `other`.
 - `GET /v1/profiles/{profileId}/transactions.csv?from=&to=` exports every transaction in those UTC days, newest first.
   - Both days are optional and included.
   - A bad day, or from after to, is 422.
@@ -1303,7 +1300,7 @@ Both read the transfers the worker records for profile wallets (R-38); the full 
 - `GET /v1/profiles/{profileId}/statement.pdf?from=&to=` is the profile's income statement for those UTC days (R-112).
   - Both days are required and included; a missing or bad day, or from after to, is 422.
   - More than 10000 transactions in the days is 422 `too_many_transactions`; only income lines are kept (R-118).
-  - Income is confirmed money in classified `invoice`, `payment` or `agent_payment`, or labelled `income`, oldest first.
+  - Income is confirmed money in classified `invoice`, `payment` or `agent_payment`, or money in the user labelled `income` before, oldest first.
   - Each line has its UTC time, what it was, token amount, network and transaction.
     - What it was: the invoice and client, Payment, AI agent payment or Income.
   - AI agent payments are one line per UTC day, network and token, rounded once.
@@ -1311,7 +1308,8 @@ Both read the transfers the worker records for profile wallets (R-38); the full 
   - It has the USD value to the cent and the records currency's value; totals add the rounded lines.
   - A line without a rate leaves out the other total, and a note says why.
   - The billing details are the account holder; without them it is 404 `billing_details_not_found`.
-  - A note counts the confirmed unclassified money in that it leaves out.
+  - A note counts the other confirmed payments in that it leaves out: they match no invoice, checkout or
+    AI agent payment, or need review.
 - Each transaction adds `recordsValue` `{currency, amount, rateDate}`, null without a currency or a rate.
   - `rateDate` is the latest ECB day on or before the transfer's UTC day, within 7 days; an older rate gives null.
   - Until the ECB publishes a day's rates and the worker reads them, that day's transfers use the day before.

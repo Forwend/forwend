@@ -260,6 +260,14 @@ export const REFERENCE_PAGES: readonly DocsArticle[] = [
     description: "Verified releases, newest first.",
     sections: [
       {
+        id: "2026-12-23",
+        title: "2026-12-23, Transaction types",
+        points: [
+          "Money in from outside Forwend is classified income in GET /v1/profiles/{profileId}/transactions and transactions.csv; the value unclassified is gone. A payment sent back to the profile's own wallet is refund.",
+          "Removed: PUT /v1/profiles/{profileId}/transactions/{chainId}/{txHash}/{logIndex}/label, the transaction field labelable, and the error codes transaction_not_found and not_labelable. Types saved before still show.",
+        ],
+      },
+      {
         id: "2026-12-21",
         title: "2026-12-21, SDK patch releases",
         points: [

@@ -80,11 +80,6 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 		status, code, message = http.StatusNotFound, "checkout_not_found", "checkout session not found"
 	case errors.Is(err, invoice.ErrCheckoutNotExpirable):
 		status, code, message = http.StatusConflict, "checkout_not_expirable", "checkout cannot expire after payment is seen"
-	case errors.Is(err, activity.ErrNotFound):
-		status, code, message = http.StatusNotFound, "transaction_not_found", "transaction not found"
-	case errors.Is(err, activity.ErrNotLabelable):
-		status, code, message = http.StatusConflict, "not_labelable",
-			"only money in that is neither an invoice payment nor an own transfer takes a label"
 	case errors.Is(err, job.ErrNotFound):
 		status, code, message = http.StatusNotFound, "job_not_found", "job not found"
 	case errors.Is(err, job.ErrAccepted):

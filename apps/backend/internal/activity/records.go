@@ -5,15 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
-	"slices"
-	"strings"
 	"time"
 
 	"github.com/forwend/forwend/apps/backend/internal/invoice"
 	"github.com/jackc/pgx/v5"
 )
 
-// Transfer classes; unclassified money in can take one of Labels from the user.
+// Transfer classes. Money in that Forwend can't match is income.
 const (
 	ClassInvoice          = "invoice"
 	ClassPayment          = "payment"
@@ -21,17 +19,8 @@ const (
 	ClassAgentPayment     = "agent_payment"
 	ClassOwnTransfer      = "own_transfer"
 	ClassSent             = "sent"
-	ClassUnclassified     = "unclassified"
-	LabelIncome           = "income"
-	LabelRefund           = "refund"
-	LabelOther            = "other"
-)
-
-var Labels = []string{LabelIncome, ClassOwnTransfer, LabelRefund, LabelOther}
-
-var (
-	ErrNotFound     = errors.New("transaction not found")
-	ErrNotLabelable = errors.New("only money in that Forwend can't classify takes a label")
+	ClassIncome           = "income"
+	ClassRefund           = "refund"
 )
 
 type TransferInvoice struct {
@@ -46,12 +35,6 @@ type TransferPayment struct {
 	PolicyException string
 	Unreconciled    bool
 	Fees            *big.Int // paid out before settling; nil if none
-}
-
-// Labelable: unclassifiable money in, or a payment with a policy exception or not reconciled.
-func (t Transfer) Labelable() bool {
-	return t.Direction == "in" && !t.own && !t.agent && (t.Payment == nil && t.Invoice == nil ||
-		t.Payment != nil && (t.Payment.PolicyException != "" || t.Payment.Unreconciled))
 }
 
 // pow10Table holds 10^d for common token decimals so USDValue doesn't compute Exp per cell.
@@ -88,7 +71,7 @@ func (t Transfer) RecordsValue() (amount string, day time.Time, ok bool) {
 	return v.Mul(v, t.fx.cur).FloatString(invoice.AgreedCurrencies[t.RecordsCurrency]), t.fx.day, true
 }
 
-// Classification is one of the Class constants, or the user's label.
+// Classification is one of the Class constants, or a label the user once saved: own_transfer, refund or other.
 func (t Transfer) Classification() string {
 	switch {
 	case t.Payment != nil && (t.Payment.PolicyException != "" || t.Payment.Unreconciled):
@@ -108,8 +91,10 @@ func (t Transfer) Classification() string {
 		return ClassSent
 	case t.Label != "":
 		return t.Label
+	case t.refund:
+		return ClassRefund
 	default:
-		return ClassUnclassified
+		return ClassIncome
 	}
 }
 
@@ -165,42 +150,6 @@ func (s *Service) ExportTransfers(ctx context.Context, profileID string, from, t
 		return fmt.Errorf("read wallet transfers: %w", err)
 	}
 	return tx.Commit(ctx)
-}
-
-// SetLabel clears the label with "".
-func (s *Service) SetLabel(ctx context.Context, profileID string, chainID uint64, txHash string, logIndex uint64,
-	label string) error {
-	if label != "" && !slices.Contains(Labels, label) {
-		return fmt.Errorf("%w: label must be one of %s", ErrInvalid, strings.Join(Labels, ", "))
-	}
-	txHash = strings.ToLower(txHash)
-	rows, err := s.pool.Query(ctx, transferSQL+" AND t.chain_id = $2 AND t.tx_hash = $3 AND t.log_index = $4",
-		profileID, chainID, txHash, logIndex)
-	if err != nil {
-		return fmt.Errorf("read wallet transfer: %w", err)
-	}
-	found, err := pgx.CollectRows(rows, scanTransfer)
-	if err != nil {
-		return fmt.Errorf("read wallet transfer: %w", err)
-	}
-	if len(found) == 0 {
-		return ErrNotFound
-	}
-	if !slices.ContainsFunc(found, Transfer.Labelable) {
-		return ErrNotLabelable
-	}
-	if label == "" {
-		_, err = s.pool.Exec(ctx, `DELETE FROM transfer_labels WHERE profile_id = $1 AND chain_id = $2 AND tx_hash = $3
-			AND log_index = $4`, profileID, chainID, txHash, logIndex)
-	} else {
-		_, err = s.pool.Exec(ctx, `INSERT INTO transfer_labels (profile_id, chain_id, tx_hash, log_index, label)
-			VALUES ($1, $2, $3, $4, $5) ON CONFLICT (profile_id, chain_id, tx_hash, log_index)
-			DO UPDATE SET label = excluded.label, updated_at = now()`, profileID, chainID, txHash, logIndex, label)
-	}
-	if err != nil {
-		return fmt.Errorf("label wallet transfer: %w", err)
-	}
-	return nil
 }
 
 func (s *Service) RecordsCurrency(ctx context.Context, profileID string) (string, error) {
