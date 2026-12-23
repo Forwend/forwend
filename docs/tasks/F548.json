@@ -8,7 +8,7 @@
     "From 640 px up the pages look and work as before."
   ],
   "dependsOn": [],
-  "state": "verified",
+  "state": "passing",
   "verification": [
     "web-e2e",
     "unit"
@@ -95,9 +95,16 @@
       "summary": "Pass. The blocking fault is fixed: packages/ui-web/src/lib/sheet-history.ts has no timer now. At 390 px with page data delayed by 1500 ms, a link in More, a link in Notifications, a store in the Analytics view menu and a client deleted from a dialog all open the next page, and Back returns past the closed sheet. Also checked in the browser: a filter stays after Back, a quick Back after closing, another profile in Analytics, a menu that opens a dialog, a sheet inside a sheet, opening a sheet again, reload with the sheet open or closed, Forward, list search, and a locked sheet, which stays open on Back. An embedded checkout and a 1280 px page add no history entry. The three phone tests in apps/web/e2e/privy/navigation.spec.ts passed 5 of 5 runs each. Acceptance lines 1 and 3 were checked on the build before this change, and only the sheet history file and its tests changed after that. Minor, not blocking: Forward pressed while a sheet is open again on the same page shows the next page under the old URL (sheet-history.ts, onPop). Not tested: Safari and a real phone.",
       "at": "2026-12-23T22:37:37Z",
       "filesHash": "ac819084789ef89d"
-    }
+    },
+    "commit": "796b3dc2",
+    "doneAt": "2026-12-23T22:37:59Z"
   },
   "branch": "feat/f548-every-page-phone",
   "baseCommit": "c198f3d276540b926dd9b93854126d4480a10284",
-  "failedVerifies": 0
+  "failedVerifies": 0,
+  "delivery": {
+    "mode": "pr",
+    "branch": "feat/f548-every-page-phone",
+    "base": "main"
+  }
 }
