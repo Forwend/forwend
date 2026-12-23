@@ -7,7 +7,7 @@
     "The statement PDF still lists only invoices, payments, AI agent payments and money already labelled income, and its note says how many other payments in it leaves out."
   ],
   "dependsOn": [],
-  "state": "verified",
+  "state": "passing",
   "verification": [
     "web-e2e",
     "unit"
@@ -100,9 +100,16 @@
       "summary": "The API contract now says what refund means and that saved types stay, matching the code, R-108, api.md and the changelog. Only openapi.yaml changed since the last review. Classification, the refund SQL, CSV, statement and docs were checked in the earlier rounds, and no finding is open.",
       "at": "2026-12-23T20:03:57Z",
       "filesHash": "58d7ebe82440e76d"
-    }
+    },
+    "commit": "d0ec753d",
+    "doneAt": "2026-12-23T20:04:06Z"
   },
   "branch": "feat/f547-money-from-outside",
   "baseCommit": "40cc5a41b75aca6263c31f57e79c5e31fb3537f7",
-  "failedVerifies": 0
+  "failedVerifies": 0,
+  "delivery": {
+    "mode": "pr",
+    "branch": "feat/f547-money-from-outside",
+    "base": "main"
+  }
 }
