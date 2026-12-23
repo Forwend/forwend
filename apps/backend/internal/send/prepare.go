@@ -397,6 +397,9 @@ func (s *Service) Fee(ctx context.Context, profileID string, chainID uint64, tok
 	if err != nil {
 		return nil, err
 	}
+	// Prepare reads the fee again from checked endpoints, so the quote doesn't wait for their checks.
+	ctx, quoted := chain.RecheckAfter(ctx)
+	defer quoted()
 	if to == "" {
 		to = terms.wallet
 	} else if _, to, err = parseAddress(to); err != nil {

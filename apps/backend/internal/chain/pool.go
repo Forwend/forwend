@@ -182,6 +182,10 @@ func (p *pool) try(ctx context.Context, r request, header http.Header, body []by
 			p.release(e, kind)
 			continue
 		}
+		if kind == probeAfter {
+			go p.recheckAfter(ctx.Value(recheckAfterKey{}).(<-chan struct{}), e, header.Clone())
+			kind = probeNone
+		}
 		res, err := p.send(ctx, e, r, header, body, kind)
 		// send always clears e.rechecking once its periodic check finishes, before post runs.
 		if kind == probeRecheck {
@@ -280,6 +284,7 @@ const (
 	probeNone probeKind = iota
 	probeInitial
 	probeRecheck
+	probeAfter // due, but made only after the quote that found it
 )
 
 type probePending struct{ done <-chan struct{} }
@@ -315,6 +320,38 @@ func WithoutRecheck(ctx context.Context) context.Context {
 	return context.WithValue(ctx, noRecheckKey{}, true)
 }
 
+type recheckAfterKey struct{}
+
+// RecheckAfter lets reads skip a working endpoint's routine check too, and makes that check once the caller cancels
+// ctx. Until then it stays due for every other request.
+// Only for a quote: a checked read must repeat its figures before money moves.
+func RecheckAfter(ctx context.Context) (context.Context, context.CancelFunc) {
+	ctx, cancel := context.WithCancel(ctx)
+	return context.WithValue(ctx, recheckAfterKey{}, ctx.Done()), cancel
+}
+
+// recheckAfter makes the check a quote left due, unless another request made it. Like a first check, it keeps the
+// endpoint from every request that needs a check until it passes.
+func (p *pool) recheckAfter(quoted <-chan struct{}, e *endpoint, header http.Header) {
+	<-quoted
+	p.mu.Lock()
+	now := time.Now()
+	if !e.checked || e.failures > 0 || e.probing || e.rechecking || e.restUntil.After(now) || now.Sub(e.checkedAt) < healthInterval {
+		p.mu.Unlock()
+		return
+	}
+	e.probing = true
+	p.mu.Unlock()
+	ctx, cancel := context.WithTimeout(context.Background(), RequestTimeout)
+	defer cancel()
+	err := p.check(ctx, e, header)
+	if ctx.Err() != nil || errors.As(err, new(budgetError)) {
+		p.release(e, probeInitial)
+		return
+	}
+	p.done(e, err, probeInitial)
+}
+
 // pick prefers an endpoint not known to refuse the size, then a private one, then the soonest expected answer.
 func (p *pool) pick(ctx context.Context, r request, tried map[*endpoint]bool) (*endpoint, time.Time, probeKind, error) {
 	p.mu.Lock()
@@ -325,11 +362,14 @@ func (p *pool) pick(ctx context.Context, r request, tried map[*endpoint]bool) (*
 	var bestAt time.Time
 	var bestRefuses, bestPublic bool
 	var bestCost time.Duration
+	unchecked := ctx.Value(noRecheckKey{}) != nil || ctx.Value(recheckAfterKey{}) != nil
 	for _, e := range p.endpoints {
-		if !tried[e] && !e.wrong && e.probing {
+		// A read that waits for no routine check doesn't wait for a quote's late one either.
+		probing := e.probing && !(unchecked && e.checked && e.failures == 0)
+		if !tried[e] && !e.wrong && probing {
 			pending = true
 		}
-		if tried[e] || e.wrong || e.probing || e.restUntil.After(now) {
+		if tried[e] || e.wrong || probing || e.restUntil.After(now) {
 			continue
 		}
 		at := now
@@ -363,6 +403,9 @@ func (p *pool) pick(ctx context.Context, r request, tried map[*endpoint]bool) (*
 			best.probing = true
 			return best, bestAt, probeInitial, nil
 		case now.Sub(best.checkedAt) >= healthInterval && !best.rechecking && ctx.Value(noRecheckKey{}) == nil:
+			if ctx.Value(recheckAfterKey{}) != nil {
+				return best, bestAt, probeAfter, nil
+			}
 			best.rechecking = true
 			return best, bestAt, probeRecheck, nil
 		default:

@@ -100,6 +100,9 @@ VALUES
   - The request that finds the check due waits for it.
   - The api's balance reads don't (`chain.WithoutRecheck`): the check stays due for the next other request.
     - They read at a block hash. A node that fell behind misses that block, so it can't answer wrong.
+  - The fee quote of a send doesn't either (`chain.RecheckAfter`): its due checks run right after it.
+    - Meanwhile the check stays due for every other request, balance reads aside.
+    - It is only a quote. Preparing the send reads every figure again from checked endpoints before anything is signed.
   - A new endpoint, or one that failed, is checked first for every request.
 - A wrong chain ID quarantines that endpoint until restart after operator correction.
 - Probes require the configured chain ID, a recent latest header and a valid finalized header.

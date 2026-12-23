@@ -478,7 +478,7 @@ never holds the app's load.
 - Health checks validate chain identity, latest-head freshness and finalized-header support.
   - On a `safe` or `arbitrum_batch` chain they also need a `safe` block below latest.
   - A node calling latest safe would confirm too early.
-  - The api's balance reads don't wait for a working endpoint's routine recheck ([routing](rpc.md#routing-and-health)).
+  - The api's balance reads and send fee quotes don't wait for a working endpoint's routine recheck ([routing](rpc.md#routing-and-health)).
 - Error responses retain codes and safe categories; provider text, URLs and error data cannot enter logs or public errors.
 - Node-managed signing and unknown RPC methods are refused; signed transaction retries retain identical bytes.
 - Every batch stays together on one endpoint per attempt.
