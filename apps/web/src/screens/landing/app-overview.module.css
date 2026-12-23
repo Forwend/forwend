@@ -163,14 +163,6 @@
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
-.bar {
-  display: flex;
-  gap: 2px;
-  height: 0.5rem;
-  margin-top: 0.75rem;
-  overflow: hidden;
-  border-radius: var(--fw-radius-sm);
-}
 .parts {
   margin-top: 0.75rem;
 }
@@ -183,11 +175,6 @@
 }
 .parts li:first-child {
   border-top: 0;
-}
-.dot {
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: var(--fw-radius-pill);
 }
 .share {
   margin-left: 0.5rem;

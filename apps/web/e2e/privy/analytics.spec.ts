@@ -24,6 +24,7 @@ const part = (volumeUsd: string, payments: number, shareBasisPoints: number) => 
   volumeUsd,
   payments,
   shareBasisPoints,
+  changeBasisPoints: 1240,
 });
 
 /** What the api answers for a place; each place has its own volume, so a figure tells where the page is. */
@@ -68,6 +69,10 @@ function answer(url: URL) {
     sources: [{ source: "checkout", ...part(volumeUsd, 40, 10000) }],
     tokens: [{ chainId: 84532, token: USDC, symbol: "USDC", ...part(volumeUsd, 40, 10000) }],
     links: [],
+    busy: [
+      { weekday: 6, hour: 22, payments: 9 },
+      { weekday: 6, hour: 16, payments: 4 },
+    ],
   };
 }
 
@@ -114,6 +119,7 @@ test("analytics goes from all profiles to one profile to one store and back, and
   await expect(volume).toContainText("1,000.00 USD");
   await page.getByText("1W", { exact: true }).click();
   await expect(volume).toContainText("from the 7 days before");
+  await expect(page.getByText("Saturday, 10 PM – 12 AM", { exact: true })).toBeVisible();
 
   const view = page.getByRole("button", { name: /^View:/ });
   await view.click();

@@ -410,7 +410,12 @@ R-266, D-131; the full schema is in openapi.yaml.
 - The api computes every figure, change, share and sum; a client only formats them.
   - USD is a decimal cut to the cent, at the latest market price. It is null when a token in the sum has no price.
   - Shares, changes and the paid rate are integers in basis points; null means there is nothing to compare with.
-- Reads use daily sums only ([data model](architecture.md#data-model)), so the cost doesn't grow with payments.
+  - Each row of a split has its own `changeBasisPoints`, from the same row of the period before.
+- `busy` counts the period's payments by weekday (1 is Monday) and two hours of the day, the busiest first.
+  - `timeZone` is an IANA name and places them; without it they are in UTC. An unknown name is 422.
+  - Sums are kept by whole UTC hours, so a zone at a half hour is up to 30 minutes off.
+  - The period's days stay UTC. Payments by AI agents are not in `busy`: no customer picked their time.
+- Reads use daily and hourly sums only ([data model](architecture.md#data-model)), so the cost doesn't grow with payments.
 
 ## Service status
 

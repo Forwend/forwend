@@ -178,7 +178,6 @@ export function InvoiceAmountPanel({
         </div>
         {owing ? (
           <div className="flex w-full flex-col gap-2">
-            <Received share={Number((received * 1000n) / amount) / 10} />
             <p className="text-sm text-muted">{COPY.receivedOf(money(received), money(amount))}</p>
           </div>
         ) : terms.length > 2 ? (
@@ -187,16 +186,5 @@ export function InvoiceAmountPanel({
       </div>
       <InvoiceSteps steps={steps} className="border-t border-line px-6 py-5 max-lg:hidden" />
     </section>
-  );
-}
-
-function Received({ share }: { share: number }) {
-  return (
-    <span aria-hidden className="block h-1.5 w-full overflow-hidden rounded-pill bg-line">
-      <span
-        className="block h-full origin-left rounded-pill bg-accent motion-safe:animate-[fw-grow_var(--fw-duration-slower)_var(--fw-ease-out)]"
-        style={{ width: `${share}%` }}
-      />
-    </span>
   );
 }

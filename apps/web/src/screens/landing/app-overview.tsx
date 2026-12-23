@@ -123,15 +123,10 @@ export function AppOverview() {
               <span className={styles.figure}>
                 {DASHBOARD.pending.total} <span className="text-sm text-muted">USD</span>
               </span>
-              <span className={styles.bar}>
-                {DASHBOARD.pending.parts.map((part) => (
-                  <span key={part.label} className={part.dot} style={{ flex: part.share }} />
-                ))}
-              </span>
               <ul className={styles.parts}>
                 {DASHBOARD.pending.parts.map((part) => (
                   <li key={part.label}>
-                    <span className={`${styles.dot} ${part.dot}`} />
+                    <part.icon className="size-4 text-muted" />
                     <span className="flex-1">{part.label}</span>
                     <span className="tabular-nums">{part.amount}</span>
                   </li>
@@ -160,11 +155,6 @@ export function AppOverview() {
               <SampleChart className={styles.chart} />
             </Card>
             <Card title="My assets" className={styles.assets}>
-              <span className={styles.bar}>
-                {DASHBOARD.assets.map((asset) => (
-                  <span key={asset.symbol} className={asset.dot} style={{ flex: asset.share }} />
-                ))}
-              </span>
               <ul className={styles.parts}>
                 {DASHBOARD.assets.map((asset) => {
                   const icon = TOKEN_ICONS[asset.symbol];

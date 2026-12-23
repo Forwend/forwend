@@ -130,7 +130,6 @@ export function CheckoutLive({ profileId, session, amountUsd, onNewSale }: Check
     );
   } else if (!done) {
     const deposit = slowestDeposit(read.currentData);
-    const total = deposit ? Math.max(deposit.blocksTotal, deposit.blocksLeft) : 0;
     body = (
       <>
         <span aria-hidden className="mb-2">
@@ -140,14 +139,6 @@ export function CheckoutLive({ profileId, session, amountUsd, onNewSale }: Check
         <Usd value={usd} small />
         {via ? <p className="text-sm text-muted">{via}</p> : null}
         <div className="mt-3 flex w-60 max-w-full flex-col items-center gap-2">
-          <span aria-hidden className="block h-1 w-full overflow-hidden rounded-pill bg-line">
-            <span
-              className="block h-full rounded-pill bg-accent"
-              style={{
-                width: `${total ? ((total - (deposit?.blocksLeft ?? 0)) / total) * 100 : 0}%`,
-              }}
-            />
-          </span>
           <ConfirmingStatus
             blocks={deposit?.blocksLeft}
             total={deposit?.blocksTotal}

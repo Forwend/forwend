@@ -18,6 +18,13 @@ type reportJSON struct {
 	Sources  []sourcePartJSON  `json:"sources"`
 	Tokens   []tokenPartJSON   `json:"tokens"`
 	Links    []linkPartJSON    `json:"links"` // one profile or store only
+	Busy     []slotJSON        `json:"busy"`
+}
+
+type slotJSON struct {
+	Weekday  int   `json:"weekday"`
+	Hour     int   `json:"hour"`
+	Payments int64 `json:"payments"`
 }
 
 type figuresJSON struct {
@@ -45,9 +52,10 @@ type pointJSON struct {
 }
 
 type partJSON struct {
-	Payments         int64   `json:"payments"`
-	VolumeUSD        *string `json:"volumeUsd"`
-	ShareBasisPoints *int64  `json:"shareBasisPoints"`
+	Payments          int64   `json:"payments"`
+	VolumeUSD         *string `json:"volumeUsd"`
+	ShareBasisPoints  *int64  `json:"shareBasisPoints"`
+	ChangeBasisPoints *int64  `json:"changeBasisPoints"`
 }
 
 type profilePartJSON struct {
@@ -89,7 +97,8 @@ func usd(cents *big.Int) *string {
 }
 
 func toPart(p analytics.Part) partJSON {
-	return partJSON{Payments: p.Payments, VolumeUSD: usd(p.Volume), ShareBasisPoints: p.Share}
+	return partJSON{Payments: p.Payments, VolumeUSD: usd(p.Volume), ShareBasisPoints: p.Share,
+		ChangeBasisPoints: p.Change}
 }
 
 func toJSON(r analytics.Report, asked analytics.Range) reportJSON {
@@ -100,7 +109,7 @@ func toJSON(r analytics.Report, asked analytics.Range) reportJSON {
 			Started: f.Started, StartedPaid: f.Paid, PaidBasisPoints: f.PaidRate},
 		Change: changeJSON{Volume: c.Volume, Payments: c.Payments, Average: c.Average, Paid: c.PaidRate},
 		Series: []pointJSON{}, Profiles: []profilePartJSON{}, Stores: []storePartJSON{}, Sources: []sourcePartJSON{},
-		Tokens: []tokenPartJSON{}, Links: []linkPartJSON{},
+		Tokens: []tokenPartJSON{}, Links: []linkPartJSON{}, Busy: []slotJSON{},
 	}
 	for _, p := range r.Series {
 		out.Series = append(out.Series, pointJSON{Start: p.Start.Format(time.DateOnly), Payments: p.Payments,
@@ -112,6 +121,9 @@ func toJSON(r analytics.Report, asked analytics.Range) reportJSON {
 	for _, p := range r.Tokens {
 		out.Tokens = append(out.Tokens, tokenPartJSON{ChainID: p.ChainID, Token: p.Key, Symbol: p.Name,
 			partJSON: toPart(p)})
+	}
+	for _, s := range r.Busy {
+		out.Busy = append(out.Busy, slotJSON(s))
 	}
 	return out
 }

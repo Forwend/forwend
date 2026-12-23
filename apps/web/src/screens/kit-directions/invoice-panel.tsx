@@ -37,9 +37,6 @@ export function InvoicePanel({ className = "" }: InvoicePanelProps) {
           const last = i === SAMPLE_STEPS.length - 1;
           return (
             <li key={step} className="flex flex-col gap-2">
-              <span
-                className={`h-1 rounded-full ${last ? "bg-[var(--accent)]" : "bg-[var(--ink)] opacity-70"}`}
-              />
               <span className={`text-xs ${last ? "font-semibold" : "text-[var(--muted)]"}`}>
                 {step}
               </span>

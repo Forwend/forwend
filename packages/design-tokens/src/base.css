@@ -221,19 +221,10 @@
   }
 }
 
-/* A bar filling to its width once, from its start. */
+/* A chart's column growing once from its foot. */
 @keyframes fw-grow {
   from {
-    transform: scaleX(0);
-  }
-}
-
-@keyframes fw-progress {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(250%);
+    transform: scaleY(0);
   }
 }
 

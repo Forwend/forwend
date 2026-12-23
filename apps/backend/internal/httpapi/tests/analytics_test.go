@@ -8,14 +8,14 @@ import (
 	"github.com/forwend/forwend/apps/backend/internal/invoice"
 )
 
-// analyticsRows writes a report's list as "key payments volume share", so a test reads them at a glance.
+// analyticsRows writes a report's list as "key payments volume share change", so a test reads them at a glance.
 func analyticsRows(r reply, list, key string) string {
 	var out []string
 	items, _ := r.body[list].([]any)
 	for _, v := range items {
 		m := v.(map[string]any)
 		out = append(out, strings.Join([]string{jsonNumber(m[key]), jsonNumber(m["payments"]), jsonNumber(m["volumeUsd"]),
-			jsonNumber(m["shareBasisPoints"])}, " "))
+			jsonNumber(m["shareBasisPoints"]), jsonNumber(m["changeBasisPoints"])}, " "))
 	}
 	return strings.ReplaceAll(strings.Join(out, ", "), `"`, "")
 }
@@ -61,6 +61,7 @@ func TestAnalyticsAddsUpPaymentsByProfileAndStore(t *testing.T) {
 	invoiceOf(shop, first, "3000000")
 	e.exec(t, "UPDATE payments_daily SET day = day - 10")
 	e.exec(t, "UPDATE payments_started_daily SET day = day - 10")
+	e.exec(t, "UPDATE payments_hourly SET day = day - 10")
 	// Today: 15 in the first store, 5 of 2 payments in the second, 20 by a link, an agent's cent, 7 as a freelancer.
 	paid(invoiceOf(shop, first, "15000000"))
 	paid(invoiceOf(shop, storeB, "5000000"))
@@ -94,10 +95,10 @@ func TestAnalyticsAddsUpPaymentsByProfileAndStore(t *testing.T) {
 		}
 	}
 	for _, c := range []struct{ list, key, want string }{
-		{"stores", "name", "Alice Shop 2 31.50 8750, Pro shop 1 4.50 1250, null 1 0.00 0"},
-		{"sources", "source", "invoice 2 18.00 5000, payment_link 1 18.00 5000, agent 1 0.00 0"},
-		{"tokens", "symbol", "USDC 4 36.00 10000"},
-		{"links", "title", "Course 1 18.00 5000"},
+		{"stores", "name", "Alice Shop 2 31.50 8750 25000, Pro shop 1 4.50 1250 null, null 1 0.00 0 null"},
+		{"sources", "source", "invoice 2 18.00 5000 10000, payment_link 1 18.00 5000 null, agent 1 0.00 0 null"},
+		{"tokens", "symbol", "USDC 4 36.00 10000 30000"},
+		{"links", "title", "Course 1 18.00 5000 null"},
 		{"profiles", "profileId", ""},
 	} {
 		if got := analyticsRows(week, c.list, c.key); got != c.want {
@@ -145,9 +146,33 @@ func TestAnalyticsAddsUpPaymentsByProfileAndStore(t *testing.T) {
 		}
 	}
 	all := e.call(t, "GET", "/v1/analytics?range=1w&livemode=false", alice, "", "")
-	if got, want := analyticsRows(all, "profiles", "profileId"), shop+" 4 36.00 8510, "+e.aliceProfile+" 1 6.30 1489"; got != want ||
+	if got, want := analyticsRows(all, "profiles", "profileId"), shop+" 4 36.00 8510 30000, "+e.aliceProfile+" 1 6.30 1489 null"; got != want ||
 		len(all.body["stores"].([]any))+len(all.body["links"].([]any)) != 0 {
 		t.Errorf("all profiles\n got %s\nwant %s", got, want)
+	}
+
+	// Sunday 22:00 UTC is already Monday in Kyiv, in summer and winter time.
+	e.exec(t, "DELETE FROM payments_hourly")
+	e.exec(t, `INSERT INTO payments_hourly (profile_id, livemode, day, hour, store_id, payments)
+		SELECT $1, false, d::date, v.hour, v.store_id::uuid, v.payments
+		FROM generate_series((now() AT TIME ZONE 'UTC')::date - 6, (now() AT TIME ZONE 'UTC')::date, '1 day') d,
+		    (VALUES (22, $2, 2), (18, $3, 1)) v (hour, store_id, payments) WHERE extract(isodow FROM d) = 7`, shop, first, storeB)
+	busy := func(path, user string) string {
+		t.Helper()
+		r := e.call(t, "GET", path, user, "", "")
+		return jsonNumber(r.status) + " " + jsonNumber(r.body["busy"])
+	}
+	for _, c := range []struct{ query, user, want string }{
+		{"&timeZone=Europe/Kiev", alice, `200 [{"hour":0,"payments":2,"weekday":1},{"hour":20,"payments":1,"weekday":7}]`},
+		{"", alice, `200 [{"hour":22,"payments":2,"weekday":7},{"hour":18,"payments":1,"weekday":7}]`},
+		{"", erin, `200 [{"hour":18,"payments":1,"weekday":7}]`},
+		{"&timeZone=Mars/Base", alice, "422 null"},
+		{"&timeZone=Local", alice, "422 null"},
+		{"&timeZone=../../etc/passwd", alice, "422 null"},
+	} {
+		if got := busy(base+"/analytics?range=1w"+c.query, c.user); got != c.want {
+			t.Errorf("busy%s as %s\n got %s\nwant %s", c.query, c.user, got, c.want)
+		}
 	}
 
 	// The payer's choice counts, through the ledger; a token without a price leaves the sum unknown, never a guess.

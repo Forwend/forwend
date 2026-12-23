@@ -13,8 +13,11 @@ export type AnalyticsPoint = Analytics["series"][number];
 /** What every breakdown row has. */
 export type AnalyticsPart = Pick<
   Analytics["sources"][number],
-  "payments" | "volumeUsd" | "shareBasisPoints"
+  "payments" | "volumeUsd" | "shareBasisPoints" | "changeBasisPoints"
 >;
+
+/** Two hours of a weekday, in the reader's time zone. */
+export type AnalyticsSlot = Analytics["busy"][number];
 
 /** One profile, or one of its stores; without a profile, all of the person's in one mode. */
 export type AnalyticsScope =

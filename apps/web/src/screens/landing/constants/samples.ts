@@ -1,4 +1,5 @@
 import { PAYMENT_STATUS } from "@forwend/ui-web";
+import { CircleDashed, Clock, Wallet } from "lucide-react";
 import type { PublicInvoice } from "@/features/invoices/types/invoices";
 import type { PayStatus } from "@/features/pay/types/pay";
 import type { PaymentDetail, PaymentOption } from "@/features/payments/types/payments";
@@ -167,9 +168,9 @@ export const DASHBOARD = {
   pending: {
     total: "1,789.00",
     parts: [
-      { label: "Moving to wallet", amount: "1,250.00", share: 70, dot: "bg-ink" },
-      { label: "Confirming", amount: "450.00", share: 25, dot: "bg-muted" },
-      { label: "Partially paid", amount: "89.00", share: 5, dot: "bg-subtle" },
+      { label: "Moving to wallet", amount: "1,250.00", icon: Wallet },
+      { label: "Confirming", amount: "450.00", icon: Clock },
+      { label: "Partially paid", amount: "89.00", icon: CircleDashed },
     ],
   },
   received: {
@@ -209,8 +210,8 @@ export const DASHBOARD = {
     sent: "600.00",
   },
   assets: [
-    { symbol: "USDC", amount: "16,980.00", share: 91, dot: "bg-ink" },
-    { symbol: "OUSD", amount: "1,754.20", share: 9, dot: "bg-muted" },
+    { symbol: "USDC", amount: "16,980.00", share: 91 },
+    { symbol: "OUSD", amount: "1,754.20", share: 9 },
   ],
   ranges: ["1W", "1M", "3M", "1Y"],
   unpaid: [

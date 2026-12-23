@@ -27,7 +27,6 @@ export type { DetailListProps, DetailRowProps } from "./components/display/detai
 export { DetailList, DetailRow } from "./components/display/detail-list";
 export type { PanelProps, PanelTone } from "./components/display/panel";
 export { PANEL_TONES, Panel } from "./components/display/panel";
-export { ProgressBar } from "./components/display/progress-bar";
 export type { StatTileProps } from "./components/display/stat-tile";
 export { StatTile } from "./components/display/stat-tile";
 export type {

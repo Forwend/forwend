@@ -65,20 +65,6 @@ export function OnboardingFrame({
           </div>
         </SiteBarRow>
       </SiteBar>
-      <div
-        aria-hidden
-        className={`${COLUMN} mt-2 grid gap-1.5`}
-        style={{ gridTemplateColumns: `repeat(${steps}, minmax(0, 1fr))` }}
-      >
-        {Array.from({ length: steps }, (_, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: segments are positions
-          <span key={i} className="h-1 overflow-hidden rounded-pill bg-line">
-            <span
-              className={`block h-full origin-left bg-ink transition-transform duration-[var(--fw-duration-slow)] ease-[var(--fw-ease-out)] ${i <= step ? "scale-x-100" : "scale-x-0"}`}
-            />
-          </span>
-        ))}
-      </div>
       <main
         className={`${COLUMN} grid flex-1 items-start justify-center gap-x-24 pt-7 sm:content-center sm:py-[clamp(1.5rem,6vh,4rem)] ${centered ? "max-sm:items-stretch" : ""} ${aside ? "lg:grid-cols-[minmax(0,35rem)_minmax(0,27rem)]" : "grid-cols-[minmax(0,40rem)]"}`}
       >

@@ -4,7 +4,6 @@ import {
   BUTTON_VARIANTS,
   Button,
   DotLoader,
-  ProgressBar,
   Shimmer,
   Spinner,
   SuccessCheck,
@@ -29,11 +28,6 @@ export function MotionShowcase() {
           <Shimmer className="h-5 w-2/3" />
           <Shimmer className="h-4 w-full" />
           <Shimmer className="h-4 w-5/6" />
-        </div>
-      </KitGroup>
-      <KitGroup title="Progress bar: work of unknown length">
-        <div className="w-full max-w-sm">
-          <ProgressBar />
         </div>
       </KitGroup>
       <KitGroup title="Success check: settled, joined, saved">

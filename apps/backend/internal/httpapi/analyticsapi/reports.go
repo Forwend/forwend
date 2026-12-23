@@ -34,7 +34,7 @@ func ofProfile(reports *analytics.Service) http.HandlerFunc {
 			scope.Whole = scope.Profiles
 		}
 		asked := analytics.Range(r.URL.Query().Get("range"))
-		report, err := reports.Read(r.Context(), scope, asked, time.Now())
+		report, err := reports.Read(r.Context(), scope, asked, r.URL.Query().Get("timeZone"), time.Now())
 		if err != nil {
 			httpio.WriteError(w, r, err)
 			return
@@ -73,7 +73,7 @@ func ofEveryProfile(reports *analytics.Service, accesses *auth.Service) http.Han
 			scope.Stores = append(scope.Stores, a.Stores...)
 		}
 		asked := analytics.Range(r.URL.Query().Get("range"))
-		report, err := reports.Read(r.Context(), scope, asked, time.Now())
+		report, err := reports.Read(r.Context(), scope, asked, r.URL.Query().Get("timeZone"), time.Now())
 		if err != nil {
 			httpio.WriteError(w, r, err)
 			return

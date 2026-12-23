@@ -43,6 +43,13 @@
   --fw-info: #2a5a86;
   --fw-info-soft: #e9f0f7;
 
+  /* Slices of a donut, one per kind, told apart by lightness as well as hue. */
+  --fw-chart-1: #0e0e0e;
+  --fw-chart-2: #5f7f0c;
+  --fw-chart-3: #a9cf3c;
+  --fw-chart-4: #8c8c8c;
+  --fw-chart-5: #cbcbcb;
+
   /* Art: code-drawn ridges and halftone dots (footer, call to action) */
   --fw-art-ridge-far: #dfe7d2;
   --fw-art-ridge-mid: #cbd9b6;
@@ -94,6 +101,12 @@
   --fw-danger-soft: #2e1613;
   --fw-info: #8db6de;
   --fw-info-soft: #122130;
+
+  --fw-chart-1: #eeeeee;
+  --fw-chart-2: #c9ef5f;
+  --fw-chart-3: #6f8c1c;
+  --fw-chart-4: #a3a3a3;
+  --fw-chart-5: #565656;
 
   --fw-art-ridge-far: #1a1d18;
   --fw-art-ridge-mid: #161914;

@@ -4,6 +4,7 @@ import { Button, Card, Skeleton } from "@forwend/ui-web";
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
+import { ChangeText } from "@/features/analytics/components/change-text";
 import { BREAKDOWN_ROWS } from "@/features/analytics/constants/analytics";
 import { ANALYTICS_COPY as COPY } from "@/features/analytics/constants/analytics-copy";
 import { countText, shareText, volumeText } from "@/features/analytics/lib/analytics";
@@ -28,7 +29,7 @@ const ROW = "-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-md px-2 p
 const OPENS =
   "cursor-pointer outline-none hover:bg-surface-2 active:bg-surface-2 focus-visible:outline-2 focus-visible:outline-focus";
 
-/** The volume split one way, largest first. Nothing shows when the period has no such payments. */
+/** The volume of each place, largest first, with its change. Nothing shows when the period has no such payments. */
 export function BreakdownCard({ id, title, rows }: BreakdownCardProps) {
   const [all, setAll] = useState(false);
   if (rows?.length === 0) return null;
@@ -70,22 +71,19 @@ function Row({ label, icon, part, open }: BreakdownRow) {
   const body = (
     <>
       <span className="shrink-0 @max-3xs:hidden">{icon}</span>
-      <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="flex items-baseline justify-between gap-3 text-sm font-medium text-ink">
           <span className="truncate" title={label}>
             {label}
           </span>
           <span className="shrink-0 tabular-nums">{volumeText(part.volumeUsd, some)}</span>
         </span>
-        <span aria-hidden className="block h-1 overflow-hidden rounded-pill bg-surface-2">
-          <span
-            className="block h-full rounded-pill bg-ink"
-            style={{ width: `${(share ?? 0) / 100}%` }}
-          />
-        </span>
-        <span className="flex justify-between gap-3 text-xs text-muted tabular-nums">
-          <span>{COPY.paymentCount(part.payments, countText(part.payments))}</span>
-          {share === null ? null : <span>{shareText(share, some)}</span>}
+        <span className="flex min-h-5 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted tabular-nums">
+          <span>
+            {COPY.paymentCount(part.payments, countText(part.payments))}
+            {share === null ? null : `, ${shareText(share, some)}`}
+          </span>
+          <ChangeText basisPoints={part.changeBasisPoints} />
         </span>
       </span>
       {open ? <ChevronRight aria-hidden className="size-4 shrink-0 text-muted" /> : null}
