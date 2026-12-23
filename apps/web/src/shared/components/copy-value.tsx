@@ -22,6 +22,8 @@ export interface CopyValueProps {
   tiles?: boolean; // the page's CopyTiles hold Copy and Open on phones
 }
 
+const PLAIN_ON_PHONES = "phone:pointer-coarse:h-auto phone:h-auto phone:bg-transparent phone:p-0";
+
 /** A read-only value in a field as tall as an input, with Copy (and Open, for an address) at its end. */
 export function CopyValue({ label, value, hint, copyLabel, open, tiles }: CopyValueProps) {
   const [status, copy] = useCopy(value);
@@ -33,8 +35,7 @@ export function CopyValue({ label, value, hint, copyLabel, open, tiles }: CopyVa
       <div
         className={cx(
           "flex h-10 min-w-0 items-center gap-0.5 rounded-md border border-line bg-surface-2 pr-1 pl-3 pointer-coarse:h-11 phone:border-transparent",
-          tiles &&
-            "phone:pointer-coarse:h-auto phone:h-auto phone:bg-transparent phone:p-0 phone:[&>:is(a,button)]:hidden",
+          tiles && `${PLAIN_ON_PHONES} phone:[&>:is(a,button)]:hidden`,
         )}
       >
         <code className="min-w-0 flex-1 truncate font-mono text-sm text-ink" title={value}>
@@ -111,11 +112,16 @@ export function CopyTiles({
 }
 
 /** CopyValue while its value loads. */
-export function CopyValueSkeleton({ label }: { label: string }) {
+export function CopyValueSkeleton({ label, tiles }: Pick<CopyValueProps, "label" | "tiles">) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <p className="text-sm font-medium text-ink">{label}</p>
-      <div className="flex h-10 items-center rounded-md border border-line bg-surface-2 px-3 pointer-coarse:h-11">
+      <div
+        className={cx(
+          "flex h-10 items-center rounded-md border border-line bg-surface-2 px-3 pointer-coarse:h-11 phone:border-transparent",
+          tiles && PLAIN_ON_PHONES,
+        )}
+      >
         <LineSkeleton size="w-full text-sm" className="w-56 max-w-full" />
       </div>
       <LineSkeleton size="text-sm" className="w-48 max-w-full" />

@@ -15,14 +15,15 @@ import { isPendingChange, payable, payHref } from "@/features/jobs/lib/jobs";
 import type { JobPaymentStatus } from "@/features/jobs/types/jobs";
 import { Backdrop } from "@/features/pay/components/backdrop";
 import { LEFT_PAD, RIGHT_PAD } from "@/features/pay/constants/pay";
-import { Payee } from "@/features/stores/components/payee";
+import { Payee, PayeeSkeleton } from "@/features/stores/components/payee";
 import { notFound } from "@/shared/api/api-error";
-import { Fold, FoldLine, PHONE_FOLD } from "@/shared/components/fold";
+import { Fold, FoldLine, FoldSkeleton, PHONE_FOLD } from "@/shared/components/fold";
 import { LoadError } from "@/shared/components/load-error";
+import { PhoneActionSkeleton } from "@/shared/components/phone-action-skeleton";
 import { LineSkeleton } from "@/shared/components/rows-skeleton";
 import { MONEY_COPY } from "@/shared/constants/money-copy";
 import { PANEL_TITLE } from "@/shared/constants/panel";
-import { PHONE_FIGURE } from "@/shared/constants/phone-figure";
+import { PHONE_FIGURE, PHONE_FIGURE_SKELETON } from "@/shared/constants/phone-figure";
 import { countryName } from "@/shared/lib/countries";
 import { dateTime } from "@/shared/lib/dates";
 import { formatUsd, usdCents, usdText } from "@/shared/lib/money";
@@ -329,23 +330,22 @@ function QuoteSkeleton() {
       <h1 className="sr-only">{COPY.title}</h1>
       <div aria-hidden className={`flex min-w-0 flex-col gap-8 lg:pt-8 lg:pb-12 ${LEFT_PAD}`}>
         <div className="flex flex-col gap-5 phone:items-center phone:gap-8 phone:pt-2">
-          <div className="flex items-center gap-3 phone:flex-col">
-            <Skeleton className="size-10 shrink-0 rounded-md sm:size-11 phone:size-14" />
-            <div className="flex min-w-0 flex-col gap-0.5 phone:items-center">
-              <LineSkeleton size="text-lg sm:text-xl" className="w-40" />
-              <p className="text-sm text-muted">{COPY.title}</p>
-            </div>
-          </div>
+          <PayeeSkeleton subtitle={COPY.title} />
           <div className="flex flex-col gap-1.5 phone:items-center phone:gap-3">
-            <LineSkeleton size="text-2xl sm:text-3xl" className="w-72 max-w-full phone:w-40" />
-            <LineSkeleton size="text-3xl sm:text-4xl" className="w-48" />
+            <LineSkeleton
+              size="text-2xl phone:text-xl sm:text-3xl"
+              className="w-72 max-w-full phone:w-40"
+            />
+            <LineSkeleton size="text-3xl phone:hidden sm:text-4xl" className="w-48" />
+            <Skeleton className={`hidden w-56 phone:block ${PHONE_FIGURE_SKELETON}`} />
+            <LineSkeleton size="sm:hidden" className="w-28" />
           </div>
         </div>
         <div className="flex flex-col phone:rounded-lg phone:border phone:border-line phone:bg-surface phone:p-4">
           <p className="border-b border-line pb-2 text-sm font-medium text-muted phone:hidden">
             {COPY.payments}
           </p>
-          <ol className="pt-1 [&>li]:px-0">
+          <ol className="pt-1 phone:pt-0 [&>li]:px-0">
             <PaymentStepsSkeleton count={2} />
           </ol>
           <p className="flex items-center justify-between gap-3 border-t border-line-strong pt-3 phone:hidden">
@@ -358,6 +358,7 @@ function QuoteSkeleton() {
           <LineSkeleton size="text-sm" className="w-36" />
           <LineSkeleton size="text-sm" className="w-48" />
         </div>
+        <FoldSkeleton title={COPY.issuer} />
       </div>
       <div
         aria-hidden
@@ -385,6 +386,7 @@ function QuoteSkeleton() {
           </div>
           <JobRecordSkeleton />
         </div>
+        <PhoneActionSkeleton />
       </div>
     </>
   );

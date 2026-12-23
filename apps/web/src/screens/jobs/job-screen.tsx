@@ -101,8 +101,15 @@ export function JobScreen({ jobId }: JobScreenProps) {
       <DetailHeaderSkeleton
         back={{ href: APP_ROUTES.jobs, label: COPY.title }}
         icon={<BriefcaseBusiness aria-hidden />}
+        badge
         figure={COPY.detail.total}
-        actions={<Skeleton className="size-10" />}
+        actions={
+          <>
+            <Skeleton className="sm:hidden" />
+            <Skeleton className="sm:hidden" />
+            <Skeleton className="size-10" />
+          </>
+        }
       />
       <div
         aria-hidden
@@ -113,25 +120,25 @@ export function JobScreen({ jobId }: JobScreenProps) {
           <ol className="pt-1">
             <PaymentStepsSkeleton count={2} />
           </ol>
-          <p className="flex items-center justify-between gap-3 border-t border-line px-4 py-3 sm:px-5">
+          <p className="flex items-center justify-between gap-3 border-t border-line px-4 py-3 phone:hidden sm:px-5">
             <span className="text-sm text-muted">{COPY.detail.total}</span>
             <LineSkeleton size="text-lg" className="w-24" />
           </p>
         </div>
         <div className="flex min-w-0 flex-col gap-4">
-          <div className="fw-panel">
+          <div className="fw-panel phone:hidden">
             <p className={PANEL_TITLE}>{COPY.detail.linkGroup}</p>
             <div className="px-4 py-4 sm:px-5">
               <CopyValueSkeleton label={COPY.detail.linkLabel} />
             </div>
           </div>
           <JobRecordSkeleton />
-          <div className="fw-panel">
+          <div className="fw-panel phone:-order-1">
             <p className={PANEL_TITLE}>{COPY.detail.client}</p>
-            <div className="px-4 py-3 sm:px-5">
-              <LineSkeleton size="text-sm" className="w-32" />
+            <div className="px-4 py-3 phone:pt-1 sm:px-5">
+              <LineSkeleton size="text-sm phone:text-base" className="w-32" />
               <LineSkeleton size="mt-0.5 text-sm" className="w-44" />
-              <LineSkeleton size="mt-0.5 text-sm" className="w-24" />
+              <LineSkeleton size="mt-0.5 text-sm phone:hidden" className="w-24" />
             </div>
           </div>
         </div>

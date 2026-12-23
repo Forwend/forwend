@@ -21,6 +21,7 @@ import { WEBHOOKS_COPY as COPY } from "@/features/webhooks/constants/webhooks-co
 import { endpointPlace } from "@/features/webhooks/lib/webhooks";
 import type { WebhookEndpoint } from "@/features/webhooks/types/webhooks";
 import { LoadError } from "@/shared/components/load-error";
+import { LineSkeleton } from "@/shared/components/rows-skeleton";
 import { dateTime, shortDate } from "@/shared/lib/dates";
 
 export interface WebhooksProps {
@@ -65,7 +66,11 @@ export function Webhooks({ profileId, merchant }: WebhooksProps) {
           </h2>
           {allTest ? <Badge tone={TONES.warning}>{COPY.testMode}</Badge> : null}
         </div>
-        {loading ? null : <EndpointDialog profileId={profileId} stores={storeList} />}
+        {loading ? (
+          <Skeleton className="h-8 w-32 phone:h-9" />
+        ) : (
+          <EndpointDialog profileId={profileId} stores={storeList} />
+        )}
         <p className="w-full text-xs text-muted phone:text-sm">{COPY.intro}</p>
       </div>
       {loading ? (
@@ -190,10 +195,17 @@ function EndpointsSkeleton() {
   return (
     <ul aria-hidden className="divide-y divide-line">
       {[0, 1].map((i) => (
-        <li key={i} className="flex h-14 items-center gap-6 px-4 sm:px-5">
-          <span className="flex flex-col gap-1.5">
-            <Skeleton className="h-4 w-32" />
-            <Skeleton className="h-3 w-44" />
+        <li
+          key={i}
+          className="flex min-h-14 items-center gap-6 px-4 py-1.5 phone:py-2.5 sm:px-5 @3xl:h-14 @3xl:py-0"
+        >
+          <span>
+            <LineSkeleton size="text-sm phone:text-base" className="w-32" />
+            <LineSkeleton size="text-xs phone:text-sm" className="w-44" />
+            <span className="block text-xs phone:text-sm @3xl:hidden">
+              <LineSkeleton className="w-40" />
+              <Skeleton className="mt-1 h-6 w-32" />
+            </span>
           </span>
           <Skeleton className="hidden h-4 w-28 @3xl:block" />
           <Skeleton className="hidden h-5 w-12 @3xl:block" />

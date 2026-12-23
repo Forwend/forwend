@@ -53,12 +53,12 @@ export function LatestPayments({ profileId }: { profileId: string }) {
           <RowsSkeleton count={SHOWN}>
             <Skeleton className="size-8 shrink-0 rounded-pill phone:fw-row-tile" />
             <span className="min-w-0 flex-1">
-              <LineSkeleton size="text-sm" className="w-2/5" />
-              <LineSkeleton size="text-xs" className="w-1/4" />
+              <LineSkeleton size="text-sm phone:text-row" className="w-2/5" />
+              <LineSkeleton size="text-xs phone:text-note" className="w-1/4" />
             </span>
             <span className="flex shrink-0 flex-col items-end gap-1">
-              <LineSkeleton size="text-sm" className="w-16" />
-              <Skeleton className="h-6 w-20" />
+              <LineSkeleton size="text-sm phone:text-row" className="w-16" />
+              <Skeleton className="h-6 w-20 phone:my-1.25 phone:h-2.75 phone:w-14" />
             </span>
           </RowsSkeleton>
         ) : rows.length === 0 ? (

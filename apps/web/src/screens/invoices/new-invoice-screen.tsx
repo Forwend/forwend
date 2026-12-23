@@ -25,6 +25,7 @@ import { can } from "@/features/profiles/lib/profile";
 import { useListStoresQuery } from "@/features/stores/api/stores-api";
 import { PageTitle } from "@/shared/components/page-title";
 import { EditorSkeleton } from "@/shared/components/step-form";
+import { APP_ROUTES } from "@/shared/config/routes";
 import { tokensOn } from "@/shared/lib/chains";
 import { dateTime } from "@/shared/lib/dates";
 
@@ -115,7 +116,12 @@ export function NewInvoiceScreen() {
           </Button>
         </div>
       ) : !tokens || loadingStart || loadingBilling || loadingStores ? (
-        <EditorSkeleton />
+        <EditorSkeleton
+          title={COPY.title}
+          cancelHref={APP_ROUTES.invoices}
+          cancel={COPY.cancel}
+          preview
+        />
       ) : billingNeeded ? (
         <BillingNeeded why={NEW_INVOICE_COPY.billingNeeded} then={BILLING_THEN.newInvoice} />
       ) : tokens.length === 0 ? (

@@ -58,7 +58,7 @@ export function ClientInvoices({ profileId, client }: ClientInvoicesProps) {
           retrying={list.isFetching}
         />
       ) : !list.currentData ? (
-        <DataTableSkeleton status count={3} className="fw-panel" />
+        <DataTableSkeleton leading={false} status="end" count={3} className="fw-panel" />
       ) : rows.length === 0 ? (
         <EmptyState icon={FileText} title={COPY.noInvoices} description={COPY.noInvoicesText} />
       ) : (

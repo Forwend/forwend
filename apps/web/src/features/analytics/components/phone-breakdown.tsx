@@ -7,6 +7,7 @@ import { BREAKDOWN_ROWS } from "@/features/analytics/constants/analytics";
 import { ANALYTICS_COPY as COPY } from "@/features/analytics/constants/analytics-copy";
 import { countText, shareText, volumeText } from "@/features/analytics/lib/analytics";
 import type { AnalyticsPart } from "@/features/analytics/types/analytics";
+import { LineSkeleton } from "@/shared/components/rows-skeleton";
 
 export interface PhoneBreakdownRow {
   id: string;
@@ -31,11 +32,22 @@ export function PhoneBreakdown({ lists }: PhoneBreakdownProps) {
   const [all, setAll] = useState(false);
   if (!lists)
     return (
-      <div aria-hidden className="flex flex-col gap-4">
+      <div aria-hidden className="flex flex-col gap-2">
         <Skeleton className="h-11 w-full" />
-        {[0, 1, 2].map((i) => (
-          <Skeleton key={i} className="h-12 w-full" />
-        ))}
+        <ul className="flex flex-col">
+          {[0, 1, 2].map((i) => (
+            <li key={i} className={`${ROW} justify-between`}>
+              <span>
+                <LineSkeleton size="text-row" className="w-28" />
+                <LineSkeleton size="text-note" className="w-20" />
+              </span>
+              <span className="flex flex-col items-end">
+                <LineSkeleton size="text-row" className="w-24" />
+                <LineSkeleton size="text-note" className="w-8" />
+              </span>
+            </li>
+          ))}
+        </ul>
       </div>
     );
   const filled = lists.filter((l) => l.rows.length > 0);

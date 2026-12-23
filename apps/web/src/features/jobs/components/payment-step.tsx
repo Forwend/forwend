@@ -24,7 +24,7 @@ export interface PaymentStepProps {
 const ROW = "grid grid-cols-[1.5rem_minmax(0,1fr)_auto] gap-x-3 px-4 sm:px-5";
 const MARKER = "grid size-6 shrink-0 place-items-center rounded-pill border-2";
 const body = (last: boolean) =>
-  cx("flex min-w-0 flex-col items-start gap-1 pt-3", last ? "pb-4" : "pb-5");
+  cx("flex min-w-0 flex-col items-start gap-1 pt-3", last ? "pb-4 phone:pb-0" : "pb-5 phone:pb-4");
 
 function Rail({ payment, first, last }: Pick<PaymentStepProps, "payment" | "first" | "last">) {
   const step = paymentStep(payment);
@@ -93,11 +93,15 @@ export function PaymentStepsSkeleton({ count }: { count: number }) {
         </span>
         <div className={body(last)}>
           <LineSkeleton size="w-full" className="w-40 max-w-full" />
-          <LineSkeleton size="w-full text-sm" className="w-56 max-w-full" />
-          <LineSkeleton size="text-sm" className="w-20" />
+          <LineSkeleton
+            size="w-full text-sm phone:py-1.25"
+            className="w-56 max-w-full phone:w-28"
+          />
+          <LineSkeleton size="text-sm phone:hidden" className="w-20" />
         </div>
-        <span className="pt-3">
+        <span className="flex flex-col items-end gap-1 pt-3">
           <LineSkeleton className="w-20" />
+          <LineSkeleton size="py-1.25 text-sm sm:hidden" className="w-20" />
         </span>
       </li>
     );

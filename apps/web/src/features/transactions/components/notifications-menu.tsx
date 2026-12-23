@@ -214,7 +214,10 @@ export function NotificationsMenu({
             </MenuItem>
           </>
         ) : loading ? (
-          <div aria-hidden className="flex flex-col gap-1 px-3 pb-2">
+          <div
+            aria-hidden
+            className="flex flex-col gap-1 px-3 pb-2 phone:gap-0 phone:px-2 phone:pb-0"
+          >
             {[0, 1, 2].map((i) => (
               <div key={i} className="flex items-center gap-3 py-2">
                 <Skeleton className="size-8 shrink-0 rounded-pill phone:size-11 phone:rounded-md" />
@@ -222,6 +225,7 @@ export function NotificationsMenu({
                   <Skeleton className="h-3.5 w-3/5" />
                   <Skeleton className="h-3 w-2/5" />
                 </span>
+                <Skeleton className="h-3.5 w-16 self-start" />
               </div>
             ))}
           </div>

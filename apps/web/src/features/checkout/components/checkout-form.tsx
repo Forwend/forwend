@@ -308,6 +308,7 @@ export function CheckoutFormSkeleton() {
         {COPY.amount}
       </p>
       <Skeleton className="h-16 w-48" />
+      <Skeleton className="h-8 w-44" />
     </SaleCard>
   );
 }

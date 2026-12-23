@@ -22,6 +22,7 @@ import type { AgentPayment } from "@/features/agents/types/agents";
 import { AssetIcon } from "@/shared/components/chains/asset-icon";
 import { ExplorerLink } from "@/shared/components/chains/explorer-link";
 import { LoadError } from "@/shared/components/load-error";
+import { LineSkeleton } from "@/shared/components/rows-skeleton";
 import { LIVE_QUERY } from "@/shared/config/refresh";
 import { chainName } from "@/shared/lib/chains";
 import { dateTime, shortDate } from "@/shared/lib/dates";
@@ -176,8 +177,11 @@ function PaymentsSkeleton() {
   return (
     <ul aria-hidden className="divide-y divide-line">
       {[0, 1, 2].map((i) => (
-        <li key={i} className="flex h-14 items-center gap-6 px-4 sm:px-5">
-          <Skeleton className="h-4 w-40" />
+        <li key={i} className="flex h-14 items-center gap-6 px-4 phone:h-17 sm:px-5">
+          <span>
+            <LineSkeleton className="w-40" />
+            <LineSkeleton size="text-xs phone:text-sm @3xl:hidden" className="w-48" />
+          </span>
           <Skeleton className="hidden h-4 w-24 @3xl:block" />
           <Skeleton className="ml-auto h-4 w-16" />
         </li>

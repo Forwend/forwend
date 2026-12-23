@@ -20,11 +20,13 @@ import { TEAM_ERRORS } from "@/features/team/constants/team";
 import { INVITE_COPY as COPY } from "@/features/team/constants/team-copy";
 import { apiError, notFound } from "@/shared/api/api-error";
 import { LoadError } from "@/shared/components/load-error";
+import { PhoneActionSkeleton } from "@/shared/components/phone-action-skeleton";
+import { LineSkeleton } from "@/shared/components/rows-skeleton";
 import { APP_ROUTES } from "@/shared/config/routes";
 import { PHONE_ACTION } from "@/shared/constants/phone-action";
 import { dateTime } from "@/shared/lib/dates";
 
-const PANEL = "fw-panel w-full max-w-md overflow-hidden phone:w-auto";
+const PANEL = "fw-panel w-full max-w-md overflow-hidden phone:w-auto phone:justify-self-stretch";
 const SECTION = "flex flex-col gap-3 px-4 py-5 sm:px-5";
 const ACTION = "w-full sm:w-auto sm:self-start";
 
@@ -143,20 +145,25 @@ export function InviteSkeleton({ label }: { label: string }) {
   return (
     <div role="status" className={PANEL}>
       <span className="sr-only">{label}</span>
-      <div aria-hidden className="flex flex-col gap-3 px-4 pt-6 pb-5 sm:px-5">
-        <Skeleton className="h-7 w-48" />
-        <Skeleton className="h-4 w-64 max-w-full" />
+      <div
+        aria-hidden
+        className="flex flex-col gap-2 px-4 pt-6 pb-5 phone:items-center phone:pb-8 sm:px-5"
+      >
+        <LineSkeleton size="text-2xl phone:text-3xl" className="w-56" />
+        <LineSkeleton size="text-sm phone:text-base" className="w-64 max-w-full" />
+        <LineSkeleton size="-mt-2 sm:hidden" className="w-48" />
       </div>
-      <div aria-hidden className="flex flex-col gap-4 border-y border-line px-4 py-4 sm:px-5">
-        {[0, 1, 2].map((i) => (
-          <span key={i} className="flex justify-between gap-4">
-            <Skeleton className="h-4 w-20" />
-            <Skeleton className="h-4 w-36" />
+      <div aria-hidden className="divide-y divide-line border-y border-line">
+        {[0, 1, 2, 3].map((i) => (
+          <span key={i} className="flex min-h-10 items-center justify-between gap-4 px-4 sm:px-5">
+            <LineSkeleton size="text-sm" className="w-20" />
+            <LineSkeleton size="text-sm" className="w-36" />
           </span>
         ))}
       </div>
       <div aria-hidden className={SECTION}>
-        <Skeleton className={`h-10 ${ACTION} sm:w-32`} />
+        <Skeleton className="h-10 phone:hidden sm:w-32" />
+        <PhoneActionSkeleton />
       </div>
     </div>
   );

@@ -131,7 +131,7 @@ export function AppHeader({
               {bar.title}
             </p>
           ) : (
-            <LineSkeleton size="text-base" className="w-28" />
+            <LineSkeleton size="text-base" className={`w-28 ${bar.back ? "mx-auto" : ""}`} />
           )}
         </div>
       ) : (

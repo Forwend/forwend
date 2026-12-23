@@ -1,4 +1,4 @@
-import { buttonClasses, cx } from "@forwend/ui-web";
+import { buttonClasses, cx, Skeleton } from "@forwend/ui-web";
 import { CircleCheck, Clock, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -87,15 +87,26 @@ export function ReconciliationSummary({ assets }: { assets: readonly Reconciliat
 const ICON = "mt-0.5 size-[var(--fw-icon-md)] shrink-0";
 
 export function ReconciliationSummarySkeleton() {
-  return <LineSkeleton size="text-base" className="w-48" />;
+  return (
+    <div className="flex flex-col gap-4">
+      <span aria-hidden className="flex items-center gap-3">
+        <Skeleton className={ICON} />
+        <LineSkeleton size="text-base" className="w-48" />
+      </span>
+      <ReconciliationTotals />
+    </div>
+  );
 }
 
-/** What came in leads; where it is now stays quiet beside it. Each stablecoin counts as $1. */
-export function ReconciliationTotals({ assets }: { assets: readonly ReconciliationAsset[] }) {
+/** What came in leads; where it is now stays quiet beside it. Each stablecoin counts as $1. No assets while they load. */
+export function ReconciliationTotals({ assets }: { assets?: readonly ReconciliationAsset[] }) {
   return (
-    <dl className="flex flex-col gap-y-2.5 py-2 phone:grid phone:grid-cols-2 phone:gap-2 phone:[&>:last-child]:col-span-2 md:flex-row md:items-end md:gap-x-8">
+    <dl
+      aria-busy={!assets}
+      className="flex flex-col gap-y-2.5 py-2 phone:grid phone:grid-cols-2 phone:gap-2 phone:[&>:last-child]:col-span-2 md:flex-row md:items-end md:gap-x-8"
+    >
       {TOTALS.map((part, i) => {
-        const cents = totalCents(assets, part);
+        const cents = assets && totalCents(assets, part);
         const lead = i === 0;
         return (
           <div
@@ -109,16 +120,22 @@ export function ReconciliationTotals({ assets }: { assets: readonly Reconciliati
           >
             <dt className="text-sm text-muted">{RECONCILIATION_COPY.flow[part]}</dt>
             <dd
-              title={usdText(cents)}
+              title={cents === undefined ? undefined : usdText(cents)}
               className={cx(
                 "font-medium text-ink tabular-nums",
                 lead ? "text-3xl phone:text-4xl phone:tracking-tighter" : "text-base",
               )}
             >
-              {shortUsd(cents)}{" "}
-              <span className="text-unit font-normal text-muted phone:text-sm phone:tracking-normal">
-                {MONEY_COPY.usd}
-              </span>
+              {cents === undefined ? (
+                <LineSkeleton className={lead ? "w-44" : "w-20"} />
+              ) : (
+                <>
+                  {shortUsd(cents)}{" "}
+                  <span className="text-unit font-normal text-muted phone:text-sm phone:tracking-normal">
+                    {MONEY_COPY.usd}
+                  </span>
+                </>
+              )}
             </dd>
           </div>
         );

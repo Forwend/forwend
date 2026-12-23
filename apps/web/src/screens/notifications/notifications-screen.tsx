@@ -6,6 +6,7 @@ import { NotificationsForm } from "@/features/profiles/components/notifications-
 import { NOTIFICATIONS_COPY as COPY } from "@/features/profiles/constants/profiles-copy";
 import { useAppSession } from "@/features/profiles/hooks/use-app-session";
 import { LoadError } from "@/shared/components/load-error";
+import { LineSkeleton } from "@/shared/components/rows-skeleton";
 import { SETTINGS_TITLE, SettingsGroup } from "@/shared/components/settings-group";
 
 export function NotificationsScreen() {
@@ -22,12 +23,12 @@ export function NotificationsScreen() {
             onRetry={() => void settings.refetch()}
           />
         ) : settings.currentData === undefined ? (
-          <div aria-hidden className="fw-panel flex flex-col gap-2 px-4 py-4 sm:px-5">
-            <span className="flex items-center justify-between gap-4">
+          <div aria-hidden className="fw-panel flex flex-col gap-1 px-4 py-3 sm:px-5">
+            <span className="flex min-h-11 items-center justify-between gap-4">
               <Skeleton className="h-4 w-28" />
               <Skeleton className="h-6 w-11 rounded-pill" />
             </span>
-            <Skeleton className="h-3 w-48 max-w-full" />
+            <LineSkeleton size="-mt-1.5 mb-1 text-sm" className="w-48 max-w-full" />
           </div>
         ) : (
           <NotificationsForm

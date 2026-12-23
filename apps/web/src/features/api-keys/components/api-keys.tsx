@@ -22,6 +22,8 @@ import { API_KEYS_COPY as COPY } from "@/features/api-keys/constants/api-keys-co
 import type { ApiKey } from "@/features/api-keys/types/api-keys";
 import { useListStoresQuery } from "@/features/stores/api/stores-api";
 import { LoadError } from "@/shared/components/load-error";
+import { PhoneActionSkeleton } from "@/shared/components/phone-action-skeleton";
+import { LineSkeleton } from "@/shared/components/rows-skeleton";
 import { dateTime, shortDate } from "@/shared/lib/dates";
 
 export interface ApiKeysProps {
@@ -70,7 +72,12 @@ export function ApiKeys({ profileId, merchant }: ApiKeysProps) {
           </h2>
           {allTest ? <Badge tone={TONES.warning}>{COPY.testMode}</Badge> : null}
         </div>
-        {loading ? null : (
+        {loading ? (
+          <>
+            <Skeleton className="h-8 w-24 phone:hidden" />
+            <PhoneActionSkeleton />
+          </>
+        ) : (
           <NewKeyDialog
             profileId={profileId}
             stores={merchant ? (stores.currentData ?? []) : null}
@@ -184,8 +191,18 @@ function KeysSkeleton() {
   return (
     <ul aria-hidden className="divide-y divide-line">
       {[0, 1].map((i) => (
-        <li key={i} className="flex h-14 items-center gap-6 px-4 sm:px-5">
-          <Skeleton className="h-4 w-36" />
+        <li
+          key={i}
+          className="flex min-h-14 items-center gap-6 px-4 py-1.5 phone:py-2.5 sm:px-5 @3xl:h-14 @3xl:py-0"
+        >
+          <span>
+            <LineSkeleton size="text-sm phone:text-base" className="w-36" />
+            <span className="block text-xs phone:text-sm @3xl:hidden">
+              <LineSkeleton className="w-48" />
+              <LineSkeleton size="sm:hidden" className="w-40" />
+              <LineSkeleton className="w-24" />
+            </span>
+          </span>
           <Skeleton className="hidden h-4 w-28 @3xl:block" />
           <Skeleton className="hidden h-4 flex-1 @3xl:block" />
           <Skeleton className="ml-auto size-8" />

@@ -1,6 +1,6 @@
 "use client";
 
-import { EmptyState, Sheet, Skeleton, StepTransition } from "@forwend/ui-web";
+import { EmptyState, Sheet, StepTransition } from "@forwend/ui-web";
 import { skipToken } from "@reduxjs/toolkit/query";
 import { WalletMinimal } from "lucide-react";
 import { type FormEvent, type ReactNode, useState } from "react";
@@ -16,6 +16,7 @@ import {
 import { SendAddressStep } from "@/features/send/components/send-address-step";
 import { SendAmountStep } from "@/features/send/components/send-amount-step";
 import { SendAssetStep } from "@/features/send/components/send-asset-step";
+import { Choices } from "@/features/send/components/send-choices";
 import { SendProgress } from "@/features/send/components/send-progress";
 import { SendRecipientStep } from "@/features/send/components/send-recipient-step";
 import { SendReview } from "@/features/send/components/send-review";
@@ -38,6 +39,7 @@ import type {
   SendStep,
 } from "@/features/send/types/send";
 import { LoadError } from "@/shared/components/load-error";
+import { ChoicesSkeleton } from "@/shared/components/rows-skeleton";
 import { AMOUNT_ERRORS } from "@/shared/constants/money";
 import { parseTokenAmount } from "@/shared/lib/money";
 
@@ -245,12 +247,9 @@ export function SendSheet({
     body = <LoadError message={SEND_COPY.failedToPrepare} onRetry={onRetry} />;
   } else if (!balances) {
     body = (
-      <div aria-hidden className="flex flex-col gap-2">
-        <Skeleton className="h-4 w-14" />
-        {[0, 1, 2].map((i) => (
-          <Skeleton key={i} className="h-14" />
-        ))}
-      </div>
+      <Choices title={SEND_COPY.yourProfiles}>
+        <ChoicesSkeleton icon="size-9 phone:size-11 phone:rounded-md" />
+      </Choices>
     );
   } else if (step === SEND_STEPS.to) {
     body = (

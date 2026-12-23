@@ -103,10 +103,14 @@ export function DetailHeader({
 export function DetailHeaderSkeleton({
   back,
   icon,
+  badge,
   meta = <LineSkeleton size="w-full" className="w-64 max-w-full" />,
   figure,
-  actions = <Skeleton className="h-10 w-72 max-w-full" />,
-}: Pick<DetailHeaderProps, "back" | "icon" | "meta" | "actions"> & { figure?: string }) {
+  actions,
+}: Pick<DetailHeaderProps, "back" | "icon" | "meta" | "actions"> & {
+  badge?: boolean;
+  figure?: string;
+}) {
   return (
     <div className="flex flex-col gap-4">
       {back ? <BackLink href={back.href} label={back.label} /> : null}
@@ -114,13 +118,14 @@ export function DetailHeaderSkeleton({
         <DetailHeader
           icon={icon}
           title={<LineSkeleton className="w-48 max-w-full" />}
+          badges={badge ? <Skeleton className="h-6 w-18" /> : undefined}
           meta={meta}
           figure={
             figure
               ? {
                   label: figure,
                   value: (
-                    <span className="inline-block w-24 align-top">
+                    <span className="inline-block w-24 align-top phone:w-44">
                       <LineSkeleton className="w-full" />
                     </span>
                   ),
@@ -143,10 +148,10 @@ export function DetailsPanelSkeleton({ title, rows }: { title: string; rows: num
         {Array.from({ length: rows }, (_, i) => i).map((row) => (
           <div
             key={row}
-            className="flex min-h-10 items-center justify-between gap-4 px-4 py-2.5 sm:px-5"
+            className="flex min-h-10 items-center justify-between gap-4 px-4 py-2.5 phone:py-2 sm:px-5"
           >
-            <LineSkeleton size="text-sm" className="w-20" />
-            <LineSkeleton size="text-sm" className={row % 2 ? "w-24" : "w-32"} />
+            <LineSkeleton size="text-sm phone:text-row" className="w-20" />
+            <LineSkeleton size="text-sm phone:text-row" className={row % 2 ? "w-24" : "w-32"} />
           </div>
         ))}
       </div>

@@ -36,6 +36,14 @@ export function StoreFormScreen({ storeId }: StoreFormScreenProps) {
     defaultClose: DEFAULT_CLOSE,
     tokens: tokens.currentData ?? [],
   };
+  const skeleton = (
+    <EditorSkeleton
+      title={storeId ? COPY.editTitle : COPY.newTitle}
+      cancelHref={storeId ? `${APP_ROUTES.stores}/${storeId}` : APP_ROUTES.stores}
+      cancel={COPY.cancel}
+      editing={Boolean(storeId)}
+    />
+  );
   return (
     <div className="flex max-w-6xl flex-col gap-6">
       <div className="flex min-w-0 flex-col gap-2 max-sm:contents">
@@ -53,7 +61,7 @@ export function StoreFormScreen({ storeId }: StoreFormScreenProps) {
       ) : tokens.isError ? (
         <LoadError message={COPY.tokensFailed} onRetry={() => void tokens.refetch()} />
       ) : !tokens.currentData ? (
-        <EditorSkeleton />
+        skeleton
       ) : !storeId ? (
         <StoreForm key={profile.profileId} {...form} />
       ) : store ? (
@@ -62,7 +70,7 @@ export function StoreFormScreen({ storeId }: StoreFormScreenProps) {
       ) : read.isError && !notFound(read.error) ? (
         <LoadError message={COPY.failed} onRetry={() => void read.refetch()} />
       ) : !read.isError ? (
-        <EditorSkeleton />
+        skeleton
       ) : (
         <div className="flex flex-col items-start gap-3 text-sm text-muted">
           {COPY.gone}

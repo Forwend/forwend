@@ -1,6 +1,8 @@
+import { Skeleton } from "@forwend/ui-web";
 import Image from "next/image";
 import { storeLogoUrl } from "@/features/stores/lib/stores";
 import type { StoreBrand } from "@/features/stores/types/stores";
+import { LineSkeleton } from "@/shared/components/rows-skeleton";
 
 export interface PayeeProps {
   name: string;
@@ -41,6 +43,23 @@ export function Payee({ name, subtitle, brand, as: Name = "h1", logoSrc }: Payee
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <Name className="text-lg font-semibold break-words text-ink sm:text-xl">{name}</Name>
         <p className="text-sm text-muted">{subtitle}</p>
+      </div>
+    </div>
+  );
+}
+
+/** Payee while its page loads. */
+export function PayeeSkeleton({ subtitle }: { subtitle?: string }) {
+  return (
+    <div className="flex items-center gap-3 phone:flex-col">
+      <Skeleton className="size-10 shrink-0 rounded-md phone:size-14 sm:size-11" />
+      <div className="flex min-w-0 flex-col gap-0.5 phone:items-center">
+        <LineSkeleton size="text-lg sm:text-xl" className="w-40" />
+        {subtitle ? (
+          <p className="text-sm text-muted">{subtitle}</p>
+        ) : (
+          <LineSkeleton size="text-sm" className="w-24" />
+        )}
       </div>
     </div>
   );

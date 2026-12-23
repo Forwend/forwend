@@ -82,7 +82,7 @@ export function JobsTable({ profileId }: JobsTableProps) {
           retrying={list.isFetching}
         />
       ) : !data ? (
-        <DataTableSkeleton count={SKELETON_ROWS} className="fw-panel" />
+        <DataTableSkeleton status="end" count={SKELETON_ROWS} className="fw-panel" />
       ) : noJobs ? (
         <EmptyState
           page

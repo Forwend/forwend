@@ -15,7 +15,7 @@ import { Backdrop } from "@/features/pay/components/backdrop";
 import { Closes } from "@/features/pay/components/closes";
 import { LoadFailed } from "@/features/pay/components/load-failed";
 import type { Choice } from "@/features/pay/components/option-picker";
-import { PayBox } from "@/features/pay/components/pay-box";
+import { PayBox, PHONE_CARD } from "@/features/pay/components/pay-box";
 import { PaySummary } from "@/features/pay/components/pay-summary";
 import { PayTerms } from "@/features/pay/components/pay-terms";
 import { EMBED_LAYOUTS } from "@/features/pay/constants/embed";
@@ -33,10 +33,14 @@ import {
 import { checkedReceiveAddress } from "@/features/pay/lib/receive-address";
 import { readTab, shownKey } from "@/features/pay/lib/tab-memory";
 import type { EmbedLayout } from "@/features/pay/types/pay";
+import { PayeeSkeleton } from "@/features/stores/components/payee";
 import { errorStatus, HTTP_STATUS } from "@/shared/api/api-error";
+import { PhoneActionSkeleton } from "@/shared/components/phone-action-skeleton";
+import { LineSkeleton } from "@/shared/components/rows-skeleton";
 import { ServerStrip } from "@/shared/components/server-strip";
 import { LIVE_QUERY, REFRESH_MS } from "@/shared/config/refresh";
 import { CROSS_CHAIN_STATUSES } from "@/shared/constants/chains";
+import { PHONE_FIGURE_SKELETON } from "@/shared/constants/phone-figure";
 import { useNow } from "@/shared/hooks/use-now";
 import { crossChainMoving } from "@/shared/lib/chains";
 
@@ -201,17 +205,23 @@ function PaySkeleton() {
         {COPY.loading}
       </span>
       <div aria-busy="true" className={`contents lg:flex lg:flex-col lg:gap-6 lg:pt-8 ${LEFT_PAD}`}>
-        <div className="order-1 flex flex-col gap-5 lg:gap-6">
-          <div className="flex items-center gap-3">
-            <Skeleton className="size-10 rounded-md sm:size-11" />
-            <div className="flex flex-col gap-2">
-              <Skeleton className="h-5 w-40" />
-              <Skeleton className="h-4 w-24" />
-            </div>
+        <div className="order-1 flex flex-col gap-5 phone:items-center phone:gap-9 phone:pt-2 lg:gap-6">
+          <PayeeSkeleton />
+          <div className="flex flex-col gap-1.5 phone:items-center phone:gap-3">
+            <LineSkeleton size="text-sm phone:text-base" className="w-24" />
+            <Skeleton className={`h-10 w-48 ${PHONE_FIGURE_SKELETON}`} />
+            <LineSkeleton size="text-base" className="w-28" />
           </div>
-          <div className="flex flex-col gap-2">
-            <Skeleton className="h-4 w-20" />
-            <Skeleton className="h-9 w-48" />
+        </div>
+        <div aria-hidden className="order-3 flex flex-col gap-4 lg:gap-5">
+          <LineSkeleton size="phone:text-lg" className="w-32" />
+          <div className="flex flex-col gap-3">
+            {[0, 1].map((row) => (
+              <span key={row} className="flex justify-between gap-4">
+                <LineSkeleton size="text-sm" className="w-28" />
+                <LineSkeleton size="text-sm" className="w-20" />
+              </span>
+            ))}
           </div>
         </div>
       </div>
@@ -219,13 +229,19 @@ function PaySkeleton() {
         aria-hidden
         className={`order-2 flex min-w-0 flex-col gap-4 lg:self-stretch lg:py-8 lg:pl-16 ${RIGHT_PAD}`}
       >
+        <LineSkeleton
+          size="self-end text-sm max-lg:self-start phone:self-center"
+          className="w-36"
+        />
         <div className="lg:my-auto">
-          <div className="fw-panel flex flex-col gap-4 p-4 sm:p-5">
-            <Skeleton className="h-5 w-20" />
-            <Skeleton className="h-12" />
-            <Skeleton className="h-12" />
+          <div className={`fw-panel flex flex-col gap-4 p-4 sm:p-5 ${PHONE_CARD}`}>
+            <LineSkeleton size="text-sm phone:hidden" className="w-20" />
+            <Skeleton className="h-11" />
+            <Skeleton className="h-9 w-32" />
+            <Skeleton className="h-12 phone:hidden" />
           </div>
         </div>
+        <PhoneActionSkeleton />
       </div>
     </>
   );

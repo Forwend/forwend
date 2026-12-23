@@ -63,36 +63,46 @@ export function LinkScreen({ linkId }: LinkScreenProps) {
         <DetailHeaderSkeleton
           back={{ href: APP_ROUTES.links, label: COPY.backToList }}
           icon={<Link2 aria-hidden />}
+          badge
           figure={COPY.price}
-          actions={<Skeleton className="size-10" />}
+          actions={
+            <>
+              <Skeleton className="sm:hidden" />
+              <Skeleton className="sm:hidden" />
+              <Skeleton className="size-10" />
+            </>
+          }
         />
-        <div aria-hidden className={RECORD_COLUMNS}>
-          <div className="flex min-w-0 flex-col gap-5">
+        <div aria-hidden className={cx(RECORD_COLUMNS, "phone:contents")}>
+          <div className="flex min-w-0 flex-col gap-5 phone:contents">
             <div className="fw-panel grid grid-cols-3 divide-x divide-line">
               {[COPY.stats.visits, COPY.stats.paid, COPY.stats.reserved].map((term) => (
                 <div key={term} className="flex min-w-0 flex-col gap-1 px-4 py-4 sm:px-5">
                   <p className="text-sm text-muted">{term}</p>
                   <LineSkeleton size="text-2xl" className="w-10" />
+                  {term === COPY.stats.paid ? (
+                    <LineSkeleton size="text-xs" className="w-14" />
+                  ) : null}
                 </div>
               ))}
             </div>
-            <div className="flex min-w-0 flex-col gap-3">
+            <div className="flex min-w-0 flex-col gap-3 phone:order-1">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-base font-semibold text-ink">{COPY.purchases}</p>
                 <div className="flex items-center gap-2">
                   <Skeleton className="h-8 w-28" />
-                  <Skeleton className="size-10 sm:w-24" />
+                  <Skeleton className="size-10 phone:h-12 sm:w-24" />
                 </div>
               </div>
               <PaymentsTableSkeleton />
             </div>
           </div>
-          <div className="flex min-w-0 flex-col gap-5 max-xl:-order-1">
+          <div className="flex min-w-0 flex-col gap-5 phone:order-0 max-xl:-order-1">
             <div className="fw-panel min-w-0">
               <p className={PANEL_TITLE}>{COPY.share}</p>
               <div className="flex flex-col gap-4 px-4 py-4 sm:px-5">
-                <CopyValueSkeleton label={COPY.offer} />
-                <div className="flex rounded-md bg-surface-2 p-3">
+                <CopyValueSkeleton label={COPY.offer} tiles />
+                <div className="flex rounded-md bg-surface-2 p-3 phone:bg-transparent phone:p-0">
                   <Skeleton className="size-24" />
                 </div>
               </div>

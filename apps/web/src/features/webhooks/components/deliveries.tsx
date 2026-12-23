@@ -21,6 +21,7 @@ import type { Delivery, WebhookEndpoint } from "@/features/webhooks/types/webhoo
 import { failureText } from "@/shared/api/api-error";
 import { LoadError } from "@/shared/components/load-error";
 import { RecordLink } from "@/shared/components/record-link";
+import { LineSkeleton } from "@/shared/components/rows-skeleton";
 import { LIVE_QUERY } from "@/shared/config/refresh";
 import { APP_ROUTES } from "@/shared/config/routes";
 
@@ -119,13 +120,16 @@ export function Deliveries({ profileId, endpoint }: DeliveriesProps) {
           className="divide-y divide-line rounded-lg border border-line phone:border-0"
         >
           {[0, 1, 2].map((i) => (
-            <li key={i} className="flex items-center gap-3 px-4 py-3 phone:px-0">
-              <span className="flex flex-1 flex-col gap-1.5">
-                <Skeleton className="h-4 w-36" />
-                <Skeleton className="h-3 w-28" />
-              </span>
-              <Skeleton className="h-6 w-16" />
-              <Skeleton className="h-8 w-16" />
+            <li key={i} className="flex flex-col gap-2 px-4 py-3 phone:px-0">
+              <div className="flex items-center gap-3 phone:flex-wrap phone:justify-between phone:gap-y-2">
+                <span className="flex-1 phone:basis-full">
+                  <LineSkeleton size="text-sm phone:text-base" className="w-36" />
+                  <LineSkeleton size="text-xs phone:text-sm" className="w-28" />
+                </span>
+                <Skeleton className="h-6 w-16" />
+                <Skeleton className="h-8 w-16 phone:h-9" />
+              </div>
+              <LineSkeleton size="text-xs phone:py-3.5 phone:text-sm" className="w-20" />
             </li>
           ))}
         </ul>

@@ -66,14 +66,14 @@ export function ClientScreen({ clientId }: ClientScreenProps) {
         />
         <div aria-hidden className={RECORD_COLUMNS}>
           <div className="flex min-w-0 flex-col gap-3">
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start justify-between gap-3 phone:items-center">
               <div className="min-w-0 flex-1">
                 <p className="text-base font-semibold text-ink">{COPY.invoices}</p>
-                <LineSkeleton size="text-xs" className="w-48 max-w-full" />
+                <LineSkeleton size="text-xs phone:hidden" className="w-48 max-w-full" />
               </div>
-              <Skeleton className="h-8 w-28 shrink-0" />
+              <Skeleton className="h-8 w-28 shrink-0 phone:h-9" />
             </div>
-            <DataTableSkeleton status count={3} className="fw-panel" />
+            <DataTableSkeleton leading={false} status="end" count={3} className="fw-panel" />
           </div>
           <DetailsPanelSkeleton title={COPY.details} rows={7} />
         </div>

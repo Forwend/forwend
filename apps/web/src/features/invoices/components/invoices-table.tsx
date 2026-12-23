@@ -223,7 +223,12 @@ export function InvoicesTable({ profileId, tokens, onRequest }: InvoicesTablePro
           retrying={list.isFetching}
         />
       ) : !data ? (
-        <DataTableSkeleton columns={columns} status count={SKELETON_ROWS} className="fw-panel" />
+        <DataTableSkeleton
+          columns={columns}
+          status="start"
+          count={SKELETON_ROWS}
+          className="fw-panel"
+        />
       ) : noInvoices ? (
         <EmptyState
           page

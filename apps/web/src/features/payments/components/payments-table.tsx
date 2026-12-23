@@ -168,7 +168,7 @@ export function PaymentsTableSkeleton({
       columns={paymentColumns(attention, showStore)}
       leading
       days
-      status
+      status="end"
       count={SKELETON_ROWS}
       className="fw-panel"
     />

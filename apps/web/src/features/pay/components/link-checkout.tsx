@@ -24,12 +24,23 @@ import { LEFT_PAD, RIGHT_PAD } from "@/features/pay/constants/pay";
 import { LINK_PAY_COPY as COPY } from "@/features/pay/constants/pay-copy";
 import { checkLinkAmount, purchaseSearch, readPurchase } from "@/features/pay/lib/link-pay";
 import type { LinkPurchase } from "@/features/pay/types/link-pay";
-import { Payee } from "@/features/stores/components/payee";
+import { Payee, PayeeSkeleton } from "@/features/stores/components/payee";
 import { apiError, errorStatus, HTTP_STATUS } from "@/shared/api/api-error";
+import { PhoneActionSkeleton } from "@/shared/components/phone-action-skeleton";
+import { LineSkeleton } from "@/shared/components/rows-skeleton";
 import { PHONE_ACTION } from "@/shared/constants/phone-action";
-import { PHONE_AMOUNT_FIELD, PHONE_FIGURE } from "@/shared/constants/phone-figure";
+import {
+  PHONE_AMOUNT_FIELD,
+  PHONE_FIGURE,
+  PHONE_FIGURE_SKELETON,
+} from "@/shared/constants/phone-figure";
 import { useKeyboardRoom } from "@/shared/hooks/use-keyboard-room";
 import { usdCents, usdFromCents } from "@/shared/lib/money";
+
+const PAGE =
+  "flex flex-col gap-8 lg:col-span-2 lg:grid lg:grid-cols-subgrid lg:gap-0 lg:self-stretch";
+const OFFER = `flex min-w-0 flex-col gap-6 phone:gap-9 phone:pt-2 phone:text-center lg:pt-8 ${LEFT_PAD}`;
+const PAY = `flex min-w-0 flex-col lg:self-stretch lg:py-8 lg:pl-16 ${RIGHT_PAD}`;
 
 export function LinkCheckout({ slug }: { slug: string }) {
   const link = useGetPublicLinkQuery(slug);
@@ -45,12 +56,29 @@ export function LinkCheckout({ slug }: { slug: string }) {
   if (errorStatus(link.error) === HTTP_STATUS.notFound) notFound();
   if (link.isError) return <LoadFailed onRetry={link.refetch} />;
   return (
-    <div aria-busy="true" className={`flex flex-col gap-4 lg:col-span-2 lg:pt-8 ${LEFT_PAD}`}>
+    <div aria-busy="true" className={PAGE}>
+      <Backdrop />
       <span role="status" className="sr-only">
         {COPY.loading}
       </span>
-      <Skeleton className="h-11 w-2/3" />
-      <Skeleton className="h-24" />
+      <div aria-hidden className={`${OFFER} phone:items-center`}>
+        <PayeeSkeleton subtitle={COPY.title} />
+        <LineSkeleton size="phone:-mb-4 phone:text-lg" className="w-36" />
+        <div className="flex flex-col gap-1.5 phone:items-center phone:gap-3">
+          <p className="text-sm text-muted phone:text-base">{COPY.amount}</p>
+          <Skeleton className={`h-10 w-40 ${PHONE_FIGURE_SKELETON}`} />
+        </div>
+      </div>
+      <div aria-hidden className={PAY}>
+        <div className="fw-panel flex flex-col gap-4 p-4 sm:p-5 lg:my-auto">
+          <div className="flex flex-col gap-1 phone:items-center">
+            <LineSkeleton size="text-sm" className="w-32" />
+            <LineSkeleton size="text-sm" className="w-60 max-w-full" />
+          </div>
+          <Skeleton className="h-12 phone:hidden" />
+        </div>
+        <PhoneActionSkeleton />
+      </div>
     </div>
   );
 }
@@ -186,15 +214,9 @@ function Loaded({ link, onClosed }: { link: PublicLink; onClosed: () => void }) 
   );
 
   return (
-    <section
-      ref={section}
-      aria-labelledby="link-amount"
-      className="flex flex-col gap-8 lg:col-span-2 lg:grid lg:grid-cols-subgrid lg:gap-0 lg:self-stretch"
-    >
+    <section ref={section} aria-labelledby="link-amount" className={PAGE}>
       <Backdrop color={link.brand?.color} />
-      <div
-        className={`flex min-w-0 flex-col gap-6 phone:gap-9 phone:pt-2 phone:text-center lg:pt-8 ${LEFT_PAD}`}
-      >
+      <div className={OFFER}>
         <div className="flex items-center justify-between gap-3 phone:flex-col">
           <Payee name={link.payee ?? link.title} subtitle={COPY.title} brand={link.brand} />
           {link.livemode ? null : <TestnetBadge />}
@@ -206,7 +228,7 @@ function Loaded({ link, onClosed }: { link: PublicLink; onClosed: () => void }) 
         ) : null}
         {!purchase && link.state === LINK_STATES.on ? amountSummary : null}
       </div>
-      <div className={`flex min-w-0 flex-col lg:self-stretch lg:py-8 lg:pl-16 ${RIGHT_PAD}`}>
+      <div className={PAY}>
         <div className="fw-panel flex flex-col gap-4 p-4 sm:p-5 lg:my-auto">
           {purchase ? (
             <div className="flex flex-col gap-4 phone:items-center">

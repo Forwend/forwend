@@ -9,6 +9,7 @@ import { BILLING_THEN } from "@/features/profiles/constants/profile";
 import { useAppSession } from "@/features/profiles/hooks/use-app-session";
 import { PageTitle } from "@/shared/components/page-title";
 import { EditorSkeleton } from "@/shared/components/step-form";
+import { APP_ROUTES } from "@/shared/config/routes";
 
 // Billing details first; if they can't be read, the form shows and the API still checks.
 export function NewJobScreen() {
@@ -19,7 +20,11 @@ export function NewJobScreen() {
     <div className="flex max-w-6xl flex-col gap-6">
       <PageTitle>{COPY.newTitle}</PageTitle>
       {billing.currentData === undefined && !billing.isError ? (
-        <EditorSkeleton />
+        <EditorSkeleton
+          title={COPY.newTitle}
+          cancelHref={APP_ROUTES.jobs}
+          cancel={COPY.form.cancel}
+        />
       ) : billing.currentData === null ? (
         <BillingNeeded why={COPY.billingNeeded} then={BILLING_THEN.newJob} />
       ) : (

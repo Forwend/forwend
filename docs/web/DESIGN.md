@@ -499,9 +499,11 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - They sit where the content would, centered on both axes: an icon tile, a one-line title, then the action.
   - A card or panel keeps its loaded size: its body has one minimum height for every state.
   - A card's placeholders take the loaded parts' places: the figure's line box, the change line, the rows.
+    - `LineSkeleton` takes the line's text size, so its height follows the text. Known words, such as titles, show at once.
+    - A part that few records have gets no placeholder.
   - A record page's header placeholder (`DetailHeaderSkeleton`) keeps the header's parts in place, so the panels stay put.
     - Its back link already works; the title, line, figure and actions are placeholders.
-    - Status badges are left out: they depend on the record, so on a phone they can still wrap under the title.
+    - `badge` keeps a place for the status where every record shows one.
   - Below it, each panel keeps its title, rows and list placeholders: the link, store, client and job pages.
   - Error and empty share one shape: `LoadError` (danger tile, Try again) and `EmptyState compact` (grey tile).
   - When the state is the page's whole content (a list with nothing yet, nothing matching, or a failed read), it has
@@ -1756,6 +1758,9 @@ Product wording: [PRODUCT.md](PRODUCT.md). Code rules: [rules.md](rules.md). Ima
   - The balance and Analytics set their figure at the start, over the chart.
 - An address to pay or receive on shows short, first 6 and last 4 characters. A tap shows it whole, and Copy takes it whole.
 - No page scrolls sideways at 320px.
+- While a page or sheet loads it has the loaded one's parts, sizes and places, so nothing jumps when the data arrives.
+  - Tiles, folds and the main action each have a placeholder: `fw-tiles`, `FoldSkeleton`, `PhoneActionSkeleton`.
+  - A loading form already shows its bar, so it can be closed.
 - Page titles: the top bar names the page. No big title sits under the bar.
   - The name is one line, semibold. It truncates before any icon moves.
   - The overview: the account, the profile's name, then search and the bell. The name opens the profile sheet.
