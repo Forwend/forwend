@@ -7,7 +7,7 @@
     "From 640 px up the loading views stay as they are, unless they do not match their loaded view."
   ],
   "dependsOn": [],
-  "state": "verified",
+  "state": "passing",
   "verification": [
     "web-e2e",
     "unit"
@@ -73,8 +73,8 @@
     "taskHash": "6a51499a109f5c78",
     "filesHash": "074049d220f4cecf",
     "proof": {
-      "1": "web-e2e: pay, quote and link flows pass; pictures of every page and sheet at 320 and 390 px show the loading view beside the loaded one, with the same parts and places",
-      "2": "web-e2e: desktop flows pass; pictures at 700 and 1280 px show changes only where the loading view did not match: pay link, agents, developers, payment, networks, billing, invite and token picker"
+      "1": "web-e2e: pay, quote and link flows pass; pictures at 320 and 390 px show the same parts and places loading and loaded",
+      "2": "web-e2e: desktop flows pass; pictures at 700 and 1280 px show changes only where the loading view did not match"
     },
     "review": {
       "result": "pass",
@@ -82,9 +82,16 @@
       "summary": "Loading views match their loaded pages on a wide spread of pages at 390 and 320 px, on some in dark mode, and at 700 and 1280 px. Every page's loading view was scanned at 320 px for sideways overflow and focusable placeholders. Failed and empty reads and the embedded checkout were checked. The API keys rows on tablets were too tall and are fixed: the panel is 192 px loading and loaded at 700 px. Left as is: an AI agents page with no payments changes layout when its list loads.",
       "at": "2026-12-23T23:46:41Z",
       "filesHash": "074049d220f4cecf"
-    }
+    },
+    "commit": "0c0a63e8",
+    "doneAt": "2026-12-23T23:46:55Z"
   },
   "branch": "fix/f549-page-loading-view",
   "baseCommit": "bf5b0787ca8d115d5a84642634aef0ad65b23a3b",
-  "failedVerifies": 0
+  "failedVerifies": 0,
+  "delivery": {
+    "mode": "pr",
+    "branch": "fix/f549-page-loading-view",
+    "base": "main"
+  }
 }
