@@ -10,7 +10,7 @@
     "The new charts look right empty, loading, with one item, many items and long names, in light and dark at 320 to 1440 px, and work by touch and keyboard"
   ],
   "dependsOn": [],
-  "state": "verified",
+  "state": "passing",
   "verification": [
     "unit",
     "live-e2e"
@@ -113,9 +113,16 @@
       "summary": "First pass failed on made-up dates in the 22:00 square and four small points; all five fixed and re-checked, second pass clean",
       "at": "2026-12-23T14:29:21Z",
       "filesHash": "cde0bccb08ab3c57"
-    }
+    },
+    "commit": "ede537fb",
+    "doneAt": "2026-12-23T14:29:24Z"
   },
   "branch": "feat/f543-analytics-uses-real",
   "baseCommit": "c5441e48aecbeb7ae6fb4229271f247fe7e17ad2",
-  "failedVerifies": 0
+  "failedVerifies": 0,
+  "delivery": {
+    "mode": "pr",
+    "branch": "feat/f543-analytics-uses-real",
+    "base": "main"
+  }
 }
