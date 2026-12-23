@@ -34,7 +34,11 @@ import { heldHint, paymentDisplayStatus, paymentLabel } from "@/features/payment
 import type { PaymentDetail as PaymentDetailType } from "@/features/payments/types/payments";
 import { errorStatus, HTTP_STATUS } from "@/shared/api/api-error";
 import { TokenIcon } from "@/shared/components/chains/token-mark";
-import { DetailHeader, DetailHeaderSkeleton } from "@/shared/components/detail-header";
+import {
+  DetailHeader,
+  DetailHeaderSkeleton,
+  DetailsPanelSkeleton,
+} from "@/shared/components/detail-header";
 import { LoadError } from "@/shared/components/load-error";
 import { RecordLink } from "@/shared/components/record-link";
 import { LineSkeleton } from "@/shared/components/rows-skeleton";
@@ -360,11 +364,23 @@ function DetailSkeleton() {
       <span className="sr-only" role="status">
         {COPY.loading}
       </span>
-      <DetailHeaderSkeleton
-        back={{ href: APP_ROUTES.payments, label: COPY.back }}
-        icon={<span />}
-        actions={null}
-      />
+      <div
+        aria-hidden
+        className="hidden phone:-order-5 phone:flex phone:flex-col phone:items-center phone:gap-4 phone:pt-3"
+      >
+        <Skeleton className="mb-1 size-9 scale-125 rounded-pill" />
+        <span className="flex flex-col items-center gap-2">
+          <LineSkeleton className="w-28" />
+          <LineSkeleton size="text-5xl" className="w-44" />
+        </span>
+        <LineSkeleton className="w-60" />
+      </div>
+      <div className="phone:hidden">
+        <DetailHeaderSkeleton
+          back={{ href: APP_ROUTES.payments, label: COPY.back }}
+          icon={<span />}
+        />
+      </div>
       <div
         aria-hidden
         className="flex flex-col overflow-hidden rounded-lg border border-line bg-surface phone:rounded-none phone:border-0 phone:*:mx-0 phone:*:px-0 lg:col-span-2 lg:flex-row"
@@ -373,7 +389,7 @@ function DetailSkeleton() {
           <div
             key={cell}
             className={cx(
-              "flex flex-1 gap-1.5 border-line lg:flex-col lg:border-l lg:px-6 lg:py-5 lg:first:border-l-0",
+              "flex flex-1 gap-1.5 border-line phone:flex-row phone:justify-between phone:border-0 phone:py-2 lg:flex-col lg:border-l lg:px-6 lg:py-5 lg:first:border-l-0",
               i === 0
                 ? "flex-col px-4 py-4"
                 : "py-3 max-lg:mx-4 max-lg:items-center max-lg:justify-between max-lg:border-t",
@@ -381,8 +397,8 @@ function DetailSkeleton() {
           >
             <LineSkeleton size="text-sm" className="w-24" />
             <LineSkeleton
-              size={i === 0 ? "text-4xl lg:text-3xl" : "text-sm lg:text-3xl"}
-              className="w-28"
+              size={i === 0 ? "text-4xl phone:text-sm lg:text-3xl" : "text-sm lg:text-3xl"}
+              className="w-28 phone:w-20"
             />
           </div>
         ))}
@@ -391,41 +407,40 @@ function DetailSkeleton() {
         <Skeleton className="h-10 w-36" />
         <Skeleton className="h-10 w-24" />
       </div>
-      <div className="grid gap-6 lg:col-span-2 xl:grid-cols-[minmax(0,3fr)_minmax(24rem,2fr)] xl:items-start">
-        <div aria-hidden className="fw-panel overflow-hidden">
-          <div className="fw-panel-head">
-            <LineSkeleton size="text-base" className="w-44" />
-          </div>
+      <div
+        aria-hidden
+        className="grid gap-6 lg:col-span-2 xl:grid-cols-[minmax(0,3fr)_minmax(24rem,2fr)] xl:items-start"
+      >
+        <div className="fw-panel overflow-hidden">
+          <p className={PANEL_TITLE}>{COPY.journey.title}</p>
           <div className="flex flex-col px-4 py-1.5 sm:px-5">
-            {SKELETON_STEPS.map((step) => (
-              <div key={step} className="flex items-center gap-3 py-3.5 sm:gap-4">
-                <Skeleton className="size-9 rounded-pill" />
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <LineSkeleton size="text-sm" className="w-32" />
-                  <LineSkeleton size="text-xs" className="w-44 max-w-full" />
+            {SKELETON_STEPS.map(({ step, quiet }) => (
+              <div
+                key={step}
+                className={cx("flex items-center gap-3 sm:gap-4", quiet ? "py-2" : "py-3.5")}
+              >
+                <span className="grid size-9 shrink-0 place-items-center">
+                  <Skeleton className={cx("rounded-pill", quiet ? "size-6" : "size-9")} />
                 </span>
-                <LineSkeleton size="text-base" className="w-20" />
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <LineSkeleton size="text-sm" className="w-28" />
+                  {quiet ? null : <LineSkeleton size="text-xs" className="w-36 max-w-full" />}
+                </span>
+                <LineSkeleton size={quiet ? "text-sm" : "text-base"} className="w-20" />
               </div>
             ))}
           </div>
         </div>
-        <div aria-hidden className="fw-panel overflow-hidden">
-          <div className="fw-panel-head">
-            <LineSkeleton size="text-base" className="w-20" />
-          </div>
-          <div className="flex flex-col divide-y divide-line">
-            {SKELETON_STEPS.map((step) => (
-              <div key={step} className="flex justify-between gap-4 px-4 py-3 sm:px-5">
-                <LineSkeleton size="text-sm" className="w-24" />
-                <LineSkeleton size="text-sm" className="w-32" />
-              </div>
-            ))}
-          </div>
-        </div>
+        <DetailsPanelSkeleton title={COPY.details} rows={6} />
       </div>
     </div>
   );
 }
 
 const SKELETON_CELLS = ["paid", "fee", "wallet"] as const;
-const SKELETON_STEPS = ["created", "sent", "fee", "wallet"] as const;
+const SKELETON_STEPS = [
+  { step: "created", quiet: true },
+  { step: "sent", quiet: false },
+  { step: "fee", quiet: true },
+  { step: "wallet", quiet: false },
+] as const;

@@ -233,9 +233,9 @@ export interface DataTableSkeletonProps<T> {
   count: number;
   className?: string;
   columns?: readonly DataColumn<T>[];
-  leading?: boolean;
+  leading?: boolean; // an icon at every width; left out, only on phones; false, never
   days?: boolean;
-  status?: boolean;
+  status?: "start" | "end" | "phone"; // where the second line has its state; "phone" is at the end, on phones only
 }
 
 /** DataTable's loading form, shaped so loaded rows replace it without moving. */
@@ -313,7 +313,7 @@ export function DataTableSkeleton<T>({
               <li key={i} className={PHONE_ROW_CLASSES}>
                 {leading ? (
                   <Skeleton className="size-9 shrink-0 rounded-pill phone:fw-row-tile" />
-                ) : (
+                ) : leading === false ? null : (
                   <Skeleton className="hidden shrink-0 phone:block phone:fw-row-tile" />
                 )}
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -322,8 +322,19 @@ export function DataTableSkeleton<T>({
                     <Skeleton className="h-3 w-20" />
                   </span>
                   <span className="flex min-h-5 items-center justify-between gap-2">
-                    <Skeleton className="h-2.5 w-26" />
-                    {status ? <Skeleton className="h-6 w-20" /> : null}
+                    <Skeleton
+                      className={status === "start" ? "h-6 w-20 phone:h-2.5" : "h-2.5 w-26"}
+                    />
+                    {status === "start" ? (
+                      <Skeleton className="h-2.5 w-18" />
+                    ) : status ? (
+                      <Skeleton
+                        className={cx(
+                          "h-6 w-20 phone:h-2.5 phone:w-16",
+                          status === "phone" && "sm:hidden",
+                        )}
+                      />
+                    ) : null}
                   </span>
                 </span>
               </li>

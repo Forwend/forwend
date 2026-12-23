@@ -21,6 +21,8 @@ import { TEAM_COPY as COPY } from "@/features/team/constants/team-copy";
 import type { Invite, ToRoll } from "@/features/team/types/team";
 import { failureText } from "@/shared/api/api-error";
 import { LoadError } from "@/shared/components/load-error";
+import { PhoneActionSkeleton } from "@/shared/components/phone-action-skeleton";
+import { LineSkeleton } from "@/shared/components/rows-skeleton";
 import { PANEL_TITLE } from "@/shared/constants/panel";
 import { dateTime } from "@/shared/lib/dates";
 
@@ -80,7 +82,14 @@ export function TeamMembers({ profileId }: TeamMembersProps) {
           <h2 id="team-members" className="text-base font-semibold text-ink">
             {COPY.members}
           </h2>
-          {loaded ? <InviteDialog profileId={profileId} stores={storeList} /> : null}
+          {loaded ? (
+            <InviteDialog profileId={profileId} stores={storeList} />
+          ) : (
+            <>
+              <Skeleton className="h-8 w-20 phone:hidden" />
+              <PhoneActionSkeleton />
+            </>
+          )}
         </div>
         {!loaded ? (
           <RowsSkeleton />
@@ -223,10 +232,13 @@ function RowsSkeleton() {
   return (
     <ul aria-hidden className="divide-y divide-line">
       {[0, 1].map((i) => (
-        <li key={i} className="flex h-14 items-center gap-6 px-4 sm:px-5">
-          <Skeleton className="h-4 w-48" />
+        <li key={i} className="flex h-14 items-center gap-6 px-4 phone:h-16.5 sm:px-5">
+          <span>
+            <LineSkeleton size="text-sm phone:text-base" className="w-48" />
+            <LineSkeleton size="text-xs phone:text-sm @2xl:hidden" className="w-32" />
+          </span>
           <Skeleton className="hidden h-4 w-28 @2xl:block" />
-          <Skeleton className="ml-auto h-6 w-20" />
+          <Skeleton className="ml-auto h-6 w-20 phone:h-2.5 phone:w-5" />
         </li>
       ))}
     </ul>

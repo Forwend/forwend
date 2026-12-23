@@ -9,9 +9,12 @@ import { BILLING_THEN, PROFILE_KINDS } from "@/features/profiles/constants/profi
 import { BILLING_DETAILS_COPY as COPY } from "@/features/profiles/constants/profiles-copy";
 import { useAppSession } from "@/features/profiles/hooks/use-app-session";
 import { LoadError } from "@/shared/components/load-error";
+import { PhoneActionSkeleton } from "@/shared/components/phone-action-skeleton";
+import { LineSkeleton } from "@/shared/components/rows-skeleton";
 import { SETTINGS_TITLE } from "@/shared/components/settings-group";
 import { FlowBar } from "@/shared/components/step-form";
 import { APP_ROUTES } from "@/shared/config/routes";
+import { PANEL_TITLE } from "@/shared/constants/panel";
 
 export function BillingDetailsScreen() {
   const { profile } = useAppSession();
@@ -59,26 +62,29 @@ function FormSkeleton() {
   return (
     <div aria-hidden className="flex flex-col gap-6">
       {[
-        ["name", "email"],
-        ["address", "country", "taxId"],
-      ].map((fields) => (
-        <div key={fields[0]} className="fw-panel">
-          <div className="fw-panel-head">
-            <Skeleton className="h-5 w-32" />
-          </div>
+        { title: COPY.contactGroup, fields: ["name", "email"] },
+        { title: COPY.addressGroup, fields: ["address", "country", "taxId"] },
+      ].map(({ title, fields }) => (
+        <div key={title} className="fw-panel">
+          <p className={PANEL_TITLE}>{title}</p>
           <div className="grid gap-5 p-4 sm:grid-cols-2 sm:p-5">
             {fields.map((field) => (
               <span
                 key={field}
-                className={`flex flex-col gap-2 ${field === "address" ? "sm:col-span-2" : ""}`}
+                className={`flex flex-col gap-1.5 ${field === "address" ? "sm:col-span-2" : ""}`}
               >
-                <Skeleton className="h-4 w-28" />
-                <Skeleton className={field === "address" ? "h-20" : "h-10"} />
+                <LineSkeleton size="text-sm" className="w-28" />
+                <Skeleton
+                  className={field === "address" ? "h-20 phone:h-26.75" : "h-10 phone:h-12"}
+                />
               </span>
             ))}
           </div>
         </div>
       ))}
+      <Skeleton className="h-10 w-32 phone:hidden" />
+      <PhoneActionSkeleton />
+      <p className="min-h-5" />
     </div>
   );
 }

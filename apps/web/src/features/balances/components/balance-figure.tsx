@@ -53,7 +53,7 @@ export function BalanceFigure({
   if (!balances)
     return (
       <div className={`flex w-full flex-col gap-2 ${align}`}>
-        <Skeleton className="h-[clamp(2.5rem,13cqi,4rem)] w-56 max-w-full" />
+        <Skeleton className="h-[clamp(2.5rem,13cqi,4rem)] w-56 max-w-full phone:h-[clamp(2rem,15cqi,3.5rem)]" />
         {change}
       </div>
     );

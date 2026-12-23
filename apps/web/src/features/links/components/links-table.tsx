@@ -75,7 +75,7 @@ export function LinksTable({ profileId, canWrite }: LinksTableProps) {
           retrying={list.isFetching}
         />
       ) : !list.currentData ? (
-        <DataTableSkeleton count={2} className="fw-panel" />
+        <DataTableSkeleton status="end" count={2} className="fw-panel" />
       ) : links.length === 0 ? (
         <EmptyState
           page

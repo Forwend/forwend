@@ -16,6 +16,7 @@ import { orderBlockchains, sendUnits } from "@/features/pay/lib/crosschain";
 import type { CrossToken } from "@/features/pay/types/crosschain";
 import { PoweredByNearIntents } from "@/shared/components/chains/near-intents";
 import { StoredLogo } from "@/shared/components/chains/stored-logo";
+import { LineSkeleton } from "@/shared/components/rows-skeleton";
 import {
   BLOCKCHAIN_ICONS,
   CROSS_CHAIN_TARGET,
@@ -92,16 +93,39 @@ export function CrossChainPicker({
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title={COPY.pickerTitle} size="lg">
       {tokens === undefined ? (
-        <div aria-busy="true" className="flex flex-col gap-2 pb-5">
+        <div aria-busy="true" className="pb-5">
           <span className="sr-only">{COPY.loadingTokens}</span>
-          <Skeleton className="h-10" />
-          {LOADING_ROWS.map((row) => (
-            <div key={row} aria-hidden className="flex min-h-12 items-center gap-3 px-2">
-              <Skeleton className="size-6 rounded-pill" />
-              <Skeleton className="h-4 w-28" />
-              <Skeleton className="ml-auto h-4 w-20" />
+          <div aria-hidden className="grid gap-3 sm:grid-cols-[13rem_minmax(0,1fr)] sm:gap-5">
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-10 max-sm:hidden" />
+              <div className="flex flex-col gap-0.5">
+                {LOADING_ROWS.map((row) => (
+                  <span
+                    key={row}
+                    className="flex min-h-12 items-center gap-3 px-2 py-2 sm:min-h-0 sm:gap-2"
+                  >
+                    <Skeleton className="size-6 rounded-pill" />
+                    <LineSkeleton size="text-sm" className="w-28" />
+                    <Skeleton className="ml-auto h-3 w-16 sm:hidden" />
+                  </span>
+                ))}
+              </div>
             </div>
-          ))}
+            <div className="flex flex-col gap-2 max-sm:order-first">
+              <Skeleton className="h-10 phone:h-13" />
+              <div className="max-sm:hidden">
+                {LOADING_ROWS.map((row) => (
+                  <span key={row} className="flex min-h-14 items-center gap-3 px-2">
+                    <Skeleton className="size-6 rounded-pill" />
+                    <span>
+                      <LineSkeleton className="w-16" />
+                      <LineSkeleton size="text-xs" className="w-24" />
+                    </span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
       ) : tokens.length === 0 ? (
         <p className="pb-5 text-sm text-muted">{COPY.noTokens}</p>

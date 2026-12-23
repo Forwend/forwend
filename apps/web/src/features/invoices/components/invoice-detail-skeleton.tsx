@@ -16,6 +16,7 @@ import {
 import { INVOICE_COPY as COPY } from "@/features/invoices/constants/invoices-copy";
 import { LineSkeleton } from "@/shared/components/rows-skeleton";
 import { PANEL_TITLE } from "@/shared/constants/panel";
+import { PHONE_FIGURE_SKELETON } from "@/shared/constants/phone-figure";
 
 /** The page's shape while it loads, so nothing moves when the data comes. */
 export function InvoiceDetailSkeleton({ back, request }: { back: ReactNode; request: boolean }) {
@@ -62,16 +63,25 @@ export function InvoiceDetailSkeleton({ back, request }: { back: ReactNode; requ
           <div className="fw-panel overflow-hidden phone:contents">
             <div className={AMOUNT_BODY}>
               <div className="flex min-w-0 flex-col items-start phone:items-center phone:pt-3">
-                <Skeleton className="mb-3 hidden size-11 rounded-pill phone:block" />
-                <LineSkeleton size="text-sm" className="w-24" />
-                <LineSkeleton size="mt-1 text-4xl sm:text-5xl" className="w-56 max-w-full" />
-                <span className="mt-2 flex items-center gap-2">
+                <Skeleton className="mb-3 hidden size-9 scale-125 rounded-pill phone:block" />
+                <LineSkeleton size="text-sm phone:text-base" className="w-24" />
+                <LineSkeleton
+                  size="mt-1 text-4xl phone:hidden sm:text-5xl"
+                  className="w-56 max-w-full"
+                />
+                <Skeleton className={`mt-2 hidden w-56 phone:block ${PHONE_FIGURE_SKELETON}`} />
+                <span className="hidden flex-col items-center gap-3 pt-3 phone:flex">
+                  <Skeleton className="h-6 w-28" />
+                  <LineSkeleton className="w-44" />
+                </span>
+                <span className="mt-2 flex items-center gap-2 phone:hidden">
                   <Skeleton className="size-6 rounded-pill" />
                   <LineSkeleton size="text-sm" className="w-28" />
                 </span>
               </div>
               <Skeleton className="h-32 w-full phone:hidden" />
               <div className="hidden fw-tiles phone:grid">
+                <Skeleton />
                 <Skeleton />
                 <Skeleton />
                 <Skeleton />
@@ -83,7 +93,18 @@ export function InvoiceDetailSkeleton({ back, request }: { back: ReactNode; requ
           </div>
           <div className="fw-panel lg:hidden">
             {title(COPY.progressTitle)}
-            <div className="flex flex-col gap-5 px-4 py-4 sm:px-5">{markers(4)}</div>
+            <div className="flex flex-col gap-5 px-4 py-4 sm:px-5">
+              {Array.from({ length: 4 }, (_, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: placeholder steps have nothing else to tell them apart
+                <span key={i} className="relative flex items-start gap-3">
+                  <span className="mt-0.5 size-5 shrink-0 rounded-pill border border-line-strong" />
+                  {i < 3 ? (
+                    <span className="absolute top-6 -bottom-5 left-2.5 w-px bg-line" />
+                  ) : null}
+                  <LineSkeleton size="text-sm phone:text-base" className="w-44" />
+                </span>
+              ))}
+            </div>
           </div>
           <div className={`fw-panel ${ORDER.items}`}>
             {title(COPY.items)}
@@ -91,7 +112,7 @@ export function InvoiceDetailSkeleton({ back, request }: { back: ReactNode; requ
           </div>
           <div className={`fw-panel ${ORDER.history}`}>
             {title(COPY.history.title)}
-            {rows(2)}
+            <div className="phone:hidden">{rows(2)}</div>
           </div>
         </div>
         <div className={SIDE_COLUMN}>
@@ -99,7 +120,7 @@ export function InvoiceDetailSkeleton({ back, request }: { back: ReactNode; requ
             <div className={`fw-panel ${ORDER.client}`}>
               {title(COPY.client)}
               <div className="px-4 py-3 sm:px-5">
-                <LineSkeleton size="text-sm" className="w-32" />
+                <LineSkeleton size="text-sm phone:text-base" className="w-32" />
                 <LineSkeleton size="text-sm" className="w-44" />
                 <LineSkeleton size="text-sm" className="w-36" />
               </div>

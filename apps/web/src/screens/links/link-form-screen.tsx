@@ -57,7 +57,12 @@ export function LinkFormScreen({ linkId }: LinkFormScreenProps) {
           </Button>
         </div>
       ) : loading ? (
-        <EditorSkeleton />
+        <EditorSkeleton
+          title={linkId ? COPY.editTitle : COPY.newTitle}
+          cancelHref={APP_ROUTES.links}
+          cancel={COPY.cancel}
+          editing={Boolean(linkId)}
+        />
       ) : merchant && stores.currentData?.length === 0 ? (
         <p role="status" className="text-sm text-muted">
           {COPY.noStores}

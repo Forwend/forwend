@@ -40,7 +40,12 @@ export function ClientFormScreen({ clientId }: ClientFormScreenProps) {
           retrying={read.isFetching}
         />
       ) : !read.isError ? (
-        <EditorSkeleton />
+        <EditorSkeleton
+          title={COPY.editTitle}
+          cancelHref={`${APP_ROUTES.clients}/${clientId}`}
+          cancel={COPY.cancel}
+          editing
+        />
       ) : (
         <div className="flex flex-col items-start gap-3 text-sm text-muted">
           {COPY.gone}

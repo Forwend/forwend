@@ -65,7 +65,7 @@ export function StoresTable({ profileId, closeLabel, canAdd }: StoresTableProps)
           retrying={list.isFetching}
         />
       ) : !list.currentData ? (
-        <DataTableSkeleton count={2} className="fw-panel" />
+        <DataTableSkeleton status="phone" count={2} className="fw-panel" />
       ) : (
         <DataTable
           label={COPY.title}

@@ -9,7 +9,6 @@ import {
   RowButton,
   SearchField,
   Sheet,
-  Skeleton,
   StepTransition,
   Tooltip,
 } from "@forwend/ui-web";
@@ -21,6 +20,7 @@ import { RECEIVE_COPY } from "@/features/receive/constants/receive-copy";
 import { addressFor, receiveChoice } from "@/features/receive/lib/receive-choice";
 import { MoneyChip } from "@/shared/components/chains/money-chip";
 import { LoadError } from "@/shared/components/load-error";
+import { ChoicesSkeleton } from "@/shared/components/rows-skeleton";
 import { CHAINS, TOKEN_ICONS } from "@/shared/constants/chains";
 import { chainName, lookalikeOf, TOKEN_SEARCH_FROM, tokenMatches } from "@/shared/lib/chains";
 
@@ -92,12 +92,9 @@ export function ReceiveSheet({
     ) : !balances && failed ? (
       <LoadError message={RECEIVE_COPY.receiveFailed} onRetry={onRetry} />
     ) : !balances ? (
-      <div aria-hidden className="flex flex-col gap-2">
-        <Skeleton className="h-4 w-14" />
-        {[0, 1, 2].map((i) => (
-          <Skeleton key={i} className="h-14" />
-        ))}
-      </div>
+      <Choices title={RECEIVE_COPY.token}>
+        <ChoicesSkeleton icon="size-8" />
+      </Choices>
     ) : options.length === 0 ? (
       <p className="text-sm text-muted">{RECEIVE_COPY.receiveNoTokens}</p>
     ) : !choice.symbol ? (

@@ -14,6 +14,7 @@ import { ChevronLeft, X } from "lucide-react";
 import Link from "next/link";
 import { type FormEvent, type ReactNode, useId } from "react";
 import { FlatFieldGroups } from "@/shared/components/field-group";
+import { LineSkeleton } from "@/shared/components/rows-skeleton";
 import { useDesktop } from "@/shared/hooks/use-desktop";
 import type { useFormSteps } from "@/shared/hooks/use-form-steps";
 
@@ -282,26 +283,54 @@ export function FormPreview({ title, paper = false, children }: FormPreviewProps
   );
 }
 
-/** The editor's shape while its data loads, so the page does not jump when the form arrives. */
-export function EditorSkeleton() {
+export interface EditorSkeletonProps extends Pick<FlowBarProps, "title" | "cancelHref" | "cancel"> {
+  editing?: boolean; // its steps are tabs on phones
+  preview?: boolean; // its foot has a second button on phones
+}
+
+/** The editor's shape while its data loads, so the page does not jump when the form arrives. Phones can close it. */
+export function EditorSkeleton({
+  title,
+  cancelHref,
+  cancel,
+  editing,
+  preview,
+}: EditorSkeletonProps) {
   return (
     <div data-phone-flow data-editor className={EDITOR_CLASSES}>
-      <div className="flex min-h-16 items-center sm:hidden">
-        <Skeleton className="h-6 w-40" />
-      </div>
       <div className={EDITOR_BAR_CLASSES}>
         <Skeleton className="h-5 w-40" />
         <span className="flex-1" />
         <Skeleton className="h-10 w-28 rounded-md" />
       </div>
       <div className={EDITOR_BODY_CLASSES}>
-        <div className={`${EDITOR_CARD_CLASSES} gap-6 p-4 max-sm:px-0 sm:p-5`}>
+        <div className={`${EDITOR_CARD_CLASSES} sm:gap-6 sm:p-5`}>
+          <FlowBar
+            title={title}
+            status={editing ? null : <Skeleton className="mr-2.5 h-3 w-18" />}
+            cancelHref={cancelHref}
+            cancel={cancel}
+          />
+          {editing ? <Skeleton className="mt-1 h-11 shrink-0 sm:hidden" /> : null}
+          <div aria-hidden className="flex flex-1 flex-col gap-5 py-4 sm:hidden">
+            <LineSkeleton size="text-[1.375rem] leading-7" className="w-32" />
+            {[0, 1, 2, 3].map((field) => (
+              <div key={field} className="flex flex-col gap-1.5">
+                <LineSkeleton size="text-sm" className="w-24" />
+                <Skeleton className="h-12" />
+              </div>
+            ))}
+          </div>
+          <div aria-hidden className={`${STEP_FOOTER_CLASSES} max-sm:flex-row sm:hidden`}>
+            {preview ? <Skeleton className="h-12 w-28 shrink-0" /> : null}
+            <Skeleton className="h-12 flex-1" />
+          </div>
           {[0, 1, 2].map((group) => (
-            <div key={group} className="flex flex-col gap-4">
+            <div key={group} className="flex flex-col gap-4 max-sm:hidden">
               <Skeleton className="h-5 w-32" />
               <div className="grid gap-5 sm:grid-cols-2">
-                <Skeleton className="h-10 rounded-md phone:h-12" />
-                <Skeleton className="h-10 rounded-md phone:h-12" />
+                <Skeleton className="h-10 rounded-md" />
+                <Skeleton className="h-10 rounded-md" />
               </div>
             </div>
           ))}

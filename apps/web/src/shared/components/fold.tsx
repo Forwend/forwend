@@ -3,6 +3,7 @@
 import { cx } from "@forwend/ui-web";
 import { ChevronDown } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
+import { LineSkeleton } from "@/shared/components/rows-skeleton";
 
 export interface FoldProps {
   summary: ReactNode;
@@ -20,6 +21,19 @@ export function FoldLine({ title, value }: { title: string; value: string }) {
       <span className="shrink-0 text-lg font-semibold text-ink">{title}</span>
       <span className="min-w-0 truncate text-base text-muted">{value}</span>
     </span>
+  );
+}
+
+/** A closed `Fold` of a phone page while it loads. */
+export function FoldSkeleton({ title }: { title: string }) {
+  return (
+    <p
+      aria-hidden
+      className={`hidden items-center justify-between gap-4 text-lg font-semibold text-ink phone:flex ${PHONE_FOLD}`}
+    >
+      {title}
+      <LineSkeleton size="text-base" className="w-24" />
+    </p>
   );
 }
 

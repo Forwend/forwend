@@ -189,7 +189,7 @@ function ProfileActivity({ profileId, emptyAction }: ActivityListProps) {
           columns={COLUMNS}
           leading
           days
-          status
+          status="end"
           count={skeletonRows}
           className="fw-panel overflow-hidden"
         />

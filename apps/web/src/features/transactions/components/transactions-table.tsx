@@ -92,7 +92,7 @@ function ProfileTransactions({ profileId, title, preview, emptyAction }: Transac
             />
           </PhoneBarAction>
         ) : null}
-        {preview && rows.length > 0 ? (
+        {preview && ((!data && !list.isError) || rows.length > 0) ? (
           <Link
             href={APP_ROUTES.transactions}
             className={`${buttonClasses({ variant: "ghost", size: "sm" })} -mr-2 phone:text-muted`}

@@ -1,6 +1,6 @@
 "use client";
 
-import { BUTTON_VARIANTS, buttonClasses, Skeleton } from "@forwend/ui-web";
+import { BUTTON_VARIANTS, buttonClasses } from "@forwend/ui-web";
 import Link from "next/link";
 import { useListAgentPaymentsInfiniteQuery } from "@/features/agents/api/agents-api";
 import { AgentNetworks } from "@/features/agents/components/agent-networks";
@@ -20,9 +20,7 @@ export function AgentsScreen() {
   const personal = profile.kind === PROFILE_KINDS.personal;
   // The same query AgentPayments reads, so one request serves both.
   const payments = useListAgentPaymentsInfiniteQuery(profile.profileId, { skip: personal });
-  // Setup leads until an agent has paid; then the summary and the payments do. One placeholder holds the place until
-  // the list says which, so nothing jumps.
-  const loading = !payments.currentData && !payments.isError;
+  // Setup leads until an agent has paid. While the list loads, the paid layout holds the place.
   const unpaid = payments.currentData?.pages[0]?.items.length === 0;
   const setup = (
     <AgentSetup
@@ -58,19 +56,9 @@ export function AgentsScreen() {
               wallet: profile.walletAddress,
             }}
           />
-          {loading ? (
-            <div
-              aria-hidden
-              className="fw-panel flex flex-col gap-4 px-4 py-5 phone:-order-1 phone:pt-0 sm:px-5"
-            >
-              <Skeleton className="h-5 w-40" />
-              <Skeleton className="h-24 w-full" />
-            </div>
-          ) : unpaid ? (
-            [setup, list]
-          ) : (
-            [<AgentSummary key="summary" profileId={profile.profileId} />, list, setup]
-          )}
+          {unpaid
+            ? [setup, list]
+            : [<AgentSummary key="summary" profileId={profile.profileId} />, list, setup]}
         </>
       )}
     </div>

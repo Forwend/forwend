@@ -59,16 +59,21 @@ export function StoreScreen({ storeId }: StoreScreenProps) {
         <DetailHeaderSkeleton
           back={{ href: APP_ROUTES.stores, label: COPY.title }}
           icon={<Store aria-hidden />}
-          meta={<Skeleton className="h-6 w-64 max-w-full" />}
-          actions={<Skeleton className="h-10 w-20" />}
+          meta={<Skeleton className="h-6 w-64 max-w-full phone:my-2.5" />}
+          actions={
+            <>
+              <Skeleton className="sm:hidden" />
+              <Skeleton className="h-10 w-20" />
+            </>
+          }
         />
         <div aria-hidden className={RECORD_COLUMNS}>
           <div className="flex min-w-0 flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-base font-semibold text-ink">{COPY.latestPayments}</p>
               <div className="flex items-center gap-2">
-                <Skeleton className="h-8 w-24" />
-                <Skeleton className="size-10 sm:w-24" />
+                <Skeleton className="h-8 w-24 phone:hidden" />
+                <Skeleton className="size-10 phone:h-12 sm:w-24" />
               </div>
             </div>
             <PaymentsTableSkeleton />

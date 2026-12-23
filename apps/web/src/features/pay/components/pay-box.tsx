@@ -54,7 +54,7 @@ const CrossChainPay = dynamic(
 );
 
 /** Phones: the payment is the one outlined card of the page. */
-const PHONE_CARD =
+export const PHONE_CARD =
   "phone:mx-0 phone:overflow-hidden phone:rounded-lg phone:border phone:border-line phone:bg-surface";
 
 export interface PayBoxProps {

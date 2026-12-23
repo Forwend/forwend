@@ -4,7 +4,7 @@ import { RECORD_EVENTS } from "@/features/jobs/constants/jobs";
 import { RECORD_COPY as COPY } from "@/features/jobs/constants/jobs-copy";
 import { jobRecord } from "@/features/jobs/lib/jobs";
 import type { Job, PublicJob, RecordEvent } from "@/features/jobs/types/jobs";
-import { Fold, FoldLine, PHONE_FOLD } from "@/shared/components/fold";
+import { Fold, FoldLine, FoldSkeleton, PHONE_FOLD } from "@/shared/components/fold";
 import { LineSkeleton } from "@/shared/components/rows-skeleton";
 import { PANEL_TITLE } from "@/shared/constants/panel";
 import { dateTime } from "@/shared/lib/dates";
@@ -47,8 +47,14 @@ export interface JobRecordProps {
 export function JobRecordSkeleton() {
   return (
     <div className="fw-panel">
-      <p className={PANEL_TITLE}>{COPY.title}</p>
-      <div aria-hidden className="grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-3 px-4 py-4 sm:px-5">
+      <div className="px-4 sm:hidden">
+        <FoldSkeleton title={COPY.title} />
+      </div>
+      <p className={`${PANEL_TITLE} phone:hidden`}>{COPY.title}</p>
+      <div
+        aria-hidden
+        className="grid phone:hidden grid-cols-[1.25rem_minmax(0,1fr)] gap-x-3 px-4 py-4 sm:px-5"
+      >
         <Skeleton className="mt-0.5 size-5 rounded-pill" />
         <span className="flex flex-wrap items-center gap-x-2">
           <LineSkeleton size="text-sm" className="w-28" />

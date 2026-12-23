@@ -1,6 +1,6 @@
 "use client";
 
-import { cx, Skeleton } from "@forwend/ui-web";
+import { cx } from "@forwend/ui-web";
 import { useGetAgentSummaryQuery } from "@/features/agents/api/agents-api";
 import { SUMMARY_DAYS } from "@/features/agents/constants/agents";
 import { AGENTS_COPY as COPY } from "@/features/agents/constants/agents-copy";
@@ -12,6 +12,7 @@ import { PRICES_QUERY } from "@/features/prices/constants/prices";
 import { totalUsdCents } from "@/features/prices/lib/prices";
 import type { TokenPrice } from "@/features/prices/types/prices";
 import { LoadError } from "@/shared/components/load-error";
+import { LineSkeleton } from "@/shared/components/rows-skeleton";
 import { LIVE_QUERY } from "@/shared/config/refresh";
 import { MONEY_COPY } from "@/shared/constants/money-copy";
 
@@ -92,16 +93,23 @@ export function AgentSummary({ profileId }: AgentSummaryProps) {
                   </dd>
                 </>
               ) : (
-                <dd aria-hidden className="flex flex-col gap-1.5 pt-1">
-                  <Skeleton className="h-6 w-20" />
-                  <Skeleton className="h-3 w-16" />
-                </dd>
+                <>
+                  <dd aria-hidden className={i === 0 ? undefined : "phone:row-span-2"}>
+                    <LineSkeleton
+                      size={i === 0 ? "text-2xl phone:text-4xl" : "text-2xl phone:text-lg"}
+                      className={i === 0 ? "w-20 phone:w-36" : "w-20"}
+                    />
+                  </dd>
+                  <dd aria-hidden>
+                    <LineSkeleton size="text-xs" className="w-16" />
+                  </dd>
+                </>
               )}
             </div>
           );
         })}
       </dl>
-      {data?.routes.length ? (
+      {!data || data.routes.length > 0 ? (
         <section aria-labelledby="agent-top-routes" className="fw-panel">
           <div className="fw-panel-head flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <h2 id="agent-top-routes" className="text-base font-semibold text-ink">
@@ -110,7 +118,8 @@ export function AgentSummary({ profileId }: AgentSummaryProps) {
             <p className="text-xs text-muted">{COPY.topRoutesNote}</p>
           </div>
           <ol aria-labelledby="agent-top-routes" className="divide-y divide-line">
-            {data.routes.map((route) => (
+            {data ? null : <RoutesSkeleton />}
+            {data?.routes.map((route) => (
               <li
                 key={route.url}
                 className="flex items-center justify-between gap-4 px-4 py-3 text-sm sm:px-5"
@@ -138,4 +147,23 @@ export function AgentSummary({ profileId }: AgentSummaryProps) {
       ) : null}
     </section>
   );
+}
+
+function RoutesSkeleton() {
+  return [0, 1, 2].map((i) => (
+    <li
+      key={i}
+      aria-hidden
+      className="flex items-center justify-between gap-4 px-4 py-3 text-sm sm:px-5"
+    >
+      <span>
+        <LineSkeleton className="w-24" />
+        <LineSkeleton size="text-xs" className="w-36" />
+      </span>
+      <span className="flex flex-col items-end">
+        <LineSkeleton className="w-16" />
+        <LineSkeleton size="text-xs" className="w-20" />
+      </span>
+    </li>
+  ));
 }

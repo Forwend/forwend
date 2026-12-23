@@ -50,7 +50,7 @@ export function PhoneVolume({ data, range: asked, periods }: PhoneVolumeProps) {
         </div>
       ) : (
         <div className="flex flex-col gap-1.5">
-          <Skeleton className="h-12 w-56 max-w-full" />
+          <Skeleton className="h-[clamp(2.25rem,16.5vw,4rem)] w-56 max-w-full" />
           <Skeleton className="h-7 w-48 max-w-full" />
         </div>
       )}
