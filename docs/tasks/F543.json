@@ -1,0 +1,121 @@
+{
+  "id": "F543",
+  "type": "feat",
+  "behavior": "Analytics uses real charts, and no screen shows a thin share or progress bar",
+  "acceptance": [
+    "The api answers each breakdown row's change from the period before, and payments by weekday and two hours in the caller's time zone, from sums that triggers keep; a role sees only what it can read",
+    "Hourly sums made from the payments that existed before the migration equal the ones the triggers make",
+    "Analytics shows ways to get paid as a donut, tokens and networks as columns, when customers pay as a grid, and profiles, stores and links as ranked rows; a row still leads down and Back up",
+    "No app or landing preview screen draws a thin share, progress or step bar, and DESIGN.md forbids them",
+    "The new charts look right empty, loading, with one item, many items and long names, in light and dark at 320 to 1440 px, and work by touch and keyboard"
+  ],
+  "dependsOn": [],
+  "state": "verified",
+  "verification": [
+    "unit",
+    "live-e2e"
+  ],
+  "refs": [
+    "R-266",
+    "D-131"
+  ],
+  "keep": [],
+  "review": true,
+  "notes": [
+    "2026-12-23 review pass by subagent: First pass failed on made-up dates in the 22:00 square and four small points; all five fixed and re-checked, second pass clean"
+  ],
+  "blockedReason": null,
+  "evidence": {
+    "version": 3,
+    "status": "passed",
+    "at": "2026-12-23T14:19:20Z",
+    "checks": [
+      {
+        "id": "harness",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.2,
+        "log": ""
+      },
+      {
+        "id": "docs-check",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.0,
+        "log": ""
+      },
+      {
+        "id": "structure-check",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.2,
+        "log": ""
+      },
+      {
+        "id": "lint",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.0,
+        "log": "",
+        "cached": true
+      },
+      {
+        "id": "typecheck",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.0,
+        "log": "",
+        "cached": true
+      },
+      {
+        "id": "unit",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.0,
+        "log": "",
+        "cached": true
+      },
+      {
+        "id": "backend-e2e",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.0,
+        "log": "",
+        "cached": true
+      },
+      {
+        "id": "live-e2e",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 561.5,
+        "log": ""
+      },
+      {
+        "id": "web-e2e",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 27.5,
+        "log": ""
+      }
+    ],
+    "taskHash": "e9c3a30e2a60c121",
+    "filesHash": "cde0bccb08ab3c57",
+    "proof": {
+      "1": "unit: TestAnalytics checks each row's change, busy slots in Europe/Kiev and UTC, a store member's own slots, and 422 for unknown zones",
+      "2": "unit: the database analytics test migrates to 142 over existing payments and compares the hourly sums with the triggers' ones",
+      "3": "live-e2e: analytics.spec goes from all profiles to a profile to a store and Back; the donut, columns, grid and ranked rows were read in screenshots at 1440 and 390 px",
+      "4": "web-e2e: landing and pay pages pass without the bars; a source search finds no share, progress or step bar left, and DESIGN.md has the rule",
+      "5": "live-e2e: screenshots of many, one, none and loading in light and dark at 320 to 1440 px, no sideways scroll; tap, touch drag, hover and arrow keys each moved the grid's readout"
+    },
+    "review": {
+      "result": "pass",
+      "by": "subagent",
+      "summary": "First pass failed on made-up dates in the 22:00 square and four small points; all five fixed and re-checked, second pass clean",
+      "at": "2026-12-23T14:29:21Z",
+      "filesHash": "cde0bccb08ab3c57"
+    }
+  },
+  "branch": "feat/f543-analytics-uses-real",
+  "baseCommit": "c5441e48aecbeb7ae6fb4229271f247fe7e17ad2",
+  "failedVerifies": 0
+}

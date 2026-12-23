@@ -944,6 +944,7 @@ paths:
         belong to one profile.
       parameters:
         - $ref: "#/components/parameters/AnalyticsRange"
+        - $ref: "#/components/parameters/AnalyticsTimeZone"
         - name: livemode
           in: query
           required: true
@@ -965,13 +966,14 @@ paths:
       operationId: getProfileAnalytics
       summary: Payment analytics of one profile or one of its stores
       description: |
-        R-266, D-131. Read from daily sums that grow as each payment is made and paid, so the answer costs the same at
+        R-266, D-131. Read from daily and hourly sums that grow as each payment is made and paid, so the answer costs the same at
         any volume. A payment counts on the UTC day it became paid, for the amount asked, fees included; agent payments
         count as they settle. A store's member or key sees only its stores' payments, and every caller only its mode's.
         profiles is empty.
       parameters:
         - $ref: "#/components/parameters/ProfileId"
         - $ref: "#/components/parameters/AnalyticsRange"
+        - $ref: "#/components/parameters/AnalyticsTimeZone"
         - name: storeId
           in: query
           description: Only this store's payments; stores is then empty. A store out of reach has no payments.
@@ -4040,6 +4042,11 @@ components:
       required: true
       description: A profile the signed-in user owns or is a member of (R-138); any other value is 403.
       schema: { type: string, format: uuid }
+    AnalyticsTimeZone:
+      name: timeZone
+      in: query
+      description: An IANA time zone for busy, such as Europe/Kyiv; UTC when left out. Every other day is in UTC.
+      schema: { type: string }
     AnalyticsRange:
       name: range
       in: query
@@ -5637,7 +5644,7 @@ components:
       description: From the period before, in basis points. Null when that period has nothing to compare with.
     Analytics:
       type: object
-      required: [range, figures, change, series, profiles, stores, sources, tokens, links]
+      required: [range, figures, change, series, profiles, stores, sources, tokens, links, busy]
       properties:
         range: { type: string, enum: [1w, 1m, 3m, 1y], description: The one asked. }
         figures:
@@ -5674,17 +5681,31 @@ components:
         sources: { type: array, items: { $ref: "#/components/schemas/AnalyticsSource" } }
         tokens: { type: array, items: { $ref: "#/components/schemas/AnalyticsToken" } }
         links: { type: array, maxItems: 5, items: { $ref: "#/components/schemas/AnalyticsLink" } }
+        busy:
+          type: array
+          maxItems: 84
+          description: |
+            When customers paid in the period, by weekday and two hours in the asked time zone, busiest first. A slot
+            without payments is left out. Agent payments are not counted.
+          items:
+            type: object
+            required: [weekday, hour, payments]
+            properties:
+              weekday: { type: integer, minimum: 1, maximum: 7, description: 1 is Monday. }
+              hour: { type: integer, enum: [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22], description: The first of the two. }
+              payments: { type: integer }
     AnalyticsProfile:
       type: object
-      required: [profileId, payments, volumeUsd, shareBasisPoints]
+      required: [profileId, payments, volumeUsd, shareBasisPoints, changeBasisPoints]
       properties:
         profileId: { type: string, format: uuid }
         payments: { type: integer }
         volumeUsd: { $ref: "#/components/schemas/AnalyticsUsd" }
         shareBasisPoints: { $ref: "#/components/schemas/AnalyticsShare" }
+        changeBasisPoints: { $ref: "#/components/schemas/AnalyticsChange" }
     AnalyticsStore:
       type: object
-      required: [storeId, name, payments, volumeUsd, shareBasisPoints]
+      required: [storeId, name, payments, volumeUsd, shareBasisPoints, changeBasisPoints]
       properties:
         storeId:
           type: [string, "null"]
@@ -5694,17 +5715,19 @@ components:
         payments: { type: integer }
         volumeUsd: { $ref: "#/components/schemas/AnalyticsUsd" }
         shareBasisPoints: { $ref: "#/components/schemas/AnalyticsShare" }
+        changeBasisPoints: { $ref: "#/components/schemas/AnalyticsChange" }
     AnalyticsSource:
       type: object
-      required: [source, payments, volumeUsd, shareBasisPoints]
+      required: [source, payments, volumeUsd, shareBasisPoints, changeBasisPoints]
       properties:
         source: { type: string, enum: [invoice, checkout, request, payment_link, agent] }
         payments: { type: integer }
         volumeUsd: { $ref: "#/components/schemas/AnalyticsUsd" }
         shareBasisPoints: { $ref: "#/components/schemas/AnalyticsShare" }
+        changeBasisPoints: { $ref: "#/components/schemas/AnalyticsChange" }
     AnalyticsToken:
       type: object
-      required: [chainId, token, symbol, payments, volumeUsd, shareBasisPoints]
+      required: [chainId, token, symbol, payments, volumeUsd, shareBasisPoints, changeBasisPoints]
       properties:
         chainId: { type: integer }
         token: { type: string, description: Contract address }
@@ -5712,15 +5735,17 @@ components:
         payments: { type: integer }
         volumeUsd: { $ref: "#/components/schemas/AnalyticsUsd" }
         shareBasisPoints: { $ref: "#/components/schemas/AnalyticsShare" }
+        changeBasisPoints: { $ref: "#/components/schemas/AnalyticsChange" }
     AnalyticsLink:
       type: object
-      required: [linkId, title, payments, volumeUsd, shareBasisPoints]
+      required: [linkId, title, payments, volumeUsd, shareBasisPoints, changeBasisPoints]
       properties:
         linkId: { type: string, format: uuid }
         title: { type: string }
         payments: { type: integer }
         volumeUsd: { $ref: "#/components/schemas/AnalyticsUsd" }
         shareBasisPoints: { $ref: "#/components/schemas/AnalyticsShare" }
+        changeBasisPoints: { $ref: "#/components/schemas/AnalyticsChange" }
     AgentPaymentsSummary:
       type: object
       required: [periods, routes]

@@ -138,12 +138,10 @@ export function MotionSamples() {
               </code>
               <span className="text-xs text-muted">{d.use}</span>
             </div>
-            <div className="mt-3 h-2 rounded-pill bg-surface-2">
-              <span
-                className="block h-2 w-1/4 rounded-pill bg-accent ease-out group-hover:w-full"
-                style={{ transitionProperty: "width", transitionDuration: `var(${d.token})` }}
-              />
-            </div>
+            <span
+              className="mt-3 block size-6 rounded-sm bg-accent ease-out group-hover:ml-[calc(100%-1.5rem)]"
+              style={{ transitionProperty: "margin-left", transitionDuration: `var(${d.token})` }}
+            />
           </li>
         ))}
         <li className="text-xs text-subtle">Hover a row to run its duration.</li>

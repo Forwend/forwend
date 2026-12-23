@@ -97,6 +97,10 @@ Read only the sections your change touches. Any new control also needs
   - Money uses tabular figures everywhere: medium weight in rows, medium and tight for headline figures.
 - No eyebrow labels or tracked uppercase kickers.
 - Neutrals are white and near-black with true greys: no green tint in grounds, lines or text.
+- No thin horizontal bars: never a share bar, a progress bar, or a line of step segments, on any screen.
+  - A share is its percent in text, or a slice, a column or a square of a real chart.
+  - Progress is a ring or a spinner, with its count in words ("Step 2 of 4", "Received X of Y").
+  - A hairline that divides content, or joins the marks of a step row, is not such a bar.
 - Lime (`brand`) is the fill of a view's main action and nothing else. Its olive edge keeps it crisp on white.
   - One lime action per view where possible; the header's Receive is the app's standing one.
 - Olive (`accent`) marks focus rings, a switch that is on, the current step and a chosen option's check.
@@ -231,7 +235,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - Settings shows only when the role may open it. Phones reach it from More.
   - Sign out of all devices (R-137) lives in Settings, Security, never in the menu.
 - The sidebar's foot, above the account row: the setup guide while steps remain.
-  - The setup guide is a small card that starts closed: "Get started", "n of m done" and one segment per step.
+  - The setup guide is a small card that starts closed: "Get started" and "n of m done".
   - Its title row opens and closes it with a height transition (none under reduced motion); open, it shows the next
     step with its action and Skip. It has no close button.
   - It goes once every step is done or skipped; phones show it at the top of More.
@@ -365,8 +369,8 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
       - On phones it is the same edge-to-edge block, with no card around it.
       - Its pending and held links stay off: Pending payments sits beside it.
     - Then round actions: New invoice (lime), Payment link, Checkout (merchants), Receive, Send (roles that move money).
-    - Pending payments: the USD total not in the wallet yet, a three-part bar, then one row per part.
-      - Moving to wallet (paid, ink), Confirming (muted), then Partially paid (subtle): surest first.
+    - Pending payments: the USD total not in the wallet yet, then one row per part, each with its icon.
+      - Moving to wallet (paid), Confirming, then Partially paid: surest first.
       - Each row shows its USD amount and opens Payments at its status.
         - Moving to wallet opens `settlementStatus=pending`: exactly the payments it sums.
         - Confirming and Partially paid follow the ledger's bookings, the list each payment's latest state.
@@ -376,16 +380,16 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - Money on hold is a separate row at the card's foot, linking to My assets: "0.89 USD on hold".
       - Under it: "Extra or late payments. Not part of your balance." No wording says who owes whom.
   - Row 2: the Received card (range control in its header, the range total, Sent, the running-total chart) beside
-    My assets (a share bar, then each token's amount and market value).
+    My assets (each token's amount, market value and share).
     - On phones the range control has its own line under the title, so the transfer count never moves it (R-203).
-    - My assets' placeholder is the share bar and two rows, in a body with its empty state's minimum height.
+    - My assets' placeholder is two rows, in a body with its empty state's minimum height.
   - Row 3: Latest payments beside Unpaid; each sizes to its rows instead of matching the other's height.
   - Latest payments: six rows from the Payments list's first page, with a source icon (the payment always comes in).
     - A row is the payment and its day, then the customer under it; the source is the icon.
   - Phones stack the cards in that order. Filters, search and CSV export live on Transactions.
   - A range with nothing received draws a flat line at zero, as a real zero should.
   - A failed or missing history keeps the chart's frame and dates, faded, under a centered error or note.
-- My assets' rows each carry their step's dot from the share bar and their share in percent ("<1%" for a sliver).
+- My assets' rows each carry their share in percent ("<1%" for a sliver).
 - Unpaid (R-95, D-114) is a card on the overview's last row. It lists only what customers still owe.
   - The title and, when something is left, the USD total at its right.
   - Rows: the client (or title, or number), then the number and "12 days late" (warning color) or "Partially paid".
@@ -413,8 +417,15 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - A legend names both. The readout gives the volume, the payment count and the volume before.
     - Payments, Average payment and Paid rate follow in a quiet strip; on phones they are rows.
   - Then cards split the volume: Profiles or Stores, Ways to get paid, Tokens and networks, Top payment links.
-    - A row has its name, volume, share bar, payment count and percent, largest first. Past 5 rows, Show all opens the rest.
+    - Profiles, stores and links are ranked rows: the name, volume, payment count and percent, largest first.
+      - Each has a tag with its change from the period before. Past 5 rows, Show all opens the rest.
+    - Ways to get paid is a thick donut beside its legend. Each way keeps its own color (`chart-1` to `chart-5`).
+      - The middle counts the payments; a slice or legend row under the pointer shows its percent there.
+    - Tokens and networks are columns that fill from the foot, each over its token icon. More than fit scroll sideways.
     - A lone last card takes the full width. Under 256 px of row, the row's icon goes, so its name has room.
+  - When customers pay is a grid: seven weekdays by twelve two-hour squares, darker with more payments.
+    - It is in the viewer's own time zone. The line above names the busiest time, or the square chosen.
+    - Pointer, tap or arrow keys choose a square; only keyboard moves are announced. A hidden list gives screen readers every one.
   - A new period or place keeps the old figures, dimmed, until the new ones come. The first load has placeholders of the same shape.
   - No payments is one empty state in place of the cards. A token without a price shows "—" with the reason.
 - My assets: Total balance (`BalanceFigure`, as on the overview, centered on phones), then one row per held token.
@@ -567,7 +578,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - At the foot a line says the customer is to pay, or part is paid, with the close time under it.
     - Then Copy payment link.
   - Once money is seen, the QR code and Copy payment link go, so the customer can't pay twice.
-    - Instead: a ring, Payment seen, the amount, the token and network, a bar of blocks and its confirming count.
+    - Instead: a ring, Payment seen, the amount, the token and network, and its confirming count.
     - At the foot: "Do not hand over the order yet. Wait for Paid."
     - The code returns only while part is still owed and nothing is on its way.
   - Paid turns the card green: a check in a green circle, Paid, the amount and "You can hand over the order."
@@ -899,9 +910,9 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
 - Notifications: one switch row, Payment emails, with the address under it (see Controls).
 - First run (R-50): while `/v1/me` has no `onboardedAt`, `/app/onboarding` shows standalone steps instead of the shell.
   - Every step: the logo where landing and sign-in put it (`SiteBar`, plain), "Step 2 of 5" and Sign out at the right,
-    then a bar with one segment per step, the question and its fields in one column.
-  - Motion: each step rises in (`fw-pop-in`, slow); the bar's segments fill from the left.
-  - The step sits in the middle of the space below the bar from sm up.
+    then the question and its fields in one column.
+  - Motion: each step rises in (`fw-pop-in`, slow).
+  - The step sits in the middle of the space below the logo's row from sm up.
   - The heading is 28px on phones and 30px from sm up, balanced across its lines.
   - The footer: Back on the left, the main action on the right; Skip for now or Not now sits left of the main action.
   - Phones: the main action spans the foot; Back and Skip share one row under it, in two equal outlined buttons.
@@ -972,7 +983,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
       beside the form and Review is not a step.
   - On a phone the form is the whole screen (R-252): the app's header and tab bar step aside.
     - Its own bar stays on top: Cancel (an X) on the first step, Back on the others, the page's name, "Step 2 of 4".
-    - One short bar per step under it fills as the steps pass. The stepper itself shows from small screens up.
+    - The stepper itself shows from small screens up.
     - The footer stays at the bottom of the screen with Preview and the main button.
 - New invoice, clients, stores, payment links and jobs share the step form layout (`shared/components/step-form.tsx`):
   - No intro line under the page title, and no note under the preview's title.
@@ -1342,7 +1353,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - Refunded is the extra money returned to the customer, with the return's explorer link after the amount.
     - The extra not returned yet stays Held for the customer. The page has no separate line about returns.
     - A fee of 0 is no term. A line that would only repeat the figure is left out.
-    - Partly paid, a bar that fills once and "Received X of Y" take its place. Canceled, there is none.
+    - Partly paid, "Received X of Y" takes its place. Canceled, there is none.
   - One quiet line says why paid money still waits to reach the wallet (R-54), and one what Check status found.
   - The card's foot is the record as one step row: Created, Emailed, Pay page opened, Paid, then In your wallet.
     - The steps share the width; the last takes its own width, so the row ends at the card's edge.
@@ -1587,11 +1598,11 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - A first-run step rises in (`fw-pop-in`) on `duration-slow`.
   - Data: typing, filtering, polling and new rows never animate. A list waiting for a new filter dims its last rows
     (opacity, `duration-fast`) and keeps their place.
-  - Progress: a bar fills once with `ease-out` on `duration-slower`; a spinner turns while work runs.
+  - A chart's columns grow once with `ease-out` on `duration-slower`; a spinner turns while work runs.
   - Placeholders show at once, so a tap gets an answer right away, and then pulse.
   - Reduced motion keeps them still.
   - A placeholder is the line color, and pulses to half opacity on `ease-pulse`, as shadcn's does.
-  - Reduced motion removes movement and keeps every state change (color, text, the filled bar).
+  - Reduced motion removes movement and keeps every state change (color, text).
 - Touch targets are at least 44px on touch screens; small controls keep their look and grow only their hit area. A
   segmented track, the list search and the header search triggers grow to 44px themselves (a scrolling track would
   clip a hit area beyond it).

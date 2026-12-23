@@ -125,7 +125,7 @@ export function SetupGuide() {
           aria-expanded={expanded}
           aria-controls={panelId}
           onClick={() => setExpanded((value) => !value)}
-          className="flex w-full items-center gap-2 rounded-lg px-3 pt-2.5 pb-1.5 text-left outline-none focus-visible:outline-2 focus-visible:outline-focus"
+          className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left outline-none focus-visible:outline-2 focus-visible:outline-focus"
         >
           <span className="text-sm font-medium text-ink">{COPY.title}</span>
           <span className="text-xs text-muted tabular-nums">
@@ -137,14 +137,6 @@ export function SetupGuide() {
           />
         </button>
       </h2>
-      <ol aria-hidden className="flex gap-1 px-3 pb-2.5">
-        {shown.map((step) => (
-          <li
-            key={step.id}
-            className={`h-1 flex-1 rounded-pill ${step.done ? "bg-ink" : step === next ? "bg-accent" : "bg-line"}`}
-          />
-        ))}
-      </ol>
       <div
         id={panelId}
         inert={!expanded}

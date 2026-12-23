@@ -121,7 +121,7 @@ function Figure({
         ) : (
           <span className="text-lg font-medium tracking-tight text-ink tabular-nums">{value}</span>
         )}
-        <span className="flex min-h-4 flex-wrap justify-end gap-x-2 text-xs sm:justify-start">
+        <span className="flex min-h-5 flex-wrap justify-end gap-x-2 text-xs sm:justify-start">
           {children}
         </span>
       </dd>

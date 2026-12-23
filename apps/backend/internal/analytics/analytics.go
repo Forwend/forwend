@@ -9,6 +9,7 @@ import (
 	"math/big"
 	"slices"
 	"time"
+	_ "time/tzdata" // the api's image may have no time zones of its own
 
 	"github.com/forwend/forwend/apps/backend/internal/price"
 	"github.com/jackc/pgx/v5"
@@ -68,6 +69,14 @@ type Part struct {
 	Payments int64
 	Volume   *big.Int
 	Share    *int64 // of the whole volume, in basis points
+	Change   *int64 // of its volume from the period before, in basis points
+}
+
+// Slot is two hours of a weekday in the reader's time zone, with the payments customers finished in them.
+type Slot struct {
+	Weekday  int // 1 is Monday
+	Hour     int // the first of the two: 0, 2, 4 and on
+	Payments int64
 }
 
 type Report struct {
@@ -75,6 +84,7 @@ type Report struct {
 	Change                                   Change
 	Series                                   []Point
 	Profiles, Stores, Sources, Tokens, Links []Part
+	Busy                                     []Slot // only those with payments, busiest first
 }
 
 type Service struct{ pool *pgxpool.Pool }
@@ -158,16 +168,32 @@ const paidSQL = `WITH scoped AS (
 	FROM valued
 	GROUP BY now, GROUPING SETS ((), (point), (profile_id), (store_id), (source), (link_id),
 	    (chain_id, token_contract, symbol))
-	HAVING now OR grouping(profile_id, store_id, source, link_id, chain_id) = 31
 )
 SELECT s.kind, s.now, s.key, coalesce(st.name, l.title, s.symbol, ''), coalesce(s.chain_id, 0), s.payments, s.cents
 FROM sums s LEFT JOIN stores st ON st.id = s.store_id LEFT JOIN payment_links l ON l.id = s.link_id`
 
+// Hours come back in UTC and are placed in Go: a year has at most 8,784, and the database may lack a zone's old name.
+const hoursSQL = `SELECT x.day, x.hour, sum(x.payments)::bigint FROM payments_hourly` + scopeSQL + `
+	AND x.day >= @start::date GROUP BY 1, 2`
+
 const startedSQL = `SELECT x.day >= @start::date, sum(x.started)::bigint, sum(x.paid)::bigint
 	FROM payments_started_daily` + scopeSQL + ` GROUP BY 1`
 
-func (s *Service) Read(ctx context.Context, scope Scope, r Range, now time.Time) (Report, error) {
+// zoneOf is the time zone a browser names, such as Europe/Kyiv; UTC when it names none.
+func zoneOf(name string) (*time.Location, error) {
+	zone, err := time.LoadLocation(name)
+	if err != nil || name == "Local" { // Local is this server's
+		return nil, fmt.Errorf("%w: timeZone must be an IANA time zone", ErrInvalid)
+	}
+	return zone, nil
+}
+
+func (s *Service) Read(ctx context.Context, scope Scope, r Range, timeZone string, now time.Time) (Report, error) {
 	p, err := periodOf(r, now)
+	if err != nil {
+		return Report{}, err
+	}
+	zone, err := zoneOf(timeZone)
 	if err != nil {
 		return Report{}, err
 	}
@@ -177,6 +203,11 @@ func (s *Service) Read(ctx context.Context, scope Scope, r Range, now time.Time)
 		"shift": p.shift, "symbols": symbols, "coins": coins}
 	out := Report{Series: p.points()}
 	figures, before := Figures{Volume: new(big.Int)}, Figures{Volume: new(big.Int)}
+	type partKey struct {
+		kind, key string
+		chainID   uint64
+	}
+	volumesBefore := map[partKey]*big.Int{}
 	batch := &pgx.Batch{}
 	batch.Queue(paidSQL, args).Query(func(rows pgx.Rows) error {
 		var kind, key, name string
@@ -190,6 +221,10 @@ func (s *Service) Read(ctx context.Context, scope Scope, r Range, now time.Time)
 				volume, _ = new(big.Int).SetString(*cents, 10)
 			}
 			part := Part{Key: key, Name: name, ChainID: chainID, Payments: payments, Volume: volume}
+			if !current && kind != "total" && kind != "point" {
+				volumesBefore[partKey{kind, key, chainID}] = volume
+				return nil
+			}
 			switch kind {
 			case "total":
 				f := &before
@@ -237,6 +272,24 @@ func (s *Service) Read(ctx context.Context, scope Scope, r Range, now time.Time)
 		})
 		return err
 	})
+	batch.Queue(hoursSQL, args).Query(func(rows pgx.Rows) error {
+		var day time.Time
+		var hour int
+		var payments int64
+		slots := map[[2]int]int64{}
+		_, err := pgx.ForEachRow(rows, []any{&day, &hour, &payments}, func() error {
+			at := day.Add(time.Duration(hour) * time.Hour).In(zone)
+			slots[[2]int{(int(at.Weekday())+6)%7 + 1, at.Hour() / 2 * 2}] += payments
+			return nil
+		})
+		for at, n := range slots {
+			out.Busy = append(out.Busy, Slot{Weekday: at[0], Hour: at[1], Payments: n})
+		}
+		slices.SortFunc(out.Busy, func(a, b Slot) int {
+			return cmp.Or(cmp.Compare(b.Payments, a.Payments), cmp.Compare(a.Weekday, b.Weekday), cmp.Compare(a.Hour, b.Hour))
+		})
+		return err
+	})
 	if err := s.pool.SendBatch(ctx, batch).Close(); err != nil {
 		return Report{}, fmt.Errorf("read analytics: %w", err)
 	}
@@ -253,11 +306,13 @@ func (s *Service) Read(ctx context.Context, scope Scope, r Range, now time.Time)
 		points := *figures.PaidRate - *before.PaidRate
 		out.Change.PaidRate = &points
 	}
-	for _, parts := range []*[]Part{&out.Profiles, &out.Stores, &out.Sources, &out.Tokens, &out.Links} {
-		for i := range *parts {
-			(*parts)[i].Share = basisPoints((*parts)[i].Volume, figures.Volume)
+	for kind, parts := range map[string][]Part{"profile": out.Profiles, "store": out.Stores, "source": out.Sources,
+		"token": out.Tokens, "link": out.Links} {
+		for i, part := range parts {
+			parts[i].Share = basisPoints(part.Volume, figures.Volume)
+			parts[i].Change = growth(part.Volume, volumesBefore[partKey{kind, part.Key, part.ChainID}])
 		}
-		slices.SortFunc(*parts, largestFirst)
+		slices.SortFunc(parts, largestFirst)
 	}
 	out.Links = out.Links[:min(len(out.Links), TopLinks)]
 	return out, nil

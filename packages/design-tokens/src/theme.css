@@ -47,6 +47,11 @@
   --color-danger-soft: var(--fw-danger-soft);
   --color-info: var(--fw-info);
   --color-info-soft: var(--fw-info-soft);
+  --color-chart-1: var(--fw-chart-1);
+  --color-chart-2: var(--fw-chart-2);
+  --color-chart-3: var(--fw-chart-3);
+  --color-chart-4: var(--fw-chart-4);
+  --color-chart-5: var(--fw-chart-5);
   --color-art-ridge-far: var(--fw-art-ridge-far);
   --color-art-ridge-mid: var(--fw-art-ridge-mid);
   --color-art-ridge-near: var(--fw-art-ridge-near);

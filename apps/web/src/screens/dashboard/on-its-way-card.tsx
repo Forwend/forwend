@@ -1,7 +1,14 @@
 "use client";
 
 import { Card, PAYMENT_STATUSES, Skeleton } from "@forwend/ui-web";
-import { ChevronRight, ShieldCheck } from "lucide-react";
+import {
+  ChevronRight,
+  CircleDashed,
+  Clock,
+  type LucideIcon,
+  ShieldCheck,
+  Wallet,
+} from "lucide-react";
 import Link from "next/link";
 import { BALANCE_FIELDS } from "@/features/balances/constants/balances";
 import { fieldUnits, holds, marketUsd, usdFigure } from "@/features/balances/lib/balances";
@@ -20,19 +27,19 @@ import { STATE_STATUS } from "@/shared/lib/payment-state";
 const PARTS = [
   {
     field: BALANCE_FIELDS.settling,
-    dot: "bg-ink",
+    icon: Wallet,
     label: COPY.legendMoving,
     href: paymentsHref(PAYMENT_PARAMS.settlementStatus, API_SETTLEMENT_STATUSES.pending),
   },
   {
     field: BALANCE_FIELDS.confirming,
-    dot: "bg-muted",
+    icon: Clock,
     label: PAYMENT_STATUSES[STATE_STATUS[API_PAYMENT_STATES.confirming]].label,
     href: paymentsHref(PAYMENT_PARAMS.state, API_PAYMENT_STATES.confirming),
   },
   {
     field: BALANCE_FIELDS.partial,
-    dot: "bg-subtle",
+    icon: CircleDashed,
     label: PAYMENT_STATUSES[STATE_STATUS[API_PAYMENT_STATES.partiallyPaid]].label,
     href: paymentsHref(PAYMENT_PARAMS.state, API_PAYMENT_STATES.partiallyPaid),
   },
@@ -85,21 +92,6 @@ export function OnItsWayCard({ balances, prices, failed, onRetry }: OnItsWayCard
             </span>
             <span className="text-sm text-muted">{MONEY_COPY.usd}</span>
           </p>
-          <div aria-hidden className="mt-2 flex h-2 gap-0.5 overflow-hidden rounded-sm">
-            {total ? (
-              parts.map((p) =>
-                p.cents ? (
-                  <span
-                    key={p.field}
-                    className={p.dot}
-                    style={{ flexGrow: Number((p.cents * 1000n) / total) }}
-                  />
-                ) : null,
-              )
-            ) : (
-              <span className="flex-1 bg-line" />
-            )}
-          </div>
           <ul className="mt-3 divide-y divide-line">
             {parts.map((p) => (
               <li key={p.field}>
@@ -135,14 +127,14 @@ const ROW = "flex items-center gap-2.5 py-2.5 text-sm";
 const ICON = "size-[var(--fw-icon-sm)] shrink-0";
 
 function Part({
-  dot,
+  icon: Icon,
   label,
   href,
   cents,
   some,
   loading,
 }: {
-  dot: string;
+  icon: LucideIcon;
   label: string;
   href: string;
   cents: bigint | null;
@@ -151,7 +143,7 @@ function Part({
 }) {
   const body = (
     <>
-      <span aria-hidden className={`size-2 shrink-0 rounded-pill ${dot}`} />
+      <Icon aria-hidden className={`${ICON} text-muted`} />
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {loading ? (
         <Skeleton className="h-4 w-16" />

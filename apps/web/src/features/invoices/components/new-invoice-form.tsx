@@ -616,7 +616,7 @@ export function NewInvoiceForm({
         <Form id={formId} onSubmit={submit} onInput={readTyped} className={EDITOR_FORM_CLASSES}>
           <div className={CARD}>
             <div className="sticky top-0 z-[2] -mx-4 bg-bg pt-[env(safe-area-inset-top)] sm:hidden">
-              <div className="flex items-center gap-1 px-2 py-2">
+              <div className="flex items-center gap-1 border-b border-line px-2 py-2">
                 {step > 0 ? (
                   <IconButton label={COPY.back} onClick={() => setStep(step - 1)}>
                     <ArrowLeft aria-hidden className="size-[var(--fw-icon-md)]" />
@@ -635,17 +635,6 @@ export function NewInvoiceForm({
                 </p>
                 <DeveloperModeBadge />
                 <p className="pr-2 text-sm text-muted">{COPY.stepOf(step + 1, steps.length)}</p>
-              </div>
-              <div
-                aria-hidden
-                className="grid auto-cols-fr grid-flow-col gap-1.5 border-b border-line px-4 pb-2.5"
-              >
-                {steps.map((s, i) => (
-                  <span
-                    key={s.id}
-                    className={`h-1 rounded-pill transition-colors duration-[var(--fw-duration-base)] ${i <= step ? "bg-ink" : "bg-line"}`}
-                  />
-                ))}
               </div>
             </div>
             <div className={`${STEP_HEAD_CLASSES} max-sm:hidden`}>

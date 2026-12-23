@@ -1,7 +1,10 @@
-import { Bot, CircleHelp, Link2, type LucideIcon, Store, UserRound } from "lucide-react";
+import { Link2, type LucideIcon, Store, UserRound } from "lucide-react";
 import type { ReactNode } from "react";
 import { AGENTS_COPY } from "@/features/agents/constants/agents-copy";
 import { BreakdownCard } from "@/features/analytics/components/breakdown-card";
+import { BusyGrid } from "@/features/analytics/components/busy-grid";
+import { SourceDonut } from "@/features/analytics/components/source-donut";
+import { TokenColumns } from "@/features/analytics/components/token-columns";
 import { ANALYTICS_SOURCES } from "@/features/analytics/constants/analytics";
 import { ANALYTICS_COPY as COPY } from "@/features/analytics/constants/analytics-copy";
 import { analyticsHref } from "@/features/analytics/lib/analytics";
@@ -9,21 +12,21 @@ import type { Analytics, AnalyticsRange } from "@/features/analytics/types/analy
 import { CHECKOUT_COPY } from "@/features/checkout/constants/checkout-copy";
 import { INVOICES_COPY, REQUESTS_COPY } from "@/features/invoices/constants/invoices-copy";
 import { LINKS_COPY } from "@/features/links/constants/links-copy";
-import { SOURCE_ICONS } from "@/features/payments/constants/payments";
 import { profileLabel } from "@/features/profiles/lib/profile";
 import type { Profile } from "@/features/profiles/types/profile";
 import { TokenIcon } from "@/shared/components/chains/token-mark";
 import { APP_ROUTES } from "@/shared/config/routes";
 import { chainName, iconOf, tokenKey } from "@/shared/lib/chains";
 
-const SOURCES: Readonly<Record<string, { label: string; icon: LucideIcon }>> = {
-  [ANALYTICS_SOURCES.invoice]: { label: INVOICES_COPY.invoices, icon: SOURCE_ICONS.invoice },
-  [ANALYTICS_SOURCES.checkout]: { label: CHECKOUT_COPY.title, icon: SOURCE_ICONS.checkout },
-  [ANALYTICS_SOURCES.request]: { label: REQUESTS_COPY.invoices, icon: SOURCE_ICONS.request },
-  [ANALYTICS_SOURCES.paymentLink]: { label: LINKS_COPY.title, icon: SOURCE_ICONS.payment_link },
-  [ANALYTICS_SOURCES.agent]: { label: AGENTS_COPY.title, icon: Bot },
+// A kind keeps its color whatever its rank.
+const SOURCES: Readonly<Record<string, { label: string; color: string }>> = {
+  [ANALYTICS_SOURCES.invoice]: { label: INVOICES_COPY.invoices, color: "var(--fw-chart-1)" },
+  [ANALYTICS_SOURCES.checkout]: { label: CHECKOUT_COPY.title, color: "var(--fw-chart-3)" },
+  [ANALYTICS_SOURCES.request]: { label: REQUESTS_COPY.invoices, color: "var(--fw-chart-5)" },
+  [ANALYTICS_SOURCES.paymentLink]: { label: LINKS_COPY.title, color: "var(--fw-chart-2)" },
+  [ANALYTICS_SOURCES.agent]: { label: AGENTS_COPY.title, color: "var(--fw-chart-4)" },
 };
-const OTHER_SOURCE = { label: COPY.otherSource, icon: CircleHelp };
+const OTHER_SOURCE = { label: COPY.otherSource, color: "var(--fw-line-strong)" };
 
 function tile(Icon: LucideIcon): ReactNode {
   return (
@@ -42,7 +45,7 @@ export interface BreakdownsProps {
   onProfile: (profileId: string) => void;
 }
 
-/** The volume by profile or store first, as those rows lead down, then by source, token and payment link. */
+/** The volume by profile or store first, as those rows lead down; then by source and token, by time, and by link. */
 export function Breakdowns({
   data,
   range,
@@ -69,12 +72,12 @@ export function Breakdowns({
     open: part.storeId ? analyticsHref(range, { storeId: part.storeId }) : undefined,
   }));
   const bySource = data?.sources.map((part) => {
-    const { label, icon } = iconOf(SOURCES, part.source) ?? OTHER_SOURCE;
-    return { id: part.source, label, icon: tile(icon), part };
+    return { id: part.source, part, ...(iconOf(SOURCES, part.source) ?? OTHER_SOURCE) };
   });
   const byToken = data?.tokens.map((part) => ({
     id: tokenKey(part),
-    label: COPY.tokenOn(part.symbol, chainName(part.chainId)),
+    symbol: part.symbol,
+    network: chainName(part.chainId),
     icon: <TokenIcon chainId={part.chainId} symbol={part.symbol} />,
     part,
   }));
@@ -93,8 +96,14 @@ export function Breakdowns({
       {(data ? data.stores.length > 1 : loadingStores) ? (
         <BreakdownCard id="analytics-stores" title={COPY.stores} rows={byStore} />
       ) : null}
-      <BreakdownCard id="analytics-sources" title={COPY.sources} rows={bySource} />
-      <BreakdownCard id="analytics-tokens" title={COPY.tokens} rows={byToken} />
+      <SourceDonut
+        id="analytics-sources"
+        title={COPY.sources}
+        rows={bySource}
+        payments={data?.figures.payments ?? 0}
+      />
+      <TokenColumns id="analytics-tokens" title={COPY.tokens} columns={byToken} />
+      <BusyGrid id="analytics-busy" title={COPY.busy} slots={data?.busy} />
       {byLink ? <BreakdownCard id="analytics-links" title={COPY.links} rows={byLink} /> : null}
     </div>
   );

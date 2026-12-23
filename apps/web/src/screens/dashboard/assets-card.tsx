@@ -21,8 +21,6 @@ export interface AssetsCardProps {
   prices: readonly TokenPrice[] | undefined;
 }
 
-// The share bar's steps, darkest first, so the largest holding reads first in both themes.
-const SHARES = ["bg-ink", "bg-muted", "bg-subtle", "bg-line-strong"] as const;
 const SHOWN = 5;
 
 function share(part: bigint, whole: bigint): string {
@@ -40,11 +38,6 @@ export function AssetsCard({ balances, failed, onRetry, prices }: AssetsCardProp
     .filter((r) => r.t.wallet !== null && BigInt(r.t.wallet) > 0n)
     .sort((a, b) => Number((b.cents ?? 0n) - (a.cents ?? 0n)));
   const total = held.reduce((sum, r) => sum + (r.cents ?? 0n), 0n);
-  const parts = held.filter((r) => r.cents && r.cents > 0n).map((r) => r.cents ?? 0n);
-  const bar = [
-    ...parts.slice(0, SHARES.length - 1),
-    parts.slice(SHARES.length - 1).reduce((a, b) => a + b, 0n),
-  ];
   return (
     <Card
       id="assets-title"
@@ -64,12 +57,10 @@ export function AssetsCard({ balances, failed, onRetry, prices }: AssetsCardProp
           <LoadError message={BALANCES_COPY.balancesFailed} onRetry={onRetry} />
         ) : !balances ? (
           <div aria-hidden>
-            <Skeleton className="mb-3 h-2" />
-            <ul className="divide-y divide-line border-t border-line">
+            <ul className="-my-1 divide-y divide-line">
               {[0, 1].map((i) => (
                 <li key={i} className="flex items-center justify-between gap-4 py-2.5">
                   <span className="flex items-center gap-3">
-                    <Skeleton className="size-2 shrink-0 rounded-pill" />
                     <Skeleton className="size-9 shrink-0 rounded-pill" />
                     <span>
                       <LineSkeleton size="text-sm" className="w-12" />
@@ -90,31 +81,13 @@ export function AssetsCard({ balances, failed, onRetry, prices }: AssetsCardProp
           <EmptyState compact icon={Wallet} title={COPY.nothingHeld} />
         ) : (
           <>
-            {total > 0n ? (
-              <div aria-hidden className="mb-3 flex h-2 gap-0.5 overflow-hidden rounded-sm">
-                {bar
-                  .filter((cents) => cents > 0n)
-                  .map((cents, i) => (
-                    <span
-                      // biome-ignore lint/suspicious/noArrayIndexKey: the steps are positions, largest first.
-                      key={i}
-                      className={SHARES[i]}
-                      style={{ flexGrow: Number((cents * 1000n) / total) }}
-                    />
-                  ))}
-              </div>
-            ) : null}
-            <ul className="divide-y divide-line border-t border-line">
-              {held.slice(0, SHOWN).map(({ t, cents }, i) => (
+            <ul className="-my-1 divide-y divide-line">
+              {held.slice(0, SHOWN).map(({ t, cents }) => (
                 <li
                   key={`${t.chainId}:${t.token}`}
                   className="flex items-center justify-between gap-4 py-2.5"
                 >
                   <span className="flex min-w-0 items-center gap-3">
-                    <span
-                      aria-hidden
-                      className={`size-2 shrink-0 rounded-pill ${SHARES[Math.min(i, SHARES.length - 1)]}`}
-                    />
                     <TokenMark chainId={t.chainId} symbol={t.symbol} />
                   </span>
                   <span className="flex flex-col items-end text-sm">

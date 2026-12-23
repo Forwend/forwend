@@ -343,7 +343,9 @@ Built in `internal/database/migrations` (R-17). Postgres enforces the rules belo
   - One row per profile, mode, store, source, payment link and token, with the count and the amount asked.
   - Only the option an invoice shows counts, so money held on another option is never a second sale.
 - `payments_started_daily` (R-266): payments made on a UTC day per profile, mode and store, and how many are paid by now.
-  - Triggers on `invoices` keep both tables. They run at commit: creating a payment and booking money lock the profile
+- `payments_hourly` (R-266, D-131): payments counted on the UTC hour each became paid, per profile, mode and store.
+  - It has no agent payments. The api moves the hours to the caller's time zone.
+  - Triggers on `invoices` keep all three tables. They run at commit: creating a payment and booking money lock the profile
     row in different orders, so an earlier lock on a sum could deadlock.
 - `service_heartbeats` (R-262): the last finished round of the signer, the webhooks sender and the worker's email round.
   - Each writes at most every 15 s; `GET /v1/status` reads them, and payment detection from `chain_cursors.updated_at`.

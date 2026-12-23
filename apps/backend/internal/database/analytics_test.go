@@ -27,7 +27,7 @@ func TestAnalyticsSumsForExistingPayments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := provider.UpTo(ctx, 141); err != nil {
+	if _, err := provider.UpTo(ctx, 142); err != nil {
 		t.Fatal(err)
 	}
 	const usdc = "0x036cbd53842c5426634e7929541ec2318f3dcf7e"
@@ -72,7 +72,8 @@ func TestAnalyticsSumsForExistingPayments(t *testing.T) {
 		t.Helper()
 		var out string
 		if err := conn.QueryRowContext(ctx, `SELECT (SELECT string_agg(d::text, ' ' ORDER BY d::text) FROM payments_daily d)
-			|| ' ' || (SELECT string_agg(d::text, ' ' ORDER BY d::text) FROM payments_started_daily d)`).Scan(&out); err != nil {
+			|| ' ' || (SELECT string_agg(d::text, ' ' ORDER BY d::text) FROM payments_started_daily d)
+			|| ' ' || (SELECT string_agg(h::text, ' ' ORDER BY h::text) FROM payments_hourly h)`).Scan(&out); err != nil {
 			t.Fatal(err)
 		}
 		return out
@@ -86,7 +87,7 @@ func TestAnalyticsSumsForExistingPayments(t *testing.T) {
 	if _, err := provider.DownTo(ctx, 140); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := provider.UpTo(ctx, 141); err != nil {
+	if _, err := provider.UpTo(ctx, 142); err != nil {
 		t.Fatal(err)
 	}
 	if again := sums(); again != byTriggers {
@@ -98,11 +99,15 @@ func TestAnalyticsSumsForExistingPayments(t *testing.T) {
 	if _, err := provider.DownTo(ctx, 140); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := provider.UpTo(ctx, 141); err != nil {
+	if _, err := provider.UpTo(ctx, 142); err != nil {
 		t.Fatal(err)
 	}
 	var daysAgo int
 	if err := conn.QueryRowContext(ctx, "SELECT (now() AT TIME ZONE 'UTC')::date - day FROM payments_daily WHERE amount = 300").Scan(&daysAgo); err != nil || daysAgo != 2 {
 		t.Fatalf("the payment counts %d days ago, %v", daysAgo, err)
+	}
+	if err := conn.QueryRowContext(ctx, `SELECT count(*) FROM payments_hourly h JOIN history_events e
+		ON (h.day, h.hour) = ((e.at AT TIME ZONE 'UTC')::date, extract(hour FROM e.at AT TIME ZONE 'UTC'))`).Scan(&rows); err != nil || rows != 1 {
+		t.Fatalf("%d hours match the history, %v", rows, err)
 	}
 }

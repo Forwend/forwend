@@ -21,6 +21,10 @@ const MONTH_YEAR = new Intl.DateTimeFormat(undefined, {
   timeZone: "UTC",
 });
 
+const WEEKDAY = new Intl.DateTimeFormat(undefined, { weekday: "short", timeZone: "UTC" });
+const WEEKDAY_LONG = new Intl.DateTimeFormat(undefined, { weekday: "long", timeZone: "UTC" });
+const HOUR = new Intl.DateTimeFormat(undefined, { hour: "numeric", timeZone: "UTC" });
+
 export function countText(n: number): string {
   return COUNT.format(n);
 }
@@ -52,6 +56,25 @@ export function pointLabel(start: string, range: AnalyticsRange): string {
   if (range === ANALYTICS_RANGES.year) return MONTH_YEAR.format(dateOf(start));
   const day = DAY.format(dateOf(start));
   return range === ANALYTICS_RANGES.quarter ? COPY.weekOf(day) : day;
+}
+
+// January 1, 2024 is a Monday.
+const slotDate = (weekday: number, hour: number) => new Date(Date.UTC(2024, 0, weekday, hour));
+
+/** "Mon" */
+export function weekdayLabel(weekday: number): string {
+  return WEEKDAY.format(slotDate(weekday, 0));
+}
+
+/** "6 PM", or "18" where the reader's clock has 24 hours. */
+export function hourLabel(hour: number): string {
+  return HOUR.format(slotDate(1, hour));
+}
+
+/** "Tuesday, 2 PM – 4 PM" */
+export function slotLabel(weekday: number, hour: number): string {
+  const day = WEEKDAY_LONG.format(slotDate(weekday, hour));
+  return `${day}, ${hourLabel(hour)} – ${hourLabel(hour + 2)}`;
 }
 
 /** The page for all profiles, one store, or the whole open profile, at a range. */

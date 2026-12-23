@@ -9,6 +9,7 @@ const partSchema = z.object({
   payments: count,
   volumeUsd: usd,
   shareBasisPoints: count.nullable(),
+  changeBasisPoints: change,
 });
 
 export const analyticsSchema = z.object({
@@ -32,4 +33,5 @@ export const analyticsSchema = z.object({
   ),
   tokens: z.array(partSchema.extend({ chainId: count, token: evmAddress, symbol: z.string() })),
   links: z.array(partSchema.extend({ linkId: z.guid(), title: z.string() })),
+  busy: z.array(z.object({ weekday: count, hour: count, payments: count })),
 });
