@@ -1,0 +1,89 @@
+{
+  "id": "F546",
+  "type": "perf",
+  "behavior": "The network fee in Send shows in about a second, also after a quiet time",
+  "acceptance": [
+    "The fee read of a send does not wait for a due health check, and the check runs right after it, so the send itself still reads only from checked endpoints",
+    "On Base Sepolia and Arbitrum Sepolia with every check due, the fee read takes about 1 second or less, measured before and after"
+  ],
+  "dependsOn": [],
+  "state": "passing",
+  "verification": [
+    "unit",
+    "live-e2e"
+  ],
+  "refs": [
+    "R-133"
+  ],
+  "keep": [],
+  "review": true,
+  "notes": [
+    "2026-12-23 review pass by subagent: First pass failed: a quote let other reads skip the due check. Fixed and re-checked twice; new, failed and wrong-chain endpoints still never serve unchecked"
+  ],
+  "blockedReason": null,
+  "evidence": {
+    "version": 3,
+    "status": "passed",
+    "at": "2026-12-23T14:45:32Z",
+    "checks": [
+      {
+        "id": "docs-check",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.0,
+        "log": ""
+      },
+      {
+        "id": "structure-check",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.3,
+        "log": ""
+      },
+      {
+        "id": "unit",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 88.5,
+        "log": ""
+      },
+      {
+        "id": "backend-e2e",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 28.7,
+        "log": ""
+      },
+      {
+        "id": "live-e2e",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 572.3,
+        "log": ""
+      }
+    ],
+    "taskHash": "1b163af2ac17fee7",
+    "filesHash": "e9950881e68f5411",
+    "proof": {
+      "1": "unit: TestAQuoteLeavesTheDueHealthCheckToOthersAndMakesItAfter: a quote is answered while the check would fail, a read during or right after it is refused, and the check runs with no other read; live-e2e signs real sends",
+      "2": "live-e2e: the Fee function timed on real endpoints with every check due: Base Sepolia 4.90 s before and 0.57 s after, Arbitrum Sepolia 4.98 s and 0.65 s; send.spec shows the fee line"
+    },
+    "review": {
+      "result": "pass",
+      "by": "subagent",
+      "summary": "First pass failed: a quote let other reads skip the due check. Fixed and re-checked twice; new, failed and wrong-chain endpoints still never serve unchecked",
+      "at": "2026-12-23T14:55:41Z",
+      "filesHash": "e9950881e68f5411"
+    },
+    "commit": "71cd6fdd",
+    "doneAt": "2026-12-23T14:55:44Z"
+  },
+  "branch": "perf/f546-network-fee-send",
+  "baseCommit": "f7b1b0afca746fe114f567c7a6ebfa56dd112fd5",
+  "failedVerifies": 0,
+  "delivery": {
+    "mode": "pr",
+    "branch": "perf/f546-network-fee-send",
+    "base": "main"
+  }
+}

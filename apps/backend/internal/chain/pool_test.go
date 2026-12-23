@@ -1180,6 +1180,66 @@ func TestOnlyAReadWithoutRecheckSkipsTheRoutineHealthCheck(t *testing.T) {
 	}
 }
 
+func TestAQuoteLeavesTheDueHealthCheckToOthersAndMakesItAfter(t *testing.T) {
+	a := chaintest.Start(t)
+	quote := func(t *testing.T, check chaintest.Fault) (RPCs, context.CancelFunc) {
+		proxy := a.Proxy()
+		r, err := NewRPCs(testSpec(chaintest.ChainID, proxy.URL), 1000, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(r.Close)
+		number(t, t.Context(), r.Client)
+		r.pool.mu.Lock()
+		r.pool.endpoints[0].checkedAt = time.Time{}
+		r.pool.mu.Unlock()
+		proxy.Fail(func(c chaintest.Call) chaintest.Fault {
+			if c.Method == "eth_chainId" {
+				return check
+			}
+			return chaintest.Forward
+		})
+		ctx, quoted := RecheckAfter(t.Context())
+		t.Cleanup(quoted)
+		for range 2 {
+			if _, err := tryNumber(ctx, r.Client); err != nil {
+				t.Fatalf("a quote waited for the check: %v", err)
+			}
+		}
+		return r, quoted
+	}
+	t.Run("another read during the quote", func(t *testing.T) {
+		r, _ := quote(t, chaintest.HTTP503)
+		if _, err := tryNumber(t.Context(), r.Client); err == nil {
+			t.Fatal("a read was answered by an endpoint that fails its due check")
+		}
+	})
+	t.Run("another read right after the quote", func(t *testing.T) {
+		r, quoted := quote(t, chaintest.HTTP503)
+		quoted()
+		if _, err := tryNumber(t.Context(), r.Client); err == nil {
+			t.Fatal("a read was answered by an endpoint that fails its due check")
+		}
+	})
+	t.Run("a check that passes", func(t *testing.T) {
+		r, quoted := quote(t, chaintest.Forward)
+		quoted()
+		for range 20 { // before, during and after the check
+			number(t, t.Context(), r.Client)
+			number(t, WithoutRecheck(t.Context()), r.Client)
+		}
+	})
+	t.Run("no other read", func(t *testing.T) {
+		r, quoted := quote(t, chaintest.HTTP503)
+		quoted()
+		for deadline := time.Now().Add(5 * time.Second); !r.pool.resting(r.pool.endpoints[0]); time.Sleep(5 * time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Fatal("no check ran after the quote")
+			}
+		}
+	})
+}
+
 func TestABlockHashOneEndpointLacksGoesToTheNext(t *testing.T) {
 	lagging, _ := rpcServer(t, func(w http.ResponseWriter, id json.RawMessage, _ string, _ []json.RawMessage) {
 		fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"error":{"code":-32000,"message":"header for hash not found"}}`, id)
