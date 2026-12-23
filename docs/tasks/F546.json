@@ -7,7 +7,7 @@
     "On Base Sepolia and Arbitrum Sepolia with every check due, the fee read takes about 1 second or less, measured before and after"
   ],
   "dependsOn": [],
-  "state": "verified",
+  "state": "passing",
   "verification": [
     "unit",
     "live-e2e"
@@ -74,9 +74,16 @@
       "summary": "First pass failed: a quote let other reads skip the due check. Fixed and re-checked twice; new, failed and wrong-chain endpoints still never serve unchecked",
       "at": "2026-12-23T14:55:41Z",
       "filesHash": "e9950881e68f5411"
-    }
+    },
+    "commit": "71cd6fdd",
+    "doneAt": "2026-12-23T14:55:44Z"
   },
   "branch": "perf/f546-network-fee-send",
   "baseCommit": "f7b1b0afca746fe114f567c7a6ebfa56dd112fd5",
-  "failedVerifies": 0
+  "failedVerifies": 0,
+  "delivery": {
+    "mode": "pr",
+    "branch": "perf/f546-network-fee-send",
+    "base": "main"
+  }
 }
