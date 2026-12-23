@@ -1,0 +1,47 @@
+{
+  "id": "F545",
+  "type": "docs",
+  "behavior": "A release over SSH follows written steps",
+  "acceptance": [
+    "docs/staging.md gives every step of a release over SSH, from the staging push to the checks and the way back, without the host, user or key names"
+  ],
+  "dependsOn": [],
+  "state": "verified",
+  "verification": [
+    "docs-check"
+  ],
+  "refs": [],
+  "keep": [],
+  "review": false,
+  "notes": [],
+  "blockedReason": null,
+  "evidence": {
+    "version": 3,
+    "status": "passed",
+    "at": "2026-12-23T14:33:05Z",
+    "checks": [
+      {
+        "id": "docs-check",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.0,
+        "log": ""
+      },
+      {
+        "id": "structure-check",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.3,
+        "log": ""
+      }
+    ],
+    "taskHash": "2aae23283e29e4e4",
+    "filesHash": "4e97b66003ffe94a",
+    "proof": {
+      "1": "docs-check: the steps are the ones run for the last two releases; a search finds no address, user or key name of the server"
+    }
+  },
+  "branch": "docs/f545-release-over-ssh",
+  "baseCommit": "ac1cf599ceee42bb5010f7878ce06ad3775dd228",
+  "failedVerifies": 0
+}

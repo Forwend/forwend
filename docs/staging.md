@@ -135,3 +135,65 @@ curl --silent --show-error -i https://staging.example.com/api/v1/invoices/not-a-
 - Restart through Dokploy and confirm the invoice remains in the database.
 - Changing `POSTGRES_PASSWORD` alone does not rotate an existing database password. Change the database role password before redeploying matching credentials.
 
+## Release over SSH
+
+- Use these steps when a release does not go through the Dokploy screen. A release needs the owner's explicit yes.
+- The server's address, user and key are not in this repository. Set them in the shell as `HOST` (`user@address`) and `KEY`.
+- `APP` below is the Compose project name, and `CODE` is its folder: `/etc/dokploy/compose/$APP/code`.
+
+1. Push the commit to `staging` and wait until CI passes for that exact commit:
+
+```sh
+git push origin SHA:refs/heads/staging
+gh run list --branch staging --commit SHA
+```
+
+2. Read the server's commit, then send only the new commits, as the server needs no access to GitHub:
+
+```sh
+ssh -i "$KEY" "$HOST" "git -C $CODE rev-parse HEAD"
+git fetch origin
+git bundle create release.bundle OLD_SHA..origin/staging
+scp -i "$KEY" release.bundle "$HOST:/root/"
+```
+
+3. On the server, note the settings, fast-forward, and check that the settings did not change:
+
+```sh
+cd "$CODE"
+sha256sum infra/docker-compose.yml infra/.env
+git bundle verify /root/release.bundle
+git fetch /root/release.bundle refs/remotes/origin/staging
+git merge --ff-only FETCH_HEAD
+sha256sum infra/docker-compose.yml infra/.env
+rm /root/release.bundle
+```
+
+   - Dokploy keeps its own edit in the server's Compose file. When a release changes that file, the merge stops.
+   - Then release through the Dokploy screen, which writes its edit again. Never discard the edit by hand.
+
+4. Tag the running images, so the way back needs no build:
+
+```sh
+docker tag forwend-backend:local forwend-backend:before-SHA
+docker tag "$APP-web:latest" "$APP-web:before-SHA"
+```
+
+5. Build and start with Dokploy's own Docker Compose, about 4 minutes. Add `--dry-run` for a first look:
+
+```sh
+P=$(docker ps -qf name=dokploy.1)
+docker exec -w "$CODE" "$P" docker compose -p "$APP" --env-file infra/.env -f ./infra/docker-compose.yml \
+  up -d --build --remove-orphans > /root/deploy-SHA.log 2>&1
+```
+
+6. Run the checks under [Verification](#verification). Read the database only in a read-only session:
+
+```sh
+PGOPTIONS="-c default_transaction_read_only=on" psql
+```
+
+7. When all is well, delete the log and the `before-SHA` tags.
+
+- To go back, tag the kept images as `forwend-backend:local` and `$APP-web:latest`, then run step 5 without `--build`.
+  - Migrations are not undone. Go back only when the old code works with the new tables.
