@@ -6,7 +6,7 @@
     "docs/staging.md gives every step of a release over SSH, from the staging push to the checks and the way back, without the host, user or key names"
   ],
   "dependsOn": [],
-  "state": "verified",
+  "state": "passing",
   "verification": [
     "docs-check"
   ],
@@ -39,9 +39,16 @@
     "filesHash": "4e97b66003ffe94a",
     "proof": {
       "1": "docs-check: the steps are the ones run for the last two releases; a search finds no address, user or key name of the server"
-    }
+    },
+    "commit": "6b9cd9e4",
+    "doneAt": "2026-12-23T14:33:08Z"
   },
   "branch": "docs/f545-release-over-ssh",
   "baseCommit": "ac1cf599ceee42bb5010f7878ce06ad3775dd228",
-  "failedVerifies": 0
+  "failedVerifies": 0,
+  "delivery": {
+    "mode": "pr",
+    "branch": "docs/f545-release-over-ssh",
+    "base": "main"
+  }
 }
