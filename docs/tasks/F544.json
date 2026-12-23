@@ -6,7 +6,7 @@
     "The test passes when the first round's recovery scan is still reading logs as the RPC starts to refuse, the order that failed on staging"
   ],
   "dependsOn": [],
-  "state": "verified",
+  "state": "passing",
   "verification": [
     "unit"
   ],
@@ -62,9 +62,16 @@
       "summary": "The wait closes the failing order, cannot hang and does not weaken the test; other tests in the file already wait",
       "at": "2026-12-23T14:32:39Z",
       "filesHash": "55a6f440374bc8cc"
-    }
+    },
+    "commit": "f43c4c78",
+    "doneAt": "2026-12-23T14:32:41Z"
   },
   "branch": "test/f544-worker-mid-round",
   "baseCommit": "2207d2af97debf718125adecf82ce9dc24045c0f",
-  "failedVerifies": 0
+  "failedVerifies": 0,
+  "delivery": {
+    "mode": "pr",
+    "branch": "test/f544-worker-mid-round",
+    "base": "main"
+  }
 }
