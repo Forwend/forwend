@@ -1,8 +1,9 @@
 "use client";
 
-import { Button, IconButton, iconButtonClasses, Skeleton } from "@forwend/ui-web";
+import { Button, IconButton, iconButtonClasses, RowButton, Skeleton } from "@forwend/ui-web";
 import { skipToken } from "@reduxjs/toolkit/query";
 import {
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   PanelLeftClose,
@@ -23,7 +24,12 @@ import { BALANCES_COPY } from "@/features/balances/constants/balances-copy";
 import { useGetProfileInvoiceQuery } from "@/features/invoices/api/invoices-api";
 import { invoiceNumber } from "@/features/invoices/lib/invoices";
 import { DeveloperModeBadge } from "@/features/profiles/components/developer-mode-badge";
-import { PERMISSIONS, PROFILE_KINDS } from "@/features/profiles/constants/profile";
+import {
+  PERMISSIONS,
+  PROFILE_KIND_LABELS,
+  PROFILE_KINDS,
+} from "@/features/profiles/constants/profile";
+import { PROFILES_COPY } from "@/features/profiles/constants/profiles-copy";
 import { useAppSession } from "@/features/profiles/hooks/use-app-session";
 import { can, profileLabel } from "@/features/profiles/lib/profile";
 import type { Profile } from "@/features/profiles/types/profile";
@@ -54,6 +60,7 @@ export interface AppHeaderProps {
   pathname: string;
   email: string;
   onSearch: () => void;
+  onProfiles: () => void;
   collapsed: boolean;
   onToggleCollapsed: () => void;
   pending: boolean; // the profiles are loading: the session is a placeholder, so its actions wait (inert)
@@ -64,6 +71,7 @@ export function AppHeader({
   pathname,
   email,
   onSearch,
+  onProfiles,
   collapsed,
   onToggleCollapsed,
   pending,
@@ -93,31 +101,48 @@ export function AppHeader({
     />
   );
   return (
-    <header className="max-sm:[body:has([data-phone-flow])_&]:hidden lg:[body:has([data-editor])_&]:hidden sticky top-0 z-[var(--fw-z-nav)] flex min-h-16 items-center gap-2 border-b border-line bg-[color-mix(in_oklab,var(--fw-bg)_88%,transparent)] fw-safe-x pt-[env(safe-area-inset-top)] backdrop-blur-md sm:gap-3">
+    <header className="max-sm:[body:has([data-phone-flow])_&]:hidden lg:[body:has([data-editor])_&]:hidden sticky top-0 z-[var(--fw-z-nav)] flex min-h-16 items-center gap-2 border-b border-line bg-[color-mix(in_oklab,var(--fw-bg)_88%,transparent)] fw-safe-x pt-[env(safe-area-inset-top)] backdrop-blur-md phone:min-h-15 phone:gap-0.5 phone:border-0 phone:bg-bg phone:backdrop-blur-none sm:gap-3">
       {bar?.back ? (
         <Link
           href={bar.back}
           aria-label={HEADER_COPY.back}
-          className={`${iconButtonClasses("md")} -ml-2 sm:hidden`}
+          className={`${iconButtonClasses("md")} -ml-3 sm:hidden`}
         >
           <ChevronLeft aria-hidden className="size-[var(--fw-icon-md)]" />
         </Link>
       ) : null}
-      <div className={bar?.back ? "max-sm:hidden lg:hidden" : "lg:hidden"}>{account}</div>
+      <div className={bar?.back ? "max-sm:hidden lg:hidden" : "phone:-ml-2 lg:hidden"}>
+        {account}
+      </div>
       {bar ? (
-        <div aria-hidden className="min-w-0 flex-1 sm:hidden">
+        // Under a page the name sits in the middle, whatever stands at its sides.
+        <div
+          aria-hidden
+          className={
+            bar.back
+              ? "pointer-events-none absolute inset-x-16 top-[env(safe-area-inset-top,0px)] grid h-15 items-center text-center sm:hidden"
+              : "min-w-0 flex-1 pl-2 sm:hidden"
+          }
+        >
           {named ? (
-            <p className="truncate text-base font-semibold tracking-tight text-ink">{bar.title}</p>
+            <p
+              className={`truncate font-semibold tracking-tight text-ink ${bar.back ? "text-base" : "text-xl"}`}
+            >
+              {bar.title}
+            </p>
           ) : (
             <LineSkeleton size="text-base" className="w-28" />
           )}
         </div>
-      ) : null}
+      ) : (
+        <ProfileButton profile={active} pending={pending} named={named} onOpen={onProfiles} />
+      )}
+      {bar?.back ? <span className="flex-1 sm:hidden" /> : null}
       <button
         type="button"
         inert={pending}
         onClick={onSearch}
-        className={`${SEARCH_TRIGGER} flex min-w-0 flex-1 lg:hidden ${bar ? "max-sm:hidden" : ""}`}
+        className={`${SEARCH_TRIGGER} flex min-w-0 flex-1 max-sm:hidden lg:hidden`}
       >
         <Search aria-hidden className="size-[var(--fw-icon-sm)]" />
         {HEADER_COPY.search}
@@ -142,7 +167,7 @@ export function AppHeader({
       )}
       <DeveloperModeBadge short={Boolean(bar)} />
       <PhoneBarSlot inert={pending} />
-      {bar ? (
+      {bar?.back ? null : (
         <IconButton
           label={HEADER_COPY.search}
           size="md"
@@ -152,7 +177,7 @@ export function AppHeader({
         >
           <Search aria-hidden className="size-[var(--fw-icon-md)]" />
         </IconButton>
-      ) : null}
+      )}
       <button
         type="button"
         inert={pending}
@@ -166,7 +191,7 @@ export function AppHeader({
         </kbd>
       </button>
 
-      <div inert={pending} className="contents">
+      <div inert={pending} className={bar?.back ? "contents max-sm:hidden" : "contents"}>
         <NotificationsMenu profileId={active.profileId} transfers={money} viewAllHref={viewAll} />
       </div>
 
@@ -185,6 +210,40 @@ export function AppHeader({
         ) : null}
       </div>
     </header>
+  );
+}
+
+/** The home screen's lead on a phone: whose money this is, and the way to another profile. */
+function ProfileButton({
+  profile,
+  pending,
+  named,
+  onOpen,
+}: {
+  profile: Profile;
+  pending: boolean;
+  named: boolean;
+  onOpen: () => void;
+}) {
+  const name = profile.name ?? PROFILE_KIND_LABELS[profile.kind];
+  return (
+    <div className="flex min-w-0 flex-1 sm:hidden">
+      <RowButton
+        size="md"
+        aria-haspopup="dialog"
+        aria-label={`${PROFILES_COPY.switchProfile}: ${profileLabel(profile)}`}
+        inert={pending}
+        onClick={onOpen}
+        className="min-h-11 w-auto! gap-1 px-1 text-xl"
+      >
+        {named && !pending ? (
+          <span className="truncate font-semibold tracking-tight">{name}</span>
+        ) : (
+          <LineSkeleton size="text-base" className="w-24" />
+        )}
+        <ChevronDown aria-hidden className="size-4 shrink-0 text-muted" />
+      </RowButton>
+    </div>
   );
 }
 

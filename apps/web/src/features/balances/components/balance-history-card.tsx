@@ -15,9 +15,7 @@ import { usePricedHistory } from "@/features/balances/hooks/use-priced-balances"
 import { historySeries } from "@/features/balances/lib/balance-history";
 import type { HistoryRange } from "@/features/balances/types/balance-history";
 import { LoadError } from "@/shared/components/load-error";
-import { useMediaQuery } from "@/shared/hooks/use-media-query";
-
-const PHONE_QUERY = "(width < 40rem)";
+import { PHONE_QUERY, useMediaQuery } from "@/shared/hooks/use-media-query";
 
 export interface BalanceHistoryCardProps {
   profileId: string;
@@ -47,7 +45,7 @@ export function BalanceHistoryCard({ profileId }: BalanceHistoryCardProps) {
           size="sm"
         />
       }
-      className="flex flex-col"
+      className="flex flex-col phone:hidden" // a phone draws this line under its balance
     >
       <div className="aspect-[5/2] min-h-0 sm:aspect-auto sm:h-56 [&_svg_text]:stroke-none">
         {history.isError && !history.currentData ? (

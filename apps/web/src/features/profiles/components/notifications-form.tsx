@@ -28,7 +28,7 @@ export function NotificationsForm({ profileId, saved }: NotificationsFormProps) 
         checked={saved.email}
         onCheckedChange={flip}
         disabled={isLoading}
-        className="w-full flex-row-reverse justify-between font-medium text-ink"
+        className="w-full flex-row-reverse justify-between font-medium text-ink phone:text-base"
       />
       <p className="-mt-1.5 pb-1 text-sm text-muted">
         {saved.address ? COPY.to(saved.address) : COPY.noAddress}

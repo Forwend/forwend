@@ -9,6 +9,7 @@ import {
   MenuContent,
   MenuItem,
   MenuTrigger,
+  RowText,
   Sheet,
   TONES,
   useToast,
@@ -126,7 +127,13 @@ export function EndpointActions({ profileId, stores, endpoint }: EndpointActions
       setFailed(failureText(error, COPY.errors.action));
     }
   };
-  const item = (choice: Chosen, Icon: typeof Pencil, label: string, danger = false) => (
+  const item = (
+    choice: Chosen,
+    Icon: typeof Pencil,
+    label: string,
+    hint: string,
+    danger = false,
+  ) => (
     <MenuItem
       danger={danger}
       onSelect={() => {
@@ -134,7 +141,7 @@ export function EndpointActions({ profileId, stores, endpoint }: EndpointActions
       }}
     >
       <Icon aria-hidden className="size-[var(--fw-icon-sm)]" />
-      {label}
+      <RowText label={label} hint={hint} />
     </MenuItem>
   );
   const keepTrigger = (key: keyof typeof open.current) => (fn: () => void) => {
@@ -152,6 +159,7 @@ export function EndpointActions({ profileId, stores, endpoint }: EndpointActions
         </MenuTrigger>
         <MenuContent
           align="end"
+          sheetTitle={endpoint.description || where}
           className="w-56"
           onCloseAutoFocus={(event) => {
             const choice = chosen.current;
@@ -167,12 +175,14 @@ export function EndpointActions({ profileId, stores, endpoint }: EndpointActions
             open.current[choice]?.();
           }}
         >
-          {item("deliveries", ListChecks, COPY.deliveries)}
-          {item("edit", Pencil, COPY.edit)}
-          {item("toggle", Power, endpoint.enabled ? COPY.turnOff : COPY.turnOn)}
-          {item("secret", KeyRound, COPY.secret)}
-          {item("rotate", RefreshCw, COPY.rotate)}
-          {item("delete", Trash2, COPY.delete, true)}
+          {item("deliveries", ListChecks, COPY.deliveries, COPY.hints.deliveries)}
+          {item("edit", Pencil, COPY.edit, COPY.hints.edit)}
+          {endpoint.enabled
+            ? item("toggle", Power, COPY.turnOff, COPY.hints.turnOff)
+            : item("toggle", Power, COPY.turnOn, COPY.hints.turnOn)}
+          {item("secret", KeyRound, COPY.secret, COPY.hints.secret)}
+          {item("rotate", RefreshCw, COPY.rotate, COPY.hints.rotate)}
+          {item("delete", Trash2, COPY.delete, COPY.hints.delete, true)}
         </MenuContent>
       </Menu>
       <EndpointDialog

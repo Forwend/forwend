@@ -25,7 +25,7 @@ export function SearchField({
   return (
     <div
       className={cx(
-        "flex h-10 min-w-0 items-center rounded-md border border-transparent bg-surface-2 pr-1 transition-[border-color,box-shadow] duration-[var(--fw-duration-fast)] ease-out focus-within:border-field-focus focus-within:ring-2 focus-within:ring-field-ring pointer-coarse:h-11",
+        "flex h-10 min-w-0 items-center rounded-md border border-transparent bg-surface-2 pr-1 transition-[border-color,box-shadow] duration-[var(--fw-duration-fast)] ease-out focus-within:border-field-focus focus-within:ring-2 focus-within:ring-field-ring pointer-coarse:h-11 phone:h-13",
         className,
       )}
     >
@@ -38,7 +38,7 @@ export function SearchField({
           value={value}
           onChange={(event) => onValueChange(event.target.value)}
           placeholder={placeholder}
-          className="h-full min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-subtle sm:text-sm pointer-coarse:text-base [&::-webkit-search-cancel-button]:appearance-none"
+          className="h-full min-w-0 flex-1 bg-transparent text-base phone:text-ellipsis text-ink outline-none placeholder:text-subtle sm:text-sm pointer-coarse:text-base [&::-webkit-search-cancel-button]:appearance-none"
         />
       </label>
       {value ? (

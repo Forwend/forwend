@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useId, useMemo } from "react";
+import { memo, useEffect, useId, useMemo } from "react";
 import { BALANCES_COPY } from "@/features/balances/constants/balances-copy";
 import { smoothPath, toNumber } from "@/features/balances/lib/chart";
 import type { HistorySeries } from "@/features/balances/types/balance-history";
@@ -29,7 +29,14 @@ function amountLabel(series: HistorySeries, index: number): string {
 
 const PAD = { top: 16, right: 10, bottom: 28, left: 10 } as const;
 const PAD_COMPACT = { top: 14, right: 8, bottom: 22, left: 8 } as const;
+// A phone page's lead: the line fills the page's width, with room for the live dot.
+const PAD_BLEED = { top: 14, right: 5, bottom: 0, left: 0 } as const;
 const HEADROOM = 1.12;
+
+export interface ChartReading {
+  day: string;
+  cents: bigint;
+}
 
 export interface BalanceChartProps {
   series: HistorySeries;
@@ -37,6 +44,8 @@ export interface BalanceChartProps {
   compact?: boolean;
   className?: string;
   readoutNote?: (index: number) => string;
+  /** Draws edge to edge with no labels of its own, and hands each day it reads to the page's figure. */
+  onRead?: (reading: ChartReading | null) => void;
 }
 
 export function BalanceChart({
@@ -45,37 +54,53 @@ export function BalanceChart({
   compact = false,
   className,
   readoutNote,
+  onRead,
 }: BalanceChartProps) {
   const id = useId();
-  const pad = compact ? PAD_COMPACT : PAD;
+  const bleed = Boolean(onRead);
+  const pad = bleed ? PAD_BLEED : compact ? PAD_COMPACT : PAD;
+  const ground = bleed ? "var(--fw-bg)" : "var(--fw-surface)";
   const count = series.values.length;
   const x = (i: number, width: number) =>
     pad.left + (count < 2 ? 0 : (i / (count - 1)) * (width - pad.left - pad.right));
   const chart = useChart((width) => series.values.map((_, i) => x(i, width)));
   const { width, height, active } = chart;
 
-  const { numbers, top } = useMemo(() => {
+  const { numbers, top, low } = useMemo(() => {
     const nums = series.values.map((v) => toNumber(v, USD_DECIMALS));
-    // From 0, so the line's height is the real amount.
-    return { numbers: nums, top: Math.max(...nums, 0) * HEADROOM || 1 };
-  }, [series]);
-  const y = (n: number) => pad.top + (1 - n / top) * (height - pad.top - pad.bottom);
+    const high = Math.max(...nums, 0);
+    // From 0, so the line's height is the real amount. Edge to edge it has no axis and zooms in on the change.
+    const least = Math.min(...nums);
+    const from = bleed ? Math.max(0, least - (high - least || high) * 0.5) : 0;
+    return { numbers: nums, low: from, top: bleed ? high || 1 : high * HEADROOM || 1 };
+  }, [series, bleed]);
+  const y = (n: number) =>
+    pad.top + (1 - (n - low) / (top - low)) * (height - pad.top - pad.bottom);
   const { line, area } = useMemo(() => {
     if (width <= 0 || height <= 0) return { line: "", area: "" };
     const n = numbers.length;
     const xAt = (i: number) =>
       pad.left + (n < 2 ? 0 : (i / (n - 1)) * (width - pad.left - pad.right));
-    const yAt = (v: number) => pad.top + (1 - v / top) * (height - pad.top - pad.bottom);
+    const yAt = (v: number) =>
+      pad.top + (1 - (v - low) / (top - low)) * (height - pad.top - pad.bottom);
     const l = smoothPath(numbers.map((v, i) => [xAt(i), yAt(v)] as const));
     const base = (height - pad.bottom).toFixed(1);
     return {
       line: l,
-      area: `${l}L${xAt(n - 1).toFixed(1)},${base}L${xAt(0).toFixed(1)},${base}Z`,
+      area: `${l}H${xAt(n - 1).toFixed(1)}V${base}H${xAt(0).toFixed(1)}Z`,
     };
-  }, [numbers, top, width, height, pad]);
-  const dates =
-    count > 2 && !compact ? [0, Math.floor((count - 1) / 2), count - 1] : [0, count - 1];
+  }, [numbers, top, low, width, height, pad]);
+  const dates = bleed
+    ? []
+    : count > 2 && !compact
+      ? [0, Math.floor((count - 1) / 2), count - 1]
+      : [0, count - 1];
   const point = active !== null && active < count ? active : null;
+  useEffect(() => {
+    onRead?.(
+      point === null ? null : { day: dayLabel(series, point), cents: series.values[point] ?? 0n },
+    );
+  }, [onRead, point, series]);
   const pointX = point === null ? 0 : x(point, width);
   const pointY = point === null ? 0 : y(numbers[point] ?? 0);
   const lastX = x(count - 1, width);
@@ -93,6 +118,15 @@ export function BalanceChart({
           aria-label={`${label}. ${BALANCES_COPY.chartKeys}`}
           className="absolute inset-0 block touch-pan-y overflow-visible rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus"
           {...chart.handlers}
+          {...(bleed
+            ? {
+                // A lifted finger goes back to today; only the keyboard keeps a reading.
+                onPointerUp: chart.handlers.onPointerCancel,
+                onFocus: (event) => {
+                  if (event.currentTarget.matches(":focus-visible")) chart.handlers.onFocus();
+                },
+              }
+            : undefined)}
         >
           <defs>
             <linearGradient id={`${id}-wash`} x1="0" x2="0" y1="0" y2="1">
@@ -163,7 +197,7 @@ export function BalanceChart({
                 cy={lastY}
                 r="4"
                 fill="var(--fw-accent)"
-                stroke="var(--fw-surface)"
+                stroke={ground}
                 strokeWidth="2"
               />
             </g>
@@ -184,7 +218,7 @@ export function BalanceChart({
                 cy={pointY}
                 r="4.5"
                 fill="var(--fw-accent)"
-                stroke="var(--fw-surface)"
+                stroke={ground}
                 strokeWidth="2"
               />
             </g>
@@ -200,6 +234,7 @@ export function BalanceChart({
         top={pointY}
         width={width}
         note={readoutNote}
+        quiet={bleed}
       />
     </div>
   );
@@ -214,6 +249,7 @@ interface ChartReadoutProps {
   top?: number;
   width: number;
   note?: (index: number) => string;
+  quiet?: boolean; // the page's own figure shows the reading
 }
 
 function ChartReadout({
@@ -225,10 +261,11 @@ function ChartReadout({
   top = 0,
   width,
   note,
+  quiet = false,
 }: ChartReadoutProps) {
   return (
     <>
-      {active === null ? null : (
+      {active === null || quiet ? null : (
         <ChartTip left={left} top={top} width={width}>
           <span className="text-sm font-medium whitespace-nowrap text-ink tabular-nums">
             {amountLabel(series, active)}

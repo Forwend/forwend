@@ -31,12 +31,18 @@ export function SwitchCard({
 }: SwitchCardProps) {
   const id = useId();
   return (
-    <div className={cx(!flush && "rounded-lg border border-line bg-surface", className)}>
-      <div className="flex items-center gap-3 px-4 py-3">
+    <div
+      className={cx(
+        !flush &&
+          "rounded-lg border border-line bg-surface phone:rounded-none phone:border-0 phone:bg-transparent phone:-mx-4",
+        className,
+      )}
+    >
+      <div className="flex items-center gap-3 px-4 py-3 phone:gap-3.5">
         {icon ? (
           <span
             aria-hidden
-            className="grid size-9 shrink-0 place-items-center rounded-md bg-surface-2 text-muted [&_svg]:size-[var(--fw-icon-md)]"
+            className="grid size-9 shrink-0 place-items-center rounded-md bg-surface-2 text-muted phone:size-11 phone:text-ink [&_svg]:size-[var(--fw-icon-md)]"
           >
             {icon}
           </span>
@@ -48,7 +54,7 @@ export function SwitchCard({
             disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
           )}
         >
-          <span id={`${id}-title`} className="block text-sm font-medium text-ink">
+          <span id={`${id}-title`} className="block text-sm font-medium text-ink phone:text-base">
             {title}
           </span>
           {description ? (

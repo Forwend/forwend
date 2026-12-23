@@ -13,6 +13,7 @@ import { payeeName, receiptDeposits } from "@/features/pay/lib/pay";
 import type { EmbedLayout, PayToken } from "@/features/pay/types/pay";
 import { CrossChainIcon, TokenIcon } from "@/shared/components/chains/token-mark";
 import { CROSS_CHAIN_STATUSES } from "@/shared/constants/chains";
+import { PHONE_ACTION } from "@/shared/constants/phone-action";
 import {
   baseDepositHashes,
   blockchainName,
@@ -55,9 +56,29 @@ export function PaidReceipt({ invoice, linkToken, token, embed }: PaidReceiptPro
       ? invoice.returnUrl
       : null;
   const backLabel = back ? COPY.backTo(new URL(back).host) : "";
+  const receipt = (
+    <a
+      href={invoicePdfUrl(linkToken, INVOICE_PDFS.receipt)}
+      className={`${buttonClasses({ variant: back ? "secondary" : "primary", size: "lg" })} w-full`}
+    >
+      <FileDown aria-hidden className="size-[var(--fw-icon-sm)]" />
+      {COPY.receiptPdf}
+    </a>
+  );
   return (
     <div className="flex flex-col">
-      <div className="flex items-center gap-3 p-4 sm:p-5">
+      <p
+        role="status"
+        className="mx-4 mb-3 hidden items-center justify-between gap-4 rounded-md bg-success-soft px-4 py-3.5 text-success phone:flex"
+      >
+        <span className="text-lg font-semibold">{COPY.paid}</span>
+        {invoice.paidAt ? (
+          <time dateTime={invoice.paidAt} className="text-sm">
+            {dateTime(invoice.paidAt)}
+          </time>
+        ) : null}
+      </p>
+      <div className="flex items-center gap-3 p-4 phone:hidden sm:p-5">
         <span aria-hidden className="shrink-0">
           <SuccessCheck className="size-11" />
         </span>
@@ -68,7 +89,8 @@ export function PaidReceipt({ invoice, linkToken, token, embed }: PaidReceiptPro
           {embed ? null : <p className="text-sm text-muted">{COPY.closeHint}</p>}
         </div>
       </div>
-      <DetailList className="border-y border-line">
+      {/* Phones: the figure and the paid line already say how much and when. */}
+      <DetailList className="border-y border-line phone:[&>:first-child]:hidden phone:[&>:has(time)]:hidden">
         <DetailRow term={COPY.receiptRows.amount}>
           <Marked mark={<TokenIcon small chainId={invoice.chainId} symbol={token.symbol} />}>
             <span className="font-medium tabular-nums">
@@ -151,25 +173,23 @@ export function PaidReceipt({ invoice, linkToken, token, embed }: PaidReceiptPro
         ) : null}
       </div>
       <div className="flex flex-col gap-2 p-4 sm:p-5">
-        {back ? (
-          // From a full embed the way back leaves the merchant's checkout page, not the frame.
-          <a
-            href={back}
-            target={embed ? "_top" : undefined}
-            rel="noopener noreferrer"
-            title={backLabel}
-            className={`${buttonClasses({ variant: "primary", size: "lg" })} w-full`}
-          >
-            <span className="truncate">{backLabel}</span>
-          </a>
-        ) : null}
-        <a
-          href={invoicePdfUrl(linkToken, INVOICE_PDFS.receipt)}
-          className={`${buttonClasses({ variant: back ? "secondary" : "primary", size: "lg" })} w-full`}
-        >
-          <FileDown aria-hidden className="size-[var(--fw-icon-sm)]" />
-          {COPY.receiptPdf}
-        </a>
+        <div data-phone-action className={`contents ${PHONE_ACTION}`}>
+          {back ? (
+            // From a full embed the way back leaves the merchant's checkout page, not the frame.
+            <a
+              href={back}
+              target={embed ? "_top" : undefined}
+              rel="noopener noreferrer"
+              title={backLabel}
+              className={`${buttonClasses({ variant: "primary", size: "lg" })} w-full min-w-0`}
+            >
+              <span className="truncate">{backLabel}</span>
+            </a>
+          ) : (
+            receipt
+          )}
+        </div>
+        {back ? receipt : null}
       </div>
     </div>
   );

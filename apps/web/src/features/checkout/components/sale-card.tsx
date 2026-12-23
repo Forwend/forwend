@@ -18,7 +18,7 @@ export interface SaleCardProps {
 export function SaleCard({ bar, step, foot, paid = false, children }: SaleCardProps) {
   const first = useRef(step);
   return (
-    <div data-phone-flow className={cx(CARD, paid ? "bg-success-soft" : "bg-surface")}>
+    <div data-phone-flow className={cx(CARD, paid ? "bg-success-soft" : "bg-surface phone:bg-bg")}>
       <div className="flex min-h-15 items-center gap-2 px-3 py-1.5 max-sm:pt-[calc(0.375rem+env(safe-area-inset-top,0px))] sm:px-4 sm:py-2">
         {bar}
       </div>

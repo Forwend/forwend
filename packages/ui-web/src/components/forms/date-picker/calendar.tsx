@@ -77,7 +77,7 @@ export function Calendar({
   };
 
   return (
-    <div className="flex w-[19rem] max-w-full flex-col gap-2">
+    <div className="flex w-[19rem] phone:w-full max-w-full flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
         {monthButton(-1, "Previous month", ChevronLeft)}
         <p aria-live="polite" className="text-sm font-medium text-ink">
@@ -131,7 +131,7 @@ export function Calendar({
                         if (!off) onChange(day);
                       }}
                       className={cx(
-                        "grid size-9 w-full place-items-center rounded-md text-sm tabular-nums outline-none focus-visible:outline-2 focus-visible:outline-focus",
+                        "grid size-9 w-full phone:h-11 phone:text-base place-items-center rounded-md text-sm tabular-nums outline-none focus-visible:outline-2 focus-visible:outline-focus",
                         chosen
                           ? "bg-primary font-medium text-on-primary"
                           : off

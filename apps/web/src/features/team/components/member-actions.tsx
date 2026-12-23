@@ -9,6 +9,7 @@ import {
   MenuContent,
   MenuItem,
   MenuTrigger,
+  RowText,
   TONES,
   useToast,
 } from "@forwend/ui-web";
@@ -99,6 +100,7 @@ export function MemberActions({ profileId, member, who, stores, onToRoll }: Memb
               </MenuTrigger>
               <MenuContent
                 align="end"
+                sheetTitle={who}
                 className="w-56"
                 onCloseAutoFocus={(event) => {
                   const open = chosen.current;
@@ -118,7 +120,7 @@ export function MemberActions({ profileId, member, who, stores, onToRoll }: Memb
                   }}
                 >
                   <UserCog aria-hidden className="size-[var(--fw-icon-sm)]" />
-                  {COPY.change}
+                  <RowText label={COPY.change} hint={COPY.changeHint} />
                 </MenuItem>
                 <MenuItem
                   danger
@@ -127,7 +129,7 @@ export function MemberActions({ profileId, member, who, stores, onToRoll }: Memb
                   }}
                 >
                   <Trash2 aria-hidden className="size-[var(--fw-icon-sm)]" />
-                  {COPY.remove}
+                  <RowText label={COPY.remove} hint={COPY.removeHint} />
                 </MenuItem>
               </MenuContent>
             </Menu>

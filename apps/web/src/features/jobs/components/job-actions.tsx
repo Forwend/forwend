@@ -19,6 +19,7 @@ import { useDeleteJobMutation } from "@/features/jobs/api/jobs-api";
 import { JOBS_COPY } from "@/features/jobs/constants/jobs-copy";
 import type { Job } from "@/features/jobs/types/jobs";
 import { errorStatus, failureText, HTTP_STATUS } from "@/shared/api/api-error";
+import { MoreLabel } from "@/shared/components/detail-header";
 import { APP_ROUTES } from "@/shared/config/routes";
 
 const COPY = JOBS_COPY.detail;
@@ -61,6 +62,7 @@ export function JobActions({ profileId, job, onDeleted, onTooLate }: JobActionsP
           <MenuTrigger asChild>
             <IconButton label={COPY.moreActions} title={COPY.moreActions} size="md">
               <Ellipsis aria-hidden className="size-[var(--fw-icon-md)]" />
+              <MoreLabel />
             </IconButton>
           </MenuTrigger>
           <MenuContent

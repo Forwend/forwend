@@ -38,22 +38,23 @@ const VARIANTS: Record<ButtonVariant, string> = {
   primary:
     "bg-brand font-semibold text-on-brand shadow-[inset_0_0_0_1px_var(--fw-brand-edge)] hover:bg-brand-hover",
   secondary:
-    "border border-line bg-surface text-ink hover:border-line-strong hover:bg-surface-2 dark:border-line-strong",
+    "border border-line bg-surface text-ink hover:border-line-strong hover:bg-surface-2 dark:border-line-strong phone:border-transparent phone:bg-surface-2 phone:font-semibold phone:active:bg-sunken",
   ghost: "text-ink hover:bg-surface-2 active:bg-surface-2",
   link: "text-ink underline decoration-line-strong decoration-1 underline-offset-4 hover:decoration-ink pointer-coarse:before:-inset-y-3",
   soon: "cursor-not-allowed border border-dashed border-line-strong text-subtle",
-  danger: "border border-danger bg-surface text-danger hover:bg-danger-soft",
+  danger:
+    "border border-danger bg-surface text-danger hover:bg-danger-soft phone:border-transparent phone:bg-danger-soft phone:font-semibold",
 };
 
 // A centered 44px touch band, not an inset: an inset counts from inside the border and falls short.
 const TOUCH =
   "pointer-coarse:before:top-1/2 pointer-coarse:before:h-11 pointer-coarse:before:-translate-y-1/2";
 
-// One height scale for every control: 32px dense, 40px default, 48px for a main action.
+// One height scale for every control: 32px dense, 40px default, 48px for a main action; phones add a step.
 const SIZES: Record<ButtonSize, string> = {
-  sm: `h-8 px-3 text-sm ${TOUCH}`,
-  md: `h-10 px-4 text-sm ${TOUCH}`,
-  lg: "h-12 px-5 text-base",
+  sm: `h-8 px-3 text-sm phone:h-9 ${TOUCH}`,
+  md: `h-10 px-4 text-sm phone:h-12 phone:text-base ${TOUCH}`,
+  lg: "h-12 px-5 text-base phone:h-14",
 };
 
 export function buttonClasses({

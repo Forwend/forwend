@@ -370,7 +370,10 @@ test("a merchant creates an invoice, finds it in the list and opens its detail w
     const invoicePage = page.getByRole("main");
     await expect(invoicePage).toContainText("12.50 USDC");
     await expect(
-      page.getByRole("main").getByText("Waiting for payment", { exact: true }),
+      page
+        .getByRole("main")
+        .getByText("Waiting for payment", { exact: true })
+        .filter({ visible: true }),
     ).toBeVisible();
     await expect(
       invoicePage.getByRole("link", { name: "View payment", exact: true }),
@@ -675,7 +678,8 @@ test("on a phone a merchant creates an invoice with items and duplicates it", as
     },
     details: async () => {
       // Its addresses stop counting toward the shared profile's open cap within the hour (D-85).
-      await page.getByText("1 hour", { exact: true }).click();
+      await page.getByRole("button", { name: /^Checkout closes after/ }).click();
+      await page.getByRole("menuitemradio", { name: "1 hour", exact: true }).click();
     },
   });
   if (invoice) {

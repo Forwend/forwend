@@ -12,6 +12,7 @@ import { LoadError } from "@/shared/components/load-error";
 import { NoMatch } from "@/shared/components/no-match";
 import { PageTitle } from "@/shared/components/page-title";
 import { PhoneBarCreate } from "@/shared/components/phone-bar";
+import { RowTile } from "@/shared/components/row-tile";
 import { SKELETON_ROWS } from "@/shared/components/rows-skeleton";
 import { APP_ROUTES } from "@/shared/config/routes";
 import { useListSearch } from "@/shared/hooks/use-list-search";
@@ -137,6 +138,7 @@ export function JobsTable({ profileId }: JobsTableProps) {
               },
             ]}
             phone={(job) => ({
+              leading: <RowTile icon={BriefcaseBusiness} />,
               title: job.title,
               detail: job.clientName,
               meta: state(job),
@@ -147,6 +149,7 @@ export function JobsTable({ profileId }: JobsTableProps) {
                 <Button
                   variant="secondary"
                   size="sm"
+                  className="phone:w-full"
                   loading={list.isFetchingNextPage}
                   onClick={() => void list.fetchNextPage()}
                 >

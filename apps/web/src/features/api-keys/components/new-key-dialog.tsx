@@ -12,6 +12,7 @@ import { useFreshSignIn } from "@/features/auth/hooks/use-fresh-sign-in";
 import { PERMISSIONS } from "@/features/profiles/constants/profile";
 import type { Store } from "@/features/stores/types/stores";
 import { failureText } from "@/shared/api/api-error";
+import { PHONE_ACTION } from "@/shared/constants/phone-action";
 
 export interface NewKeyDialogProps {
   profileId: string;
@@ -72,10 +73,12 @@ export function NewKeyDialog({ profileId, stores, onMade }: NewKeyDialogProps) {
         reset();
       }}
       trigger={(open) => (
-        <Button size="sm" onClick={open}>
-          <Plus aria-hidden className="size-[var(--fw-icon-sm)]" />
-          {COPY.add}
-        </Button>
+        <span data-phone-action className={`contents ${PHONE_ACTION}`}>
+          <Button size="sm" onClick={open}>
+            <Plus aria-hidden className="size-[var(--fw-icon-sm)]" />
+            {COPY.add}
+          </Button>
+        </span>
       )}
     >
       <form ref={form} onSubmit={submit} noValidate className="flex flex-col gap-4">

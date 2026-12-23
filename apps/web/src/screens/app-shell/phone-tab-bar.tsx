@@ -27,13 +27,20 @@ const TABS = [
   NAV.balances,
 ] as const;
 const TAB =
-  "flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-md px-1 text-xs font-medium text-muted outline-none hover:transition-colors hover:bg-surface-2 active:bg-surface-2 focus-visible:outline-2 focus-visible:outline-focus data-[active=true]:bg-surface-2 data-[active=true]:text-ink";
-const CARD = "overflow-hidden rounded-md border border-line bg-surface divide-y divide-line";
+  "flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-md px-1 text-xs font-medium text-muted outline-none hover:transition-colors hover:bg-surface-2 active:bg-surface-2 focus-visible:outline-2 focus-visible:outline-focus data-[active=true]:bg-surface-2 data-[active=true]:text-ink phone:min-h-13 phone:bg-transparent phone:text-2xs phone:data-[active=true]:bg-transparent phone:data-[active=true]:font-semibold";
+const CARD =
+  "overflow-hidden rounded-md border border-line bg-surface divide-y divide-line phone:-mx-4 phone:rounded-none phone:border-0 phone:bg-transparent";
 const ROW =
-  "group flex min-h-14 w-full items-center gap-3 px-3 text-left text-sm font-medium text-ink outline-none hover:bg-surface-2 active:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
+  "group flex min-h-14 w-full items-center gap-3 px-3 text-left text-sm font-medium text-ink outline-none hover:bg-surface-2 active:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus phone:px-4";
 const ROW_ICON =
   "grid size-9 shrink-0 place-items-center rounded-sm bg-surface-2 text-muted group-aria-[current=page]:text-accent";
-const HEADING = "px-1 pb-2 text-xs font-medium text-muted";
+const HEADING = "px-1 pb-2 text-xs font-medium text-muted phone:px-0 phone:text-note";
+// Phones: every place at once as tiles, like the overview's actions. They wrap to three columns on a narrow phone.
+const PLACES = `${CARD} phone:mx-0 phone:grid phone:grid-cols-[repeat(auto-fill,minmax(4.75rem,1fr))] phone:gap-x-2 phone:gap-y-3 phone:divide-y-0`;
+const PLACE =
+  "phone:min-h-0 phone:flex-col phone:gap-1.75 phone:px-0 phone:text-xs phone:whitespace-nowrap phone:hover:bg-transparent phone:active:bg-transparent";
+const PLACE_ICON =
+  "phone:h-12.5 phone:w-full phone:rounded-tile phone:text-ink phone:group-active:bg-segment phone:group-aria-[current=page]:bg-primary phone:group-aria-[current=page]:text-on-primary";
 
 export interface PhoneTabBarProps {
   pathname: string;
@@ -68,7 +75,7 @@ export function PhoneTabBar({ pathname, onProfiles, pending }: PhoneTabBarProps)
     <>
       <nav
         aria-label={TAB_COPY.nav}
-        className="max-sm:[body:has([data-phone-flow])_&]:hidden fixed inset-x-0 bottom-0 z-[var(--fw-z-nav)] border-t border-line bg-surface pl-[max(.5rem,env(safe-area-inset-left))] pr-[max(.5rem,env(safe-area-inset-right))] pt-2 pb-[calc(.5rem+env(safe-area-inset-bottom,0px))] lg:hidden"
+        className="max-sm:[body:has([data-phone-flow])_&]:hidden fixed inset-x-0 bottom-0 z-[var(--fw-z-nav)] border-t border-line bg-surface phone:border-0 phone:bg-bg phone:fw-fade-up max-sm:[body:has([data-phone-action])_&]:before:hidden phone:pt-1 phone:pb-[calc(.25rem+env(safe-area-inset-bottom,0px))] pl-[max(.5rem,env(safe-area-inset-left))] pr-[max(.5rem,env(safe-area-inset-right))] pt-2 pb-[calc(.5rem+env(safe-area-inset-bottom,0px))] lg:hidden"
       >
         <ul className="mx-auto grid max-w-lg grid-flow-col auto-cols-fr gap-1">
           {tabs.map(({ href, label, icon: Icon }) => {
@@ -131,7 +138,7 @@ export function PhoneTabBar({ pathname, onProfiles, pending }: PhoneTabBarProps)
                 {...pageLink(APP_ROUTES.settings)}
                 aria-current={SETTINGS_PATHS.includes(pathname) ? "page" : undefined}
               >
-                <span className={ROW_ICON}>
+                <span className={`${ROW_ICON} phone:size-11`}>
                   <Settings aria-hidden className="size-5" />
                 </span>
                 {AUTH_COPY.settings}
@@ -143,15 +150,18 @@ export function PhoneTabBar({ pathname, onProfiles, pending }: PhoneTabBarProps)
             {groups.map((group) => (
               <div key={group.label}>
                 <h3 className={HEADING}>{group.label}</h3>
-                <ul className={CARD}>
+                <ul className={PLACES}>
                   {group.items.map(({ href, label, icon: Icon }) => (
                     <li key={label}>
-                      <Link {...pageLink(href)}>
-                        <span className={ROW_ICON}>
+                      <Link {...pageLink(href)} className={`${ROW} ${PLACE}`}>
+                        <span className={`${ROW_ICON} ${PLACE_ICON}`}>
                           <Icon aria-hidden className="size-5" />
                         </span>
                         {label}
-                        <ChevronRight aria-hidden className="ml-auto size-4 text-muted" />
+                        <ChevronRight
+                          aria-hidden
+                          className="ml-auto size-4 text-muted phone:hidden"
+                        />
                       </Link>
                     </li>
                   ))}

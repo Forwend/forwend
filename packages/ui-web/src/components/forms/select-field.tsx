@@ -2,9 +2,15 @@
 
 import * as RadixSelect from "@radix-ui/react-select";
 import { Check, ChevronDown } from "lucide-react";
-import { type ReactNode, useEffect, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useDialogContainer } from "../../hooks/use-dialog-container";
 import { cx } from "../../lib/cx";
+import {
+  PHONE_POPOVER_CLASSES,
+  SheetGestures,
+  SheetGrip,
+  SheetTitle,
+} from "../overlays/phone-sheet";
 import { FIELD_CONTROL_CLASSES, OPTION_ROW_CLASSES } from "./field-classes";
 import { FieldMessage, fieldMessageId } from "./field-message";
 
@@ -54,6 +60,7 @@ export function SelectField({
   const [dialog, trigger] = useDialogContainer();
   // The page keeps its scrollbar while the list is open: keys the list left would scroll the page.
   const [open, setOpen] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
     const hold = (event: KeyboardEvent) => {
@@ -77,6 +84,7 @@ export function SelectField({
         value={value}
         defaultValue={defaultValue}
         onValueChange={onValueChange}
+        open={open}
         onOpenChange={setOpen}
         disabled={disabled}
       >
@@ -101,10 +109,18 @@ export function SelectField({
         </RadixSelect.Trigger>
         <RadixSelect.Portal container={dialog}>
           <RadixSelect.Content
+            ref={panel}
+            data-phone-sheet
             position="popper"
             sideOffset={6}
-            className="z-[var(--fw-z-overlay)] max-h-[var(--radix-select-content-available-height)] min-w-[var(--radix-select-trigger-width)] origin-[var(--radix-select-content-transform-origin)] overflow-hidden rounded-md border border-line bg-surface p-1 text-ink shadow-lg data-[side=bottom]:[--fw-pop-y:-4px] motion-safe:data-[state=open]:animate-[fw-pop-in_var(--fw-duration-base)_var(--fw-ease-out)]"
+            className={cx(
+              "z-[var(--fw-z-overlay)] max-h-[var(--radix-select-content-available-height)] min-w-[var(--radix-select-trigger-width)] origin-[var(--radix-select-content-transform-origin)] overflow-hidden rounded-md border border-line bg-surface p-1 text-ink shadow-lg data-[side=bottom]:[--fw-pop-y:-4px] motion-safe:data-[state=open]:animate-[fw-pop-in_var(--fw-duration-base)_var(--fw-ease-out)]",
+              PHONE_POPOVER_CLASSES,
+            )}
           >
+            <SheetGestures panel={panel} onClose={() => setOpen(false)} />
+            <SheetGrip />
+            <SheetTitle>{label}</SheetTitle>
             <RadixSelect.Viewport>
               {options.map((option) => (
                 <RadixSelect.Item

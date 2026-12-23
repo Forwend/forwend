@@ -77,6 +77,11 @@ export function slotLabel(weekday: number, hour: number): string {
   return `${day}, ${hourLabel(hour)} – ${hourLabel(hour + 2)}`;
 }
 
+/** "Mon, 2 PM" */
+export function shortSlot(weekday: number, hour: number): string {
+  return `${weekdayLabel(weekday)}, ${hourLabel(hour)}`;
+}
+
 /** The page for all profiles, one store, or the whole open profile, at a range. */
 export function analyticsHref(
   range: AnalyticsRange,

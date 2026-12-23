@@ -34,7 +34,7 @@ export function DeveloperModeScreen() {
             checked={on}
             onCheckedChange={flip}
             disabled={isLoading || !allowed}
-            className="w-full flex-row-reverse justify-between font-medium text-ink"
+            className="w-full flex-row-reverse justify-between font-medium text-ink phone:text-base"
           />
           <p className="-mt-1.5 pb-1 text-sm text-muted">{on ? COPY.on : COPY.off}</p>
           {isError ? (

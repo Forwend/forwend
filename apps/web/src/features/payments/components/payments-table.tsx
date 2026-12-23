@@ -185,7 +185,7 @@ function PaymentIcon({ payment, large = false }: { payment: Payment; large?: boo
   const Icon = SOURCE_ICONS[payment.source];
   return (
     <span
-      className={`relative grid shrink-0 place-items-center rounded-pill bg-surface-2 text-muted ${large ? "size-9" : "size-7"}`}
+      className={`relative grid shrink-0 place-items-center rounded-pill bg-surface-2 text-muted ${large ? "size-9 phone:fw-row-tile phone:text-ink phone:[&>svg]:size-5" : "size-7"}`}
     >
       <Icon aria-hidden className="size-[var(--fw-icon-sm)]" />
       {anyNetwork(payment) ? null : <ChainBadge chainId={payment.chainId} />}

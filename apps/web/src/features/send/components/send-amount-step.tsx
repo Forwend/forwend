@@ -72,7 +72,7 @@ export function SendAmountStep({
           </Button>
         </div>
       </div>
-      <div className="flex items-center justify-between gap-3 border-t border-line pt-4 text-sm">
+      <div className="flex items-center justify-between gap-3 border-t border-line pt-4 text-sm phone:border-0 phone:pt-0 phone:text-base">
         <span className="text-muted">{SEND_COPY.networkFee}</span>
         <span className="font-medium text-ink tabular-nums">
           {fee === null ? (
@@ -86,7 +86,7 @@ export function SendAmountStep({
           )}
         </span>
       </div>
-      <Button type="submit" className="w-full" loading={preparing}>
+      <Button type="submit" className="w-full phone:h-14" loading={preparing}>
         {SEND_COPY.continue}
       </Button>
     </form>

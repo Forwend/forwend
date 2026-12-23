@@ -4,6 +4,14 @@ import { CalendarDays, X } from "lucide-react";
 import { useId } from "react";
 import { cx } from "../../../lib/cx";
 import { IconButton } from "../../buttons/icon-button";
+import {
+  PHONE_POPOVER_CLASSES,
+  PHONE_POPOVER_PLACE,
+  SheetGestures,
+  SheetGrip,
+  SheetTitle,
+  SheetVeil,
+} from "../../overlays/phone-sheet";
 import { FIELD_CONTROL_CLASSES } from "../field-classes";
 import { FieldMessage, fieldMessageId } from "../field-message";
 import { addDays, addMonths, monthStart, today, toTime } from "./iso-date";
@@ -101,7 +109,7 @@ export function DateRangePicker({
             onClick={toggle}
             className={cx(
               FIELD_CONTROL_CLASSES,
-              "flex min-w-56 items-center justify-between gap-3 text-left",
+              "flex min-w-56 items-center justify-between gap-3 text-left phone:min-w-0 phone:flex-1",
             )}
           >
             <span id={`${id}-value`} className={cx("truncate", text ? "text-ink" : "text-subtle")}>
@@ -115,15 +123,25 @@ export function DateRangePicker({
             </IconButton>
           ) : null}
         </div>
+        {open ? <SheetVeil onClose={close} /> : null}
         {open ? (
           <div
             ref={popover}
+            data-phone-sheet
+            data-open
             role="dialog"
             aria-labelledby={`${id}-label`}
             style={position}
-            className="z-[var(--fw-z-overlay)] flex max-w-[calc(100vw-1rem)] flex-col rounded-md border border-line bg-surface text-ink shadow-lg sm:flex-row"
+            className={cx(
+              "z-[var(--fw-z-overlay)] flex max-w-[calc(100vw-1rem)] flex-col rounded-md border border-line bg-surface text-ink shadow-lg sm:flex-row",
+              PHONE_POPOVER_CLASSES,
+              PHONE_POPOVER_PLACE,
+            )}
           >
-            <ul className="flex flex-wrap gap-1 border-line p-2 max-sm:border-b sm:w-36 sm:flex-col sm:border-r">
+            <SheetGestures panel={popover} onClose={close} />
+            <SheetGrip />
+            <SheetTitle>{label}</SheetTitle>
+            <ul className="flex flex-wrap gap-1 border-line p-2 max-sm:border-b phone:gap-2 phone:border-0 phone:pt-0 phone:pb-3 sm:w-36 sm:flex-col sm:border-r">
               {PRESETS.map((preset) => {
                 const range = preset.range(today());
                 const on = value.from === range.from && value.to === range.to;
@@ -137,9 +155,9 @@ export function DateRangePicker({
                         close();
                       }}
                       className={cx(
-                        "h-9 w-full rounded-md px-3 text-left text-sm whitespace-nowrap outline-none focus-visible:outline-2 focus-visible:outline-focus",
+                        "h-9 w-full rounded-md px-3 phone:h-11 phone:bg-surface-2 phone:px-4 text-left text-sm whitespace-nowrap outline-none focus-visible:outline-2 focus-visible:outline-focus",
                         on
-                          ? "bg-surface-2 font-medium text-ink"
+                          ? "bg-surface-2 font-medium text-ink phone:bg-primary phone:text-on-primary"
                           : "text-muted hover:bg-surface-2 hover:text-ink",
                       )}
                     >
@@ -149,7 +167,7 @@ export function DateRangePicker({
                 );
               })}
             </ul>
-            <div className="flex flex-col gap-2 p-3">
+            <div className="flex flex-col gap-2 p-3 phone:px-2 phone:pt-0">
               <RangeCalendar
                 label={label}
                 from={value.from}

@@ -21,7 +21,7 @@ export function DevelopersScreen() {
     <div key={profile.profileId} className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <PageTitle>{COPY.title}</PageTitle>
-        <p className="text-sm text-muted">
+        <p className="text-sm text-muted phone:text-base">
           {personal ? `${COPY.notPersonal} ` : null}
           <Link href={APP_ROUTES.docs} className={buttonClasses({ variant: BUTTON_VARIANTS.link })}>
             {COPY.docs}

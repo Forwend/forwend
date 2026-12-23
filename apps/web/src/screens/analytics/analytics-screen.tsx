@@ -4,6 +4,7 @@ import { EmptyState, SegmentedControl, SelectMenu, Skeleton } from "@forwend/ui-
 import { ChartLine, Layers, Store, UserRound } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useGetAnalyticsQuery } from "@/features/analytics/api/analytics-api";
+import { PhoneVolume } from "@/features/analytics/components/phone-volume";
 import { VolumeCard } from "@/features/analytics/components/volume-card";
 import {
   ALL_PROFILES,
@@ -89,30 +90,36 @@ export function AnalyticsScreen() {
     data.figures.started === 0 &&
     data.change.payments === null;
 
+  const periods = (className: string) => (
+    <SegmentedControl
+      label={COPY.range}
+      options={ANALYTICS_RANGE_OPTIONS}
+      value={range}
+      onValueChange={(next) =>
+        setParam(ANALYTICS_PARAMS.range, next === DEFAULT_ANALYTICS_RANGE ? "" : next)
+      }
+      className={className}
+    />
+  );
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 phone:gap-0">
       <PageTitle>{COPY.title}</PageTitle>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-3 phone:min-h-11 phone:flex-row phone:items-center phone:justify-between sm:flex-row sm:items-center">
+        <span aria-hidden className="hidden text-sm text-muted phone:block">
+          {COPY.volume}
+        </span>
         {waiting || (unnamed && !storesFailed) ? (
-          <Skeleton className="h-10 w-full sm:w-56" />
+          <Skeleton className="h-10 w-full phone:h-5 phone:w-36 sm:w-56" />
         ) : views.length > 1 ? (
           <SelectMenu
             label={COPY.view}
             options={views}
             value={all ? ALL_PROFILES : listed && storeId ? storeId : profile.profileId}
             onValueChange={setView}
-            className="min-w-0 justify-start max-sm:w-full [&>svg:last-child]:ml-auto"
+            className="min-w-0 justify-start max-sm:w-full phone:-mr-1 phone:h-11 phone:w-auto phone:gap-1 phone:border-0 phone:bg-transparent phone:px-1 phone:text-sm phone:font-normal [&>svg:last-child]:ml-auto phone:[&>svg:first-child]:hidden"
           />
         ) : null}
-        <SegmentedControl
-          label={COPY.range}
-          options={ANALYTICS_RANGE_OPTIONS}
-          value={range}
-          onValueChange={(next) =>
-            setParam(ANALYTICS_PARAMS.range, next === DEFAULT_ANALYTICS_RANGE ? "" : next)
-          }
-          className="max-sm:w-full sm:ml-auto"
-        />
+        {periods("phone:hidden max-sm:w-full sm:ml-auto")}
       </div>
       {failed ? (
         <LoadError
@@ -133,18 +140,26 @@ export function AnalyticsScreen() {
           ) : null}
           <div
             aria-busy={!currentData || undefined}
-            className={`flex flex-col gap-4 transition-opacity duration-[var(--fw-duration-base)] ${data && !currentData ? "pointer-events-none opacity-60" : ""}`}
+            className={`flex flex-col gap-4 phone:gap-6 transition-opacity duration-[var(--fw-duration-base)] ${data && !currentData ? "pointer-events-none opacity-60" : ""}`}
           >
             {empty ? (
-              <EmptyState
-                page
-                icon={ChartLine}
-                title={COPY.emptyTitle}
-                description={COPY.emptyHint}
-              />
+              <>
+                {periods("hidden w-full phone:flex")}
+                <EmptyState
+                  page
+                  icon={ChartLine}
+                  title={COPY.emptyTitle}
+                  description={COPY.emptyHint}
+                />
+              </>
             ) : (
               <>
-                <VolumeCard data={data} range={range} />
+                <div className="hidden phone:block">
+                  <PhoneVolume data={data} range={range} periods={periods("w-full")} />
+                </div>
+                <div className="phone:hidden">
+                  <VolumeCard data={data} range={range} />
+                </div>
                 <Breakdowns
                   data={data}
                   range={range}

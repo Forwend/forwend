@@ -198,8 +198,8 @@ export function NotificationsMenu({
           ) : null}
         </IconButton>
       </MenuTrigger>
-      <MenuContent align="end" className="w-96">
-        <MenuLabel>{TRANSACTIONS_COPY.notifications}</MenuLabel>
+      <MenuContent align="end" sheetTitle={TRANSACTIONS_COPY.notifications} className="w-96">
+        <MenuLabel className="phone:hidden">{TRANSACTIONS_COPY.notifications}</MenuLabel>
         {failed ? (
           <>
             <p className="px-3 pb-1 text-sm text-muted">{COPY.failed}</p>
@@ -217,7 +217,7 @@ export function NotificationsMenu({
           <div aria-hidden className="flex flex-col gap-1 px-3 pb-2">
             {[0, 1, 2].map((i) => (
               <div key={i} className="flex items-center gap-3 py-2">
-                <Skeleton className="size-8 shrink-0 rounded-pill" />
+                <Skeleton className="size-8 shrink-0 rounded-pill phone:size-11 phone:rounded-md" />
                 <span className="flex flex-1 flex-col gap-1.5">
                   <Skeleton className="h-3.5 w-3/5" />
                   <Skeleton className="h-3 w-2/5" />
@@ -232,7 +232,7 @@ export function NotificationsMenu({
             <MenuItem key={row.key} asChild>
               <Link href={row.href} className="gap-3 py-2">
                 <span
-                  className={`grid size-8 shrink-0 place-items-center rounded-pill ${row.look.tint}`}
+                  className={`grid size-8 shrink-0 place-items-center rounded-pill phone:size-11 phone:rounded-md ${row.look.tint}`}
                 >
                   <row.look.Icon aria-hidden className="size-[var(--fw-icon-sm)]" />
                 </span>
@@ -248,7 +248,7 @@ export function NotificationsMenu({
                       className="shrink-0 text-ink"
                     />
                   </span>{" "}
-                  <span className="flex gap-3 truncate text-xs text-muted">
+                  <span className="flex gap-3 truncate text-xs text-muted phone:text-sm phone:font-normal">
                     <span>{chainName(row.chainId)}</span>
                     <time dateTime={row.at}>{monthDayTime(row.at)}</time>
                   </span>
@@ -257,9 +257,14 @@ export function NotificationsMenu({
             </MenuItem>
           ))
         )}
-        <MenuSeparator />
+        <MenuSeparator className="phone:hidden" />
         <MenuItem asChild>
-          <Link href={viewAllHref}>{TRANSACTIONS_COPY.viewAll}</Link>
+          <Link
+            href={viewAllHref}
+            className="phone:mt-3 phone:min-h-14 phone:justify-center phone:bg-surface-2"
+          >
+            {TRANSACTIONS_COPY.viewAll}
+          </Link>
         </MenuItem>
       </MenuContent>
     </Menu>

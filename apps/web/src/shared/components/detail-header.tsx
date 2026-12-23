@@ -1,4 +1,4 @@
-import { Skeleton } from "@forwend/ui-web";
+import { cx, Skeleton } from "@forwend/ui-web";
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode, Ref } from "react";
@@ -13,13 +13,17 @@ export interface DetailHeaderProps {
   icon?: ReactNode;
   figure?: { label: string; value: ReactNode };
   actions?: ReactNode;
+  phoneActions?: ReactNode; // tiles only phones show, first in the row
   titleRef?: Ref<HTMLHeadingElement>;
+  flat?: boolean; // phones: the page draws its own top, and only the title stays, for a screen reader
 }
+
+const MORE = "More";
 
 export const RECORD_COLUMNS =
   "grid grid-cols-[minmax(0,1fr)] items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]";
 
-/** The top of every record page, in the same order everywhere. */
+/** The top of every record page. Phones read name and status in one row, the facts, the figure, then the actions as tiles. */
 export function DetailHeader({
   back,
   title,
@@ -28,40 +32,48 @@ export function DetailHeader({
   icon,
   figure,
   actions,
+  phoneActions,
   titleRef,
+  flat,
 }: DetailHeaderProps) {
   return (
-    <header className="flex flex-col gap-4">
+    <header className={cx("flex flex-col gap-4", flat && "phone:sr-only")}>
       {back ? <BackLink href={back.href} label={back.label} /> : null}
-      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4 phone:flex-col phone:flex-nowrap phone:items-stretch phone:gap-y-5">
         <div className="flex min-w-0 items-start gap-3">
           {icon ? (
-            <span className="grid size-11 shrink-0 place-items-center rounded-md border border-line bg-surface-2 text-muted [&_svg]:size-[var(--fw-icon-md)]">
+            <span className="grid size-11 shrink-0 place-items-center rounded-md border border-line bg-surface-2 text-muted phone:hidden [&_svg]:size-[var(--fw-icon-md)]">
               {icon}
             </span>
           ) : null}
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="min-w-0 phone:flex-1">
+            <div className="flex flex-wrap items-center gap-2 phone:flex-nowrap phone:items-start phone:justify-between phone:gap-4">
               <h1
                 ref={titleRef}
                 tabIndex={titleRef ? -1 : undefined}
-                className="break-words text-xl font-semibold tracking-tight text-ink outline-none"
+                className="min-w-0 break-words text-xl font-semibold tracking-tight text-ink outline-none"
               >
                 {title}
               </h1>
-              {badges}
+              {badges ? (
+                <span className="contents phone:flex phone:shrink-0 phone:flex-wrap phone:justify-end phone:gap-1.5 phone:pt-0.5">
+                  {badges}
+                </span>
+              ) : null}
             </div>
             {meta ? (
-              <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">{meta}</p>
+              <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted phone:justify-between">
+                {meta}
+              </p>
             ) : null}
           </div>
         </div>
-        {figure || actions ? (
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+        {figure || actions || phoneActions ? (
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3 phone:flex-col phone:items-stretch phone:gap-y-5">
             {figure ? (
-              <p className="flex items-baseline gap-2">
+              <p className="flex items-baseline gap-2 phone:flex-col phone:gap-1">
                 <span className="text-sm text-muted">{figure.label}</span>
-                <span className="text-2xl font-medium tracking-tight text-ink tabular-nums">
+                <span className="text-2xl font-medium tracking-tight text-ink tabular-nums phone:text-4xl phone:tracking-tighter">
                   {figure.value}
                 </span>
               </p>
@@ -69,7 +81,17 @@ export function DetailHeader({
             {figure && actions ? (
               <span aria-hidden className="hidden h-8 w-px bg-line sm:block" />
             ) : null}
-            {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+            {actions || phoneActions ? (
+              <div
+                className={cx(
+                  "flex flex-wrap items-center gap-2 fw-tiles phone:grid",
+                  !actions && "sm:hidden",
+                )}
+              >
+                {phoneActions}
+                {actions}
+              </div>
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -129,6 +151,15 @@ export function DetailsPanelSkeleton({ title, rows }: { title: string; rows: num
         ))}
       </div>
     </div>
+  );
+}
+
+/** The word under a More tile on phones; its button already has a name. */
+export function MoreLabel() {
+  return (
+    <span aria-hidden className="sm:hidden">
+      {MORE}
+    </span>
   );
 }
 

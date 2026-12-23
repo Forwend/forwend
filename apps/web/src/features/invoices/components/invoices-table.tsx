@@ -253,14 +253,30 @@ export function InvoicesTable({ profileId, tokens, onRequest }: InvoicesTablePro
             rowLabel={(inv) => [invoiceNumber(inv.number), label(inv)].filter(Boolean).join(", ")}
             columns={columns}
             phone={(inv) => ({
+              leading: (
+                <span className="hidden phone:contents">
+                  <InitialsAvatar
+                    name={clientName(inv)}
+                    fallback={<FileText className="size-5" />}
+                  />
+                </span>
+              ),
               title: (
                 <>
-                  {invoiceNumber(inv.number)}
+                  <span className={label(inv) ? "phone:hidden" : undefined}>
+                    {invoiceNumber(inv.number)}
+                  </span>
                   {label(inv) ? (
-                    <span className="ml-1 font-normal text-muted"> {label(inv)}</span>
+                    <span className="ml-1 font-normal text-muted phone:ml-0 phone:font-semibold phone:text-ink">
+                      {" "}
+                      {label(inv)}
+                    </span>
                   ) : null}
                 </>
               ),
+              time: label(inv) ? (
+                <span className="hidden phone:inline">{invoiceNumber(inv.number)}</span>
+              ) : undefined,
               detail: <StatusPill status={invoiceStatus(inv)} />,
               value: <InvoiceAmount invoice={inv} tokens={tokens} nowrap className="justify-end" />,
               meta: inv.dueDate ? (
@@ -274,6 +290,7 @@ export function InvoicesTable({ profileId, tokens, onRequest }: InvoicesTablePro
                 <Button
                   variant="secondary"
                   size="sm"
+                  className="phone:w-full"
                   loading={list.isFetchingNextPage}
                   onClick={() => void list.fetchNextPage()}
                 >

@@ -11,6 +11,14 @@ import {
   useState,
 } from "react";
 import { cx } from "../../lib/cx";
+import {
+  PHONE_POPOVER_CLASSES,
+  PHONE_POPOVER_PLACE,
+  SheetGestures,
+  SheetGrip,
+  SheetTitle,
+  SheetVeil,
+} from "../overlays/phone-sheet";
 import { FIELD_CONTROL_CLASSES, OPTION_ROW_CLASSES } from "./field-classes";
 import { FieldMessage, fieldMessageId } from "./field-message";
 
@@ -109,6 +117,7 @@ export function ComboboxField({
   const [place, setPlace] = useState({ up: false, list: LIST_MAX });
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const chosen =
     options.find((option) => option.value === value) ??
@@ -212,10 +221,14 @@ export function ComboboxField({
             )}
           />
         </button>
+        {open ? <SheetVeil onClose={() => close()} /> : null}
         {open ? (
           // A press inside the panel keeps the search box focused, so the keys keep working; a click still picks.
           // biome-ignore lint/a11y/noStaticElementInteractions: it only keeps focus where it is
           <div
+            ref={panel}
+            data-phone-sheet
+            data-open
             onMouseDown={(event) => {
               if (event.target !== search.current) event.preventDefault();
             }}
@@ -225,9 +238,15 @@ export function ComboboxField({
               place.up
                 ? "bottom-full mb-1.5 [--fw-pop-y:4px]"
                 : "top-full mt-1.5 [--fw-pop-y:-4px]",
+              PHONE_POPOVER_CLASSES,
+              PHONE_POPOVER_PLACE,
+              "phone:mt-0 phone:flex phone:h-[calc(92dvh-var(--fw-keyboard,0px))] phone:flex-col phone:overflow-hidden",
             )}
           >
-            <div className="flex items-center gap-2.5 border-b border-line px-3.5">
+            <SheetGestures panel={panel} onClose={() => close()} />
+            <SheetGrip />
+            <SheetTitle>{label}</SheetTitle>
+            <div className="flex items-center gap-2.5 border-b border-line px-3.5 phone:mx-2 phone:mb-2 phone:rounded-md phone:border-0 phone:bg-surface-2">
               <Search aria-hidden className="size-[var(--fw-icon-sm)] shrink-0 text-subtle" />
               <input
                 ref={search}
@@ -247,7 +266,7 @@ export function ComboboxField({
                   setActive(0);
                 }}
                 onKeyDown={onSearchKeyDown}
-                className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-subtle pointer-coarse:h-11 pointer-coarse:text-base"
+                className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-subtle pointer-coarse:h-11 pointer-coarse:text-base phone:h-12"
               />
             </div>
             {/* Always mounted: a live region added together with its text is often not read. */}
@@ -265,7 +284,7 @@ export function ComboboxField({
               aria-label={label}
               aria-busy={loading || undefined}
               style={{ maxHeight: place.list }}
-              className="overflow-y-auto overscroll-contain p-1 empty:hidden"
+              className="overflow-y-auto overscroll-contain p-1 empty:hidden phone:max-h-none! phone:min-h-0 phone:flex-1 phone:p-0"
             >
               {shown.map((option, i) => (
                 // biome-ignore lint/a11y/useKeyWithClickEvents: the search box owns the keyboard (arrow keys and Enter)

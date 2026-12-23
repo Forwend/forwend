@@ -73,10 +73,14 @@ export function ExportPayments({
             variant="secondary"
             aria-label={COPY.short}
             onClick={start}
-            className="max-sm:w-10 max-sm:px-0 max-sm:pointer-coarse:before:left-1/2 max-sm:pointer-coarse:before:w-11 max-sm:pointer-coarse:before:-translate-x-1/2"
+            className={
+              paymentId
+                ? undefined
+                : "max-sm:w-10 max-sm:px-0 max-sm:pointer-coarse:before:left-1/2 max-sm:pointer-coarse:before:w-11 max-sm:pointer-coarse:before:-translate-x-1/2"
+            }
           >
             <Download aria-hidden className="size-[var(--fw-icon-sm)]" />
-            <span className="max-sm:sr-only">{COPY.short}</span>
+            <span className={paymentId ? undefined : "max-sm:sr-only"}>{COPY.short}</span>
           </Button>
         );
       }}

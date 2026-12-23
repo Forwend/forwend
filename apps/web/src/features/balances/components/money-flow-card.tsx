@@ -41,7 +41,7 @@ export function MoneyFlowCard({ profileId }: MoneyFlowCardProps) {
       id="flow-title"
       title={BALANCES_COPY.moneyFlow}
       description={BALANCES_COPY.pastMonth}
-      className="flex flex-col"
+      className="flex flex-col phone:order-2"
     >
       {!flows ? (
         history.isError ? (

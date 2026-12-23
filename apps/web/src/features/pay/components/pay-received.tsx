@@ -92,6 +92,7 @@ export function PayReceived({
           network={network}
           money={money}
           nextCheckAt={invoice.nextCheckAt}
+          className="flex flex-wrap items-center gap-x-3 gap-y-2 phone:justify-center"
         />
       ) : null}
     </section>

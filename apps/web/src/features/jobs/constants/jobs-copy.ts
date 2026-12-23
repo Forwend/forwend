@@ -10,6 +10,9 @@ const dueAfter = (days: number) =>
       ? "due 1 day after"
       : `due ${days} days after`;
 
+const daysToPay = (days: number) =>
+  days === 0 ? "Pay the same day" : days === 1 ? "1 day to pay" : `${days} days to pay`;
+
 export const JOBS_COPY = {
   title: "Jobs",
   add: "New job",
@@ -98,6 +101,7 @@ export const JOBS_COPY = {
     forClient: (client: string) => `For ${client}`,
     made: (day: string) => `Made ${day}`,
     acceptedBadge: "Accepted",
+    paid: "Paid",
     paidCount: (paid: number, payments: number) => `${paid} of ${payments} paid`,
     linkGroup: "Client's link",
     linkLabel: "Quote address",
@@ -112,6 +116,11 @@ export const JOBS_COPY = {
     onAccept: "Invoiced when the client accepts",
     afterDone: "Invoiced when you finish this step",
     dueDays: dueAfter,
+    daysToPay,
+    whenAccepted: "When the client accepts",
+    whenDone: "When you finish it",
+    waitsForClient: "Waits for the client",
+    changeShort: "Change",
     notInvoiced: "Not invoiced yet",
     total: "Total",
     scope: "Scope",
@@ -179,6 +188,10 @@ export const QUOTE_COPY = {
   onAccept: "Invoiced when you accept",
   afterDone: "Invoiced as each step is done",
   dueDays: dueAfter,
+  daysToPay,
+  whenAccepted: "When you accept",
+  whenDone: "When it is done",
+  toPay: "To pay",
   total: "Total",
   paymentCount: (count: number) => (count === 1 ? "in 1 payment" : `in ${count} payments`),
   pay: (number: string) => `Pay ${number}`,
@@ -190,7 +203,10 @@ export const QUOTE_COPY = {
       "Proposed after you accepted the quote. It isn't in the total or billed until you accept it.",
     title: (title: string) => `Accept ${title}`,
     text: "By accepting you agree to this change and its payment. Your name, your email and the time are kept.",
+    sheetText: (amount: string) =>
+      `You agree to add this payment of ${amount} to the job. Your name, your email and the time are kept as the record.`,
     action: "Accept change",
+    short: "Waits for you",
     accepted: (name: string, time: string) => `Accepted by ${name} on ${time}.`,
     gone: "This change was withdrawn or replaced. The page now shows the current one.",
   },
@@ -198,6 +214,8 @@ export const QUOTE_COPY = {
   accept: {
     title: "Accept this quote",
     text: "By accepting you agree to the work and the payments above. Your name, your email and the time are kept as the record.",
+    sheetText: (payments: number, total: string) =>
+      `You agree to the work and to ${payments === 1 ? "1 payment" : `${payments} payments`}, ${total} in total. Your name, your email and the time are kept as the record.`,
     name: "Your name",
     email: "Your email",
     action: "Accept quote",
@@ -206,6 +224,22 @@ export const QUOTE_COPY = {
     title: "Quote accepted",
     by: (name: string, time: string) => `Accepted by ${name} on ${time}.`,
     deposit: "The deposit's invoice is ready to pay.",
+    byTerm: "Accepted by",
+    onTerm: "Accepted on",
+  },
+  now: {
+    done: (title: string) => `${title} is done`,
+    ready: (number: string) => `${number} is ready to pay.`,
+    change: "A change to accept",
+    changeText: (issuer: string, title: string, amount: string) =>
+      `${issuer} proposes ${title} for ${amount}.`,
+    closed: (number: string) => `${number} is closed`,
+    closedText: (issuer: string) => `Ask ${issuer} if you still need to pay it.`,
+    allPaid: "All paid",
+    allPaidText: (payments: number) =>
+      payments === 1 ? "The payment arrived." : `All ${payments} payments arrived.`,
+    nothing: "Nothing to pay now",
+    nothingText: (title: string) => `${title} is billed when it is done.`,
   },
   notFound: "This quote isn't here. The link may be wrong, or the sender withdrew it.",
   failed: "We could not load this quote.",
@@ -234,4 +268,5 @@ export const RECORD_COPY = {
     email ? `${title} accepted by ${name} (${email})` : `${title} accepted by ${name}`,
   paid: (number: string) => `${number} paid`,
   inNewTab: "(opens in a new tab)",
+  events: (count: number) => (count === 1 ? "1 event" : `${count} events`),
 } as const;

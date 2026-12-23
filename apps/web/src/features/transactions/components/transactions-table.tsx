@@ -78,7 +78,7 @@ function ProfileTransactions({ profileId, title, preview, emptyAction }: Transac
           className={
             page
               ? "text-2xl font-semibold tracking-tight text-ink max-sm:sr-only lg:sr-only"
-              : "text-base font-semibold text-ink"
+              : "text-base font-semibold text-ink phone:text-lg"
           }
         >
           {title}
@@ -95,7 +95,7 @@ function ProfileTransactions({ profileId, title, preview, emptyAction }: Transac
         {preview && rows.length > 0 ? (
           <Link
             href={APP_ROUTES.transactions}
-            className={`${buttonClasses({ variant: "ghost", size: "sm" })} -mr-2`}
+            className={`${buttonClasses({ variant: "ghost", size: "sm" })} -mr-2 phone:text-muted`}
           >
             {TRANSACTIONS_COPY.viewAll}
           </Link>
@@ -173,11 +173,11 @@ function ProfileTransactions({ profileId, title, preview, emptyAction }: Transac
                 <section key={group.day} aria-labelledby={`${dayId}-${group.day}`}>
                   <DayHeading
                     id={`${dayId}-${group.day}`}
-                    className="border-b border-line px-4 pt-4 pb-1.5 text-xs font-medium text-muted sm:px-5"
+                    className="border-b border-line px-4 pt-4 pb-1.5 text-xs font-medium text-muted sm:px-5 phone:border-b-0 phone:pb-1 phone:text-[0.8125rem]"
                   >
                     {dayName(group.at)}
                   </DayHeading>
-                  <ul className="divide-y divide-line">
+                  <ul className="divide-y divide-line phone:divide-y-0">
                     {group.items.map((t) => (
                       <li key={transactionKey(t)}>
                         <TransactionPhoneRow
@@ -200,6 +200,7 @@ function ProfileTransactions({ profileId, title, preview, emptyAction }: Transac
               <Button
                 variant="secondary"
                 size="sm"
+                className="phone:w-full"
                 loading={paged.isFetchingNextPage}
                 onClick={() => void paged.fetchNextPage()}
               >

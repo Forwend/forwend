@@ -13,8 +13,8 @@ export type { HoldButtonProps } from "./components/buttons/hold-button";
 export { HoldButton } from "./components/buttons/hold-button";
 export type { IconButtonProps, IconButtonSize } from "./components/buttons/icon-button";
 export { IconButton, iconButtonClasses } from "./components/buttons/icon-button";
-export type { RowButtonProps } from "./components/buttons/row-button";
-export { RowButton, rowButtonClasses } from "./components/buttons/row-button";
+export type { RowButtonProps, RowTextProps } from "./components/buttons/row-button";
+export { RowButton, RowText, rowButtonClasses } from "./components/buttons/row-button";
 export type { AccordionItem, AccordionProps } from "./components/display/accordion";
 export { Accordion } from "./components/display/accordion";
 export type { BadgeProps } from "./components/display/badge";
@@ -81,7 +81,7 @@ export { SearchField } from "./components/forms/search-field";
 export type { SelectFieldProps, SelectOption } from "./components/forms/select-field";
 export { SelectField } from "./components/forms/select-field";
 export type { SwitchProps } from "./components/forms/switch";
-export { Switch } from "./components/forms/switch";
+export { Switch, SwitchTrack } from "./components/forms/switch";
 export type { SwitchCardProps } from "./components/forms/switch-card";
 export { SwitchCard } from "./components/forms/switch-card";
 export type { TextAreaFieldProps } from "./components/forms/text-area-field";
@@ -119,6 +119,11 @@ export {
   MenuSeparator,
   MenuTrigger,
 } from "./components/overlays/menu";
+export {
+  PHONE_DIALOG_CLASSES,
+  SHEET_CLOSE_CLASSES,
+  SheetGrip,
+} from "./components/overlays/phone-sheet";
 export type { SheetProps } from "./components/overlays/sheet";
 export { Sheet } from "./components/overlays/sheet";
 export type { StepTransitionProps } from "./components/overlays/step-transition";
@@ -167,6 +172,7 @@ export type { TokenChipProps } from "./components/payments/token-chip";
 export { TokenChip } from "./components/payments/token-chip";
 export type { CopyStatus } from "./hooks/use-copy";
 export { COPY_STATUS, useCopy } from "./hooks/use-copy";
+export { usePhoneSheet } from "./hooks/use-phone-sheet";
 export { useTheme } from "./hooks/use-theme";
 export type { BrandIconName, BrandIconProps } from "./icons/brand-icon";
 export { BrandIcon } from "./icons/brand-icon";
@@ -183,6 +189,7 @@ export {
   TABLE_ROW_CLASSES,
   TABLE_ROW_COMPACT_CLASSES,
 } from "./lib/row-classes";
+export { replaceUrl } from "./lib/sheet-history";
 export type { Tone } from "./lib/tone";
 export { TONES } from "./lib/tone";
 export type { LoaderProps } from "./types/loader";

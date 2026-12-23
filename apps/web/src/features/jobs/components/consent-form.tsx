@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Form, TextField } from "@forwend/ui-web";
+import { Button, cx, Form, TextField } from "@forwend/ui-web";
 import { type FormEvent, useState } from "react";
 import { flushSync } from "react-dom";
 import { ACCEPT_FIELDS } from "@/features/jobs/constants/jobs";
@@ -70,7 +70,7 @@ export function ConsentForm({
 
   return (
     <Form onSubmit={submit} aria-label={label} className={className}>
-      <p className="text-sm text-muted">{text}</p>
+      <p className="text-sm text-muted phone:text-base">{text}</p>
       <div className={`grid sm:grid-cols-2 ${compact ? "gap-4" : "gap-5"}`}>
         <TextField
           label={COPY.accept.name}
@@ -92,7 +92,7 @@ export function ConsentForm({
         type="submit"
         size={compact ? "sm" : undefined}
         loading={loading}
-        className="self-start"
+        className={cx("self-start phone:w-full", !compact && "phone:h-14 phone:text-base")}
       >
         {action}
       </Button>

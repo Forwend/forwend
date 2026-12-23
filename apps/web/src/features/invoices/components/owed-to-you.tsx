@@ -50,9 +50,9 @@ export function OwedToYou({ profileId }: { profileId: string }) {
           </p>
         ) : undefined
       }
-      className="flex flex-col"
+      className="flex flex-col phone:order-2"
     >
-      <div className="flex min-h-40 flex-1 flex-col">
+      <div className="flex min-h-40 flex-1 flex-col phone:min-h-0">
         {owed.isError && !items ? (
           <LoadError message={COPY.failed} onRetry={() => void owed.refetch()} />
         ) : !rows ? (
@@ -70,7 +70,10 @@ export function OwedToYou({ profileId }: { profileId: string }) {
         ) : rows.length === 0 ? (
           <EmptyState compact icon={CircleCheck} title={COPY.none} />
         ) : (
-          <ul ref={list} className="-mx-4 divide-y divide-line border-t border-line sm:-mx-5">
+          <ul
+            ref={list}
+            className="-mx-4 divide-y divide-line border-t border-line phone:divide-y-0 phone:border-0 sm:-mx-5"
+          >
             {rows.map((o) => {
               const name = o.clientName ?? o.title ?? o.reference;
               // A checkout has no invoice page: its payment is where the customer's share is.
@@ -82,7 +85,7 @@ export function OwedToYou({ profileId }: { profileId: string }) {
                 <li key={`${o.kind}-${o.invoiceId}-${o.chainId}-${o.token}`}>
                   <Link
                     href={href}
-                    className={`flex min-h-14 items-center gap-3 px-4 py-2.5 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus sm:px-5 ${ROW_INTERACTIVE_CLASSES}`}
+                    className={`flex min-h-14 items-center gap-3 px-4 py-2.5 phone:min-h-15 phone:text-row outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus sm:px-5 ${ROW_INTERACTIVE_CLASSES}`}
                   >
                     <InitialsAvatar
                       name={o.clientName}
@@ -121,13 +124,13 @@ export function OwedToYou({ profileId }: { profileId: string }) {
         )}
       </div>
       {items && rows && items.length > rows.length ? (
-        <div className="-mx-4 -mb-4 border-t border-line px-4 py-2.5 sm:-mx-5 sm:-mb-5 sm:px-5">
+        <div className="-mx-4 -mb-4 border-t border-line px-4 py-2.5 phone:border-0 sm:-mx-5 sm:-mb-5 sm:px-5">
           <Button size="sm" variant="ghost" onClick={() => setAll(true)}>
             {COPY.showAll(items.length)}
           </Button>
         </div>
       ) : all && more > 0 ? (
-        <p className="-mx-4 -mb-4 border-t border-line px-4 py-2.5 text-sm text-muted sm:-mx-5 sm:-mb-5 sm:px-5">
+        <p className="-mx-4 -mb-4 border-t border-line px-4 py-2.5 phone:border-0 text-sm text-muted sm:-mx-5 sm:-mb-5 sm:px-5">
           {COPY.more(more)} <RecordLink href={APP_ROUTES.payments}>{COPY.inPayments}</RecordLink>
         </p>
       ) : null}

@@ -5,6 +5,7 @@ import {
   cx,
   DetailList,
   DetailRow,
+  PAYMENT_STATUS,
   PAYMENT_STATUSES,
   Skeleton,
   StatusPill,
@@ -32,6 +33,7 @@ import {
 import { heldHint, paymentDisplayStatus, paymentLabel } from "@/features/payments/lib/payments";
 import type { PaymentDetail as PaymentDetailType } from "@/features/payments/types/payments";
 import { errorStatus, HTTP_STATUS } from "@/shared/api/api-error";
+import { TokenIcon } from "@/shared/components/chains/token-mark";
 import { DetailHeader, DetailHeaderSkeleton } from "@/shared/components/detail-header";
 import { LoadError } from "@/shared/components/load-error";
 import { RecordLink } from "@/shared/components/record-link";
@@ -50,7 +52,7 @@ import {
 } from "@/shared/constants/payment-state";
 import { crossChainActive, crossChainMoving, crossChainRefundPending } from "@/shared/lib/chains";
 import { dateTime } from "@/shared/lib/dates";
-import { walletStateOf } from "@/shared/lib/payment-state";
+import { walletStateOf, walletStuck } from "@/shared/lib/payment-state";
 
 function isPaymentFinal(payment: PaymentDetailType): boolean {
   if (payment.confirming || payment.problems.length > 0) return false;
@@ -132,31 +134,55 @@ export function PaymentDetail({ profileId, paymentId, actions, notFound }: Payme
   const money = paymentMoney(payment);
   const paid = payment.paymentStatus === API_PAYMENT_STATUSES.paid;
   const SourceIcon = SOURCE_ICONS[payment.source];
+  const mark = money.paidWith;
+  const pill = held ? (
+    <Tooltip content={held}>
+      <button
+        type="button"
+        aria-label={`${PAYMENT_STATUSES[status].label}. ${held}`}
+        className="relative cursor-default rounded-sm outline-none before:absolute focus-visible:outline-2 focus-visible:outline-focus pointer-coarse:before:top-1/2 pointer-coarse:before:left-1/2 pointer-coarse:before:h-11 pointer-coarse:before:w-[max(100%,2.75rem)] pointer-coarse:before:-translate-x-1/2 pointer-coarse:before:-translate-y-1/2"
+      >
+        <StatusPill status={status} />
+      </button>
+    </Tooltip>
+  ) : (
+    <StatusPill status={status} />
+  );
   return (
     <div className={PAGE}>
+      {mark ? (
+        <span className="hidden pt-3 pb-1 phone:-order-6 phone:flex phone:justify-center">
+          <span className="scale-125">
+            <TokenIcon chainId={mark.chainId} symbol={mark.symbol} />
+          </span>
+        </span>
+      ) : null}
+      <div className="hidden phone:-order-4 phone:flex phone:flex-col phone:items-center phone:gap-3 phone:text-center">
+        <span className="flex flex-wrap items-center justify-center gap-2 empty:hidden">
+          {/* Testnet money must never pass for real money. */}
+          {payment.livemode ? null : <Badge tone="warning">{COPY.testnet}</Badge>}
+          {/* The figure's own label already says that paid money is in the wallet. */}
+          {money.settled && !held && status === PAYMENT_STATUS.paid ? null : pill}
+          {walletStuck(wallet) ? <WalletStateLabel state={wallet} /> : null}
+        </span>
+        <p className="flex max-w-full flex-wrap justify-center gap-x-3 text-muted">
+          <span className="min-w-0 break-words">{paymentLabel(payment)}</span>
+          <time dateTime={payment.createdAt}>{dateTime(payment.createdAt)}</time>
+        </p>
+      </div>
       <DetailHeader
         back={{ href: APP_ROUTES.payments, label: COPY.back }}
         icon={<SourceIcon aria-hidden />}
         title={paymentLabel(payment)}
         titleRef={title}
+        flat
         badges={
-          <>
+          // Phones show these over the figure.
+          <span className="contents phone:hidden">
             {payment.livemode ? null : <Badge tone="warning">{COPY.testnet}</Badge>}
-            {held ? (
-              <Tooltip content={held}>
-                <button
-                  type="button"
-                  aria-label={`${PAYMENT_STATUSES[status].label}. ${held}`}
-                  className="relative cursor-default rounded-sm outline-none before:absolute focus-visible:outline-2 focus-visible:outline-focus pointer-coarse:before:top-1/2 pointer-coarse:before:left-1/2 pointer-coarse:before:h-11 pointer-coarse:before:w-[max(100%,2.75rem)] pointer-coarse:before:-translate-x-1/2 pointer-coarse:before:-translate-y-1/2"
-                >
-                  <StatusPill status={status} />
-                </button>
-              </Tooltip>
-            ) : (
-              <StatusPill status={status} />
-            )}
+            {pill}
             {wallet === WALLET_STATE.none ? null : <WalletStateLabel state={wallet} />}
-          </>
+          </span>
         }
         meta={
           <>
@@ -177,7 +203,7 @@ export function PaymentDetail({ profileId, paymentId, actions, notFound }: Payme
         ) : null}
         <PaymentProblems problems={payment.problems} />
       </div>
-      <div className={`${FADE_IN} lg:col-span-2`}>
+      <div className={`${FADE_IN} phone:contents lg:col-span-2`}>
         <PaymentSum payment={payment} money={money} />
       </div>
       <div className={ACTIONS}>
@@ -302,9 +328,10 @@ export function PaymentDetail({ profileId, paymentId, actions, notFound }: Payme
   );
 }
 
-const PAGE = "grid gap-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start";
+const PAGE =
+  "grid gap-6 phone:flex phone:flex-col phone:gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start";
 const ACTIONS =
-  "flex flex-wrap items-center gap-2 max-lg:*:flex-1 lg:col-start-2 lg:row-start-1 lg:justify-end";
+  "flex flex-wrap items-center gap-2 fw-tiles phone:grid phone:-order-3 phone:mt-1 max-lg:*:flex-1 lg:col-start-2 lg:row-start-1 lg:justify-end";
 
 function Panel({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
@@ -340,7 +367,7 @@ function DetailSkeleton() {
       />
       <div
         aria-hidden
-        className="flex flex-col overflow-hidden rounded-lg border border-line bg-surface lg:col-span-2 lg:flex-row"
+        className="flex flex-col overflow-hidden rounded-lg border border-line bg-surface phone:rounded-none phone:border-0 phone:*:mx-0 phone:*:px-0 lg:col-span-2 lg:flex-row"
       >
         {SKELETON_CELLS.map((cell, i) => (
           <div

@@ -1,6 +1,7 @@
 "use client";
 
 import { BUTTON_VARIANTS, Button, Dialog, TextField, TONES, useToast } from "@forwend/ui-web";
+import { Check } from "lucide-react";
 import { useRef, useState } from "react";
 import { useSendInvoiceMutation } from "@/features/invoices/api/invoices-api";
 import { invoiceNumber } from "@/features/invoices/lib/invoices";
@@ -25,9 +26,10 @@ export interface MarkDoneProps {
   job: Job;
   payment: JobPayment;
   onDone: (position: number) => void;
+  tile?: boolean; // the first of the record's tiles on phones
 }
 
-export function MarkDone({ profileId, job, payment, onDone }: MarkDoneProps) {
+export function MarkDone({ profileId, job, payment, onDone, tile }: MarkDoneProps) {
   const [markDone, { isLoading }] = useMarkPaymentDoneMutation();
   const [send] = useSendInvoiceMutation();
   const toast = useToast();
@@ -83,11 +85,23 @@ export function MarkDone({ profileId, job, payment, onDone }: MarkDoneProps) {
     <Dialog
       triggerLabel={COPY.markDone}
       title={COPY.markDoneTitle(payment.title)}
-      trigger={(open) => (
-        <Button size="sm" variant={BUTTON_VARIANTS.secondary} onClick={open} className="self-start">
-          {COPY.markDone}
-        </Button>
-      )}
+      trigger={(open) =>
+        tile ? (
+          <Button onClick={open} className="sm:hidden">
+            <Check aria-hidden className="size-[var(--fw-icon-sm)]" />
+            {COPY.markDone}
+          </Button>
+        ) : (
+          <Button
+            size="sm"
+            variant={BUTTON_VARIANTS.secondary}
+            onClick={open}
+            className="self-start"
+          >
+            {COPY.markDone}
+          </Button>
+        )
+      }
     >
       <p>
         {COPY.markDoneBody(

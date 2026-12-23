@@ -95,7 +95,11 @@ export function ReceiptEmail({ linkToken, paid }: ReceiptEmailProps) {
           />
         </form>
       ) : (
-        <Button variant="ghost" onClick={() => setStep("form")} className="-mx-4">
+        <Button
+          variant="ghost"
+          onClick={() => setStep("form")}
+          className="-mx-4 phone:mx-0 phone:w-full"
+        >
           <Mail aria-hidden className="size-[var(--fw-icon-sm)] text-muted" />
           {COPY.open}
         </Button>

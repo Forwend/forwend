@@ -59,7 +59,10 @@ export function AgentsScreen() {
             }}
           />
           {loading ? (
-            <div aria-hidden className="fw-panel flex flex-col gap-4 px-4 py-5 sm:px-5">
+            <div
+              aria-hidden
+              className="fw-panel flex flex-col gap-4 px-4 py-5 phone:-order-1 phone:pt-0 sm:px-5"
+            >
               <Skeleton className="h-5 w-40" />
               <Skeleton className="h-24 w-full" />
             </div>

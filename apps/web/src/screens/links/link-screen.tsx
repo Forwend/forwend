@@ -2,6 +2,7 @@
 import {
   Badge,
   buttonClasses,
+  cx,
   DetailList,
   DetailRow,
   QrCode,
@@ -24,7 +25,7 @@ import { PERMISSIONS } from "@/features/profiles/constants/profile";
 import { useAppSession } from "@/features/profiles/hooks/use-app-session";
 import { can } from "@/features/profiles/lib/profile";
 import { notFound } from "@/shared/api/api-error";
-import { CopyValue, CopyValueSkeleton } from "@/shared/components/copy-value";
+import { CopyTiles, CopyValue, CopyValueSkeleton } from "@/shared/components/copy-value";
 import {
   DetailHeader,
   DetailHeaderSkeleton,
@@ -127,7 +128,14 @@ export function LinkScreen({ linkId }: LinkScreenProps) {
             <span>{COPY.created(shortDate(link.createdAt))}</span>
           </>
         }
-        figure={{ label: COPY.price, value: amountLabel(link) }}
+        figure={{ label: COPY.price, value: <Figure text={amountLabel(link)} /> }}
+        phoneActions={
+          <CopyTiles
+            value={address}
+            copyLabel={COPY.copyLabel}
+            open={{ label: COPY.open, name: COPY.openName }}
+          />
+        }
         actions={
           can(profile, PERMISSIONS.invoicesWrite) ? (
             <LinkActions profileId={profile.profileId} link={link} refreshing={read.isFetching} />
@@ -147,8 +155,8 @@ export function LinkScreen({ linkId }: LinkScreenProps) {
           {COPY.notReadyHint}
         </p>
       ) : null}
-      <div className={RECORD_COLUMNS}>
-        <div className="flex min-w-0 flex-col gap-5">
+      <div className={cx(RECORD_COLUMNS, "phone:contents")}>
+        <div className="flex min-w-0 flex-col gap-5 phone:contents">
           <dl className="fw-panel grid grid-cols-3 divide-x divide-line">
             {[
               { term: COPY.stats.visits, value: link.visits },
@@ -170,7 +178,10 @@ export function LinkScreen({ linkId }: LinkScreenProps) {
               </div>
             ))}
           </dl>
-          <section aria-labelledby="link-purchases" className="flex min-w-0 flex-col gap-3">
+          <section
+            aria-labelledby="link-purchases"
+            className="flex min-w-0 flex-col gap-3 phone:order-1"
+          >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 id="link-purchases" className="text-base font-semibold text-ink">
                 {COPY.purchases}
@@ -189,7 +200,7 @@ export function LinkScreen({ linkId }: LinkScreenProps) {
             />
           </section>
         </div>
-        <aside className="flex min-w-0 flex-col gap-5 max-xl:-order-1 xl:sticky xl:top-20">
+        <aside className="flex min-w-0 flex-col gap-5 phone:order-0 max-xl:-order-1 xl:sticky xl:top-20">
           <section aria-labelledby="link-share" className="fw-panel min-w-0">
             <h2 id="link-share" className={PANEL_TITLE}>
               {COPY.share}
@@ -201,8 +212,9 @@ export function LinkScreen({ linkId }: LinkScreenProps) {
                 copyLabel={COPY.copyLabel}
                 hint={COPY.shareHint}
                 open={{ label: COPY.open, name: COPY.openName }}
+                tiles
               />
-              <div className="flex rounded-md bg-surface-2 p-3">
+              <div className="flex rounded-md bg-surface-2 p-3 phone:bg-transparent phone:p-0">
                 <QrCode value={address} label={COPY.scan} className="w-24 p-1.5" />
               </div>
             </div>
@@ -231,5 +243,18 @@ export function LinkScreen({ linkId }: LinkScreenProps) {
         </aside>
       </div>
     </div>
+  );
+}
+
+/** "120.00 USD" with its currency set small, as on every other figure. */
+function Figure({ text }: { text: string }) {
+  const at = text.lastIndexOf(" ");
+  return (
+    <>
+      {text.slice(0, at)}
+      <span className="phone:text-base phone:font-normal phone:tracking-normal phone:text-muted">
+        {text.slice(at)}
+      </span>
+    </>
   );
 }

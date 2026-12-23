@@ -20,10 +20,17 @@ export function PayTerms({ invoice, linkToken }: { invoice: PublicInvoice; linkT
     ? payToken({ ...invoice, chainId: main.chainId, token: main.token })
     : null;
   const shownToken = payToken(invoice);
+  const facts = [
+    [COPY.terms.reference, invoice.reference],
+    [COPY.terms.agreed, invoice.agreedValue && formatAgreed(invoice.agreedValue)],
+    [COPY.terms.due, invoice.dueDate && formatDueDate(invoice.dueDate)],
+  ].filter(([, value]) => value);
   return (
     <div className="order-3 flex min-w-0 flex-col items-start gap-4 lg:gap-5">
       {invoice.title ? (
-        <p className="text-base font-medium break-words text-ink">{invoice.title}</p>
+        <p className="text-base font-medium break-words text-ink phone:text-lg phone:font-semibold">
+          {invoice.title}
+        </p>
       ) : null}
       {invoice.lines.length > 0 && main && lineToken ? (
         <div className="w-full">
@@ -44,7 +51,7 @@ export function PayTerms({ invoice, linkToken }: { invoice: PublicInvoice; linkT
         </div>
       ) : null}
       {invoice.reference || invoice.agreedValue || invoice.dueDate ? (
-        <ul className="flex max-w-full flex-col gap-2.5 text-sm text-muted">
+        <ul className="flex max-w-full flex-col gap-2.5 text-sm text-muted phone:hidden">
           {invoice.reference ? (
             <li className="flex items-center gap-2.5">
               <Hash aria-hidden className={ICON} />
@@ -67,6 +74,16 @@ export function PayTerms({ invoice, linkToken }: { invoice: PublicInvoice; linkT
             </li>
           ) : null}
         </ul>
+      ) : null}
+      {facts.length ? (
+        <dl className="hidden w-full flex-col gap-3 text-base phone:-mt-1 phone:flex">
+          {facts.map(([term, value]) => (
+            <div key={term} className="flex items-baseline justify-between gap-4">
+              <dt className="shrink-0 text-muted">{term}</dt>
+              <dd className="min-w-0 text-right break-words text-ink">{value}</dd>
+            </div>
+          ))}
+        </dl>
       ) : null}
       {invoice.note ? (
         <p className="max-w-prose border-l-2 border-line-strong pl-4 text-sm break-words whitespace-pre-line text-ink sm:text-base">
@@ -100,7 +117,7 @@ export function PayTerms({ invoice, linkToken }: { invoice: PublicInvoice; linkT
       {invoice.documentKind !== DOCUMENT_KINDS.none ? (
         <a
           href={invoicePdfUrl(linkToken, INVOICE_PDFS.invoice)}
-          className="-mx-1 inline-flex items-center gap-2 rounded-sm px-1 text-sm font-medium text-ink underline decoration-line-strong underline-offset-4 outline-none hover:decoration-ink focus-visible:outline-2 focus-visible:outline-focus"
+          className="-mx-1 inline-flex items-center gap-2 rounded-sm px-1 text-sm font-medium text-ink underline phone:min-h-11 phone:self-center phone:text-base decoration-line-strong underline-offset-4 outline-none hover:decoration-ink focus-visible:outline-2 focus-visible:outline-focus"
         >
           <FileDown aria-hidden className={ICON} />
           {COPY.pdfLabel}

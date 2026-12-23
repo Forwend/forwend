@@ -16,12 +16,12 @@ export function SettingsGroup({ title, note, children }: SettingsGroupProps) {
   return (
     <section aria-labelledby={title ? id : undefined} className="flex min-w-0 flex-col gap-2">
       {title ? (
-        <h2 id={id} className="px-1 text-sm font-medium text-muted">
+        <h2 id={id} className="px-1 text-sm font-medium text-muted phone:px-0 phone:text-base">
           {title}
         </h2>
       ) : null}
       {children}
-      {note ? <p className="px-1 text-sm text-muted">{note}</p> : null}
+      {note ? <p className="px-1 text-sm text-muted phone:px-0">{note}</p> : null}
     </section>
   );
 }

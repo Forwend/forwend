@@ -43,6 +43,8 @@ export const BALANCES_COPY = {
   balancesTitle: "My assets",
   inWallet: "In wallet",
   movingLabel: "Moving to wallet",
+  notYet: (token: string, network: string) =>
+    `${token} on ${network}: money that is not in your wallet yet`,
   movingHint: "Paid, and being transferred to your wallet.",
   notFinalLabel: "Not final",
   notFinalHint:

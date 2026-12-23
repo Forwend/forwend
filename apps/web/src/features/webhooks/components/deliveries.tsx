@@ -80,7 +80,7 @@ export function Deliveries({ profileId, endpoint }: DeliveriesProps) {
           <Send aria-hidden className="size-[var(--fw-icon-sm)]" />
           {COPY.sendTest}
         </Button>
-        <div className="flex items-end gap-2">
+        <div className="flex items-end gap-2 phone:flex-col phone:items-stretch">
           <div className="min-w-0 flex-1">
             <SelectField
               label={COPY.since}
@@ -114,9 +114,12 @@ export function Deliveries({ profileId, endpoint }: DeliveriesProps) {
           onRetry={() => void deliveries.refetch()}
         />
       ) : !deliveries.currentData ? (
-        <ul aria-hidden className="divide-y divide-line rounded-lg border border-line">
+        <ul
+          aria-hidden
+          className="divide-y divide-line rounded-lg border border-line phone:border-0"
+        >
           {[0, 1, 2].map((i) => (
-            <li key={i} className="flex items-center gap-3 px-4 py-3">
+            <li key={i} className="flex items-center gap-3 px-4 py-3 phone:px-0">
               <span className="flex flex-1 flex-col gap-1.5">
                 <Skeleton className="h-4 w-36" />
                 <Skeleton className="h-3 w-28" />
@@ -134,7 +137,7 @@ export function Deliveries({ profileId, endpoint }: DeliveriesProps) {
           description={COPY.noDeliveriesBody}
         />
       ) : (
-        <ul className="divide-y divide-line rounded-lg border border-line">
+        <ul className="divide-y divide-line rounded-lg border border-line phone:border-0">
           {deliveries.currentData.map((d) => (
             <DeliveryRow
               key={d.eventId}
@@ -173,10 +176,10 @@ function DeliveryRow({
     }
   };
   return (
-    <li className="flex flex-col gap-2 px-4 py-3">
-      <div className="flex items-center gap-3">
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium text-ink">
+    <li className="flex flex-col gap-2 px-4 py-3 phone:px-0">
+      <div className="flex items-center gap-3 phone:flex-wrap phone:justify-between phone:gap-y-2">
+        <span className="min-w-0 flex-1 phone:basis-full">
+          <span className="block truncate text-sm font-medium text-ink phone:text-base">
             {name}{" "}
             {d.invoiceId && d.number !== null ? (
               <span className="ml-1">
@@ -186,7 +189,7 @@ function DeliveryRow({
               </span>
             ) : null}
           </span>
-          <span className="block text-xs text-muted tabular-nums">
+          <span className="block text-xs text-muted tabular-nums phone:text-sm">
             {WHEN.format(new Date(d.createdAt))}
             {d.nextAttemptAt ? (
               <span className="ml-2"> {COPY.nextTry(WHEN.format(new Date(d.nextAttemptAt)))}</span>
@@ -208,8 +211,8 @@ function DeliveryRow({
         </Button>
       </div>
       {d.attempts.length > 0 ? (
-        <details className="group text-xs">
-          <summary className="flex w-fit cursor-pointer list-none items-center gap-1 rounded-sm text-muted hover:text-ink [&::-webkit-details-marker]:hidden">
+        <details className="group text-xs phone:text-sm">
+          <summary className="flex w-fit cursor-pointer list-none items-center gap-1 rounded-sm text-muted phone:min-h-11 hover:text-ink [&::-webkit-details-marker]:hidden">
             <ChevronRight
               aria-hidden
               className="size-[var(--fw-icon-sm)] transition-transform duration-[var(--fw-duration-fast)] group-open:rotate-90"

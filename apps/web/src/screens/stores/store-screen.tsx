@@ -1,7 +1,7 @@
 "use client";
 
 import { buttonClasses, DetailList, DetailRow, Skeleton } from "@forwend/ui-web";
-import { Pencil, Store } from "lucide-react";
+import { Pencil, ReceiptText, Store } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { ExportPayments } from "@/features/payments/components/export-payments";
@@ -93,6 +93,15 @@ export function StoreScreen({ storeId }: StoreScreenProps) {
         icon={<Store aria-hidden />}
         title={store.name}
         meta={<ProjectId storeId={store.storeId} />}
+        phoneActions={
+          <Link
+            href={paymentsHref(PAYMENT_PARAMS.storeId, store.storeId)}
+            className={`${buttonClasses({ variant: "secondary" })} sm:hidden`}
+          >
+            <ReceiptText aria-hidden className="size-[var(--fw-icon-sm)]" />
+            {COPY.payments}
+          </Link>
+        }
         actions={
           can(profile, PERMISSIONS.storesWrite) ? (
             <Link
@@ -114,7 +123,7 @@ export function StoreScreen({ storeId }: StoreScreenProps) {
             <div className="flex items-center gap-2">
               <Link
                 href={paymentsHref(PAYMENT_PARAMS.storeId, store.storeId)}
-                className={buttonClasses({ variant: "ghost", size: "sm" })}
+                className={`${buttonClasses({ variant: "ghost", size: "sm" })} max-sm:hidden`}
               >
                 {COPY.payments}
               </Link>

@@ -54,7 +54,7 @@ export function LineItems({ id, items, onChange, decimals, unit, errors, error }
           return (
             <li
               key={item.id}
-              className={`${grid} border-b border-line p-3.5 sm:border-0 sm:py-2 sm:pr-2 sm:pl-4`}
+              className={`${grid} border-b border-line p-3.5 sm:border-0 phone:px-0 phone:first:pt-0 sm:py-2 sm:pr-2 sm:pl-4`}
             >
               <TextField
                 label={COPY.item(i + 1)}
@@ -120,10 +120,11 @@ export function LineItems({ id, items, onChange, decimals, unit, errors, error }
           );
         })}
       </ul>
-      <div className="px-3 pt-2 pb-3 sm:pt-1">
+      <div className="px-3 pt-2 pb-3 sm:pt-1 phone:px-0 phone:pt-3 phone:pb-0">
         <Button
           variant="ghost"
           size="sm"
+          className="phone:bg-surface-2"
           disabled={items.length >= LINE_LIMITS.count}
           onClick={() => {
             flushSync(() =>

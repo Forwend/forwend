@@ -198,7 +198,9 @@ function InvoicePage({
   const phoneBar = Boolean(payLink || invoice.paidAt || restart);
 
   return (
-    <div className={cx("flex flex-col gap-4 lg:gap-6", FADE_IN, phoneBar && "max-lg:pb-20")}>
+    <div
+      className={cx("flex flex-col gap-4 lg:gap-6", FADE_IN, phoneBar && "max-lg:pb-20 phone:pb-0")}
+    >
       <InvoiceDetailHeader
         back={back}
         profileId={profileId}
@@ -229,6 +231,7 @@ function InvoicePage({
         <div className={MAIN_COLUMN}>
           <InvoiceAmountPanel
             invoice={invoice}
+            clientName={mine?.client?.name}
             status={status}
             shown={shown}
             money={money}

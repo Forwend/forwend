@@ -63,10 +63,11 @@ export interface DataTableProps<T> {
   footer?: ReactNode;
 }
 
-const PHONE_ROW_CLASSES = "relative flex min-h-16 items-center gap-3 px-4 py-3 sm:px-5";
+const PHONE_ROW_CLASSES =
+  "relative flex min-h-16 items-center gap-3 px-4 py-3 sm:px-5 phone:min-h-17 phone:py-2.5";
 
 const DAY_HEADING_CLASSES =
-  "border-b border-line px-4 pt-4 pb-1.5 text-xs font-medium text-muted sm:px-5";
+  "border-b border-line px-4 pt-4 pb-1.5 text-xs font-medium text-muted sm:px-5 phone:border-b-0 phone:pt-5 phone:pb-1 phone:text-[0.8125rem]";
 
 const LINK_CLASSES =
   "absolute inset-0 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
@@ -147,7 +148,10 @@ export function DataTable<T>({
                   {group.name}
                 </p>
               ) : null}
-              <ul aria-label={group.name ?? undefined} className="divide-y divide-line">
+              <ul
+                aria-label={group.name ?? undefined}
+                className="divide-y divide-line phone:divide-y-0"
+              >
                 {group.rows.map((row) => {
                   const line = phone(row);
                   return (
@@ -163,22 +167,22 @@ export function DataTable<T>({
                         className="flex min-w-0 flex-1 flex-col gap-0.5 outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus"
                       >
                         <span className="flex min-h-5.5 min-w-0 items-center gap-2">
-                          <span className="min-w-0 truncate text-sm font-medium text-ink">
+                          <span className="min-w-0 truncate text-sm font-medium text-ink phone:text-[0.9375rem] phone:font-semibold">
                             {line.title}
                           </span>
                           {line.time ? (
-                            <span className="min-w-0 truncate text-xs text-subtle tabular-nums">
+                            <span className="min-w-0 truncate text-xs text-subtle tabular-nums max-[22.4rem]:hidden">
                               {line.time}
                             </span>
                           ) : null}
                           {line.value ? (
-                            <span className="ml-auto shrink-0 text-sm text-ink tabular-nums">
+                            <span className="ml-auto shrink-0 text-sm text-ink tabular-nums phone:text-[0.9375rem] phone:font-semibold phone:[&_[data-figures]]:font-semibold">
                               {line.value}
                             </span>
                           ) : null}
                         </span>
                         {line.detail || line.meta ? (
-                          <span className="flex min-h-5 min-w-0 items-center gap-2 text-xs text-muted">
+                          <span className="flex min-h-5 min-w-0 items-center gap-2 text-xs text-muted phone:text-[0.8125rem]">
                             {line.detail ? (
                               <span className="min-w-0 truncate">{line.detail}</span>
                             ) : null}
@@ -196,7 +200,9 @@ export function DataTable<T>({
           ))}
         </div>
       )}
-      {footer ? <div className="border-t border-line px-4 py-3 sm:px-5">{footer}</div> : null}
+      {footer ? (
+        <div className="border-t border-line px-4 py-3 sm:px-5 phone:border-t-0">{footer}</div>
+      ) : null}
     </div>
   );
 }
@@ -302,10 +308,14 @@ export function DataTableSkeleton<T>({
               <LineSkeleton className="w-16" />
             </div>
           ) : null}
-          <ul className="divide-y divide-line">
+          <ul className="divide-y divide-line phone:divide-y-0">
             {rows.map((i) => (
               <li key={i} className={PHONE_ROW_CLASSES}>
-                {leading ? <Skeleton className="size-9 shrink-0 rounded-pill" /> : null}
+                {leading ? (
+                  <Skeleton className="size-9 shrink-0 rounded-pill phone:fw-row-tile" />
+                ) : (
+                  <Skeleton className="hidden shrink-0 phone:block phone:fw-row-tile" />
+                )}
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="flex min-h-5.5 items-center justify-between gap-2">
                     <Skeleton className={cx("h-3", i % 2 ? "w-28" : "w-33")} />

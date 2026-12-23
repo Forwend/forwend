@@ -19,7 +19,9 @@ export default async function StopRemindersPage({ params }: PageProps<"/reminder
   return (
     <PublicStoreProvider>
       <TooltipProvider>
-        <StopRemindersScreen token={token} />
+        <div data-app className="contents">
+          <StopRemindersScreen token={token} />
+        </div>
       </TooltipProvider>
     </PublicStoreProvider>
   );

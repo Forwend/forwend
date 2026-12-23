@@ -6,6 +6,7 @@ import type { AnalyticsPoint, AnalyticsRange } from "@/features/analytics/types/
 import { ChartTip } from "@/shared/components/chart-tip";
 import { USD_DECIMALS } from "@/shared/constants/money";
 import { useChart } from "@/shared/hooks/use-chart";
+import { PHONE_QUERY, useMediaQuery } from "@/shared/hooks/use-media-query";
 import { usdCents } from "@/shared/lib/money";
 
 const FOOT = 28; // the dates under the plot
@@ -14,6 +15,7 @@ const GAP = 2;
 const BAR_MAX = 24;
 const BEFORE_MAX = 40;
 const NOW_PART = 0.56; // the bar in front, so the one behind shows on both sides
+const TIGHT = 18; // a phone fills slots narrower than this, so no bar turns into a hairline
 const LABEL_ROOM = 56; // a slot this wide has room for its own date
 
 // Geometry only: shown amounts are always formatted from the API's text.
@@ -42,8 +44,11 @@ export function VolumeChart({ series, range }: VolumeChartProps) {
   const most = Math.max(...series.flatMap((p) => [height(p.volumeUsd), height(p.beforeUsd)]), 0);
   // The smallest sale still shows.
   const y = (value: number) => base - Math.max(2, (value / (most || 1)) * (base - HEAD));
+  // A phone leaves the period before to the change over the bars.
+  const phone = useMediaQuery(PHONE_QUERY);
   const beforeWidth = Math.min(slot(width) - GAP, BEFORE_MAX);
-  const nowWidth = Math.min(beforeWidth * NOW_PART, BAR_MAX);
+  const nowWidth =
+    phone && slot(width) < TIGHT ? beforeWidth : Math.min(beforeWidth * NOW_PART, BAR_MAX);
   const labeled =
     slot(width) >= LABEL_ROOM ? series.map((_, i) => i) : [0, Math.floor((n - 1) / 2), n - 1];
   const active = chart.active !== null && chart.active < n ? chart.active : null;
@@ -79,7 +84,7 @@ export function VolumeChart({ series, range }: VolumeChartProps) {
                   opacity={active === null || active === i ? 1 : 0.4}
                   className="transition-opacity duration-[var(--fw-duration-fast)]"
                 >
-                  {before > 0 ? (
+                  {before > 0 && !phone ? (
                     <path
                       d={bar(x(i, width), beforeWidth, y(before), base)}
                       fill="var(--fw-ink)"

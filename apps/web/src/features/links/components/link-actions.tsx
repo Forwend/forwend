@@ -16,6 +16,7 @@ import { LINK_SETUP_REQUIRED_CODE } from "@/features/links/constants/links";
 import { LINKS_COPY as COPY } from "@/features/links/constants/links-copy";
 import type { Link } from "@/features/links/types/links";
 import { apiError, failureText } from "@/shared/api/api-error";
+import { MoreLabel } from "@/shared/components/detail-header";
 import { APP_ROUTES } from "@/shared/config/routes";
 
 export interface LinkActionsProps {
@@ -68,6 +69,7 @@ export function LinkActions({ profileId, link, refreshing }: LinkActionsProps) {
       <MenuTrigger asChild>
         <IconButton label={COPY.moreActions} title={COPY.moreActions} size="md">
           <Ellipsis aria-hidden className="size-[var(--fw-icon-md)]" />
+          <MoreLabel />
         </IconButton>
       </MenuTrigger>
       <MenuContent align="end" className="w-56">

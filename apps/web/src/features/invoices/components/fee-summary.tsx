@@ -97,20 +97,23 @@ export function FeeSummary({
           : null
         : COPY.pricing;
   if (totals) {
-    const ROW = "flex min-h-10 items-center justify-between gap-4 px-4 py-2";
+    const ROW = "flex min-h-10 items-center justify-between gap-4 px-4 py-2 phone:px-0";
     const VALUE = "text-right font-medium whitespace-nowrap text-ink tabular-nums";
     const pricingNow = pricing && !failed;
     const later = (width: string) => (
       <Skeleton className={`inline-block h-4 align-middle ${width}`} />
     );
     return (
-      <dl aria-busy={stale || undefined} className="flex flex-col bg-surface-2 text-sm">
+      <dl
+        aria-busy={stale || undefined}
+        className="flex flex-col bg-surface-2 text-sm phone:bg-transparent phone:text-base"
+      >
         <div className={ROW}>
           <dt className="text-muted">{COPY.subtotal}</dt>
           <dd className={VALUE}>{money(units)}</dd>
         </div>
-        <div className={ROW}>
-          <dt className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-muted">
+        <div className={`${ROW} phone:flex-wrap phone:gap-y-1.5`}>
+          <dt className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-muted phone:contents">
             {figures?.platform ? COPY.fees : COPY.networkFee}
             <SegmentedControl
               size="sm"
@@ -121,10 +124,10 @@ export function FeeSummary({
                 { value: FEES_PAID_BY.owner, label: COPY.paidBy.owner },
                 { value: FEES_PAID_BY.client, label: COPY.paidBy.client },
               ]}
-              className="bg-line"
+              className="bg-line phone:order-last"
             />
           </dt>
-          <dd className="text-right text-muted tabular-nums">
+          <dd className="text-right text-muted tabular-nums phone:ml-auto">
             {figures ? (
               <span className={`whitespace-nowrap ${dim}`}>
                 {(clientPays ? COPY.feeAdded : COPY.feeTaken)(money(figures.fee))}
@@ -140,7 +143,7 @@ export function FeeSummary({
             </span>
           </dd>
         </div>
-        <div className={`${ROW} border-t border-line`}>
+        <div className={`${ROW} border-t border-line phone:border-0`}>
           <dt className="font-semibold text-ink">{COPY.clientPaysTotal}</dt>
           <dd
             className={`text-right text-lg font-semibold whitespace-nowrap text-ink tabular-nums ${dim}`}
@@ -165,7 +168,7 @@ export function FeeSummary({
     );
   }
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-line p-3 sm:p-4">
+    <div className="flex flex-col gap-2 rounded-lg border border-line p-3 phone:border-0 phone:p-0 sm:p-4">
       <Switch
         label={COPY.clientPays}
         checked={clientPays}

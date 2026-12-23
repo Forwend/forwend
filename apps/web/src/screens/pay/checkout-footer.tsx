@@ -16,7 +16,7 @@ export interface CheckoutFooterProps {
 export function CheckoutFooter({ embeddedToken }: CheckoutFooterProps) {
   return (
     <footer
-      className={`mt-auto flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-muted lg:col-start-1 lg:justify-start lg:pt-4 lg:pb-8 lg:text-muted ${LEFT_PAD}`}
+      className={`mt-auto flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-muted phone:text-sm lg:col-start-1 lg:justify-start lg:pt-4 lg:pb-8 lg:text-muted ${LEFT_PAD}`}
     >
       <a
         href={APP_ROUTES.site}

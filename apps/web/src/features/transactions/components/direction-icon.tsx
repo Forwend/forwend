@@ -14,9 +14,9 @@ export function DirectionIcon({ t, badgeClassName = "", large = false }: Directi
   const Icon = incoming ? ArrowDownLeft : ArrowUpRight;
   return (
     <span
-      className={`relative grid shrink-0 place-items-center rounded-pill ${large ? "size-9" : "size-7"} ${incoming ? "bg-success-soft text-success" : "bg-surface-2 text-muted"}`}
+      className={`relative grid shrink-0 place-items-center rounded-pill ${large ? "size-9 phone:fw-row-tile" : "size-7"} ${incoming ? "bg-success-soft text-success" : "bg-surface-2 text-muted"}`}
     >
-      <Icon aria-hidden className="size-[var(--fw-icon-sm)]" />
+      <Icon aria-hidden className={`size-[var(--fw-icon-sm)] ${large ? "phone:size-5" : ""}`} />
       <ChainBadge chainId={t.chainId} className={badgeClassName} />
     </span>
   );

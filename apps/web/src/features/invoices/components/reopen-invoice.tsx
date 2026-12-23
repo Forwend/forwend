@@ -1,6 +1,7 @@
 "use client";
 
 import { BUTTON_VARIANTS, Button, Dialog, TONES, useToast } from "@forwend/ui-web";
+import { RotateCcw } from "lucide-react";
 import { useReopenInvoiceMutation } from "@/features/invoices/api/invoices-api";
 import { INVOICE_COPY } from "@/features/invoices/constants/invoices-copy";
 import { errorStatus, failureText, HTTP_STATUS } from "@/shared/api/api-error";
@@ -51,6 +52,7 @@ export function ReopenInvoice({
       title={COPY.title(number)}
       trigger={(open) => (
         <Button variant={BUTTON_VARIANTS.primary} onClick={open} className={className}>
+          <RotateCcw aria-hidden className="size-[var(--fw-icon-sm)] sm:hidden" />
           {COPY.trigger}
         </Button>
       )}

@@ -6,6 +6,7 @@ import { useStopRemindersMutation } from "@/features/invoices/api/invoices-api";
 import { STOP_REMINDERS_COPY as COPY } from "@/features/invoices/constants/invoices-copy";
 import { invoiceNumber } from "@/features/invoices/lib/invoices";
 import { errorStatus, HTTP_STATUS } from "@/shared/api/api-error";
+import { PHONE_ACTION } from "@/shared/constants/phone-action";
 
 // Asks first, since mail scanners open links.
 export function StopReminders({ token }: { token: string }) {
@@ -21,7 +22,7 @@ export function StopReminders({ token }: { token: string }) {
       <h1
         ref={heading}
         tabIndex={-1}
-        className="text-2xl font-semibold tracking-tight text-ink outline-none"
+        className="text-2xl font-semibold tracking-tight text-balance text-ink outline-none phone:text-3xl"
       >
         {data ? COPY.doneTitle : COPY.title}
       </h1>
@@ -38,15 +39,17 @@ export function StopReminders({ token }: { token: string }) {
               {status === HTTP_STATUS.notFound ? COPY.notFound : COPY.failed}
             </p>
           ) : null}
-          <Button
-            variant={BUTTON_VARIANTS.primary}
-            size="lg"
-            loading={isLoading}
-            onClick={() => void stop(token)}
-            className="self-start"
-          >
-            {COPY.action}
-          </Button>
+          <div data-phone-action className={`contents ${PHONE_ACTION}`}>
+            <Button
+              variant={BUTTON_VARIANTS.primary}
+              size="lg"
+              loading={isLoading}
+              onClick={() => void stop(token)}
+              className="self-start"
+            >
+              {COPY.action}
+            </Button>
+          </div>
         </>
       )}
     </div>

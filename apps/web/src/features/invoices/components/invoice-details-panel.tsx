@@ -68,6 +68,11 @@ export function InvoiceDetailsPanel({
             <RecordLink href={`${APP_ROUTES.links}/${invoice.linkId}`}>{COPY.openLink}</RecordLink>
           </Row>
         ) : null}
+        {invoice.title ? (
+          <div className="hidden phone:contents">
+            <Row term={COPY.titleRow}>{invoice.title}</Row>
+          </div>
+        ) : null}
         {invoice.reference ? <Row term={COPY.reference}>{invoice.reference}</Row> : null}
         {invoice.dueDate ? <Row term={COPY.dueDate}>{formatDueDate(invoice.dueDate)}</Row> : null}
         {/* Focusable only for the reopen that moves focus here. */}
@@ -123,15 +128,20 @@ export function InvoiceDetailsPanel({
         ) : null}
         <Row term={COPY.issuer} stacked>
           {issuer ? (
-            [
-              issuer.name,
-              issuer.email,
-              issuer.address,
-              countryName(issuer.country),
-              issuer.taxId ? `${COPY.taxId} ${issuer.taxId}` : null,
-            ]
-              .filter(Boolean)
-              .join("\n")
+            <>
+              <span className="phone:hidden">
+                {[
+                  issuer.name,
+                  issuer.email,
+                  issuer.address,
+                  countryName(issuer.country),
+                  issuer.taxId ? `${COPY.taxId} ${issuer.taxId}` : null,
+                ]
+                  .filter(Boolean)
+                  .join("\n")}
+              </span>
+              <span className="hidden phone:inline">{issuer.name}</span>
+            </>
           ) : invoice.senderName ? (
             invoice.senderName
           ) : (

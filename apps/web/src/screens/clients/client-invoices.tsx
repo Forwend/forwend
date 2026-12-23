@@ -37,14 +37,17 @@ export function ClientInvoices({ profileId, client }: ClientInvoicesProps) {
 
   return (
     <section aria-labelledby="client-invoices" className="flex min-w-0 flex-col gap-3">
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-3 phone:items-center">
         <div className="min-w-0 flex-1">
           <h2 id="client-invoices" className="text-base font-semibold text-ink">
             {COPY.invoices}
           </h2>
-          <p className="truncate text-xs text-muted">{COPY.invoicesFound(search)}</p>
+          <p className="truncate text-xs text-muted phone:hidden">{COPY.invoicesFound(search)}</p>
         </div>
-        <Link href={all} className={`${buttonClasses({ variant: "ghost", size: "sm" })} shrink-0`}>
+        <Link
+          href={all}
+          className={`${buttonClasses({ variant: "ghost", size: "sm" })} shrink-0 phone:-mr-2`}
+        >
           {COPY.allInvoices}
         </Link>
       </div>

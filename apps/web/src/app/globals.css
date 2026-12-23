@@ -3,6 +3,85 @@
 @import "@forwend/design-tokens/theme.css";
 @import "@forwend/design-tokens/base.css";
 
+/* Phones, on the app's and the pay pages; the landing, the docs and an embedded checkout keep their own look. */
+@custom-variant phone {
+  @media (width < 40rem) {
+    :where(:root:has([data-app]):not(:has([data-embed]))) & {
+      @slot;
+    }
+  }
+}
+
+@media (width < 40rem) {
+  :root:has([data-app]):not(:has([data-embed])) {
+    --fw-radius-md: 0.875rem;
+    --fw-radius-lg: 1.25rem;
+    --fw-radius-xl: 1.625rem;
+    /* A field's edge at 3:1 on the page and on a sheet, in both themes. */
+    --fw-field: color-mix(in oklab, var(--fw-ink) 30%, var(--fw-line-strong));
+
+    /* Radix places a menu or list beside its button; here it is a bottom sheet over a veil. */
+    & [data-radix-popper-content-wrapper]:has(> [data-phone-sheet]) {
+      position: fixed !important;
+      inset: auto 0 0 !important;
+      z-index: var(--fw-z-overlay) !important;
+      min-width: 100% !important;
+      transform: none !important;
+      will-change: auto !important;
+
+      &::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        background: var(--fw-scrim);
+        animation: fw-fade-in var(--fw-duration-sheet) var(--fw-ease-out);
+      }
+    }
+
+    /* A status in a row is its icon and word: a pill beside every amount would shout. */
+    & :is(li, tr) :is([data-status], [data-status] > *) {
+      height: 1.25rem;
+      padding: 0;
+      border: 0;
+      background: none;
+    }
+
+    /* The tab bar, or only the safe area in a flow that covers it; a page's main action sits on top of it. */
+    --fw-phone-foot: calc(4rem + env(safe-area-inset-bottom, 0px));
+    --fw-phone-action: 0px;
+
+    &:has([data-phone-flow]) {
+      --fw-phone-foot: env(safe-area-inset-bottom, 0px);
+    }
+
+    &:has([data-phone-action]) {
+      --fw-phone-action: 4.75rem;
+    }
+
+    /* Lists are held apart by space, not by lines. */
+    & .divide-y > :not(:last-child) {
+      border-width: 0;
+    }
+
+    /* A sheet's answers fill its width, the main one on top. */
+    & [data-phone-sheet] :is(form[method="dialog"], .flex-col-reverse) {
+      flex-flow: column-reverse nowrap;
+      align-items: stretch;
+      gap: 0.625rem;
+
+      & > button {
+        height: 3.5rem;
+        font-size: 1rem;
+      }
+    }
+
+    &:has([data-phone-sheet]:is([data-state="open"], [data-open])) {
+      overflow: hidden;
+    }
+  }
+}
+
 /* The fallbacks of shared/config/fonts.ts, sized to each face as next/font sizes Arial. */
 @font-face {
   font-family: "Hanken Grotesk Fallback";
@@ -28,11 +107,108 @@
 
 @source "../../../../packages/ui-web/src";
 
-/* A card at every width: on a phone it never touches the screen's edge. */
+/* A card from 40rem up. */
 @utility fw-panel {
   background-color: var(--fw-surface);
   border: 1px solid var(--fw-line);
   border-radius: var(--fw-radius-lg);
+
+  /* A phone's page is one surface: a panel is a section of it, and its rows' padding lines up with the page's text. */
+  @variant phone {
+    margin-inline: -1rem;
+    background-color: transparent;
+    border: 0;
+    border-radius: 0;
+
+    & :is(.border-t, .border-b, .border-y) {
+      border-color: transparent;
+    }
+  }
+}
+
+/* The page fades out under a bar fixed to the phone's foot. */
+@utility fw-fade-up {
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -1.5rem 0 auto;
+    height: 1.5rem;
+    background: linear-gradient(to top, var(--fw-bg), transparent);
+    pointer-events: none;
+  }
+}
+
+/* A record's actions on a phone: equal tiles, each icon over its word. The wrappers between the row and its buttons are
+   display: contents, and a dialog inside keeps its own buttons. */
+@utility fw-tiles {
+  @variant phone {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    align-items: start;
+    gap: 0.5rem;
+    width: 100%;
+
+    & :is(a, button):not(dialog *) {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 0.4375rem;
+      width: 100%;
+      min-width: 0;
+      height: auto;
+      padding: 0;
+      border: 0;
+      border-radius: var(--fw-radius-tile);
+      background: none;
+      box-shadow: none;
+      color: var(--fw-ink);
+      font-size: 0.8125rem;
+      font-weight: 500;
+      line-height: 1.125rem;
+      text-align: center;
+      white-space: normal;
+    }
+
+    & > [data-skeleton] {
+      width: 100%;
+      height: 3.5rem;
+      margin-bottom: 1.5625rem;
+      border-radius: var(--fw-radius-tile);
+    }
+
+    & :is([data-main], [data-variant="primary"]):not(dialog *) {
+      --fw-tile: var(--fw-brand);
+      --fw-tile-ink: var(--fw-on-brand);
+      --fw-tile-press: var(--fw-brand-hover);
+    }
+
+    & :is(a, button):not(dialog *) > svg:not([data-motion]) {
+      box-sizing: border-box;
+      width: 100%;
+      height: 3.5rem;
+      padding-block: 1.125rem;
+      border-radius: var(--fw-radius-tile);
+      background-color: var(--fw-tile, var(--fw-surface-2));
+      color: var(--fw-tile-ink, var(--fw-ink));
+      transition: background-color var(--fw-duration-fast) var(--fw-ease-out);
+    }
+
+    & :is(a, button):not(dialog *):active > svg:not([data-motion]) {
+      background-color: var(
+        --fw-tile-press,
+        color-mix(in oklab, var(--fw-ink) 10%, var(--fw-surface-2))
+      );
+    }
+  }
+}
+
+/* The square tile that leads a row. */
+@utility fw-row-tile {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--fw-radius-md);
 }
 
 @utility fw-panel-head {
@@ -46,6 +222,15 @@
   @variant sm {
     padding-inline: 1.25rem;
   }
+  @variant phone {
+    min-height: 2.75rem;
+    padding-block: 0.25rem;
+    border: 0;
+
+    & :is(h2, h3):not(dialog *) {
+      font-size: var(--text-lg);
+    }
+  }
 }
 
 /* Not --fw-page-gutter: that one is wider on phones and would leave panels too narrow. */
@@ -56,5 +241,8 @@
 
   @variant sm {
     --fw-safe-gutter: 1.5rem;
+  }
+  @variant phone {
+    --fw-safe-gutter: clamp(1rem, 5vw, 1.25rem);
   }
 }

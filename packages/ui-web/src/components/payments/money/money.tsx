@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { type CSSProperties, Fragment } from "react";
 import { cx } from "../../../lib/cx";
 import { formatTokenAmount, type TokenAmountInput } from "./token-amount";
 
@@ -20,11 +20,13 @@ export function Money({
   className,
   title,
 }: MoneyProps) {
-  const groups = formatTokenAmount({ baseUnits, decimals, fractionDigits }).split(",");
+  const text = formatTokenAmount({ baseUnits, decimals, fractionDigits });
+  const groups = text.split(",");
   return (
     <span
       data-money
       title={title}
+      style={{ "--chars": text.length + (sign?.length ?? 0) } as CSSProperties}
       className={cx(
         "inline-flex items-baseline gap-x-1.5",
         nowrap ? "flex-nowrap whitespace-nowrap" : "flex-wrap",
@@ -33,15 +35,11 @@ export function Money({
     >
       <span data-figures className="font-medium tabular-nums">
         {sign}
-        {/* A huge amount wraps only after a group comma, never inside a group. */}
+        {/* A huge amount wraps only after a group comma, never inside a group. A wbr breaks even under nowrap. */}
         {groups.map((group, index) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: one part per digit group, the order never changes
           <Fragment key={index}>
-            {index > 0 ? (
-              <>
-                ,<wbr />
-              </>
-            ) : null}
+            {index > 0 ? <>,{nowrap ? null : <wbr />}</> : null}
             {group}
           </Fragment>
         ))}

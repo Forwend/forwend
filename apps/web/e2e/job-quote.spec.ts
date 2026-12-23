@@ -101,6 +101,35 @@ test.describe("job quote page", () => {
     await expect(page.getByRole("button", { name: "Accept quote" })).toHaveCount(0);
   });
 
+  // R-267: a phone has its own card and accepts in a sheet.
+  test("on a phone the client accepts in a sheet, then gets the deposit's pay link", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    const accepts: unknown[] = [];
+    await page.route(`**/api/v1/jobs/${TOKEN}`, (route) => route.fulfill({ json: quote }));
+    await page.route(`**/api/v1/jobs/${TOKEN}/accept`, async (route) => {
+      accepts.push(route.request().postDataJSON());
+      await page.route(`**/api/v1/jobs/${TOKEN}`, (r) => r.fulfill({ json: accepted }));
+      return route.fulfill({ status: 204 });
+    });
+    await page.goto(`/w/${TOKEN}`);
+    await page.getByRole("button", { name: "Accept quote" }).click();
+    const sheet = page.getByRole("dialog");
+    await sheet.getByRole("textbox", { name: "Your name" }).fill("Jane Doe");
+    await sheet.getByRole("textbox", { name: "Your email" }).fill("jane@bob.example");
+    await sheet.getByRole("button", { name: "Accept quote" }).click();
+    await expect(page.getByRole("link", { name: "Pay the deposit" })).toHaveAttribute(
+      "href",
+      `/pay/${DEPOSIT_PAY}`,
+    );
+    expect(accepts).toEqual([{ name: "Jane Doe", email: "jane@bob.example" }]);
+    // Nothing is wider than the narrowest phone.
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+  });
+
   // R-106
   test("accepts a waiting change with the change's proposedAt, then shows it accepted", async ({
     page,
@@ -163,7 +192,9 @@ test.describe("job quote page", () => {
     await form.getByRole("textbox", { name: "Your name" }).fill("Jane Doe");
     await form.getByRole("textbox", { name: "Your email" }).fill("jane@bob.example");
     await form.getByRole("button", { name: "Accept change" }).click();
-    const notice = page.getByText(/^This change was withdrawn or replaced\./);
+    const notice = page
+      .getByText(/^This change was withdrawn or replaced\./)
+      .filter({ visible: true });
     await expect(notice).toBeVisible();
     await expect(form).toHaveCount(0);
     await expect(page.getByRole("region", { name: "Payments" })).not.toContainText("Extra page");

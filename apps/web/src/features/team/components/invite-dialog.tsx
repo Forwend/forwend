@@ -11,6 +11,7 @@ import { GrantFields } from "@/features/team/components/grant-fields";
 import { TEAM_COPY as COPY } from "@/features/team/constants/team-copy";
 import { grant, grantError } from "@/features/team/lib/team";
 import type { MemberRole } from "@/features/team/types/team";
+import { PHONE_ACTION } from "@/shared/constants/phone-action";
 
 export interface InviteDialogProps {
   profileId: string;
@@ -54,10 +55,12 @@ export function InviteDialog({ profileId, stores }: InviteDialogProps) {
         reset();
       }}
       trigger={(open) => (
-        <Button size="sm" onClick={open}>
-          <Plus aria-hidden className="size-[var(--fw-icon-sm)]" />
-          {COPY.invite}
-        </Button>
+        <span data-phone-action className={`contents ${PHONE_ACTION}`}>
+          <Button size="sm" onClick={open}>
+            <Plus aria-hidden className="size-[var(--fw-icon-sm)]" />
+            {COPY.invite}
+          </Button>
+        </span>
       )}
     >
       <form ref={form} onSubmit={submit} noValidate className="flex flex-col gap-4">

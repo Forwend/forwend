@@ -4,6 +4,7 @@ import { RECORD_EVENTS } from "@/features/jobs/constants/jobs";
 import { RECORD_COPY as COPY } from "@/features/jobs/constants/jobs-copy";
 import { jobRecord } from "@/features/jobs/lib/jobs";
 import type { Job, PublicJob, RecordEvent } from "@/features/jobs/types/jobs";
+import { Fold, FoldLine, PHONE_FOLD } from "@/shared/components/fold";
 import { LineSkeleton } from "@/shared/components/rows-skeleton";
 import { PANEL_TITLE } from "@/shared/constants/panel";
 import { dateTime } from "@/shared/lib/dates";
@@ -60,34 +61,41 @@ export function JobRecordSkeleton() {
 
 // Dispute evidence: every time shown is the server's.
 export function JobRecord({ job }: JobRecordProps) {
+  const events = jobRecord(job);
+  const timeline = (
+    <Timeline
+      label={COPY.title}
+      entries={events.map((event) => ({
+        id: `${event.kind}-${event.payment?.position ?? 0}`,
+        title: describeEvent(event, job),
+        state: TIMELINE_STATES.done,
+        time: dateTime(event.at),
+        description:
+          event.kind === RECORD_EVENTS.done && event.payment?.deliveryLink ? (
+            <a
+              href={event.payment.deliveryLink}
+              target="_blank"
+              rel="noopener noreferrer nofollow"
+              className="underline underline-offset-2"
+            >
+              {COPY.deliveryLink}
+              <span className="sr-only"> {COPY.inNewTab}</span>
+            </a>
+          ) : undefined,
+      }))}
+    />
+  );
   return (
-    <section aria-labelledby="job-record" className="fw-panel">
-      <h2 id="job-record" className={PANEL_TITLE}>
-        {COPY.title}
-      </h2>
-      <div className="px-4 py-4 sm:px-5">
-        <Timeline
-          label={COPY.title}
-          entries={jobRecord(job).map((event) => ({
-            id: `${event.kind}-${event.payment?.position ?? 0}`,
-            title: describeEvent(event, job),
-            state: TIMELINE_STATES.done,
-            time: dateTime(event.at),
-            description:
-              event.kind === RECORD_EVENTS.done && event.payment?.deliveryLink ? (
-                <a
-                  href={event.payment.deliveryLink}
-                  target="_blank"
-                  rel="noopener noreferrer nofollow"
-                  className="underline underline-offset-2"
-                >
-                  {COPY.deliveryLink}
-                  <span className="sr-only"> {COPY.inNewTab}</span>
-                </a>
-              ) : undefined,
-          }))}
-        />
-      </div>
+    <section aria-label={COPY.title} className="fw-panel">
+      <h2 className={`${PANEL_TITLE} phone:hidden`}>{COPY.title}</h2>
+      <div className="px-4 py-4 phone:hidden sm:px-5">{timeline}</div>
+      <Fold
+        className="hidden px-4 phone:block"
+        summaryClassName={PHONE_FOLD}
+        summary={<FoldLine title={COPY.title} value={COPY.events(events.length)} />}
+      >
+        <div className="py-3">{timeline}</div>
+      </Fold>
     </section>
   );
 }

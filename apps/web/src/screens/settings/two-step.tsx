@@ -87,11 +87,11 @@ function MethodRow({
 
   return (
     <div className={SETTINGS_ROW}>
-      <span className="grid size-10 shrink-0 place-items-center rounded-md bg-surface-2 text-muted max-sm:hidden">
+      <span className="grid size-10 shrink-0 place-items-center rounded-md bg-surface-2 text-muted max-sm:hidden phone:grid phone:size-11 phone:text-ink">
         <Icon aria-hidden className="size-[var(--fw-icon-md)]" />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-ink">
+        <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-ink phone:text-base">
           {name}
           {isOn ? <Badge tone="success">{COPY.twoStepOn}</Badge> : null}
         </p>

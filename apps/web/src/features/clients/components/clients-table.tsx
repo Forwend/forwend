@@ -146,6 +146,7 @@ export function ClientsTable({ profileId }: ClientsTableProps) {
                 <Button
                   variant="secondary"
                   size="sm"
+                  className="phone:w-full"
                   loading={list.isFetchingNextPage}
                   onClick={() => void list.fetchNextPage()}
                 >

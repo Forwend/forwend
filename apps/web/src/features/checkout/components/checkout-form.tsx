@@ -14,7 +14,7 @@ import {
   TextField,
 } from "@forwend/ui-web";
 import {
-  ArrowLeft,
+  ChevronLeft,
   Clock,
   Delete,
   Hash,
@@ -161,7 +161,7 @@ export function CheckoutForm({ profileId, stores, onStarted }: CheckoutFormProps
                   aria-label={k === "." ? COPY.point : undefined}
                   onMouseDown={keepFocus}
                   onClick={() => press(typeKey(amount, k))}
-                  className={`${KEY} border border-line bg-surface-2`}
+                  className={`${KEY} border border-line bg-surface-2 phone:border-0`}
                 >
                   <span className="text-2xl tabular-nums">{k}</span>
                 </Button>
@@ -273,7 +273,7 @@ function PhoneBar({ children }: { children?: ReactNode }) {
         aria-label={COPY.back}
         className={cx(buttonClasses({ variant: "ghost" }), "w-10 px-0! sm:hidden")}
       >
-        <ArrowLeft aria-hidden className="size-[var(--fw-icon-md)]" />
+        <ChevronLeft aria-hidden className="size-6" />
       </Link>
       {children}
       <DeveloperModeBadge className="sm:hidden" />
@@ -282,7 +282,7 @@ function PhoneBar({ children }: { children?: ReactNode }) {
         className={cx(buttonClasses({ variant: "ghost" }), "ml-auto sm:hidden")}
       >
         <Clock aria-hidden className="size-[var(--fw-icon-sm)]" />
-        {COPY.recentShort}
+        <span className="max-[22.5rem]:sr-only">{COPY.recentShort}</span>
       </Link>
     </>
   );

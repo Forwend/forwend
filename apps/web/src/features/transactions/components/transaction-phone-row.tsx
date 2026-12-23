@@ -53,17 +53,19 @@ export function TransactionPhoneRow({ t, onOpen }: TransactionPhoneRowProps) {
     <button
       type="button"
       onClick={onOpen}
-      className={`flex w-full items-start gap-3 px-4 py-3 text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus sm:px-5 ${ROW_INTERACTIVE_CLASSES}`}
+      className={`flex w-full items-start gap-3 px-4 py-3 phone:min-h-16 phone:py-2.5 text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus sm:px-5 ${ROW_INTERACTIVE_CLASSES}`}
     >
-      <span className="mt-0.5">
+      <span className="mt-0.5 phone:mt-0">
         <DirectionIcon t={t} large />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex min-h-5.5 min-w-0 items-center gap-2">
-          <span className="min-w-0 truncate font-medium text-ink">{rowTitle(t)}</span>
+          <span className="min-w-0 truncate font-medium text-ink phone:text-[0.9375rem] phone:font-semibold">
+            {rowTitle(t)}
+          </span>
           <SignedAmount t={t} className="ml-auto shrink-0 font-semibold" />
         </span>
-        <span className="flex min-h-5 min-w-0 items-center gap-1.5 truncate text-xs text-muted">
+        <span className="flex min-h-5 min-w-0 items-center gap-1.5 truncate text-xs text-muted phone:text-[0.8125rem]">
           {status === PAYMENT_STATUS.confirmed ? (
             <span aria-hidden className="size-1.5 shrink-0 rounded-pill bg-success" />
           ) : (

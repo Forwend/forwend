@@ -36,7 +36,7 @@ export function SettingsScreen() {
   };
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 phone:gap-8">
       <h1 className={SETTINGS_TITLE}>{COPY.title}</h1>
 
       <SettingsGroup title={COPY.signInWith}>
@@ -59,10 +59,10 @@ export function SettingsScreen() {
       <SettingsGroup title={COPY.device}>
         <div className="fw-panel divide-y divide-line overflow-hidden">
           <div className={SETTINGS_ROW}>
-            <span className="grid size-10 shrink-0 place-items-center rounded-md bg-surface-2 text-muted max-sm:hidden">
+            <span className="grid size-10 shrink-0 place-items-center rounded-md bg-surface-2 text-muted max-sm:hidden phone:grid phone:size-11 phone:text-ink">
               <Laptop aria-hidden className="size-[var(--fw-icon-md)]" />
             </span>
-            <p className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-sm font-medium text-ink">
+            <p className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-sm font-medium text-ink phone:text-base">
               {device ?? " "}
               <Badge tone="success">{COPY.current}</Badge>
             </p>
@@ -80,7 +80,7 @@ export function SettingsScreen() {
                 <button
                   type="button"
                   onClick={open}
-                  className={`${SETTINGS_ROW} w-full text-left text-sm font-medium text-danger outline-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus`}
+                  className={`${SETTINGS_ROW} w-full text-left text-sm font-medium text-danger phone:text-base outline-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus`}
                 >
                   {COPY.everywhere}
                 </button>

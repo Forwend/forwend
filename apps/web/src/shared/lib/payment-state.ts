@@ -100,6 +100,10 @@ export function walletStateOf({ settlementStatus, wallet }: WalletFacts): Wallet
   return WALLET_STATE.none;
 }
 
+/** The transfer to the wallet waits or was refused, so the owner must see it beside the payment status. */
+export const walletStuck = (state: WalletState): boolean =>
+  state === WALLET_STATE.delayed || state === WALLET_STATE.refused;
+
 function isoDay(date: Date): string {
   return date.toISOString().slice(0, 10);
 }

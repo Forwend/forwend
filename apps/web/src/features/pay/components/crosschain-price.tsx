@@ -80,8 +80,9 @@ export function CrossChainPrice({ price, loading, error, token }: CrossChainPric
       rows={[
         {
           term: COPY.conversionFee,
+          phoneTerm: COPY.fee,
           value: (
-            <span className="inline-flex items-center">
+            <span className="inline-flex items-center phone:-mr-2">
               {COPY.feeApprox(crossChainFeeUsd(price).toFixed(2))}
               <Tooltip content={COPY.feeHint}>
                 <IconButton label={COPY.feeHint} size="xs">

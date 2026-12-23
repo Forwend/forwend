@@ -40,7 +40,7 @@ export function SendRecipientStep({ mode, own, onProfile, onAddress }: SendRecip
         <Choices title={SEND_COPY.anotherWallet}>
           <Choice
             icon={
-              <span className="grid size-9 place-items-center rounded-pill bg-surface-2 text-muted">
+              <span className="grid size-9 place-items-center rounded-pill phone:size-11 phone:rounded-md bg-surface-2 text-muted">
                 <WalletMinimal aria-hidden className="size-[var(--fw-icon-sm)]" />
               </span>
             }
@@ -58,7 +58,7 @@ function Initial({ text }: { text: string }) {
   return (
     <span
       aria-hidden
-      className="grid size-9 place-items-center rounded-pill bg-surface-2 text-sm font-medium text-ink"
+      className="grid size-9 place-items-center rounded-pill phone:size-11 phone:rounded-md bg-surface-2 text-sm font-medium text-ink"
     >
       {text.slice(0, 1)}
     </span>

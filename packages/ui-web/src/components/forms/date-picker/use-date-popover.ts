@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { onPhone } from "../../../hooks/use-phone-sheet";
 
 const GAP = 6;
 const UNPLACED: CSSProperties = { position: "fixed", top: 0, left: 0, opacity: 0 };
@@ -39,6 +40,16 @@ export function useDatePopover() {
       event.preventDefault();
       event.stopPropagation();
       close();
+    }
+    if (event.key === "Tab" && open && onPhone()) {
+      // As a sheet it covers the page, so Tab goes round inside it.
+      const stops = popover.current?.querySelectorAll<HTMLElement>(
+        "button:not(:disabled, [tabindex='-1'])",
+      );
+      const [from, to] = event.shiftKey ? [0, -1] : [-1, 0];
+      if (!stops?.length || document.activeElement !== [...stops].at(from)) return;
+      event.preventDefault();
+      [...stops].at(to)?.focus();
     }
   };
   const toggle = () => setOpen((o) => !o);

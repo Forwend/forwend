@@ -54,6 +54,8 @@ export const PAYMENTS_COPY = {
   viewLink: "View link",
   clearLink: "Show all payments",
   webhooks: "Webhook delivery",
+  webhooksFailing: (failed: number) =>
+    failed === 1 ? "1 webhook was not delivered" : `${failed} webhooks were not delivered`,
   webhooksNote: "Failed deliveries never change a payment's status.",
   webhookName: "Webhook endpoint",
   webhookFailed: (failed: number, paused: number) =>

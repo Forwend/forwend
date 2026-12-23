@@ -36,7 +36,7 @@ export function LatestPayments({ profileId }: { profileId: string }) {
     <Card
       id="latest-payments"
       title={COPY.latest}
-      className="flex flex-col"
+      className="flex flex-col phone:order-1"
       action={
         <Link
           href={APP_ROUTES.payments}
@@ -46,12 +46,12 @@ export function LatestPayments({ profileId }: { profileId: string }) {
         </Link>
       }
     >
-      <div className="flex min-h-40 flex-1 flex-col">
+      <div className="flex min-h-40 flex-1 flex-col phone:min-h-0">
         {list.isError && !rows ? (
           <LoadError message={COPY.failed} onRetry={() => void list.refetch()} />
         ) : !rows ? (
           <RowsSkeleton count={SHOWN}>
-            <Skeleton className="size-8 shrink-0 rounded-pill" />
+            <Skeleton className="size-8 shrink-0 rounded-pill phone:fw-row-tile" />
             <span className="min-w-0 flex-1">
               <LineSkeleton size="text-sm" className="w-2/5" />
               <LineSkeleton size="text-xs" className="w-1/4" />
@@ -64,11 +64,11 @@ export function LatestPayments({ profileId }: { profileId: string }) {
         ) : rows.length === 0 ? (
           <EmptyState compact icon={ArrowDownLeft} title={COPY.emptyTitle} />
         ) : (
-          <ul className="-mx-4 divide-y divide-line border-t border-line sm:-mx-5">
+          <ul className="-mx-4 divide-y divide-line border-t border-line phone:divide-y-0 phone:border-0 sm:-mx-5">
             {rows.map((p) => (
               <li
                 key={p.paymentId}
-                className={`relative flex min-h-14 items-center gap-3 px-4 py-2.5 sm:px-5 ${ROW_INTERACTIVE_CLASSES}`}
+                className={`relative flex min-h-14 items-center gap-3 px-4 py-2.5 sm:px-5 phone:min-h-15 ${ROW_INTERACTIVE_CLASSES}`}
               >
                 <SourceIcon source={p.source} />
                 <Link
@@ -76,7 +76,9 @@ export function LatestPayments({ profileId }: { profileId: string }) {
                   className="min-w-0 flex-1 outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus"
                 >
                   <span className="flex min-w-0 items-center gap-2">
-                    <span className="truncate text-sm font-medium text-ink">{paymentLabel(p)}</span>
+                    <span className="truncate text-sm font-medium text-ink phone:text-row">
+                      {paymentLabel(p)}
+                    </span>
                     <span className="sr-only">, {SOURCE_LABELS[p.source]}</span>
                     {p.livemode ? null : <Badge tone="neutral">{COPY.testnet}</Badge>}
                     {p.crossChain ? (
@@ -84,12 +86,15 @@ export function LatestPayments({ profileId }: { profileId: string }) {
                     ) : null}
                     <time
                       dateTime={p.createdAt}
-                      className="shrink-0 text-xs text-subtle tabular-nums"
+                      className="shrink-0 text-xs text-subtle tabular-nums phone:hidden"
                     >
                       {shortDate(p.createdAt)}
                     </time>
                   </span>
-                  <span className="block truncate text-xs text-muted">
+                  <span className="block truncate text-xs text-muted phone:text-note">
+                    <time dateTime={p.createdAt} className="mr-2 hidden tabular-nums phone:inline">
+                      {shortDate(p.createdAt)}
+                    </time>
                     {p.customerName || p.customerEmail}
                   </span>
                 </Link>
@@ -98,7 +103,7 @@ export function LatestPayments({ profileId }: { profileId: string }) {
                     amount={p.amount}
                     decimals={p.decimals}
                     symbol={p.optionCount > 1 ? MONEY_COPY.usd : p.symbol}
-                    className="text-sm text-ink"
+                    className="text-sm text-ink phone:text-row phone:font-semibold"
                   />
                   <StatusPill status={paymentDisplayStatus(p)} />
                 </span>
@@ -116,7 +121,7 @@ function SourceIcon({ source }: { source: Payment["source"] }) {
   return (
     <span
       aria-hidden
-      className="grid size-8 shrink-0 place-items-center rounded-pill bg-surface-2 text-muted"
+      className="grid size-8 shrink-0 place-items-center rounded-pill bg-surface-2 text-muted phone:fw-row-tile phone:text-ink"
     >
       <Icon className="size-[var(--fw-icon-sm)]" />
     </span>

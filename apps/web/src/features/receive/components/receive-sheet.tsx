@@ -160,11 +160,11 @@ export function ReceiveSheet({
         {shown ? (
           <>
             {/* The code stays dark on light in both themes: scanners need it. */}
-            <div className="grid place-items-center rounded-lg bg-surface-2 p-5">
+            <div className="grid place-items-center rounded-lg bg-surface-2 p-5 phone:bg-transparent phone:p-0">
               <QrCode
                 value={shown}
                 label={RECEIVE_COPY.receiveQrLabel}
-                className="w-44 p-3 shadow-sm"
+                className="w-44 p-3 shadow-sm phone:w-56 phone:shadow-none"
               />
             </div>
             <ReceiveAddress
@@ -178,7 +178,7 @@ export function ReceiveSheet({
           network={chainName(chosen.chainId)}
           lookalike={lookalikeOf(chosen.chainId, chosen.symbol)}
         />
-        <div className="flex items-center justify-between gap-3 text-xs text-muted">
+        <div className="flex items-center justify-between gap-3 text-xs text-muted phone:text-sm">
           <span>{RECEIVE_COPY.minimum}</span>
           <span className="flex items-center gap-1.5 text-ink tabular-nums">
             {RECEIVE_COPY.minimumAmount}
@@ -222,8 +222,8 @@ function Choice({
     <li>
       <RowButton onClick={onClick}>
         <span className="shrink-0">{icon}</span>
-        <span className="min-w-0 flex-1 truncate text-sm font-medium">{label}</span>
-        {note ? <span className="text-xs text-muted">{note}</span> : null}
+        <span className="min-w-0 flex-1 truncate text-sm font-medium phone:text-base">{label}</span>
+        {note ? <span className="text-xs text-muted phone:text-sm">{note}</span> : null}
         <ChevronRight aria-hidden className="size-[var(--fw-icon-sm)] text-muted" />
       </RowButton>
     </li>

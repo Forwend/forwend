@@ -1,7 +1,7 @@
 "use client";
 
 import { ActionButton, ActionRow } from "@forwend/ui-web";
-import { ArrowDownLeft, FilePlus2, Link2, Send, ShoppingCart } from "lucide-react";
+import { ArrowDownLeft, FilePlus2, Link2, type LucideIcon, Send, ShoppingCart } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { BalanceHero } from "@/features/balances/components/balance-hero";
 import { BALANCES_COPY } from "@/features/balances/constants/balances-copy";
@@ -33,13 +33,34 @@ export function BalanceCard({
   onSend,
 }: BalanceCardProps) {
   const router = useRouter();
-  const actions = [
+  const actions: readonly {
+    label: string;
+    short?: string;
+    icon: LucideIcon;
+    href?: string;
+    primary?: boolean;
+    wide?: boolean;
+    onClick?: () => void;
+  }[] = [
     ...(canBill
       ? [
-          { label: COPY.newInvoice, icon: FilePlus2, href: APP_ROUTES.newInvoice, primary: true },
-          { label: COPY.newLink, icon: Link2, href: APP_ROUTES.newLink },
+          {
+            label: COPY.newInvoice,
+            short: COPY.invoiceShort,
+            icon: FilePlus2,
+            href: APP_ROUTES.newInvoice,
+            primary: true,
+          },
+          { label: COPY.newLink, short: COPY.linkShort, icon: Link2, href: APP_ROUTES.newLink },
           ...(merchant
-            ? [{ label: COPY.checkout, icon: ShoppingCart, href: APP_ROUTES.checkout }]
+            ? [
+                {
+                  label: COPY.checkout,
+                  icon: ShoppingCart,
+                  href: APP_ROUTES.checkout,
+                  wide: true, // a phone's four tiles leave it to the More sheet
+                },
+              ]
             : []),
         ]
       : []),
@@ -62,8 +83,9 @@ export function BalanceCard({
               key={action.label}
               icon={action.icon}
               label={action.label}
+              shortLabel={action.short}
               primary={action.primary}
-              className="leading-tight"
+              className={`leading-tight ${action.wide ? "phone:hidden" : ""}`}
               onClick={action.onClick ?? (() => router.push(action.href ?? APP_ROUTES.home))}
             />
           ))}

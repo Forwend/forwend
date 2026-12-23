@@ -1,6 +1,6 @@
 "use client";
 
-import { Skeleton } from "@forwend/ui-web";
+import { cx, Skeleton } from "@forwend/ui-web";
 import { ShieldAlert } from "lucide-react";
 import { notFound } from "next/navigation";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
@@ -36,7 +36,9 @@ import type { EmbedLayout } from "@/features/pay/types/pay";
 import { errorStatus, HTTP_STATUS } from "@/shared/api/api-error";
 import { ServerStrip } from "@/shared/components/server-strip";
 import { LIVE_QUERY, REFRESH_MS } from "@/shared/config/refresh";
+import { CROSS_CHAIN_STATUSES } from "@/shared/constants/chains";
 import { useNow } from "@/shared/hooks/use-now";
+import { crossChainMoving } from "@/shared/lib/chains";
 
 export interface PayInvoiceProps {
   linkToken: string;
@@ -139,6 +141,12 @@ function Loaded({
     );
   }
   const pay = payState(invoice, now);
+  // Phones: money on its way has nothing left to close.
+  const cross = answer.crossChain;
+  const converting =
+    Boolean(cross?.depositSeenAt) &&
+    crossChainMoving(cross) &&
+    cross?.status !== CROSS_CHAIN_STATUSES.incomplete;
   return (
     <>
       <Backdrop color={invoice.brand?.color} />
@@ -157,7 +165,11 @@ function Loaded({
       <div
         className={`order-2 flex min-w-0 flex-col gap-4 lg:self-stretch lg:py-8 lg:pl-16 ${RIGHT_PAD}`}
       >
-        {pay.canSend ? <Closes invoice={invoice} /> : null}
+        {pay.canSend ? (
+          <div className={cx("contents", converting && "phone:hidden")}>
+            <Closes invoice={invoice} />
+          </div>
+        ) : null}
         <div className="lg:my-auto">
           <PayBox
             invoice={invoice}

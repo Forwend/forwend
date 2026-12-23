@@ -1,7 +1,7 @@
 "use client";
 
 import { type ButtonSize, buttonClasses } from "@forwend/ui-web";
-import { Plus } from "lucide-react";
+import { Plus, Store as StoreIcon } from "lucide-react";
 import Link from "next/link";
 import { useListStoresQuery } from "@/features/stores/api/stores-api";
 import { STORES_COPY as COPY } from "@/features/stores/constants/stores-copy";
@@ -10,6 +10,7 @@ import { DataTable, DataTableSkeleton } from "@/shared/components/data-table";
 import { LoadError } from "@/shared/components/load-error";
 import { PageTitle } from "@/shared/components/page-title";
 import { PhoneBarCreate } from "@/shared/components/phone-bar";
+import { RowTile } from "@/shared/components/row-tile";
 import { APP_ROUTES } from "@/shared/config/routes";
 
 const storeHref = (store: Store) => `${APP_ROUTES.stores}/${store.storeId}`;
@@ -108,9 +109,17 @@ export function StoresTable({ profileId, closeLabel, canAdd }: StoresTableProps)
             },
           ]}
           phone={(store) => ({
+            leading: <RowTile icon={StoreIcon} />,
             title: store.name,
             detail: origins(store),
-            value: <span className="text-muted">{closeLabel(store.defaultExpiresIn)}</span>,
+            value: (
+              <span className="text-muted phone:hidden">{closeLabel(store.defaultExpiresIn)}</span>
+            ),
+            meta: (
+              <span className="hidden phone:inline">
+                {COPY.closesIn(closeLabel(store.defaultExpiresIn))}
+              </span>
+            ),
           })}
         />
       )}

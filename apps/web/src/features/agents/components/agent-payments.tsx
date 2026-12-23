@@ -107,7 +107,7 @@ export function AgentPayments({ profileId }: AgentPaymentsProps) {
                           "[&>*]:mr-3 [&>*]:inline-block [&>*]:whitespace-nowrap",
                         )}
                       >
-                        <span className="tabular-nums text-ink">{amount}</span>
+                        <span className="tabular-nums text-ink phone:hidden!">{amount}</span>
                         <span>{chainName(p.chainId)}</span>
                         <WalletTip address={p.payer} />
                         <span>{shortDate(p.createdAt)}</span>
@@ -134,10 +134,15 @@ export function AgentPayments({ profileId }: AgentPaymentsProps) {
                     >
                       {shortDate(p.createdAt)}
                     </td>
-                    <td className="w-24">
-                      <div className="flex justify-end">
+                    <td className="w-24 phone:w-28">
+                      <div className="flex justify-end phone:flex-col phone:items-end phone:pr-1">
+                        <span className="hidden font-semibold whitespace-nowrap text-ink tabular-nums phone:block">
+                          {amount}
+                        </span>
                         {p.status === "settling" ? (
-                          <Badge tone={TONES.warning}>{COPY.settling}</Badge>
+                          <span data-status>
+                            <Badge tone={TONES.warning}>{COPY.settling}</Badge>
+                          </span>
                         ) : p.txHash ? (
                           <ExplorerLink chainId={p.chainId} txHash={p.txHash} />
                         ) : null}
@@ -153,6 +158,7 @@ export function AgentPayments({ profileId }: AgentPaymentsProps) {
               <Button
                 variant="secondary"
                 size="sm"
+                className="phone:w-full"
                 loading={list.isFetchingNextPage}
                 onClick={() => void list.fetchNextPage()}
               >

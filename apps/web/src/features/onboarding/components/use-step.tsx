@@ -39,7 +39,7 @@ export function UseStep({ picked, onToggle }: UseStepProps) {
               onChange={() => onToggle(choice)}
               icon={ICONS[choice]}
               title={text.title}
-              hint={<span className="max-sm:hidden">{text.hint}</span>}
+              hint={<span className="max-sm:hidden phone:inline">{text.hint}</span>}
               tag={<Badge>{text.result}</Badge>}
             />
           );

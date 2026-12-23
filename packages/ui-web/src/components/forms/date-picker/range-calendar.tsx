@@ -50,7 +50,12 @@ export function RangeCalendar({ label, from, to, onPick, autoFocus = false }: Ra
   };
 
   const month = (start: string, second: boolean) => (
-    <div className={cx("flex w-[17.5rem] max-w-full flex-col gap-2", !second && "max-sm:hidden")}>
+    <div
+      className={cx(
+        "flex w-[17.5rem] phone:w-full max-w-full flex-col gap-2",
+        !second && "max-sm:hidden",
+      )}
+    >
       <p
         aria-live="polite"
         className="flex h-8 items-center justify-center text-sm font-medium text-ink"
@@ -103,7 +108,7 @@ export function RangeCalendar({ label, from, to, onPick, autoFocus = false }: Ra
                           onPick(day);
                         }}
                         className={cx(
-                          "grid size-9 w-full place-items-center rounded-md text-sm tabular-nums outline-none focus-visible:outline-2 focus-visible:outline-focus",
+                          "grid size-9 w-full phone:h-11 phone:text-base place-items-center rounded-md text-sm tabular-nums outline-none focus-visible:outline-2 focus-visible:outline-focus",
                           edge
                             ? "bg-primary font-medium text-on-primary"
                             : "text-ink hover:bg-surface-2",

@@ -142,11 +142,11 @@ test("the owner lists payment links with their activity, makes an open one and t
   await main.getByRole("button", { name: "More actions" }).click();
   await page.getByRole("menuitem", { name: "Edit payment link" }).click();
   await expect(page).toHaveURL(/\/edit$/);
-  // Editing opens any step from the stepper, and Save is on each one.
+  // Editing opens any step from the tabs, and Save is on each one.
   await page.setViewportSize({ width: 390, height: 844 });
   await main
-    .getByRole("navigation", { name: "Payment link form steps" })
-    .getByRole("button", { name: /Limits/ })
+    .getByRole("group", { name: "Payment link form steps" })
+    .getByText("Limits", { exact: true })
     .click();
   await main.getByRole("switch", { name: "The link is on" }).click();
   await main.getByRole("button", { name: "Save link" }).click();

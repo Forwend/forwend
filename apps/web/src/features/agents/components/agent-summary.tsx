@@ -1,6 +1,6 @@
 "use client";
 
-import { Skeleton } from "@forwend/ui-web";
+import { cx, Skeleton } from "@forwend/ui-web";
 import { useGetAgentSummaryQuery } from "@/features/agents/api/agents-api";
 import { SUMMARY_DAYS } from "@/features/agents/constants/agents";
 import { AGENTS_COPY as COPY } from "@/features/agents/constants/agents-copy";
@@ -34,7 +34,10 @@ function Usd({ value }: { value: string | null }) {
   ) : (
     <>
       {value}
-      <span className="text-sm font-normal text-muted"> {MONEY_COPY.usd}</span>
+      <span className="text-sm font-normal text-muted phone:ml-1 phone:tracking-normal">
+        {" "}
+        {MONEY_COPY.usd}
+      </span>
     </>
   );
 }
@@ -56,17 +59,32 @@ export function AgentSummary({ profileId }: AgentSummaryProps) {
   const data = priced.isLoading ? undefined : summary.currentData;
   const prices = priced.currentData?.prices ?? [];
   return (
-    <section aria-label={COPY.summary} className="flex flex-col gap-6">
+    <section aria-label={COPY.summary} className="flex flex-col gap-6 phone:-order-1">
       {/* Stacked on phones, where three amounts side by side would be cut off. */}
       <dl className="fw-panel grid divide-y divide-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-        {SUMMARY_DAYS.map((days) => {
+        {SUMMARY_DAYS.map((days, i) => {
           const period = data?.periods.find((p) => p.days === days);
           return (
-            <div key={days} className="flex min-w-0 flex-col gap-1 px-4 py-4 sm:px-5">
+            <div
+              key={days}
+              className={cx(
+                "flex min-w-0 flex-col gap-1 px-4 py-4 sm:px-5",
+                i === 0
+                  ? "phone:pt-0"
+                  : "phone:grid phone:grid-cols-[1fr_auto] phone:items-center phone:gap-y-0 phone:py-2.5",
+              )}
+            >
               <dt className="text-sm text-muted">{COPY.periods[days]}</dt>
               {period ? (
                 <>
-                  <dd className="text-2xl font-medium tracking-tight break-words text-ink tabular-nums">
+                  <dd
+                    className={cx(
+                      "text-2xl font-medium tracking-tight break-words text-ink tabular-nums",
+                      i === 0
+                        ? "phone:text-4xl phone:tracking-tighter"
+                        : "phone:row-span-2 phone:text-lg",
+                    )}
+                  >
                     <Usd value={usd(prices, period.amounts, period.payments)} />
                   </dd>
                   <dd className="text-xs text-muted tabular-nums">

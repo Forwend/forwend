@@ -21,9 +21,10 @@ import { INVITE_COPY as COPY } from "@/features/team/constants/team-copy";
 import { apiError, notFound } from "@/shared/api/api-error";
 import { LoadError } from "@/shared/components/load-error";
 import { APP_ROUTES } from "@/shared/config/routes";
+import { PHONE_ACTION } from "@/shared/constants/phone-action";
 import { dateTime } from "@/shared/lib/dates";
 
-const PANEL = "fw-panel w-full max-w-md overflow-hidden";
+const PANEL = "fw-panel w-full max-w-md overflow-hidden phone:w-auto";
 const SECTION = "flex flex-col gap-3 px-4 py-5 sm:px-5";
 const ACTION = "w-full sm:w-auto sm:self-start";
 
@@ -111,13 +112,15 @@ export function AcceptInvite({ token }: AcceptInviteProps) {
                 {COPY.failed}
               </p>
             ) : null}
-            <Button
-              loading={accepting.isLoading}
-              onClick={() => void onAccept()}
-              className={ACTION}
-            >
-              {COPY.accept}
-            </Button>
+            <div data-phone-action className={`contents ${PHONE_ACTION}`}>
+              <Button
+                loading={accepting.isLoading}
+                onClick={() => void onAccept()}
+                className={ACTION}
+              >
+                {COPY.accept}
+              </Button>
+            </div>
           </>
         )}
       </div>
@@ -127,9 +130,11 @@ export function AcceptInvite({ token }: AcceptInviteProps) {
 
 function Heading({ title, body }: { title: string; body: string }) {
   return (
-    <div className="flex flex-col gap-2 px-4 pt-6 pb-5 sm:px-5">
-      <h1 className="text-2xl font-semibold tracking-tight text-ink">{title}</h1>
-      <p className="text-sm text-muted">{body}</p>
+    <div className="flex flex-col gap-2 px-4 pt-6 pb-5 phone:pb-8 phone:text-center sm:px-5">
+      <h1 className="text-2xl font-semibold tracking-tight text-ink phone:text-3xl phone:text-balance">
+        {title}
+      </h1>
+      <p className="text-sm text-muted phone:text-base phone:text-balance">{body}</p>
     </div>
   );
 }

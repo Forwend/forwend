@@ -2,8 +2,10 @@
 
 import { ArrowLeft, X } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
+import { usePhoneSheet } from "../../hooks/use-phone-sheet";
 import { cx } from "../../lib/cx";
 import { IconButton } from "../buttons/icon-button";
+import { PHONE_DIALOG_CLASSES, SHEET_CLOSE_CLASSES, SheetGrip } from "./phone-sheet";
 
 export interface SheetProps {
   open: boolean;
@@ -27,6 +29,7 @@ export function Sheet({
   children,
 }: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const leave = usePhoneSheet({ ref, open, locked, onClose: () => onOpenChange(false) });
 
   useEffect(() => {
     const dialog = ref.current;
@@ -52,11 +55,14 @@ export function Sheet({
     // biome-ignore lint/a11y/useKeyWithClickEvents: the click only catches the backdrop; Escape is the keyboard way out
     <dialog
       ref={ref}
+      data-phone-sheet
       aria-label={title}
       tabIndex={-1}
       // React hands a dialog's cancel and close to every enclosing one: a dialog opened inside answers its own.
       onCancel={(event) => {
-        if (locked && event.target === ref.current) event.preventDefault(); // Escape
+        if (event.target !== ref.current) return;
+        event.preventDefault(); // Escape
+        if (!locked) leave();
       }}
       onClose={(event) => {
         if (event.target !== ref.current) return;
@@ -65,7 +71,7 @@ export function Sheet({
         else onOpenChange(false);
       }}
       onClick={(event) => {
-        if (event.target === ref.current && !locked) onOpenChange(false); // a click on the backdrop
+        if (event.target === ref.current && !locked) leave(); // a click on the backdrop
       }}
       className={cx(
         "mx-0 mt-auto mb-0 max-h-[92dvh] overflow-hidden open:flex open:flex-col outline-none w-full max-w-none rounded-t-lg border border-line bg-surface p-0 text-ink shadow-lg backdrop:bg-[var(--fw-scrim)] sm:m-auto sm:rounded-lg",
@@ -73,19 +79,29 @@ export function Sheet({
         // Closing stays instant: an exit transition needs discrete display transitions, Chromium only.
         "max-sm:transition-[translate] max-sm:duration-[var(--fw-duration-base)] max-sm:ease-out max-sm:starting:open:translate-y-full",
         "max-sm:backdrop:transition-opacity max-sm:backdrop:duration-[var(--fw-duration-base)] max-sm:backdrop:ease-out max-sm:starting:open:backdrop:opacity-0",
+        PHONE_DIALOG_CLASSES,
         "sm:transition-opacity sm:duration-[var(--fw-duration-base)] sm:ease-out sm:starting:open:opacity-0 sm:backdrop:transition-opacity sm:backdrop:duration-[var(--fw-duration-base)] sm:backdrop:ease-out sm:starting:open:backdrop:opacity-0",
       )}
     >
-      <div className="flex shrink-0 items-center justify-between gap-4 px-5 pt-4 pb-2">
+      <SheetGrip />
+      <div className="flex shrink-0 items-center justify-between gap-4 px-5 pt-4 pb-2 phone:pt-1 phone:pb-3">
         <div className="flex min-w-0 items-center gap-1">
           {onBack ? (
             <IconButton label={backLabel} size="md" onClick={onBack} className="-ml-2">
               <ArrowLeft aria-hidden className="size-[var(--fw-icon-md)]" />
             </IconButton>
           ) : null}
-          <h2 className="truncate text-lg font-medium">{title}</h2>
+          <h2 className="truncate text-lg font-medium phone:text-xl phone:font-semibold phone:tracking-tight">
+            {title}
+          </h2>
         </div>
-        <IconButton label="Close" size="md" disabled={locked} onClick={() => onOpenChange(false)}>
+        <IconButton
+          label="Close"
+          size="md"
+          disabled={locked}
+          onClick={() => leave()}
+          className={SHEET_CLOSE_CLASSES}
+        >
           <X aria-hidden className="size-[var(--fw-icon-md)]" />
         </IconButton>
       </div>

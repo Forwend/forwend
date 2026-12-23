@@ -16,15 +16,25 @@ import {
   TONES,
   useToast,
 } from "@forwend/ui-web";
-import { ArrowLeftRight, Ban, CopyPlus, Ellipsis, FilePen, Pencil, RefreshCw } from "lucide-react";
+import {
+  ArrowLeftRight,
+  Ban,
+  CopyPlus,
+  Ellipsis,
+  FilePen,
+  Pencil,
+  RefreshCw,
+  Share,
+} from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useCancelInvoiceMutation } from "@/features/invoices/api/invoices-api";
 import { EditInvoice, type EditInvoiceProps } from "@/features/invoices/components/edit-invoice";
 import { INVOICE_COPY as COPY } from "@/features/invoices/constants/invoices-copy";
 import type { CheckStatusState } from "@/features/invoices/hooks/use-check-status";
-import { invoiceCopyHref, invoiceReviseHref } from "@/features/invoices/lib/invoices";
+import { invoiceCopyHref, invoiceReviseHref, payLinkUrl } from "@/features/invoices/lib/invoices";
 import { errorStatus, failureText, HTTP_STATUS } from "@/shared/api/api-error";
+import { MoreLabel } from "@/shared/components/detail-header";
 import { useDesktop } from "@/shared/hooks/use-desktop";
 
 const ICON = "size-[var(--fw-icon-md)] shrink-0 text-muted";
@@ -39,6 +49,7 @@ export interface InvoiceActionsProps {
   recheck: CheckStatusState | null;
   cancelable: boolean;
   onCanceled: () => void;
+  payLink: string | null;
   editable: Omit<EditInvoiceProps, "profileId" | "invoiceId" | "number"> | null; // null until the owner's read is in
 }
 
@@ -52,6 +63,7 @@ export function InvoiceActions({
   recheck,
   cancelable,
   onCanceled,
+  payLink,
   editable,
 }: InvoiceActionsProps) {
   const desktop = useDesktop();
@@ -169,9 +181,24 @@ export function InvoiceActions({
           onClick={() => setSheet(true)}
         >
           <Ellipsis aria-hidden className="size-[var(--fw-icon-md)]" />
+          <MoreLabel />
         </IconButton>
         <Sheet open={sheet} onOpenChange={setSheet} title={number || COPY.moreActions}>
           <ul className="flex flex-col">
+            {payLink && typeof navigator.share === "function" ? (
+              <li className="sm:hidden">
+                <RowButton
+                  onClick={() => {
+                    // The browser rejects when the person closes the share sheet.
+                    navigator.share({ url: payLinkUrl(payLink) }).catch(() => {});
+                    setSheet(false);
+                  }}
+                >
+                  <Share aria-hidden className={ICON} />
+                  {COPY.share}
+                </RowButton>
+              </li>
+            ) : null}
             {paymentHref ? (
               <li>
                 <Link href={paymentHref} onClick={() => setSheet(false)} className={ROW}>
@@ -220,7 +247,7 @@ export function InvoiceActions({
               </Link>
             </li>
             {cancelable ? (
-              <li className="mt-1 border-t border-line pt-1">
+              <li className="mt-1 border-t border-line pt-1 phone:mt-0 phone:border-0 phone:pt-0">
                 {/* Important: RowButton's own ink and hover colors would otherwise win. */}
                 <RowButton
                   onClick={() => pick(openCancel)}
