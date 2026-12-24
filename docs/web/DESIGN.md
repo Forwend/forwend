@@ -198,7 +198,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   The collapse button sits at the start of the header. Collapsed, the sidebar is an icon rail with the profile tile on
   top and names as tooltips; the choice is remembered in the browser.
   - A personal profile's money group: Overview, Transactions, My assets, Payments, Requests, Activity and Analytics.
-  - It is 16rem wide, and 18rem from 1280 px.
+  - It is 16rem wide.
   - Every page link shows without scrolling. A row is 36 px tall, and all rows get lower together in a short window.
     - They fit from 660 px of height, or 770 px with the setup guide open. On touch screens a row stays 44 px tall.
     - In a shorter window only the links scroll, with no scrollbar and a fade at the foot.

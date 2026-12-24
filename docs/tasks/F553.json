@@ -1,0 +1,91 @@
+{
+  "id": "F553",
+  "type": "fix",
+  "behavior": "The sidebar is 256 px wide on every desktop width",
+  "acceptance": [
+    "The open sidebar is 256 px wide at every window width from 1024 px, and the content starts at its edge."
+  ],
+  "dependsOn": [],
+  "state": "passing",
+  "verification": [
+    "web-e2e"
+  ],
+  "refs": [
+    "R-39"
+  ],
+  "keep": [
+    "Every page link fits without a scrollbar"
+  ],
+  "review": false,
+  "notes": [
+    "2026-12-24 review pass by reviewer: Independent review: the sidebar is 256 px wide from 1024 to 1920 px for all three profile types. Page links still fit at 660 px, and at 770 px with the guide open. No problems found."
+  ],
+  "blockedReason": null,
+  "evidence": {
+    "version": 3,
+    "status": "passed",
+    "at": "2026-12-24T05:41:12Z",
+    "checks": [
+      {
+        "id": "docs-check",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.0,
+        "log": ""
+      },
+      {
+        "id": "structure-check",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.2,
+        "log": ""
+      },
+      {
+        "id": "lint",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.0,
+        "log": "",
+        "cached": true
+      },
+      {
+        "id": "typecheck",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.0,
+        "log": "",
+        "cached": true
+      },
+      {
+        "id": "web-e2e",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.0,
+        "log": "",
+        "cached": true
+      }
+    ],
+    "taskHash": "de40b6a1bf8f9d39",
+    "filesHash": "6d485e12183d996b",
+    "proof": {
+      "1": "web-e2e: builds and passes; measured apart on a signed-in stand-in at 1024, 1280, 1440 and 1920 px: sidebar 256 px, content starts at 256 px, no page link overflows or is cut"
+    },
+    "review": {
+      "result": "pass",
+      "by": "reviewer",
+      "summary": "Independent review: the sidebar is 256 px wide from 1024 to 1920 px for all three profile types. Page links still fit at 660 px, and at 770 px with the guide open. No problems found.",
+      "at": "2026-12-24T05:43:00Z",
+      "filesHash": "6d485e12183d996b"
+    },
+    "commit": "e2d2a5ee",
+    "doneAt": "2026-12-24T05:43:02Z"
+  },
+  "branch": "fix/f553-sidebar-256-px",
+  "baseCommit": "8e5f4813d61471d1b3247c3ec5110b5f0987c2be",
+  "failedVerifies": 0,
+  "delivery": {
+    "mode": "pr",
+    "branch": "fix/f553-sidebar-256-px",
+    "base": "main"
+  }
+}
