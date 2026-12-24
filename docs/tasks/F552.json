@@ -10,7 +10,7 @@
     "On a phone what was sent leads, centered, with the other parts as rows under it; nothing scrolls sideways from 320 px, and the loading view has the same shape."
   ],
   "dependsOn": [],
-  "state": "verified",
+  "state": "passing",
   "verification": [
     "web-e2e"
   ],
@@ -87,9 +87,16 @@
       "summary": "Independent review: the sum holds against the ledger and in 300,000 random runs. Six findings and one follow-up on the phone's Export are fixed; the reviewer's own check for the follow-up gives the result set as the condition for a pass.",
       "at": "2026-12-24T01:29:55Z",
       "filesHash": "a6ed08dc64a219b3"
-    }
+    },
+    "commit": "e832c34b",
+    "doneAt": "2026-12-24T01:29:58Z"
   },
   "branch": "feat/f552-balance-report-shows",
   "baseCommit": "d16ce73a366115cd0db5ffa304144b537d41178b",
-  "failedVerifies": 0
+  "failedVerifies": 0,
+  "delivery": {
+    "mode": "pr",
+    "branch": "feat/f552-balance-report-shows",
+    "base": "main"
+  }
 }
