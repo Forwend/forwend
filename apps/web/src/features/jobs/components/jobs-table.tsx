@@ -1,7 +1,14 @@
 "use client";
 
-import { Button, type ButtonSize, buttonClasses, EmptyState, SearchField } from "@forwend/ui-web";
-import { BriefcaseBusiness, Plus } from "lucide-react";
+import {
+  Button,
+  type ButtonSize,
+  buttonClasses,
+  EmptyState,
+  Money,
+  SearchField,
+} from "@forwend/ui-web";
+import { BriefcaseBusiness, Check, CircleDashed, Clock, Plus } from "lucide-react";
 import Link from "next/link";
 import { useListJobsInfiniteQuery } from "@/features/jobs/api/jobs-api";
 import { JOBS_COPY as COPY } from "@/features/jobs/constants/jobs-copy";
@@ -12,16 +19,33 @@ import { LoadError } from "@/shared/components/load-error";
 import { NoMatch } from "@/shared/components/no-match";
 import { PageTitle } from "@/shared/components/page-title";
 import { PhoneBarCreate } from "@/shared/components/phone-bar";
-import { RowTile } from "@/shared/components/row-tile";
+import { RowName, RowTile } from "@/shared/components/row-tile";
 import { SKELETON_ROWS } from "@/shared/components/rows-skeleton";
 import { APP_ROUTES } from "@/shared/config/routes";
+import { MONEY_COPY } from "@/shared/constants/money-copy";
 import { useListSearch } from "@/shared/hooks/use-list-search";
 import { shortDate } from "@/shared/lib/dates";
-import { usdCents, usdText } from "@/shared/lib/money";
+import { usdCents } from "@/shared/lib/money";
 
 const jobHref = (job: JobSummary) => `${APP_ROUTES.jobs}/${job.jobId}`;
 const state = (job: JobSummary) =>
   job.acceptedAt ? COPY.accepted(job.paid, job.payments) : COPY.waiting;
+
+function JobTotal({ job }: { job: JobSummary }) {
+  return <Money baseUnits={usdCents(job.totalUsd)} decimals={2} token={MONEY_COPY.usd} nowrap />;
+}
+
+/** The state as a phone's row shows it: an icon and words, green once every payment is in. */
+function JobState({ job }: { job: JobSummary }) {
+  const done = Boolean(job.acceptedAt) && job.paid === job.payments;
+  const Icon = done ? Check : job.acceptedAt ? CircleDashed : Clock;
+  return (
+    <span className={`inline-flex items-center gap-1.5 ${done ? "text-success" : ""}`}>
+      <Icon aria-hidden className="size-3.5" />
+      {state(job)}
+    </span>
+  );
+}
 
 function NewJobLink({ className = "", size = "md" }: { className?: string; size?: ButtonSize }) {
   return (
@@ -82,7 +106,7 @@ export function JobsTable({ profileId }: JobsTableProps) {
           retrying={list.isFetching}
         />
       ) : !data ? (
-        <DataTableSkeleton status="end" count={SKELETON_ROWS} className="fw-panel" />
+        <DataTableSkeleton status count={SKELETON_ROWS} className="fw-panel" />
       ) : noJobs ? (
         <EmptyState
           page
@@ -110,7 +134,7 @@ export function JobsTable({ profileId }: JobsTableProps) {
                 key: "job",
                 header: COPY.columns.job,
                 className: "w-[32%]",
-                cell: (job) => <span className="font-medium text-ink">{job.title}</span>,
+                cell: (job) => <RowName icon={BriefcaseBusiness}>{job.title}</RowName>,
               },
               {
                 key: "client",
@@ -121,7 +145,7 @@ export function JobsTable({ profileId }: JobsTableProps) {
                 key: "total",
                 header: COPY.columns.total,
                 align: "end",
-                cell: (job) => usdText(usdCents(job.totalUsd)),
+                cell: (job) => <JobTotal job={job} />,
               },
               {
                 key: "state",
@@ -141,8 +165,9 @@ export function JobsTable({ profileId }: JobsTableProps) {
               leading: <RowTile icon={BriefcaseBusiness} />,
               title: job.title,
               detail: job.clientName,
-              meta: state(job),
-              value: usdText(usdCents(job.totalUsd)),
+              time: <time dateTime={job.createdAt}>{shortDate(job.createdAt)}</time>,
+              meta: <JobState job={job} />,
+              value: <JobTotal job={job} />,
             })}
             footer={
               list.hasNextPage ? (

@@ -3,9 +3,9 @@
 import type { RefObject } from "react";
 import { usePhoneSheet } from "../../hooks/use-phone-sheet";
 
-/** Any overlay as a phone's bottom sheet: full width at the foot, above the keyboard. */
+/** Any overlay as a phone's bottom sheet: full width at the foot, inside what an open keyboard leaves in view. */
 const SHEET_BOX =
-  "phone:mb-[var(--fw-keyboard,0px)] phone:max-h-[calc(92dvh-var(--fw-keyboard,0px))] phone:rounded-t-xl phone:rounded-b-none phone:border-0 phone:shadow-lg";
+  "phone:mb-[var(--fw-keyboard,0px)] phone:max-h-[calc(92dvh-var(--fw-keyboard,0px)-var(--fw-panned,0px))] phone:rounded-t-xl phone:rounded-b-none phone:border-0 phone:shadow-lg";
 
 /** For a modal `<dialog>`: it rises with its scrim and leaves with it. */
 export const PHONE_DIALOG_CLASSES = `${SHEET_BOX} phone:mx-0 phone:mt-auto phone:text-left phone:w-full phone:max-w-none phone:open:flex phone:flex-col phone:overflow-hidden phone:transition-[translate] phone:duration-[var(--fw-duration-sheet)] phone:ease-sheet phone:starting:open:translate-y-full phone:starting:open:opacity-100 phone:backdrop:transition-opacity phone:backdrop:duration-[var(--fw-duration-sheet)] phone:starting:open:backdrop:opacity-0 phone:data-leaving:backdrop:opacity-0`;

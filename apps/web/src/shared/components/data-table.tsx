@@ -42,7 +42,7 @@ export interface DataColumn<T> {
   placeholder?: keyof typeof CELL_PLACEHOLDERS;
 }
 
-interface PhoneRow {
+export interface PhoneRow {
   leading?: ReactNode;
   title: ReactNode;
   time?: ReactNode;
@@ -167,16 +167,19 @@ export function DataTable<T>({
                         className="flex min-w-0 flex-1 flex-col gap-0.5 outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus"
                       >
                         <span className="flex min-h-5.5 min-w-0 items-center gap-2">
-                          <span className="min-w-0 truncate text-sm font-medium text-ink phone:text-[0.9375rem] phone:font-semibold">
-                            {line.title}
-                          </span>
-                          {line.time ? (
-                            <span className="min-w-0 truncate text-xs text-subtle tabular-nums max-[22.4rem]:hidden">
-                              {line.time}
+                          {/* One line high and wrapping: a time that leaves the title under 5.5rem drops out of view whole. */}
+                          <span className="flex h-5.5 min-w-0 flex-1 flex-wrap items-center gap-x-2 overflow-hidden">
+                            <span className="max-w-max min-w-0 flex-[1_1_5.5rem] truncate text-sm leading-5.5 font-medium text-ink phone:text-[0.9375rem] phone:leading-5.5 phone:font-semibold">
+                              {line.title}
                             </span>
-                          ) : null}
+                            {line.time ? (
+                              <span className="shrink-0 text-xs text-subtle tabular-nums">
+                                {line.time}
+                              </span>
+                            ) : null}
+                          </span>
                           {line.value ? (
-                            <span className="ml-auto shrink-0 text-sm text-ink tabular-nums phone:text-[0.9375rem] phone:font-semibold phone:[&_[data-figures]]:font-semibold">
+                            <span className="shrink-0 text-sm text-ink tabular-nums phone:text-[0.9375rem] phone:font-semibold phone:[&_[data-figures]]:font-semibold">
                               {line.value}
                             </span>
                           ) : null}
@@ -233,9 +236,9 @@ export interface DataTableSkeletonProps<T> {
   count: number;
   className?: string;
   columns?: readonly DataColumn<T>[];
-  leading?: boolean; // an icon at every width; left out, only on phones; false, never
   days?: boolean;
-  status?: "start" | "end" | "phone"; // where the second line has its state; "phone" is at the end, on phones only
+  value?: boolean; // false: nothing stands at the first line's end
+  status?: boolean; // the second line ends with a state
 }
 
 /** DataTable's loading form, shaped so loaded rows replace it without moving. */
@@ -243,8 +246,8 @@ export function DataTableSkeleton<T>({
   count,
   className,
   columns,
-  leading,
   days,
+  value = true,
   status,
 }: DataTableSkeletonProps<T>) {
   const { ref, matches: wide } = useContainerMinWidth(TABLE_MIN_REM);
@@ -287,7 +290,7 @@ export function DataTableSkeleton<T>({
                 ) : (
                   <>
                     <td>
-                      <Skeleton className="h-4 w-3/5" />
+                      <LeadPlaceholder odd={i % 2 === 1} />
                     </td>
                     <td>
                       <Skeleton className="h-4 w-2/5" />
@@ -311,30 +314,15 @@ export function DataTableSkeleton<T>({
           <ul className="divide-y divide-line phone:divide-y-0">
             {rows.map((i) => (
               <li key={i} className={PHONE_ROW_CLASSES}>
-                {leading ? (
-                  <Skeleton className="size-9 shrink-0 rounded-pill phone:fw-row-tile" />
-                ) : leading === false ? null : (
-                  <Skeleton className="hidden shrink-0 phone:block phone:fw-row-tile" />
-                )}
+                <Skeleton className="size-9 shrink-0 rounded-pill phone:fw-row-tile" />
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="flex min-h-5.5 items-center justify-between gap-2">
                     <Skeleton className={cx("h-3", i % 2 ? "w-28" : "w-33")} />
-                    <Skeleton className="h-3 w-20" />
+                    {value ? <Skeleton className="h-3 w-20" /> : null}
                   </span>
                   <span className="flex min-h-5 items-center justify-between gap-2">
-                    <Skeleton
-                      className={status === "start" ? "h-6 w-20 phone:h-2.5" : "h-2.5 w-26"}
-                    />
-                    {status === "start" ? (
-                      <Skeleton className="h-2.5 w-18" />
-                    ) : status ? (
-                      <Skeleton
-                        className={cx(
-                          "h-6 w-20 phone:h-2.5 phone:w-16",
-                          status === "phone" && "sm:hidden",
-                        )}
-                      />
-                    ) : null}
+                    <Skeleton className="h-2.5 w-26" />
+                    {status ? <Skeleton className="h-6 w-20 phone:h-2.5 phone:w-16" /> : null}
                   </span>
                 </span>
               </li>
@@ -346,14 +334,17 @@ export function DataTableSkeleton<T>({
   );
 }
 
+function LeadPlaceholder({ odd }: { odd: boolean }) {
+  return (
+    <span className="flex items-center gap-3">
+      <Skeleton className="size-7 shrink-0 rounded-pill" />
+      <Skeleton className={cx("h-3 max-w-full", odd ? "w-26" : "w-31")} />
+    </span>
+  );
+}
+
 function CellPlaceholder<T>({ column, odd }: { column: DataColumn<T>; odd: boolean }) {
-  if (column.placeholder === CELL_PLACEHOLDERS.lead)
-    return (
-      <span className="flex items-center gap-3">
-        <Skeleton className="size-7 shrink-0 rounded-pill" />
-        <Skeleton className={cx("h-3 max-w-full", odd ? "w-26" : "w-31")} />
-      </span>
-    );
+  if (column.placeholder === CELL_PLACEHOLDERS.lead) return <LeadPlaceholder odd={odd} />;
   if (column.placeholder === CELL_PLACEHOLDERS.pill)
     return <Skeleton className={cx("h-6", odd ? "w-16" : "w-24")} />;
   return (

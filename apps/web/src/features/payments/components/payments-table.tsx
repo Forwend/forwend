@@ -13,13 +13,12 @@ import {
   problemLabel,
 } from "@/features/payments/lib/payments";
 import type { Payment, PaymentProblem } from "@/features/payments/types/payments";
-import { ChainBadge, hasChainBadge } from "@/shared/components/chains/chain-badge";
 import { NearIntents } from "@/shared/components/chains/near-intents";
+import { NetworkWords } from "@/shared/components/chains/network-words";
 import { type DataColumn, DataTable, DataTableSkeleton } from "@/shared/components/data-table";
+import { RowTile } from "@/shared/components/row-tile";
 import { SKELETON_ROWS } from "@/shared/components/rows-skeleton";
 import { APP_ROUTES } from "@/shared/config/routes";
-import { MONEY_COPY } from "@/shared/constants/money-copy";
-import { chainName } from "@/shared/lib/chains";
 import { dayTime, timeOfDay } from "@/shared/lib/dates";
 import { walletStateOf } from "@/shared/lib/payment-state";
 
@@ -41,7 +40,7 @@ function paymentColumns(attention?: boolean, showStore?: boolean): DataColumn<Ro
       title: paymentLabel,
       cell: (p) => (
         <span className="flex min-w-0 items-center gap-3">
-          <PaymentIcon payment={p} />
+          <PaymentIcon payment={p} small />
           <span className="truncate font-medium text-ink">
             {paymentLabel(p)}
             <PaymentWords payment={p} />
@@ -127,23 +126,22 @@ export function PaymentsTable({ rows, attention, showStore, footer }: PaymentsTa
       columns={paymentColumns(attention, showStore)}
       day={(p) => p.createdAt}
       phone={(p) => ({
-        leading: <PaymentIcon payment={p} large />,
+        leading: <PaymentIcon payment={p} />,
         title: (
           <>
             {paymentLabel(p)}
             <PaymentWords payment={p} />
-            {p.livemode ? null : (
-              <>
-                {" "}
-                <Badge tone="neutral">{COPY.testnet}</Badge>
-              </>
-            )}
           </>
         ),
         time: <time dateTime={p.createdAt}>{timeOfDay(p.createdAt)}</time>,
         value: <PaymentReceived payment={p} compact />,
         detail: (
           <>
+            {p.livemode ? null : (
+              <>
+                <span className="mr-0.5 border-r border-line-strong pr-2">{COPY.testnet}</span>{" "}
+              </>
+            )}
             {customer(p) ?? <span className="text-subtle">{COPY.noCustomer}</span>}{" "}
             {p.crossChain ? (
               <span className="ml-0.5 border-l border-line-strong pl-2">
@@ -166,9 +164,8 @@ export function PaymentsTableSkeleton({
   return (
     <DataTableSkeleton
       columns={paymentColumns(attention, showStore)}
-      leading
       days
-      status="end"
+      status
       count={SKELETON_ROWS}
       className="fw-panel"
     />
@@ -179,30 +176,18 @@ function customer(p: Payment): string | null {
   return p.customerName || p.customerEmail || null;
 }
 
-const anyNetwork = (p: Payment) => p.optionCount > 1 && !p.optionLocked;
+/** None when the payer may still choose the network. */
+const chainOf = (p: Payment) => (p.optionCount > 1 && !p.optionLocked ? undefined : p.chainId);
 
-function PaymentIcon({ payment, large = false }: { payment: Payment; large?: boolean }) {
-  const Icon = SOURCE_ICONS[payment.source];
-  return (
-    <span
-      className={`relative grid shrink-0 place-items-center rounded-pill bg-surface-2 text-muted ${large ? "size-9 phone:fw-row-tile phone:text-ink phone:[&>svg]:size-5" : "size-7"}`}
-    >
-      <Icon aria-hidden className="size-[var(--fw-icon-sm)]" />
-      {anyNetwork(payment) ? null : <ChainBadge chainId={payment.chainId} />}
-    </span>
-  );
+function PaymentIcon({ payment, small }: { payment: Payment; small?: boolean }) {
+  return <RowTile icon={SOURCE_ICONS[payment.source]} chainId={chainOf(payment)} small={small} />;
 }
 
 function PaymentWords({ payment }: { payment: Payment }) {
-  const network = anyNetwork(payment) ? MONEY_COPY.anyNetwork : chainName(payment.chainId);
   return (
     <>
       <span className="sr-only">, {SOURCE_LABELS[payment.source]}</span>
-      {anyNetwork(payment) || hasChainBadge(payment.chainId) ? (
-        <span className="sr-only">, {network}</span>
-      ) : (
-        <span className="ml-1 font-normal text-muted"> {network}</span>
-      )}
+      <NetworkWords chainId={chainOf(payment)} />
     </>
   );
 }

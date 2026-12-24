@@ -4,6 +4,7 @@ import { Button, CopyButton, EmptyState, SearchField, StatusPill } from "@forwen
 import { FileText } from "lucide-react";
 import { invoicesApi, useGetInvoicesInfiniteQuery } from "@/features/invoices/api/invoices-api";
 import { InvoiceAmount } from "@/features/invoices/components/invoice-amount";
+import { InvoiceName, invoiceRow } from "@/features/invoices/components/invoice-row";
 import { InvoicesAttention } from "@/features/invoices/components/invoices-attention";
 import { NewInvoiceLink } from "@/features/invoices/components/new-invoice-link";
 import { INVOICES_COPY, REQUESTS_COPY } from "@/features/invoices/constants/invoices-copy";
@@ -15,9 +16,7 @@ import {
   payLinkUrl,
 } from "@/features/invoices/lib/invoices";
 import type { InvoiceSummary, InvoiceToken } from "@/features/invoices/types/invoices";
-import { NetworkName } from "@/shared/components/chains/network-name";
 import { type DataColumn, DataTable, DataTableSkeleton } from "@/shared/components/data-table";
-import { InitialsAvatar } from "@/shared/components/initials-avatar";
 import { ListFilters } from "@/shared/components/list-filters";
 import { ListToolbar } from "@/shared/components/list-toolbar";
 import { LoadError } from "@/shared/components/load-error";
@@ -27,10 +26,9 @@ import { PhoneBarCreate } from "@/shared/components/phone-bar";
 import { SKELETON_ROWS } from "@/shared/components/rows-skeleton";
 import { LIVE_QUERY } from "@/shared/config/refresh";
 import { APP_ROUTES } from "@/shared/config/routes";
-import { MONEY_COPY } from "@/shared/constants/money-copy";
 import { PAYMENT_STATE_FILTERS } from "@/shared/constants/payment-state";
 import { useListFilters } from "@/shared/hooks/use-list-filters";
-import { formatDueDate, formatDueDateShort } from "@/shared/lib/dates";
+import { formatDueDate } from "@/shared/lib/dates";
 import { narrowedBy } from "@/shared/lib/payment-state";
 import { paymentStateGroup } from "@/shared/lib/payment-state-filter";
 
@@ -75,27 +73,15 @@ export function InvoicesTable({ profileId, tokens, onRequest }: InvoicesTablePro
       {
         key: "invoice",
         header: COPY.columns.invoice,
-        className: "w-32",
-        cell: (inv) => <span className="font-medium text-ink">{invoiceNumber(inv.number)}</span>,
+        className: "w-40",
+        placeholder: "lead",
+        cell: (inv) => <InvoiceName invoice={inv} />,
       },
       {
         key: "client",
         header: COPY.columns.client,
-        placeholder: "lead",
-        title: (inv) => clientName(inv),
-        cell: (inv) =>
-          clientName(inv) ? (
-            <span className="flex min-w-0 items-center gap-2.5">
-              <InitialsAvatar
-                name={clientName(inv)}
-                small
-                fallback={<FileText className="size-[var(--fw-icon-sm)]" />}
-              />
-              <span className="truncate text-ink">{clientName(inv)}</span>
-            </span>
-          ) : (
-            <span className="text-subtle">{COPY.noClient}</span>
-          ),
+        title: clientName,
+        cell: (inv) => clientName(inv) ?? <span className="text-subtle">{COPY.noClient}</span>,
       },
       {
         key: "title",
@@ -146,20 +132,6 @@ export function InvoicesTable({ profileId, tokens, onRequest }: InvoicesTablePro
         placeholder: "pill",
         fit: true,
         cell: (inv) => <StatusPill status={invoiceStatus(inv)} />,
-      },
-      {
-        key: "network",
-        header: COPY.columns.network,
-        from: "md",
-        className: "w-36",
-        cell: (inv) =>
-          inv.optionCount > 1 ? (
-            <span className="text-muted">{MONEY_COPY.anyNetwork}</span>
-          ) : (
-            <span className="text-muted">
-              <NetworkName chainId={inv.chainId} />
-            </span>
-          ),
       },
       {
         key: "amount",
@@ -225,7 +197,8 @@ export function InvoicesTable({ profileId, tokens, onRequest }: InvoicesTablePro
       ) : !data ? (
         <DataTableSkeleton
           columns={columns}
-          status="start"
+          days
+          status
           count={SKELETON_ROWS}
           className="fw-panel"
         />
@@ -257,39 +230,14 @@ export function InvoicesTable({ profileId, tokens, onRequest }: InvoicesTablePro
             rowHref={invoiceHref}
             rowLabel={(inv) => [invoiceNumber(inv.number), label(inv)].filter(Boolean).join(", ")}
             columns={columns}
-            phone={(inv) => ({
-              leading: (
-                <span className="hidden phone:contents">
-                  <InitialsAvatar
-                    name={clientName(inv)}
-                    fallback={<FileText className="size-5" />}
-                  />
-                </span>
-              ),
-              title: (
-                <>
-                  <span className={label(inv) ? "phone:hidden" : undefined}>
-                    {invoiceNumber(inv.number)}
-                  </span>
-                  {label(inv) ? (
-                    <span className="ml-1 font-normal text-muted phone:ml-0 phone:font-semibold phone:text-ink">
-                      {" "}
-                      {label(inv)}
-                    </span>
-                  ) : null}
-                </>
-              ),
-              time: label(inv) ? (
-                <span className="hidden phone:inline">{invoiceNumber(inv.number)}</span>
-              ) : undefined,
-              detail: <StatusPill status={invoiceStatus(inv)} />,
-              value: <InvoiceAmount invoice={inv} tokens={tokens} nowrap className="justify-end" />,
-              meta: inv.dueDate ? (
-                <span className="text-xs text-muted">
-                  {COPY.due(formatDueDateShort(inv.dueDate, now))}
-                </span>
-              ) : undefined,
-            })}
+            day={(inv) => inv.createdAt}
+            phone={(inv) =>
+              invoiceRow(inv, {
+                tokens,
+                detail: label(inv),
+                noDetail: onRequest ? COPY.noNote : COPY.noClient,
+              })
+            }
             footer={
               list.hasNextPage ? (
                 <Button

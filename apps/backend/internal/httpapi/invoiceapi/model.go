@@ -65,6 +65,7 @@ type invoiceRowJSON struct {
 	ClosesAt      string            `json:"closesAt"` // expiresAt, or the reopened close
 	PaymentStatus string            `json:"paymentStatus"`
 	State         string            `json:"state,omitempty"`
+	CreatedAt     string            `json:"createdAt"`
 }
 
 type rowClientJSON struct {
@@ -87,7 +88,7 @@ func toInvoiceRowJSON(inv invoice.Invoice) invoiceRowJSON {
 		Note: httpio.OrNull(inv.Note), DueDate: httpio.OrNull(inv.DueDate), Metadata: metadataOf(inv),
 		Client:  rowClientJSON{Name: httpio.OrNull(inv.ClientName), Email: httpio.OrNull(inv.ClientEmail)},
 		ChainID: inv.ChainID, Token: inv.Token, Amount: inv.Amount.String(), ClosesAt: inv.ClosesAt.Format(time.RFC3339),
-		PaymentStatus: inv.PaymentStatus, State: inv.State}
+		PaymentStatus: inv.PaymentStatus, State: inv.State, CreatedAt: inv.CreatedAt.UTC().Format(time.RFC3339)}
 	if inv.StoreID != "" {
 		out.Store = &rowStoreJSON{Name: inv.StoreName}
 	}

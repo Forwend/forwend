@@ -17,8 +17,9 @@ import { ACTIVITY_COPY } from "@/features/activity/constants/activity-copy";
 import { activityStatus } from "@/features/activity/lib/activity";
 import type { ActivityItem } from "@/features/activity/types/activity";
 import { invoiceNumber } from "@/features/invoices/lib/invoices";
-import { ChainBadge, hasChainBadge } from "@/shared/components/chains/chain-badge";
+import { ChainBadge } from "@/shared/components/chains/chain-badge";
 import { ExplorerLink } from "@/shared/components/chains/explorer-link";
+import { NetworkWords } from "@/shared/components/chains/network-words";
 import { type DataColumn, DataTable, DataTableSkeleton } from "@/shared/components/data-table";
 import { ListFilters } from "@/shared/components/list-filters";
 import { ListToolbar } from "@/shared/components/list-toolbar";
@@ -32,7 +33,6 @@ import { MONEY_COPY } from "@/shared/constants/money-copy";
 import { PAYMENT_STATE_FILTERS } from "@/shared/constants/payment-state";
 import { useListFilters } from "@/shared/hooks/use-list-filters";
 import { useShownData } from "@/shared/hooks/use-shown-data";
-import { chainName } from "@/shared/lib/chains";
 import { dayTime, timeOfDay } from "@/shared/lib/dates";
 import { exactDigits } from "@/shared/lib/money";
 import { narrowedBy } from "@/shared/lib/payment-state";
@@ -89,7 +89,7 @@ const COLUMNS: DataColumn<Row>[] = [
         <Lead item={item} />
         <span className="truncate font-medium text-ink">
           {eventName(item)}
-          <NetworkWords item={item} />
+          <NetworkWords chainId={anyOption(item) ? undefined : item.chainId} />
         </span>
         {isSplit(item) ? <Badge tone="neutral">{ACTIVITY_COPY.extraHeld}</Badge> : null}
       </span>
@@ -187,9 +187,8 @@ function ProfileActivity({ profileId, emptyAction }: ActivityListProps) {
       ) : !data ? (
         <DataTableSkeleton
           columns={COLUMNS}
-          leading
           days
-          status="end"
+          status
           count={skeletonRows}
           className="fw-panel overflow-hidden"
         />
@@ -264,15 +263,6 @@ function Lead({ item, large = false }: { item: ActivityItem; large?: boolean }) 
   );
 }
 
-function NetworkWords({ item }: { item: ActivityItem }) {
-  if (anyOption(item)) return <span className="sr-only">, {MONEY_COPY.anyNetwork}</span>;
-  return hasChainBadge(item.chainId) ? (
-    <span className="sr-only">, {chainName(item.chainId)}</span>
-  ) : (
-    <span className="ml-1 font-normal text-muted"> {chainName(item.chainId)}</span>
-  );
-}
-
 function For({ item }: { item: ActivityItem }) {
   const { who, ref } = forParts(item);
   if (!who && !ref) return <span className="text-subtle">—</span>;
@@ -312,7 +302,7 @@ function phoneRow(item: ActivityItem) {
     title: (
       <>
         {eventName(item)}
-        <NetworkWords item={item} />
+        <NetworkWords chainId={anyOption(item) ? undefined : item.chainId} />
       </>
     ),
     time: <time dateTime={item.at}>{timeOfDay(item.at)}</time>,

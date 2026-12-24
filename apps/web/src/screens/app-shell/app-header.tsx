@@ -106,12 +106,12 @@ export function AppHeader({
         <Link
           href={bar.back}
           aria-label={HEADER_COPY.back}
-          className={`${iconButtonClasses("md")} -ml-3 sm:hidden`}
+          className={`${iconButtonClasses("md")} -ml-4.5 sm:hidden`}
         >
           <ChevronLeft aria-hidden className="size-[var(--fw-icon-md)]" />
         </Link>
       ) : null}
-      <div className={bar?.back ? "max-sm:hidden lg:hidden" : "phone:-ml-2 lg:hidden"}>
+      <div className={bar?.back ? "max-sm:hidden lg:hidden" : "phone:-ml-1 lg:hidden"}>
         {account}
       </div>
       {bar ? (
@@ -192,7 +192,12 @@ export function AppHeader({
       </button>
 
       <div inert={pending} className={bar?.back ? "contents max-sm:hidden" : "contents"}>
-        <NotificationsMenu profileId={active.profileId} transfers={money} viewAllHref={viewAll} />
+        <NotificationsMenu
+          profileId={active.profileId}
+          transfers={money}
+          viewAllHref={viewAll}
+          className="phone:-mr-2.5"
+        />
       </div>
 
       <div inert={pending} className="hidden items-center gap-2 lg:flex">

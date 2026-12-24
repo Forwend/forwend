@@ -27,7 +27,7 @@ export const STORES_COPY = {
   },
   originCount: (count: number) => (count === 1 ? "1 origin" : `${count} origins`),
   noOrigins: "None",
-  closesIn: (after: string) => `Closes after ${after}`,
+  closesIn: (after: string) => `Checkouts close after ${after}`,
   failed: "We could not load your stores.",
   gone: "This store is not in your list anymore.",
   backToList: "Back to stores",

@@ -16,7 +16,7 @@ export const SETTINGS_COPY = {
     passkeyAdded: (date: string, where: string | null) =>
       where ? `${where}, added ${date}` : `Added ${date}`,
     passkeyUsed: (date: string, where: string | null) =>
-      where ? `${where}, last used ${date}` : `Last used ${date}`,
+      where ? `${where}, used ${date}` : `Last used ${date}`,
     addPasskey: "Add a passkey",
     passkeyHint: "Use your face, fingerprint or PIN instead of a code.",
     passkeyFailed: "The passkey was not added. Try again.",
@@ -39,8 +39,8 @@ export const SETTINGS_COPY = {
     setUp: "Set up",
     addMethod: (name: string) => `Add ${name.toLowerCase()}`,
     passkeyMethodHint: "Face, fingerprint or PIN",
-    appMethodHint: "Codes from an authenticator app",
-    twoStepNeeded: "Needed to send money or export a key.",
+    appMethodHint: "6-digit codes",
+    twoStepNeeded: "Needed to send money",
     removeMethodTitle: (name: string) => `Remove ${name.toLowerCase()} from two-step?`,
     removeMethodLeft: (other: string) =>
       `You'll confirm sends and key exports with your ${other.toLowerCase()} instead.`,

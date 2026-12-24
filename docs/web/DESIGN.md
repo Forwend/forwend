@@ -277,7 +277,9 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - An email and a Google account with the same address are one row, Email and Google.
     - Under them: Sign out, and Sign out of all devices with its dialog.
   - Passkeys (R-217) have rows of their own, newest first, each with a fingerprint mark and Remove.
-    - A row names the password manager, or Passkey, then one line: "Safari on macOS, last used Nov 5" ("added" before first use).
+    - A row names the password manager, or Passkey, then one line: "Safari on macOS, used Nov 5" ("added" before first use).
+    - The one two-step uses has a Two-step badge in Remove's place, which says why it stays.
+    - A row is two lines at most: a long name or line is cut, and its title holds the whole.
     - Each Remove is named apart: a passkey with no name adds where it was made.
     - Add a passkey stays under them, for each device the owner signs in on.
     - Remove asks in a small dialog, Keep it or Remove. Adding or removing first confirms it's you, in place.
@@ -475,17 +477,21 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - An end column (an amount) is never cut: it takes its content's width, and the text columns give way.
   - Narrower than 48rem the rows become two short lines, each with a part at its end.
     - First what it is and the amount, then the details and the status.
-    - Only the title, time and details are cut. Under 22.4rem of screen the time goes, so the title has room.
+    - Only the title and details are cut. A time that leaves the title under 5.5rem goes whole, so the name stays readable.
   - A table never breaks into day bands: the date is a column.
     - Activity and Payments write it "Today, 2:14 PM", as Transactions does.
-    - Their phone rows sit under day headings, with the time after the title.
+    - Their phone rows, and those of Invoices, sit under day headings, with the time after the title.
   - Loading shows `DataTableSkeleton` with the table's own columns where the list passes them (Activity, Payments,
     Invoices); Transactions draws its own, the same way.
     - The real headers stay, and each cell has its shape: a round icon and a bar, a pill, or an end bar.
-    - Phone rows have the real rows' two lines, with the icon and day heading where the list has them.
+    - Phone rows have the real rows' two lines and icon, with the day heading where the list has one.
   - A failed read is one `LoadError` with Try again; an empty list says what fills it and offers its next step.
   - A filter with no rows names the list ("No payments match") and what narrowed it ("Search “mara”, status
     Closed unpaid."), with a button to clear it.
+- Every list of records draws one row, on every screen size (`RowTile`, `RowName`).
+  - An icon of its kind leads it, with the network's logo on the corner when it has one. Clients show their initials.
+  - Its phone row: the name, its time or date, the amount with a small unit; then one detail and the status's icon and words.
+    - A row leaves out what its record has not: a store has no amount, and a payment link no date.
 - One status filter on every payment list (Payments, Invoices, Activity): `paymentStateGroup`, shown by `ListFilters`.
   - All, then the D-114 states: Waiting for payment, Confirming, Partially paid, Paid, Overpaid, Closed unpaid, Canceled.
   - Each option has its status pill's label and icon. In wallet is a wallet state, so it is a column, not a status.
@@ -623,6 +629,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   A store's page is a record page (project ID with Copy, Edit for stores.write) with its payments:
   - Add store sits at the right above the table (in the top bar on phones). No intro line.
   - The table shows the store, its project ID, when its checkout closes and its allowed origins.
+    - The phone row shows only when checkouts close; the origins are on the store's page.
   - New store and Edit store are step forms, as New client is (see the step form layout).
   - The store's page shows the project ID with a Copy button; the form does not. A store has no delete.
     - Phones show the ID short, and a tap shows it whole. Payments leads the page's tiles.
@@ -650,6 +657,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
       the title, and "+n" for more.
     - Store shows only on the widest tables; the phone row and the payment page still name the store or source.
     - Testnet is a neutral badge on each row, so it never outshouts a status that needs action.
+      The phone row says it as plain text, first on the second line, where it is never cut.
     - A payment the customer sent from another chain shows NEAR's mark and name in a quiet outline (R-239).
       The phone row says it too; the overview's latest payments say "via NEAR Intents". A deposit 1Click returned
       gets none.
@@ -776,7 +784,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - Failed store, billing or token loads show explicit retry actions; empty acceptance never restores disabled tokens.
 - Payment links (R-140) sits after Invoices in the Get paid group of a merchant or freelancer.
   - It is laid out like Stores: New link above the table at its right (for roles that can make links).
-  - The table shows the link with its `/l/<slug>`, the amount, a status badge and visits, paid purchases and reserved slots.
+  - The table shows the link with its `/l/<slug>`, the amount, a status badge and visits, paid purchases and, when there are any, reserved slots.
   - The status is On, Off, Ended, Limit reached or Setup needed; only On is green.
   - Test links keep their mode label in lists and details; public checkout shows Testnet beside the payee.
   - The link page reads one link (`GET /links/{id}`) and opens with `DetailHeader`: a link icon tile, the title with
@@ -907,7 +915,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - A change adds Change proposed (its title and amount) and its acceptance (with the client's email here).
   - Billed to follows Record, like an invoice's.
 - Invoices table (R-253): one line per invoice, as the template's list draws it.
-  - Columns: Invoice, Client (an initials avatar and name), Title, Store, Due, Status, Network, Amount.
+  - Columns: Invoice (the icon with its network, then the number), Client, Title, Store, Due, Status, Amount.
     - Amount is the last figure, as on the other money lists; the copy button follows it.
   - A late invoice's due date is in the warning color; on hover it says how many days late.
   - Closed checkouts read "Closed unpaid" or "Closed, partially paid", the history's words.
@@ -918,8 +926,10 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - Narrower, it is one warning-tinted strip that opens to every invoice it counts.
     - On phones the strip is one line: how many are late or partly paid, and the total.
     - Nothing shows while it loads or when nothing needs attention. Requests have none.
-  - Phone rows: the client's initials, then "Mara Ilić" and a quiet "INV-0012" with the amount at the end.
-    - Under them the status, and "Due Nov 20" at the end. A request shows its note in the client's place.
+  - Phone rows (`invoiceRow`) are a payment's rows, under day headings; a client's page lists its invoices the same way.
+    - "INV-0012" and a quiet time with the amount at the end, then the client and the status.
+    - While it can still be paid, "Due Nov 20" takes the time's place.
+    - A request shows its note in the client's place, and a client's page the title.
 - Activity rows name what happened in Event, and who and what for in For ("Mara Ilić" then a quiet "INV-0012", or "order-1042").
   - So two invoices for one client never read the same.
   - A deposit split between the owner and the payer reads "Payment received" with an "Extra held" label.
@@ -1108,6 +1118,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - Under the invoice a quiet line says the page count.
     - The form's card takes 35rem here, so the page beside it stays readable.
   - Below extra-large screens the footer's Preview button opens it as a sheet over the form.
+    - In the sheet Fit shows the page's whole width, so it stays readable; the pane scrolls down it.
     - In the sheet the three views span its width; zoom out, the level, zoom in and Fit sit on a row under them.
     - The sheet ends with "Back to Items, where you left it"; the form stays as it was.
 - Money actions are round icon buttons with the label underneath; on phones, square tiles that share the full width.
@@ -1763,7 +1774,9 @@ Product wording: [PRODUCT.md](PRODUCT.md). Code rules: [rules.md](rules.md). Ima
 - A record's actions are equal tiles, each icon over its word (`fw-tiles`). The main one is lime, and More is last.
 - Menus, selects, date pickers and dialogs all open as bottom sheets.
   - Each has a grip and a title. A drag down, the back gesture, a tap outside or Escape closes it.
-  - It stays above the keyboard. Its answers fill the width, 56px tall, with the main one on top.
+  - It stays between the screen's top and the keyboard, also when the browser pans the page. A pinch never moves it.
+  - Its answers fill the width, 56px tall, with the main one on top.
+  - A picker with a search opens on its list. On touch screens only a tap on the search opens the keyboard.
 - A form is the whole screen (`data-phone-flow`), with no app header or tab bar.
   - Its bar (`FlowBar`) has an X, or Back after the first step, then the form's name and "Step 1 of 3".
   - Fields look as they do on a desktop, 44px tall, with the same edge and corners (`radius-field`).
@@ -1776,6 +1789,7 @@ Product wording: [PRODUCT.md](PRODUCT.md). Code rules: [rules.md](rules.md). Ima
 - While a page or sheet loads it has the loaded one's parts, sizes and places, so nothing jumps when the data arrives.
   - Tiles, folds and the main action each have a placeholder: `fw-tiles`, `FoldSkeleton`, `PhoneActionSkeleton`.
   - A loading form already shows its bar, so it can be closed.
+- The top bar's first and last icons line up with the page's text on both sides, as do a form's X and its step.
 - Page titles: the top bar names the page. No big title sits under the bar.
   - The name is one line, semibold. It truncates before any icon moves.
   - The overview: the account, the profile's name, then search and the bell. The name opens the profile sheet.

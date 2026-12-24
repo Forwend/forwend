@@ -7,6 +7,7 @@ import { CLIENTS_COPY as COPY } from "@/features/clients/constants/clients-copy"
 import type { Client } from "@/features/clients/types/clients";
 import { useGetInvoicesInfiniteQuery } from "@/features/invoices/api/invoices-api";
 import { InvoiceAmount } from "@/features/invoices/components/invoice-amount";
+import { InvoiceName, invoiceRow } from "@/features/invoices/components/invoice-row";
 import { INVOICES_COPY } from "@/features/invoices/constants/invoices-copy";
 import { invoiceNumber, invoiceStatus } from "@/features/invoices/lib/invoices";
 import type { InvoiceSummary } from "@/features/invoices/types/invoices";
@@ -16,7 +17,7 @@ import { LoadError } from "@/shared/components/load-error";
 import { LIVE_QUERY } from "@/shared/config/refresh";
 import { APP_ROUTES } from "@/shared/config/routes";
 import { SEARCH_PARAM } from "@/shared/constants/search";
-import { formatDueDate, formatDueDateShort } from "@/shared/lib/dates";
+import { formatDueDate } from "@/shared/lib/dates";
 import { apiSearch } from "@/shared/lib/search";
 import { withParam } from "@/shared/lib/url-params";
 
@@ -32,6 +33,7 @@ export function ClientInvoices({ profileId, client }: ClientInvoicesProps) {
   const search = apiSearch(client.email ?? client.name) ?? "";
   const list = useGetInvoicesInfiniteQuery({ profileId, q: search }, LIVE_QUERY);
   const tokens = useGetProfileTokensQuery(profileId);
+  const known = tokens.currentData ?? (tokens.isError ? [] : null);
   const rows = list.currentData?.pages[0]?.items ?? [];
   const all = `${APP_ROUTES.invoices}${withParam("", SEARCH_PARAM, search)}`;
 
@@ -58,7 +60,7 @@ export function ClientInvoices({ profileId, client }: ClientInvoicesProps) {
           retrying={list.isFetching}
         />
       ) : !list.currentData ? (
-        <DataTableSkeleton leading={false} status="end" count={3} className="fw-panel" />
+        <DataTableSkeleton days status count={3} className="fw-panel" />
       ) : rows.length === 0 ? (
         <EmptyState icon={FileText} title={COPY.noInvoices} description={COPY.noInvoicesText} />
       ) : (
@@ -72,10 +74,8 @@ export function ClientInvoices({ profileId, client }: ClientInvoicesProps) {
             {
               key: "invoice",
               header: INVOICES_COPY.columns.invoice,
-              className: "w-28",
-              cell: (inv) => (
-                <span className="font-medium text-ink">{invoiceNumber(inv.number)}</span>
-              ),
+              className: "w-40",
+              cell: (inv) => <InvoiceName invoice={inv} />,
             },
             {
               key: "title",
@@ -110,35 +110,17 @@ export function ClientInvoices({ profileId, client }: ClientInvoicesProps) {
               cell: (inv) => (
                 <InvoiceAmount
                   invoice={inv}
-                  tokens={tokens.currentData ?? (tokens.isError ? [] : null)}
+                  tokens={known}
                   nowrap
                   className="justify-end text-ink"
                 />
               ),
             },
           ]}
-          phone={(inv) => ({
-            title: inv.title ?? invoiceNumber(inv.number),
-            detail: (
-              <>
-                {inv.title ? invoiceNumber(inv.number) : null}{" "}
-                {inv.dueDate ? (
-                  <span className={inv.title ? "ml-2" : undefined}>
-                    {INVOICES_COPY.due(formatDueDateShort(inv.dueDate, new Date()))}
-                  </span>
-                ) : null}
-              </>
-            ),
-            value: (
-              <InvoiceAmount
-                invoice={inv}
-                tokens={tokens.currentData ?? (tokens.isError ? [] : null)}
-                nowrap
-                className="justify-end"
-              />
-            ),
-            meta: <StatusPill status={invoiceStatus(inv)} />,
-          })}
+          day={(inv) => inv.createdAt}
+          phone={(inv) =>
+            invoiceRow(inv, { tokens: known, detail: inv.title, noDetail: INVOICES_COPY.noTitle })
+          }
         />
       )}
     </section>

@@ -1,0 +1,111 @@
+{
+  "id": "F554",
+  "type": "fix",
+  "behavior": "On a phone, pickers, the invoice preview and every list work and look alike",
+  "acceptance": [
+    "On a touch screen, opening a saved client or country picker shows the list with no keyboard and no page shift; only a tap on the search box opens the keyboard, and then the sheet's title, search box and results stay in view above it.",
+    "On a phone the invoice preview shows the readable invoice across the pane's width, also in Safari; zoom in and out work, and a pinch moves no sheet.",
+    "Invoices, Requests, a client's invoices, Payment links, Stores and Jobs use the row of a store's payments: an icon tile, the name with a quiet time or date, one detail line, the amount with a small unit, and the status with its icon. Invoice lists sit under day headings.",
+    "On phones the top bar's avatar and last icon line up with the page's content on both sides, on every page.",
+    "In Security each passkey and two-step row is at most two lines on a phone 360 px wide or more."
+  ],
+  "dependsOn": [],
+  "state": "verified",
+  "verification": [
+    "web-e2e"
+  ],
+  "refs": [
+    "R-86",
+    "R-134",
+    "R-255"
+  ],
+  "keep": [],
+  "review": true,
+  "notes": [
+    "2026-12-24 review pass by reviewer: Independent review over four rounds: PASS on the whole change. Fixed on the way: long store websites, missing date and state on Jobs rows, hardware keyboard in the picker, preview flicker with visible scrollbars, names squeezed by the time, a cut Testnet badge. The last doc sentence is the reviewer's own request."
+  ],
+  "blockedReason": null,
+  "evidence": {
+    "version": 3,
+    "status": "passed",
+    "at": "2026-12-24T12:57:16Z",
+    "checks": [
+      {
+        "id": "harness",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.2,
+        "log": ""
+      },
+      {
+        "id": "docs-check",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.0,
+        "log": ""
+      },
+      {
+        "id": "structure-check",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.3,
+        "log": ""
+      },
+      {
+        "id": "lint",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.3,
+        "log": ""
+      },
+      {
+        "id": "typecheck",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.2,
+        "log": ""
+      },
+      {
+        "id": "backend-affected",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.0,
+        "log": "",
+        "cached": true
+      },
+      {
+        "id": "backend-e2e",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 14.2,
+        "log": ""
+      },
+      {
+        "id": "web-e2e",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 25.6,
+        "log": ""
+      }
+    ],
+    "taskHash": "31920d8b5bd9c8cc",
+    "filesHash": "ab69e8ce216b3257",
+    "proof": {
+      "1": "web-e2e: builds and passes; a new signed-in test proves the picker opens unfocused (fails on the old code), and a script measured title, search and list inside the view above a simulated panning keyboard in Chromium and WebKit",
+      "2": "web-e2e: builds and passes; measured in WebKit and Chromium at phone width: the invoice fills the pane at 40 percent with its text at the same scale",
+      "3": "web-e2e: builds and passes; pictures of all six lists at 390 and 1440 px, 35 signed-in specs pass on a stand-in",
+      "4": "web-e2e: builds and passes; header edges measured on 40 app pages at 390 px",
+      "5": "web-e2e: builds and passes; Security rows measured at 360 and 390 px"
+    },
+    "review": {
+      "result": "pass",
+      "by": "reviewer",
+      "summary": "Independent review over four rounds: PASS on the whole change. Fixed on the way: long store websites, missing date and state on Jobs rows, hardware keyboard in the picker, preview flicker with visible scrollbars, names squeezed by the time, a cut Testnet badge. The last doc sentence is the reviewer's own request.",
+      "at": "2026-12-24T12:58:35Z",
+      "filesHash": "ab69e8ce216b3257"
+    }
+  },
+  "branch": "fix/f554-phone-pickers-invoice",
+  "baseCommit": "e92f423149135f639818e8a538a65d701d343d00",
+  "failedVerifies": 0
+}
