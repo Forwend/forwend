@@ -140,9 +140,9 @@ Every control comes from `@forwend/ui-web`; a link that looks like a button uses
   - It is 40px in toolbars and forms, and 32px beside a chart or in a panel's header.
   - If it still can't fit, the track scrolls sideways, fading at the edge that has more (a scroll-driven mask).
   - The raised pill sits inside the track, so it scrolls with the options.
-  - On phones it has no track: the chosen option is a flat gray tile, 44px tall, and the options share the full width.
+  - Phones show the same track and pill, 44px tall, and the options share the full width.
   - With more than four options, a phone shows a select menu instead.
-- Tabs (`Tabs`) that switch panels in place use the same track and sliding pill, at 40px, full width on phones.
+- Tabs (`Tabs`) that switch panels in place use the same track and sliding pill, at 40px; on phones 44px and full width.
 - A longer choice (the status of payments, invoices, requests and activity) is a select menu: a secondary button showing the
   choice with its icon (and the filter's name from small screens up), opening a menu of every option.
   - An option can sit in under the one above it (`nested`), as a store under its profile. A long list scrolls.
@@ -682,6 +682,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
       - Once settled the headline reads In your wallet, so the status shows only while money is held.
     - Before money the first figure is Requested.
     - Until a token is locked, a last cell reads Accepts: an `AssetStack` and "4 options, the customer picks".
+      - Phones leave this cell out.
     - The owner sees no fee or wallet figure on a payment canceled or closed unpaid.
   - How the money moved (R-248) is one list for every movement.
     - A row has a node on one connecting line, a title, where and when under it, the amount, and the explorer link.
@@ -1150,6 +1151,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - A part a step brings rises 4px and fades in on `duration-base`: the picker, Show address, the chosen option's row,
     the address, what was seen.
   - What a step replaces goes at once.
+  - Phones only fade: a part that moved would carry the fixed main action away from the screen's foot.
   - The network's line under the amount keeps its place while the payer picks, so its text arriving moves nothing.
 - `/pay/<token>` (R-68) is the payee's page, laid out as hosted checkouts split it. It has no Forwend header: Forwend
   shows only in the footer.
@@ -1258,7 +1260,8 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
       - A phone has no room for both, so its sheet is two steps (R-236):
         - First the networks, one full row each: logo, name, how many tokens, a chevron.
         - A tap shows that network's tokens under a Back row with the network's logo and name.
-        - Back takes the focus on the way in; the network's row takes it on the way out.
+        - With the keyboard, Back takes the focus on the way in, and the network's row on the way out.
+        - After a tap the list itself takes the focus, so no ring shows.
         - The token search sits on top at both steps and looks across every network.
         - A list that takes another's place fades in from a slight blur (`fw-step-in`); nothing slides.
       - While the tokens load, the sheet shows a search bar and six rows of its own shape.
@@ -1385,10 +1388,12 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - The page uses the full content width.
     - From large screens a main column sits beside a 20rem side column (22rem from extra-large screens).
   - The amount card leads the main column: the money on the left, the money line on the right from large screens.
-  - The money's label names the figure: Amount due, Still due, In your wallet, Not paid, or Amount.
+  - The money's label names the figure: Amount due, Still due, In your wallet, or Amount.
+    - Not paid names the rest of a part-paid invoice whose checkout closed. A closed unpaid one reads Amount.
   - The figure is the page's one large type (`BigAmount`). A canceled invoice's figure is faded.
   - Under it the token mark with "USDC on Base", or "Client picks the token".
-  - When the state adds a fact beyond Details, one sentence follows ("3 days late. The link works until Jan 5.").
+  - An overdue invoice adds one line, "3 days late.". No other state gets a line (R-77).
+    - The status, Progress and Details already say the rest, with the dates.
   - The money line (R-228) is a ruled statement: "Client pays", then each fee with a minus, then "You receive".
     - The fees are Network fee and Platform fee.
     - Each term is a row, the term left and the amount right; the result is bold under a rule.
@@ -1739,7 +1744,7 @@ Product wording: [PRODUCT.md](PRODUCT.md). Code rules: [rules.md](rules.md). Ima
 - The page is one surface, and no line touches the screen's edge.
   - `fw-panel` has no border, ground or corners there. Its rows line up with the page's text.
   - Groups have no gray ground, and rows have no dividers: space holds them apart.
-  - Gray fills only what is pressed or typed in: a tile, a quiet button, the search field, the chosen segment.
+  - Gray fills only what is pressed or typed in: a tile, a quiet button, the search field, a segmented control's track.
   - The pay page and the quote have one outlined card each, for what is to be paid.
 - A row uses both of its ends.
   - A record's row leads with a 44px square tile (`fw-row-tile`): its icon or initials.
@@ -1752,7 +1757,8 @@ Product wording: [PRODUCT.md](PRODUCT.md). Code rules: [rules.md](rules.md). Ima
   - It stays above the keyboard. Its answers fill the width, 56px tall, with the main one on top.
 - A form is the whole screen (`data-phone-flow`), with no app header or tab bar.
   - Its bar (`FlowBar`) has an X, or Back after the first step, then the form's name and "Step 1 of 3".
-  - Fields and default buttons are 48px tall, and the main action is 56px. A field's edge has 3:1 contrast.
+  - Fields look as they do on a desktop, 44px tall, with the same edge and corners (`radius-field`).
+  - Default buttons are 48px tall, and the main action is 56px.
 - Long or rare content waits behind a line that opens in place (`Fold`).
 - A record's, pay page's and quote's key figure is centered, as large as its characters leave room for (`PHONE_FIGURE`).
   - The balance and Analytics set their figure at the start, over the chart.

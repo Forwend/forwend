@@ -9,7 +9,7 @@ import { cx } from "../../lib/cx";
  * It clips its overflow, so on touch it grows to 44px and each item's hit area fills the gaps.
  */
 export const SEGMENT_TRACK =
-  "fw-scroll-fade relative m-0 min-w-0 max-w-full overflow-x-auto overscroll-x-contain rounded-pill bg-surface-2 [scrollbar-width:none] pointer-coarse:h-11 pointer-coarse:p-0.5 phone:rounded-none phone:bg-transparent phone:p-0";
+  "fw-scroll-fade relative m-0 min-w-0 max-w-full overflow-x-auto overscroll-x-contain rounded-pill bg-surface-2 [scrollbar-width:none] pointer-coarse:h-11 pointer-coarse:p-0.5 phone:h-11 phone:p-0.5";
 
 export const SEGMENT_SIZES = {
   sm: { track: "h-8 p-0.5", item: "h-7" },
@@ -17,14 +17,14 @@ export const SEGMENT_SIZES = {
 } as const;
 
 const ITEM =
-  "relative grid min-w-11 cursor-pointer place-items-center whitespace-nowrap rounded-pill text-sm font-medium text-muted transition-colors hover:text-ink data-selected:text-ink focus-visible:-outline-offset-2 has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-focus pointer-coarse:h-10 pointer-coarse:before:absolute pointer-coarse:before:-inset-x-px pointer-coarse:before:-inset-y-0.5 phone:h-9 phone:rounded-segment phone:data-selected:font-semibold phone:pointer-coarse:before:inset-x-0 phone:pointer-coarse:before:-inset-y-1";
+  "relative grid min-w-11 cursor-pointer place-items-center whitespace-nowrap rounded-pill text-sm font-medium text-muted transition-colors hover:text-ink data-selected:text-ink focus-visible:-outline-offset-2 has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-focus pointer-coarse:h-10 pointer-coarse:before:absolute pointer-coarse:before:-inset-x-px pointer-coarse:before:-inset-y-0.5 phone:h-10";
 
 // Server HTML has no measured indicator yet, so the selected item raises itself until it is placed.
 const ITEM_UNPLACED =
-  "data-selected:bg-surface data-selected:shadow-sm dark:data-selected:bg-[color-mix(in_oklab,var(--fw-ink)_12%,var(--fw-surface-2))] phone:data-selected:bg-segment phone:data-selected:shadow-none";
+  "data-selected:bg-surface data-selected:shadow-sm dark:data-selected:bg-[color-mix(in_oklab,var(--fw-ink)_12%,var(--fw-surface-2))]";
 
 const INDICATOR =
-  "pointer-events-none absolute top-0 left-0 rounded-pill bg-surface shadow-sm dark:bg-[color-mix(in_oklab,var(--fw-ink)_12%,var(--fw-surface-2))] phone:rounded-segment phone:bg-segment phone:shadow-none";
+  "pointer-events-none absolute top-0 left-0 rounded-pill bg-surface shadow-sm dark:bg-[color-mix(in_oklab,var(--fw-ink)_12%,var(--fw-surface-2))]";
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 

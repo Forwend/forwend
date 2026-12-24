@@ -35,7 +35,7 @@ import { FADE_IN } from "@/shared/constants/motion";
 import { API_PAYMENT_STATUSES } from "@/shared/constants/payment-state";
 import { PHONE_FIGURE } from "@/shared/constants/phone-figure";
 import { chainName } from "@/shared/lib/chains";
-import { shortDate, timeOfDay } from "@/shared/lib/dates";
+import { timeOfDay } from "@/shared/lib/dates";
 import { amountText, exactAmount } from "@/shared/lib/money";
 import { walletStateOf, walletStuck } from "@/shared/lib/payment-state";
 
@@ -53,7 +53,7 @@ export interface InvoiceAmountPanelProps {
   steps: readonly RecordStep[];
 }
 
-/** The amount that matters now, one sentence on where it stands, and the money as one sum. */
+/** The amount that matters now, how late it is, and the money as one sum. */
 export function InvoiceAmountPanel({
   invoice,
   clientName,
@@ -88,31 +88,14 @@ export function InvoiceAmountPanel({
       ? COPY.inWallet
       : paidAt
         ? COPY.amount
-        : ended
-          ? COPY.notPaid
-          : owing
-            ? COPY.stillDue
-            : waiting
-              ? COPY.amountDue
-              : COPY.amount;
+        : owing
+          ? ended
+            ? COPY.notPaid
+            : COPY.stillDue
+          : waiting
+            ? COPY.amountDue
+            : COPY.amount;
   const figure = paidAt && settled && fees ? fees.net : owing ? amount - received : amount;
-  // Due date and paid date live in Details; only state facts not shown there belong here.
-  const sentence: readonly [string, string | null] | null = canceled
-    ? [COPY.say.canceled, null]
-    : paidAt
-      ? null
-      : ended
-        ? [COPY.say.closed(shortDate(invoice.closesAt)), null]
-        : status === PAYMENT_STATUS.overdue && invoice.dueDate
-          ? [
-              COPY.say.late(-daysUntilDue(invoice.dueDate, new Date())),
-              COPY.say.until(shortDate(invoice.closesAt)),
-            ]
-          : owing
-            ? [COPY.say.rest, null]
-            : status === PAYMENT_STATUS.detected || status === PAYMENT_STATUS.confirming
-              ? [COPY.say.arriving, null]
-              : null;
   // A fee of 0 is no term.
   const returnTx = shown?.amounts?.lastReturnTxHash;
   const feeTerms: MoneyTerm[] = fees
@@ -217,10 +200,10 @@ export function InvoiceAmountPanel({
                 </>
               ) : null}
             </p>
-            {sentence ? (
-              <p className="mt-4 max-w-prose text-sm phone:mt-2 sm:text-base">
-                <b className="font-semibold text-ink">{sentence[0]}</b>
-                {sentence[1] ? <span className="text-muted"> {sentence[1]}</span> : null}
+            {/* Any other state is already in the status, Progress and Details. */}
+            {status === PAYMENT_STATUS.overdue && invoice.dueDate ? (
+              <p className="mt-4 text-sm font-semibold text-ink phone:mt-2 sm:text-base">
+                {COPY.daysLate(-daysUntilDue(invoice.dueDate, new Date()))}
               </p>
             ) : null}
             {wait ? (

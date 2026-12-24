@@ -1,0 +1,103 @@
+{
+  "id": "F550",
+  "type": "fix",
+  "behavior": "On a phone the shared controls look and behave as on a desktop, the main action stays at the foot, and a record page says each thing once",
+  "acceptance": [
+    "Under 640 px, pressing, hovering, opening or disabling a record's action tile changes only its icon square; the area behind its word stays clear.",
+    "At every width an invoice page has no sentence under the amount that repeats its status, Progress or Details; an overdue one still says how many days late it is.",
+    "From 640 px up the header buttons look and react as before.",
+    "Under 640 px a payment with no token chosen has no Accepts line; from 640 px up it stays.",
+    "Under 640 px every segmented control and Tabs has the same track and raised pill as on a desktop, in light and dark, 44 px tall, and no option is cut off from 320 px up.",
+    "Under 640 px every field has the desktop's edge and corners and is 44 px tall; a search field and the filter button beside it have one height.",
+    "In the pay page's token sheet every logo has one size and every name starts at the same place, and after a tap no focus ring shows; with the keyboard, Back and the network's row still take the focus.",
+    "On a phone's pay page Show address is at the screen's foot from its first frame when the payer switches between Stablecoin and Any token."
+  ],
+  "dependsOn": [],
+  "state": "verified",
+  "verification": [
+    "web-e2e",
+    "unit"
+  ],
+  "refs": [
+    "R-267",
+    "D-132",
+    "R-77"
+  ],
+  "keep": [],
+  "review": true,
+  "notes": [
+    "2026-12-24 review pass by reviewer: Second independent review passed on the current code. The first one failed: icon-only tiles still filled on press, Tabs were 40 px with a mouse, and the token sheet moved the focus on a desktop. All three were fixed and measured again. Its one docs note, the Tabs height, is applied."
+  ],
+  "blockedReason": null,
+  "evidence": {
+    "version": 3,
+    "status": "passed",
+    "at": "2026-12-24T00:47:35Z",
+    "checks": [
+      {
+        "id": "docs-check",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.0,
+        "log": ""
+      },
+      {
+        "id": "structure-check",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.3,
+        "log": ""
+      },
+      {
+        "id": "lint",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.4,
+        "log": ""
+      },
+      {
+        "id": "typecheck",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.1,
+        "log": ""
+      },
+      {
+        "id": "unit",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 69.3,
+        "log": ""
+      },
+      {
+        "id": "web-e2e",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 31.3,
+        "log": ""
+      }
+    ],
+    "taskHash": "00ed52a9260f21c4",
+    "filesHash": "135054e4154e68cf",
+    "proof": {
+      "1": "web-e2e: the pages build and run; measured at 390 px with hover and press on every tile of 13 record pages, icon-only tiles too: none fills behind its word",
+      "2": "web-e2e: the app's pages build and run; seen at 390 and 1280 px on closed, canceled, part-paid and overdue sample invoices: only the overdue one has a line, 5 days late",
+      "3": "web-e2e: the app's pages build and run; button fills measured at 1000 px before and after are the same",
+      "4": "web-e2e: the app's pages build and run; a waiting payment seen at 390 px without Accepts, and at 800 and 1280 px with it",
+      "5": "web-e2e: the pay page's tabs work; measured at 320 and 390 px on 17 pages: 44 px tall and nothing cut off",
+      "6": "web-e2e: the pay forms work; measured at 390 px on 9 form and list pages: 44 px tall, 10 px corners, the desktop's edge",
+      "7": "web-e2e: the crosschain specs pick a token; measured at 390 px: every logo 24 px, every name at 66 px, no ring after a tap, and the keyboard's focus on Back and on the network's row",
+      "8": "web-e2e: the crosschain specs switch the tabs; measured each frame at 390 px: the button's bottom stays at 844 px, before the fix it started at 641"
+    },
+    "review": {
+      "result": "pass",
+      "by": "reviewer",
+      "summary": "Second independent review passed on the current code. The first one failed: icon-only tiles still filled on press, Tabs were 40 px with a mouse, and the token sheet moved the focus on a desktop. All three were fixed and measured again. Its one docs note, the Tabs height, is applied.",
+      "at": "2026-12-24T00:48:45Z",
+      "filesHash": "135054e4154e68cf"
+    }
+  },
+  "branch": "fix/f550-record-action-tile",
+  "baseCommit": "0cd04f6fa8c7d179840af1c150a554f63b291b56",
+  "failedVerifies": 0
+}

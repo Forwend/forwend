@@ -124,7 +124,7 @@ export function FeeSummary({
                 { value: FEES_PAID_BY.owner, label: COPY.paidBy.owner },
                 { value: FEES_PAID_BY.client, label: COPY.paidBy.client },
               ]}
-              className="bg-line phone:order-last"
+              className="bg-line phone:order-last phone:bg-surface-2"
             />
           </dt>
           <dd className="text-right text-muted tabular-nums phone:ml-auto">

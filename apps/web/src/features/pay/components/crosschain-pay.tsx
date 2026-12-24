@@ -235,7 +235,7 @@ export function CrossChainPay({
               <Button
                 variant="secondary"
                 size="lg"
-                className="w-full phone:justify-between phone:bg-transparent phone:ring-1 phone:ring-field phone:ring-inset phone:px-4 phone:font-normal phone:text-muted"
+                className="w-full phone:h-11! phone:justify-between phone:rounded-field phone:bg-transparent phone:px-3 phone:font-normal! phone:text-subtle phone:ring-1 phone:ring-field phone:ring-inset"
                 onClick={() => setPicking(true)}
               >
                 {PAY_COPY.chooseToken}

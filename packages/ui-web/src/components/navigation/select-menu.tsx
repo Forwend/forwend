@@ -46,7 +46,10 @@ export function SelectMenu<T extends string>({
         <Button
           variant="secondary"
           aria-label={`${triggerLabel ? `${triggerLabel}, ` : ""}${label}: ${chosen?.label ?? ""}`}
-          className={cx("gap-2 pr-3 pl-3.5 phone:pr-3.5 phone:pl-4", className)}
+          className={cx(
+            "gap-2 pr-3 pl-3.5 phone:h-11! phone:rounded-field! phone:pr-3.5 phone:pl-4",
+            className,
+          )}
         >
           {Icon ? (
             <Icon aria-hidden className="size-[var(--fw-icon-sm)] shrink-0 text-muted" />
