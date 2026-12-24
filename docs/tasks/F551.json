@@ -9,7 +9,7 @@
     "From 1280 px wide the sidebar gives the profile's name and the account's email 32 px more; from 1024 to 1279 px its width and the header stay as before."
   ],
   "dependsOn": [],
-  "state": "verified",
+  "state": "passing",
   "verification": [
     "web-e2e"
   ],
@@ -78,9 +78,16 @@
       "summary": "Independent review: all four acceptance lines hold at the measured widths, heights and profile types. The two findings, focus under the fade and a stale doc line, are fixed and re-checked.",
       "at": "2026-12-24T01:16:59Z",
       "filesHash": "cec6d84282983525"
-    }
+    },
+    "commit": "09d4dc72",
+    "doneAt": "2026-12-24T01:17:02Z"
   },
   "branch": "fix/f551-sidebar-shows-every",
   "baseCommit": "28bd83a48d0173a37fb36c6744050660e80c9d62",
-  "failedVerifies": 0
+  "failedVerifies": 0,
+  "delivery": {
+    "mode": "pr",
+    "branch": "fix/f551-sidebar-shows-every",
+    "base": "main"
+  }
 }
