@@ -141,22 +141,27 @@ export const NAV = {
 } satisfies Record<string, NavItem>;
 
 const MONEY: NavGroup = { label: "Money", items: [NAV.overview, NAV.transactions, NAV.balances] };
-const INSIGHTS: NavGroup = { label: "Insights", items: [NAV.analytics] };
 const GET_PAID = "Get paid";
 
 export const APP_NAV: Readonly<Record<ProfileKind, readonly NavGroup[]>> = {
   [PROFILE_KINDS.personal]: [
-    { ...MONEY, items: [...MONEY.items, NAV.payments, NAV.requests, NAV.activity] },
-    INSIGHTS,
+    { ...MONEY, items: [...MONEY.items, NAV.payments, NAV.requests, NAV.activity, NAV.analytics] },
   ],
   [PROFILE_KINDS.freelancer]: [
     MONEY,
     {
       label: GET_PAID,
-      items: [NAV.payments, NAV.invoices, NAV.links, NAV.jobs, NAV.clients, NAV.activity],
+      items: [
+        NAV.payments,
+        NAV.invoices,
+        NAV.links,
+        NAV.jobs,
+        NAV.clients,
+        NAV.activity,
+        NAV.analytics,
+      ],
     },
     { label: "Build", items: [NAV.developers, NAV.agents] },
-    INSIGHTS,
   ],
   [PROFILE_KINDS.merchant]: [
     MONEY,
@@ -170,10 +175,10 @@ export const APP_NAV: Readonly<Record<ProfileKind, readonly NavGroup[]>> = {
         NAV.stores,
         NAV.checkout,
         NAV.activity,
+        NAV.analytics,
       ],
     },
     { label: "Build", items: [NAV.developers, NAV.agents] },
-    INSIGHTS,
   ],
 };
 
