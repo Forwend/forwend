@@ -1,8 +1,16 @@
 "use client";
-import { Button, buttonClasses, SearchField, SegmentedControl } from "@forwend/ui-web";
+import {
+  Button,
+  buttonClasses,
+  type DateRange,
+  DateRangePicker,
+  SearchField,
+  SegmentedControl,
+} from "@forwend/ui-web";
 import { ArrowLeftRight, Link2, Store, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { useState } from "react";
 import { BALANCES_COPY } from "@/features/balances/constants/balances-copy";
 import { NewInvoiceLink } from "@/features/invoices/components/new-invoice-link";
 import { LINKS_COPY } from "@/features/links/constants/links-copy";
@@ -16,7 +24,10 @@ import {
   SOURCE_ICONS,
   SOURCE_LABELS,
 } from "@/features/payments/constants/payments";
-import { PAYMENTS_COPY as COPY } from "@/features/payments/constants/payments-copy";
+import {
+  PAYMENTS_COPY as COPY,
+  RECONCILIATION_COPY,
+} from "@/features/payments/constants/payments-copy";
 import type { PaymentFilters } from "@/features/payments/types/payments";
 import { PERMISSIONS, PROFILE_KINDS } from "@/features/profiles/constants/profile";
 import { useAppSession } from "@/features/profiles/hooks/use-app-session";
@@ -42,6 +53,7 @@ import { setParam } from "@/shared/lib/url-params";
 const ALL = "all";
 const MOVING = API_SETTLEMENT_STATUSES.pending;
 const STATES = Object.values(PAYMENT_STATE_FILTERS);
+const ANY_TIME: DateRange = { from: null, to: null };
 
 export function PaymentsScreen() {
   const { profile, openRequest } = useAppSession();
@@ -56,18 +68,19 @@ export function PaymentsScreen() {
   const storeId = params.get(PAYMENT_PARAMS.storeId) || undefined;
   const linkId = params.get(PAYMENT_PARAMS.linkId) || undefined;
   const moving = params.get(PAYMENT_PARAMS.settlementStatus) === MOVING;
-  // The report has no toolbar: a filter it doesn't show would make "Everything adds up" and its export untrue.
-  const filters: PaymentFilters =
-    view === PAYMENT_VIEWS.reconciliation
-      ? { linkId }
-      : {
-          q: list.apiQuery,
-          state: moving ? undefined : list.apiFilter,
-          settlementStatus: moving ? MOVING : undefined,
-          source,
-          storeId,
-          linkId,
-        };
+  const reporting = view === PAYMENT_VIEWS.reconciliation;
+  const [period, setPeriod] = useState(ANY_TIME);
+  // The report has no toolbar: a filter it doesn't show would make its sum and its export untrue.
+  const filters: PaymentFilters = reporting
+    ? { linkId }
+    : {
+        q: list.apiQuery,
+        state: moving ? undefined : list.apiFilter,
+        settlementStatus: moving ? MOVING : undefined,
+        source,
+        storeId,
+        linkId,
+      };
   const set = (name: string, value: string) => setParam(name, value === ALL ? "" : value);
   const states = paymentStateGroup(list.filter, list.setFilter);
   // A settlement status, not a payment state: it has its own URL parameter, and one menu holds both.
@@ -106,6 +119,8 @@ export function PaymentsScreen() {
 
   const exportButton = (compact: boolean) => (
     <ExportPayments
+      key={reporting ? "report" : "list"} // the report's period must not stay in the lists' export
+      period={reporting ? period : undefined}
       profileId={profile.profileId}
       filters={filters}
       disabled={
@@ -133,9 +148,23 @@ export function PaymentsScreen() {
             { value: PAYMENT_VIEWS.reconciliation, label: COPY.views.reconciliation },
           ]}
         />
-        <div className="max-sm:hidden">{exportButton(false)}</div>
+        <div className="flex grow items-center justify-between gap-3 xl:justify-end">
+          {reporting ? (
+            <div className="max-sm:w-full">
+              <DateRangePicker
+                label={RECONCILIATION_COPY.period}
+                hideLabel
+                value={period}
+                note={RECONCILIATION_COPY.periodNote}
+                clearLabel={RECONCILIATION_COPY.clearPeriod}
+                onChange={setPeriod}
+              />
+            </div>
+          ) : null}
+          <div className="max-sm:hidden">{exportButton(false)}</div>
+        </div>
       </div>
-      {view === PAYMENT_VIEWS.reconciliation ? null : (
+      {reporting ? null : (
         <ListToolbar
           search={
             <SearchField
@@ -228,13 +257,14 @@ export function PaymentsScreen() {
             </Button>
           </p>
         </>
-      ) : view === PAYMENT_VIEWS.reconciliation ? (
+      ) : reporting ? (
         <>
           {head}
           <PaymentReconciliation
             key={profile.profileId}
             profileId={profile.profileId}
             filters={filters}
+            period={period}
           />
         </>
       ) : (

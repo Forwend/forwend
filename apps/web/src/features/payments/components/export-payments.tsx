@@ -1,5 +1,5 @@
 "use client";
-import { Button, DateRangePicker, Dialog, IconButton } from "@forwend/ui-web";
+import { Button, type DateRange, DateRangePicker, Dialog, IconButton } from "@forwend/ui-web";
 import { Download } from "lucide-react";
 import { useRef, useState } from "react";
 import { useLazyExportPaymentsQuery } from "@/features/payments/api/payments-api";
@@ -14,12 +14,14 @@ export interface ExportPaymentsProps {
   profileId: string;
   filters?: PaymentFilters;
   paymentId?: string;
+  period?: DateRange; // the one the page shows; the export starts with it
   compact?: boolean; // an icon, as in the phone's top bar
 }
 export function ExportPayments({
   profileId,
   filters,
   paymentId,
+  period,
   disabled = false,
   compact = false,
 }: ExportPaymentsProps) {
@@ -61,6 +63,10 @@ export function ExportPayments({
       trigger={(open) => {
         const start = () => {
           setError("");
+          if (period) {
+            setFrom(period.from ?? "");
+            setTo(period.to ?? "");
+          }
           open();
         };
         return compact ? (

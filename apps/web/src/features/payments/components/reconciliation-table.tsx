@@ -1,61 +1,67 @@
 "use client";
 
 import {
-  Badge,
   cx,
   IconButton,
   Money,
   Skeleton,
   TABLE_HEAD_CLASSES,
   TABLE_ROW_COMPACT_CLASSES,
-  TONES,
 } from "@forwend/ui-web";
 import { ChevronDown } from "lucide-react";
 import { useId, useState } from "react";
-import { PaymentAmount } from "@/features/payments/components/payment-amount";
-import { TOTALS } from "@/features/payments/components/reconciliation-summary";
+import { ReconciliationSum } from "@/features/payments/components/reconciliation-sum";
 import { RECONCILIATION_COPY as COPY } from "@/features/payments/constants/payments-copy";
 import {
   ASSET_STATES,
   type AssetState,
   assetState,
-  type MoneyFlow,
   moneyFlow,
 } from "@/features/payments/lib/reconciliation";
 import type { ReconciliationAsset } from "@/features/payments/types/payments";
 import { TokenMark } from "@/shared/components/chains/token-mark";
 import { LineSkeleton } from "@/shared/components/rows-skeleton";
 import { chainName } from "@/shared/lib/chains";
-import { exactDigits } from "@/shared/lib/money";
+import { amountText, exactDigits, shortDigits } from "@/shared/lib/money";
 
 const ROW = cx(TABLE_ROW_COMPACT_CLASSES, "h-14");
 const PHONE_HIDDEN = "max-md:hidden";
-// A narrow row keeps what came in, then what was sent; the rest is in its details.
-const COLUMN_CLASSES: Record<(typeof TOTALS)[number], string> = {
-  received: "",
-  sent: PHONE_HIDDEN,
+const COLUMNS = ["received", "fees", "moving", "held", "sent"] as const;
+type Column = (typeof COLUMNS)[number];
+// A narrow row keeps what was sent, then what came in; the rest is in its details.
+const COLUMN_CLASSES: Record<Column, string> = {
+  received: PHONE_HIDDEN,
+  fees: "max-xl:hidden",
   moving: "max-xl:hidden",
   held: "max-xl:hidden",
+  sent: "",
 };
+const LOADING: readonly Column[] = ["received", "fees", "sent"];
 
 export interface ReconciliationTableProps {
   assets: readonly ReconciliationAsset[];
   showStore: boolean;
-  openFirst: boolean; // the only row starts open: there is nothing to choose between
 }
 
-export function ReconciliationTable({ assets, showStore, openFirst }: ReconciliationTableProps) {
+export function ReconciliationTable({ assets, showStore }: ReconciliationTableProps) {
+  // A column shows only when some row has something to say in it.
+  const flows = assets.map(moneyFlow);
+  const columns = COLUMNS.filter(
+    (part) => LOADING.includes(part) || flows.some((flow) => flow[part] !== 0n),
+  );
+  const showState = assets.some((a) => assetState(a) !== ASSET_STATES.clear);
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <caption className="sr-only">{COPY.title}</caption>
-        <Head showStore={showStore} />
+        <Head columns={columns} showStore={showStore} showState={showState} />
         {assets.map((asset) => (
           <AssetRow
             key={`${asset.storeId}:${asset.chainId}:${asset.token}`}
             asset={asset}
+            columns={columns}
             showStore={showStore}
-            startOpen={openFirst}
+            showState={showState}
           />
         ))}
       </table>
@@ -63,7 +69,13 @@ export function ReconciliationTable({ assets, showStore, openFirst }: Reconcilia
   );
 }
 
-function Head({ showStore }: { showStore: boolean }) {
+interface Shown {
+  columns: readonly Column[];
+  showStore: boolean;
+  showState: boolean;
+}
+
+function Head({ columns, showStore, showState }: Shown) {
   return (
     <thead>
       <tr className={TABLE_HEAD_CLASSES}>
@@ -73,15 +85,21 @@ function Head({ showStore }: { showStore: boolean }) {
             {COPY.columns.store}
           </th>
         ) : null}
-        <th scope="col" className={PHONE_HIDDEN}>
-          {COPY.columns.status}
-        </th>
-        {TOTALS.map((part) => (
-          <th key={part} scope="col" className={cx("text-right", COLUMN_CLASSES[part])}>
+        {showState ? (
+          <th scope="col" className={PHONE_HIDDEN}>
+            {COPY.columns.status}
+          </th>
+        ) : null}
+        {columns.map((part) => (
+          <th
+            key={part}
+            scope="col"
+            className={cx("text-right phone:px-1! phone:whitespace-normal!", COLUMN_CLASSES[part])}
+          >
             {COPY.flow[part]}
           </th>
         ))}
-        <th scope="col" className="w-12">
+        <th scope="col" className="w-12 phone:pl-1!">
           <span className="sr-only">{COPY.expand}</span>
         </th>
       </tr>
@@ -91,30 +109,20 @@ function Head({ showStore }: { showStore: boolean }) {
 
 function AssetRow({
   asset,
+  columns,
   showStore,
-  startOpen,
-}: {
-  asset: ReconciliationAsset;
-  showStore: boolean;
-  startOpen: boolean;
-}) {
+  showState,
+}: Shown & { asset: ReconciliationAsset }) {
   const state = assetState(asset);
   const flow = moneyFlow(asset);
-  const [open, setOpen] = useState(startOpen);
+  const [open, setOpen] = useState(false);
   const id = useId();
-  const said = notes(asset);
+  const said = notes(asset).length > 0;
   return (
     <tbody className="border-line phone:border-0 [tbody+&]:border-t phone:[tbody+&]:border-0">
       <tr className={ROW}>
-        <td>
-          <span className="flex min-w-0 items-center gap-2">
-            <TokenMark chainId={asset.chainId} symbol={asset.symbol} />
-            {asset.livemode ? null : (
-              <span className="max-sm:hidden">
-                <Badge tone={TONES.neutral}>{COPY.testMode}</Badge>
-              </span>
-            )}
-          </span>
+        <td className="phone:pr-1!">
+          <TokenMark chainId={asset.chainId} symbol={asset.symbol} />
           {state === ASSET_STATES.clear ? null : (
             <span className="mt-1 block text-xs phone:mt-0 phone:pl-12 phone:text-sm md:hidden">
               <State state={state} />
@@ -124,22 +132,30 @@ function AssetRow({
         {showStore ? (
           <td className="text-muted max-xl:hidden">{asset.storeName ?? COPY.profilePayments}</td>
         ) : null}
-        <td className={PHONE_HIDDEN}>
-          <State state={state} />
-        </td>
-        {TOTALS.map((part) => (
+        {showState ? (
+          <td className={PHONE_HIDDEN}>
+            <State state={state} />
+          </td>
+        ) : null}
+        {columns.map((part) => (
           <td
             key={part}
             className={cx(
-              "text-right whitespace-nowrap tabular-nums",
+              "text-right whitespace-nowrap tabular-nums phone:px-1!",
               flow[part] === 0n ? "text-subtle" : "text-ink",
               COLUMN_CLASSES[part],
             )}
           >
-            <PaymentAmount {...asset} className="justify-end" amount={flow[part].toString()} />
+            <Money
+              baseUnits={flow[part]}
+              decimals={asset.decimals}
+              fractionDigits={shortDigits(flow[part], asset.decimals)}
+              title={amountText(flow[part], asset)}
+              nowrap
+            />
           </td>
         ))}
-        <td className="text-right">
+        <td className="text-right phone:pl-1!">
           <IconButton
             label={COPY.details(asset.symbol, chainName(asset.chainId))}
             aria-expanded={open}
@@ -157,7 +173,7 @@ function AssetRow({
         </td>
       </tr>
       <tr id={id} inert={!open}>
-        <td colSpan={8} className="p-0">
+        <td colSpan={columns.length + 4} className="p-0">
           <div
             className={cx(
               "grid transition-[grid-template-rows] duration-[var(--fw-duration-base)] ease-[var(--fw-ease-out)] motion-reduce:transition-none",
@@ -165,20 +181,21 @@ function AssetRow({
             )}
           >
             <div className="min-h-0 overflow-hidden">
-              <div className="flex flex-col gap-x-12 gap-y-5 border-t border-line bg-surface-2/50 px-4 py-5 phone:bg-transparent phone:pt-1 sm:px-5 lg:flex-row">
-                <Statement asset={asset} flow={flow} />
-                {said.length > 0 || showStore ? (
-                  <div className="flex min-w-0 flex-col gap-2 text-sm lg:flex-1 lg:pt-1.5">
+              <div className="border-t border-line">
+                <AssetSum asset={asset} />
+                {said || showStore ? (
+                  <div
+                    className={cx(
+                      "flex flex-col gap-1 border-line px-4 py-3 sm:px-5 xl:border-t",
+                      !said && "xl:hidden",
+                    )}
+                  >
                     {showStore ? (
-                      <p className="text-ink xl:hidden">
+                      <p className="text-sm text-ink xl:hidden">
                         {asset.storeName ?? COPY.profilePayments}
                       </p>
                     ) : null}
-                    {said.map((note) => (
-                      <p key={note} className="max-w-prose text-muted">
-                        {note}
-                      </p>
-                    ))}
+                    <AssetNotes asset={asset} />
                   </div>
                 ) : null}
               </div>
@@ -200,45 +217,52 @@ const DOTS: Record<AssetState, string> = {
 
 function State({ state }: { state: AssetState }) {
   return (
-    <span className="inline-flex items-center gap-2 text-ink md:whitespace-nowrap">
+    <span className="inline-flex items-center gap-2 text-ink">
       <span aria-hidden className={cx("size-2 shrink-0 rounded-pill", DOTS[state])} />
       {COPY.states[state]}
     </span>
   );
 }
 
-/** The period as a sum the reader can check: what came in, less what went out, is what is left. */
-function Statement({ asset, flow }: { asset: ReconciliationAsset; flow: MoneyFlow }) {
-  // One digit count for every line, or cut amounts would not add up on screen.
+/** One token's sum: one digit count for every figure, or cut amounts would not add up on screen. */
+export function AssetSum({
+  asset,
+  hero,
+  settled,
+}: {
+  asset: ReconciliationAsset;
+  hero?: boolean;
+  settled?: boolean;
+}) {
+  const flow = moneyFlow(asset);
   const digits = Math.max(
     ...Object.values(flow).map((units) => exactDigits(units < 0n ? -units : units, asset.decimals)),
   );
-  const line = (part: keyof MoneyFlow, sign: "" | "+" | "−", className?: string) => (
-    <div className={cx("flex items-baseline justify-between gap-6 py-1.5", className)}>
-      <dt>{COPY.flow[part]}</dt>
-      <dd className="whitespace-nowrap text-ink tabular-nums">
-        {sign && flow[part] !== 0n ? `${sign} ` : null}
+  return (
+    <ReconciliationSum
+      flow={flow}
+      hero={hero}
+      settled={settled}
+      amount={(units, className) => (
         <Money
-          baseUnits={flow[part]}
+          className={className}
+          baseUnits={units}
           decimals={asset.decimals}
           fractionDigits={digits}
           token={asset.symbol}
         />
-      </dd>
-    </div>
+      )}
+    />
   );
-  return (
-    <dl className="w-full text-sm phone:text-base text-muted lg:max-w-md">
-      {flow.start === 0n ? null : line("start", "")}
-      {line("received", "+")}
-      {flow.fees === 0n ? null : line("fees", "−")}
-      {flow.returned === 0n ? null : line("returned", "−")}
-      {line("sent", "−")}
-      {line("left", "", "mt-1.5 border-t border-line-strong pt-3 font-medium text-ink")}
-      {flow.moving === 0n ? null : line("moving", "", "pl-4")}
-      {flow.held === 0n ? null : line("held", "", "pl-4")}
-    </dl>
-  );
+}
+
+/** What is still open on a token, in sentences. */
+export function AssetNotes({ asset }: { asset: ReconciliationAsset }) {
+  return notes(asset).map((note) => (
+    <p key={note} className="max-w-prose text-sm text-muted">
+      {note}
+    </p>
+  ));
 }
 
 function notes(a: ReconciliationAsset): string[] {
@@ -255,7 +279,7 @@ function notes(a: ReconciliationAsset): string[] {
 export function ReconciliationSkeleton() {
   return (
     <table aria-hidden className="w-full text-sm">
-      <Head showStore={false} />
+      <Head columns={LOADING} showStore={false} showState={false} />
       <tbody className="divide-y divide-line">
         {[0, 1, 2, 3].map((i) => (
           <tr key={i} className={ROW}>
@@ -268,10 +292,7 @@ export function ReconciliationSkeleton() {
                 </span>
               </span>
             </td>
-            <td className={PHONE_HIDDEN}>
-              <LineSkeleton className="w-16" />
-            </td>
-            {TOTALS.map((part) => (
+            {LOADING.map((part) => (
               <td key={part} className={COLUMN_CLASSES[part]}>
                 <LineSkeleton className="ml-auto w-16" />
               </td>

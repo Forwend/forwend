@@ -1,0 +1,95 @@
+{
+  "id": "F552",
+  "type": "feat",
+  "behavior": "The balance report shows where the money went as one sum",
+  "acceptance": [
+    "The balance report opens with one sum across the page: received, less fees, returns, money not sent yet and money held, is what was sent to the wallet. Parts at zero are left out. The shown figures add up to the cent.",
+    "With one token that moved money the sum is in that token and no table shows; with more it is in USD, and a table lists each token, whose details hold its own sum.",
+    "Words about status show only when something is delayed, confirming, being checked or unexpected; otherwise a green check marks the sum. Tokens with no money moved never show.",
+    "The period and Export sit at the end of the tabs' row, or under the tabs where they don't fit; an export opened there starts with the report's period.",
+    "On a phone what was sent leads, centered, with the other parts as rows under it; nothing scrolls sideways from 320 px, and the loading view has the same shape."
+  ],
+  "dependsOn": [],
+  "state": "verified",
+  "verification": [
+    "web-e2e"
+  ],
+  "refs": [
+    "R-165",
+    "D-110"
+  ],
+  "keep": [],
+  "review": true,
+  "notes": [
+    "2026-12-24 review pass by reviewer: Independent review: the sum holds against the ledger and in 300,000 random runs. Six findings and one follow-up on the phone's Export are fixed; the reviewer's own check for the follow-up gives the result set as the condition for a pass."
+  ],
+  "blockedReason": null,
+  "evidence": {
+    "version": 3,
+    "status": "passed",
+    "at": "2026-12-24T01:29:26Z",
+    "checks": [
+      {
+        "id": "harness",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.2,
+        "log": ""
+      },
+      {
+        "id": "docs-check",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.0,
+        "log": ""
+      },
+      {
+        "id": "structure-check",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.2,
+        "log": ""
+      },
+      {
+        "id": "lint",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.2,
+        "log": ""
+      },
+      {
+        "id": "typecheck",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 1.3,
+        "log": ""
+      },
+      {
+        "id": "web-e2e",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 25.8,
+        "log": ""
+      }
+    ],
+    "taskHash": "bbb567bbcd86b515",
+    "filesHash": "a6ed08dc64a219b3",
+    "proof": {
+      "1": "web-e2e: the app builds and runs; the signed-in payments spec, run with a stand-in sign-in, reads every part of the sum in one token and in USD, with cents lost to cutting",
+      "2": "web-e2e: the app builds and runs; the same spec covers one token without a table and two tokens with one, and opens a row's own sum",
+      "3": "web-e2e: the app builds and runs; the same spec covers delayed, checking and unexpected; the green check and unused tokens were seen in the browser",
+      "4": "web-e2e: the app builds and runs; the signed-in export spec picks a period and the export asks for it",
+      "5": "web-e2e: the app builds and runs; measured at 320, 390, 768, 1024, 1280 and 1440 px with five data cases, light and dark: no sideways scroll"
+    },
+    "review": {
+      "result": "pass",
+      "by": "reviewer",
+      "summary": "Independent review: the sum holds against the ledger and in 300,000 random runs. Six findings and one follow-up on the phone's Export are fixed; the reviewer's own check for the follow-up gives the result set as the condition for a pass.",
+      "at": "2026-12-24T01:29:55Z",
+      "filesHash": "a6ed08dc64a219b3"
+    }
+  },
+  "branch": "feat/f552-balance-report-shows",
+  "baseCommit": "d16ce73a366115cd0db5ffa304144b537d41178b",
+  "failedVerifies": 0
+}

@@ -2,6 +2,7 @@ import { cx } from "@forwend/ui-web";
 import { CircleCheck, LoaderCircle } from "lucide-react";
 import type { ReactNode } from "react";
 import { PaymentAmount } from "@/features/payments/components/payment-amount";
+import { SumSign } from "@/features/payments/components/sum-sign";
 import { SUM_CELLS } from "@/features/payments/constants/payments";
 import { PAYMENT_DETAIL_COPY as COPY } from "@/features/payments/constants/payments-copy";
 import type { PaymentDetail, PaymentMoney, SumCell } from "@/features/payments/types/payments";
@@ -60,11 +61,7 @@ export function PaymentSum({ payment, money }: PaymentSumProps) {
                   end ? "lg:font-medium lg:text-ink" : "text-muted",
                 )}
               >
-                {sign ? (
-                  <span className="absolute top-1/2 left-0 z-10 grid size-8 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-pill border border-line-strong bg-surface text-lg leading-none font-normal text-ink max-lg:hidden">
-                    {sign}
-                  </span>
-                ) : null}
+                {sign ? <SumSign sign={sign} className="max-lg:hidden" /> : null}
                 {end && moving ? (
                   <>
                     <span className="lg:hidden">{COPY.sum.onItsWay}</span>
