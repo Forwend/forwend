@@ -745,24 +745,30 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - An allocation row never implies another token transfer.
   - Unused pending history creates no merchant warning. Conflicting evidence shows a short explanation and the required action.
   - Transactions lists every transfer of the wallet, across all stores.
-  - Balance report says where the merchant's money is, in the words a merchant uses. Periods are recorded UTC days.
-    - It answers first: "Everything adds up", or what is in the way and what it means for the money.
+  - Balance report says where the merchant's money went, in the words a merchant uses. Periods are recorded UTC days.
+    - It covers every payment, except under a link filter, which the view names.
+    - The period and Export sit at the end of the tabs' row. Where they don't fit, they take both ends of the row below.
+    - Export on this view uses the same filters and starts with the same period.
+      - The search and filters of the other views reach neither.
+    - It opens with one sum: received, less fees, returns, not sent yet and held, is what was sent to the wallet.
+      - Money at the start of the period comes first when there is any. Other parts at zero are left out.
+      - From 1280 px the parts are cells side by side, with their signs on the lines between, as on a payment's page.
+      - Narrower, or with more than five parts, what was sent leads and the parts are rows under it.
+      - On a phone the lead is centered and has no card around it.
+    - With one token that moved money, the sum is in that token and no table shows.
+      - Every figure has the same number of decimals, enough for the exact amounts, so the sum adds up on screen.
+    - With two or more the sum is in USD, each stablecoin at $1. The table below has one row per token and store.
+      - Figures are cut to cents. Those that lost most get a cent back until the sum adds up.
+      - The columns are the sum's parts, without a unit. Not sent yet and Held show only when some row has them.
+      - Status shows only when some row is not Up to date, and Store only when the report has two or more.
+      - A tablet row keeps Received and Sent, a phone row Sent. A row's details are its own sum.
+    - A green check beside the last figure says nothing is open. Words show only for what is in the way.
       - A network whose scan is behind reads "Base is delayed". An unexpected transfer links to Issues.
-      - It covers every payment, except under a link or moving-payments filter, which the view names.
-      - Export on this view uses the same filters. The search and filters of the other views reach neither.
-    - Two or more tokens with money get USD totals, each stablecoin at $1. Received leads; the rest stay quiet beside it.
-    - One row per token and store: Token, Store, Status, then Received, Sent to your wallet, Not sent yet and Held.
-      - Received and Sent cover the period; Not sent yet and Held are what is there at its end.
-      - Store shows only when the report has two or more. A tablet row keeps Received and Sent, a phone row Received; the details hold the rest.
-      - Status is a dot and Up to date, Confirming, Checking, Delayed or Unexpected transfer.
-    - A row's details are a sum the reader can check. It is start, received, less fees, returns and sent, then what is left.
-      - Every line shows the same number of decimals, enough for the exact amounts, so the lines add up on screen.
-      - Lines at zero are left out, except Received and Sent. A single row starts open.
-      - Beside it, only what is still open is said, in sentences. Block numbers and checks at zero never show.
-    - One filter row sits above the table: the search, the period, which has no title, and the status control.
-    - The search shows from six rows on, and the status control when rows differ. Rows show 20 at a time.
-    - Tokens with no money moved and nothing open fold away. The status counts cover only the tokens left after that and the search.
-    - While it loads, the column titles show over four rows of cell placeholders.
+      - What is still open on a token is said in sentences. Block numbers and checks at zero never show.
+    - From six rows on, a search and a status control sit above the table. Rows show 20 at a time.
+    - Tokens with no money moved and nothing open never show.
+      - A delay on such a token's network is still said, because unread money may be there.
+    - While it loads, the sum shows three parts and the table four rows of placeholders.
     - Another period dims the report until it arrives.
     - The period is one `DateRangePicker`, as on both exports (Payments, Transactions).
   - Export uses the list's filters and the same period field as Transactions; invalid or unresolved filters disable it.

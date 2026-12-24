@@ -168,21 +168,17 @@ export const RECONCILIATION_COPY = {
   periodNote: "Days are in UTC.",
   clearPeriod: "Clear period",
   failed: "We could not load the balance report.",
-  none: "No payments in this range",
-  allQuiet: "No money moved in this range",
+  none: "No money moved in this range",
   search: "Search the report",
   searchPlaceholder: "Token, network or store",
   clearSearch: "Clear search",
   more: (n: number) => `Show ${n} more`,
-  showQuiet: (n: number) =>
-    n === 1 ? "Show 1 token with no money moved" : `Show ${n} tokens with no money moved`,
   statusFilter: "Status",
   all: (n: number) => `All ${n}`,
   columns: { asset: "Token", store: "Store", status: "Status" },
   expand: "Details",
   details: (symbol: string, chain: string) => `${symbol} on ${chain} details`,
   profilePayments: "Profile payments",
-  testMode: "Test mode",
   states: {
     review: "Unexpected transfer",
     delayed: "Delayed",
@@ -191,7 +187,6 @@ export const RECONCILIATION_COPY = {
     clear: "Up to date",
   } satisfies Record<AssetState, string>,
   summary: {
-    clear: "Everything adds up",
     review: (n: number) =>
       n === 1 ? "1 token has an unexpected transfer" : `${n} tokens have unexpected transfers`,
     reviewText: "Contact support with the payment's reference.",
@@ -210,7 +205,6 @@ export const RECONCILIATION_COPY = {
     fees: "Fees",
     returned: "Returned to customers",
     sent: "Sent to your wallet",
-    left: "In payment addresses",
     moving: "Not sent yet",
     held: "Held for customers",
   } satisfies Record<keyof MoneyFlow, string>,

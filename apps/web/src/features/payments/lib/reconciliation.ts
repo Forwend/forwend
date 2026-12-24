@@ -21,7 +21,18 @@ export function assetState(a: ReconciliationAsset): AssetState {
   return a.pendingDeposits > 0 ? ASSET_STATES.confirming : ASSET_STATES.clear;
 }
 
-/** Where the money came from and went: start + received - fees - returned - sent = left, and left = moving + held. */
+/** The report's sum, in reading order. */
+export const SUM_PARTS = [
+  "start",
+  "received",
+  "fees",
+  "returned",
+  "moving",
+  "held",
+  "sent",
+] as const satisfies readonly (keyof MoneyFlow)[];
+
+/** Where the money came from and went: start + received - fees - returned - moving - held = sent. */
 export function moneyFlow(a: ReconciliationAsset) {
   const sent = BigInt(a.settled);
   const fees = BigInt(a.fees ?? "0");
@@ -32,7 +43,6 @@ export function moneyFlow(a: ReconciliationAsset) {
     fees,
     returned,
     sent,
-    left: BigInt(a.closing.receiver),
     moving: BigInt(a.closing.payable),
     held: BigInt(a.closing.held),
   };
@@ -45,12 +55,31 @@ export const isQuiet = (a: ReconciliationAsset) =>
   !isChecking(a) &&
   Object.values(moneyFlow(a)).every((units) => units === 0n);
 
-/** One amount over several tokens in USD cents, each stablecoin at $1. */
-export function totalCents(assets: readonly ReconciliationAsset[], part: keyof MoneyFlow): bigint {
+const IN = ["start", "received"] as const;
+const OUT = ["fees", "returned", "moving", "held", "sent"] as const;
+
+/**
+ * The sum over several tokens in USD cents, each stablecoin at $1. Amounts are cut to cents; the
+ * figures that lost most get a cent back until the shown sum adds up.
+ */
+export function usdFlow(assets: readonly ReconciliationAsset[]): MoneyFlow {
   const scale = Math.max(2, ...assets.map((a) => a.decimals));
-  const sum = assets.reduce(
-    (total, a) => total + moneyFlow(a)[part] * 10n ** BigInt(scale - a.decimals),
-    0n,
+  const cent = 10n ** BigInt(scale - 2);
+  const flows = assets.map((a) => ({
+    flow: moneyFlow(a),
+    unit: 10n ** BigInt(scale - a.decimals),
+  }));
+  const exact = (part: keyof MoneyFlow) =>
+    flows.reduce((total, { flow, unit }) => total + flow[part] * unit, 0n);
+  const cents = Object.fromEntries(
+    SUM_PARTS.map((part) => [part, exact(part) / cent]),
+  ) as MoneyFlow;
+  const total = (parts: readonly (keyof MoneyFlow)[]) =>
+    parts.reduce((sum, part) => sum + cents[part], 0n);
+  const off = Number(total(IN) - total(OUT));
+  const byLost = [...(off > 0 ? OUT : IN)].sort((a, b) =>
+    Number((exact(b) % cent) - (exact(a) % cent)),
   );
-  return sum / 10n ** BigInt(scale - 2);
+  for (const part of byLost.slice(0, Math.abs(off))) cents[part] += 1n;
+  return cents;
 }

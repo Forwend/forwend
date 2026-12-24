@@ -309,14 +309,16 @@ test("merchant separates payment, held funds, delivery and store records", async
   await context.close();
 });
 
-test("the balance report says whether everything adds up, and why not", async ({ browser }) => {
+test("the balance report is a sum that adds up, and says what is in the way", async ({
+  browser,
+}) => {
   const context = await browser.newContext({
     viewport: { width: 1440, height: 1000 },
     storageState: session,
   });
   const page = await context.newPage();
   await mockPayments(page);
-  // 10 at the start + 100 received - 1 fees - 4 returned - 80 sent = 25 left: 20 moving and 5 held.
+  // 10 at the start + 100 received - 1 fees - 4 returned - 20 not sent yet - 5 held = 80 sent.
   const shop = {
     ...report.assets[0],
     opening: { receiver: "10000000", payable: "10000000", held: "0" },
@@ -345,22 +347,21 @@ test("the balance report says whether everything adds up, and why not", async ({
   await expect(main.getByText("Base Sepolia is delayed", { exact: true })).toBeVisible();
   for (const [term, amount] of [
     ["At the start", "10.00 USDC"],
-    ["Received", "+ 100.00 USDC"],
+    ["Received", "100.00 USDC"],
     ["Fees", "− 1.00 USDC"],
     ["Returned to customers", "− 4.00 USDC"],
-    ["Sent to your wallet", "− 80.00 USDC"],
-    ["In payment addresses", "25.00 USDC"],
-    ["Not sent yet", "20.00 USDC"],
-    ["Held for customers", "5.00 USDC"],
+    ["Not sent yet", "− 20.00 USDC"],
+    ["Held for customers", "− 5.00 USDC"],
+    ["Sent to your wallet", "80.00 USDC"],
   ] as const)
     await expect(line(term)).toHaveText(amount);
 
   assets = [shop];
   await refresh();
-  await expect(main.getByText("Everything adds up", { exact: true })).toBeVisible();
-  await expect(main.getByText("Up to date", { exact: true })).toBeVisible();
+  await expect(main.getByText("Base Sepolia is delayed", { exact: true })).toBeHidden();
+  await expect(main.getByText("Up to date", { exact: true })).toBeAttached();
+  await expect(line("Sent to your wallet")).toHaveText("80.00 USDC");
 
-  // Money at an address with no booked transfer: every amount is zero, and the row still shows.
   const none = { receiver: "0", payable: "0", held: "0" };
   const zero = {
     opening: none,
@@ -370,21 +371,28 @@ test("the balance report says whether everything adds up, and why not", async ({
     fees: "0",
     refunded: "0",
   };
+  // A token with no money gets no row, but its delayed network may hold money nobody read yet.
+  assets = [shop, { ...shop, ...zero, chainId: 8453, scanCurrent: false }];
+  await refresh();
+  await expect(main.getByText("Base is delayed", { exact: true })).toBeVisible();
+  await expect(main.getByText("Up to date", { exact: true })).toHaveCount(0);
+  await expect(main.getByRole("table")).toHaveCount(0);
+
+  // Money at an address with no booked transfer: every amount is zero, and the token still shows.
   assets = [{ ...shop, ...zero, unreconciledReceivers: 1, unprovedDeposits: 1 }];
   await refresh();
   await expect(
     main.getByText("Some transfers are still being checked", { exact: true }),
   ).toBeVisible();
-  await expect(main.getByRole("row").filter({ hasText: "Checking" })).toBeVisible();
+  await expect(main.getByText("1 payment address still being checked.")).toBeVisible();
 
   // Cut amounts would read 100.00 - 0.5123 - 99.48 = 0.00.
   assets = [{ ...shop, ...zero, settled: "99487700", fees: "512300" }];
   await refresh();
   for (const [term, amount] of [
-    ["Received", "+ 100.0000 USDC"],
+    ["Received", "100.0000 USDC"],
     ["Fees", "− 0.5123 USDC"],
-    ["Sent to your wallet", "− 99.4877 USDC"],
-    ["In payment addresses", "0.0000 USDC"],
+    ["Sent to your wallet", "99.4877 USDC"],
   ] as const)
     await expect(line(term)).toHaveText(amount);
 
@@ -392,21 +400,27 @@ test("the balance report says whether everything adds up, and why not", async ({
   for (const part of ["opening", "changes", "closing"] as const)
     second[part] = { receiver: "0", payable: "0", held: "0" };
   Object.assign(second, {
-    settled: `7${"0".repeat(18)}`,
-    fees: "0",
+    settled: `6998${"0".repeat(15)}`,
+    fees: `2${"0".repeat(15)}`,
     refunded: "0",
     policyExceptions: 1,
   });
   assets = [shop, second];
   await refresh();
   await expect(main.getByText("1 token has an unexpected transfer", { exact: true })).toBeVisible();
-  await expect(line("Received").first()).toHaveText("107.00 USD");
+  // Cut to cents, 6.998 sent and 0.002 fees would leave the sum one cent short.
+  for (const [term, amount] of [
+    ["Received", "107.00 USD"],
+    ["Fees", "− 1.00 USD"],
+    ["Sent to your wallet", "87.00 USD"],
+  ] as const)
+    await expect(line(term).first()).toHaveText(amount);
 
   // Millions in the table, and the page and the table still fit every width.
   assets = [{ ...shop, settled: "1234480500000" }, second];
   await refresh();
   await main.getByRole("button", { name: /^USDC .* details$/ }).click();
-  for (const width of [320, 390, 768, 1024, 1440]) {
+  for (const width of [320, 390, 768, 1024, 1280, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
     for (const box of [page.locator("html"), main.locator("div:has(> table)")])
       await expect
@@ -431,7 +445,7 @@ test("the balance report exports what it shows, and a failed period never shows 
   await mockPayments(page);
   const main = page.getByRole("main");
   await page.goto("/app/payments?view=reconciliation&q=bob");
-  await expect(main.getByRole("table")).toBeVisible();
+  await expect(main.locator("dl")).toHaveAttribute("aria-busy", "false");
 
   await main.getByRole("button", { name: "Export", exact: true }).click();
   const exported = page.waitForRequest("**/payments.csv*", { timeout: 5_000 });
@@ -447,6 +461,11 @@ test("the balance report exports what it shows, and a failed period never shows 
   });
   await main.getByRole("button", { name: /^Period/ }).click();
   await page.getByRole("button", { name: "Last 7 days" }).click();
+  await main.getByRole("button", { name: "Export", exact: true }).click();
+  const ranged = page.waitForRequest("**/payments.csv*", { timeout: 5_000 });
+  await page.getByRole("button", { name: "Download CSV", exact: true }).click();
+  expect(new URL((await ranged).url()).searchParams.get("from")).toBeTruthy();
+  await expect(page.getByRole("dialog")).toBeHidden();
   const retry = main.getByRole("button", { name: "Try again" });
   await expect(retry).toBeVisible();
   held = new Promise((resolve) => {
@@ -456,7 +475,7 @@ test("the balance report exports what it shows, and a failed period never shows 
   await retry.click();
   await again;
   await expect(retry).toHaveAttribute("aria-busy", "true");
-  await expect(main.getByRole("table")).toHaveCount(0);
+  await expect(main.locator("dl")).toHaveCount(0);
   answer();
   await context.close();
 });
