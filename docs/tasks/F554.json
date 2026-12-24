@@ -10,7 +10,7 @@
     "In Security each passkey and two-step row is at most two lines on a phone 360 px wide or more."
   ],
   "dependsOn": [],
-  "state": "verified",
+  "state": "passing",
   "verification": [
     "web-e2e"
   ],
@@ -103,9 +103,16 @@
       "summary": "Independent review over four rounds: PASS on the whole change. Fixed on the way: long store websites, missing date and state on Jobs rows, hardware keyboard in the picker, preview flicker with visible scrollbars, names squeezed by the time, a cut Testnet badge. The last doc sentence is the reviewer's own request.",
       "at": "2026-12-24T12:58:35Z",
       "filesHash": "ab69e8ce216b3257"
-    }
+    },
+    "commit": "bb298a40",
+    "doneAt": "2026-12-24T12:58:39Z"
   },
   "branch": "fix/f554-phone-pickers-invoice",
   "baseCommit": "e92f423149135f639818e8a538a65d701d343d00",
-  "failedVerifies": 0
+  "failedVerifies": 0,
+  "delivery": {
+    "mode": "pr",
+    "branch": "fix/f554-phone-pickers-invoice",
+    "base": "main"
+  }
 }
