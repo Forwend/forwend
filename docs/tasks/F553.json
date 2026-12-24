@@ -17,7 +17,9 @@
     "Every page link fits without a scrollbar"
   ],
   "review": false,
-  "notes": [],
+  "notes": [
+    "2026-12-24 review pass by reviewer: Independent review: the sidebar is 256 px wide from 1024 to 1920 px for all three profile types. Page links still fit at 660 px, and at 770 px with the guide open. No problems found."
+  ],
   "blockedReason": null,
   "evidence": {
     "version": 3,
@@ -67,6 +69,13 @@
     "filesHash": "6d485e12183d996b",
     "proof": {
       "1": "web-e2e: builds and passes; measured apart on a signed-in stand-in at 1024, 1280, 1440 and 1920 px: sidebar 256 px, content starts at 256 px, no page link overflows or is cut"
+    },
+    "review": {
+      "result": "pass",
+      "by": "reviewer",
+      "summary": "Independent review: the sidebar is 256 px wide from 1024 to 1920 px for all three profile types. Page links still fit at 660 px, and at 770 px with the guide open. No problems found.",
+      "at": "2026-12-24T05:43:00Z",
+      "filesHash": "6d485e12183d996b"
     }
   },
   "branch": "fix/f553-sidebar-256-px",
