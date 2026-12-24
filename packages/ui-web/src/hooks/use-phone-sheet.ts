@@ -126,8 +126,12 @@ export function usePhoneSheet({ ref, open, onClose, locked = false }: PhoneSheet
 
     const view = window.visualViewport;
     const lift = () => {
-      const covered = view ? window.innerHeight - view.height - view.offsetTop : 0;
+      // Pinch zoom moves the same viewport; only a keyboard does it at scale 1.
+      if (!view || view.scale > 1.01) return;
+      const covered = window.innerHeight - view.height - view.offsetTop;
       panel.style.setProperty("--fw-keyboard", `${Math.max(0, Math.round(covered))}px`);
+      // iOS also pans the page up under the keyboard, which would push the sheet's top out of view.
+      panel.style.setProperty("--fw-panned", `${Math.max(0, Math.round(view.offsetTop))}px`);
     };
 
     // Not passive: a drag must stop the page or the list from scrolling with it.

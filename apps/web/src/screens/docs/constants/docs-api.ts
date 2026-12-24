@@ -218,7 +218,7 @@ export const API_PAGES: readonly DocsArticle[] = [
         ],
         paragraphs: [
           "Returns 200 with {items, nextCursor}, newest first. nextCursor is null on the last page. No request body.",
-          "Each item is a short row: invoiceId, payToken, number, title, note, dueDate, client name and email, store name, metadata, chainId, token, amount, closesAt, paymentStatus, state, confirming, closed and optionCount. Read one invoice for the rest.",
+          "Each item is a short row: invoiceId, payToken, number, title, note, dueDate, client name and email, store name, metadata, chainId, token, amount, createdAt, closesAt, paymentStatus, state, confirming, closed and optionCount. Read one invoice for the rest.",
         ],
       },
       {

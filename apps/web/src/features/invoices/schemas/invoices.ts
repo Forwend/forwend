@@ -315,6 +315,7 @@ export const invoiceSummarySchema = invoiceReadSchema
     amount: true,
     closesAt: true,
     paymentStatus: true,
+    createdAt: true,
   })
   .extend({
     payToken: z.string().regex(PAY_TOKEN_PATTERN).nullable(), // null before pay links existed

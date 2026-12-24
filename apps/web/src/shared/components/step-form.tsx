@@ -94,7 +94,7 @@ export function FlowBar({
 }: FlowBarProps) {
   return (
     <div className="sticky top-0 z-[2] -mx-4 bg-bg pt-[env(safe-area-inset-top)] sm:hidden">
-      <div className="flex min-h-16 items-center gap-1 px-1.5">
+      <div className="flex min-h-16 items-center gap-1 pr-1.5">
         {onBack && back ? (
           <IconButton label={back} size="md" onClick={onBack}>
             <ChevronLeft aria-hidden className="size-6" />

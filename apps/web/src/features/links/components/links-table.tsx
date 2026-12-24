@@ -1,7 +1,7 @@
 "use client";
 
 import { Badge, Button, type ButtonSize, buttonClasses, EmptyState, TONES } from "@forwend/ui-web";
-import { Link2, Plus } from "lucide-react";
+import { AlertTriangle, Ban, Check, Clock, Link2, type LucideIcon, Plus } from "lucide-react";
 import Link from "next/link";
 import { useListLinksInfiniteQuery } from "@/features/links/api/links-api";
 import { LINK_STATES } from "@/features/links/constants/links";
@@ -12,8 +12,9 @@ import { DataTable, DataTableSkeleton } from "@/shared/components/data-table";
 import { LoadError } from "@/shared/components/load-error";
 import { PageTitle } from "@/shared/components/page-title";
 import { PhoneBarCreate } from "@/shared/components/phone-bar";
-import { RowTile } from "@/shared/components/row-tile";
+import { RowName, RowTile } from "@/shared/components/row-tile";
 import { APP_ROUTES } from "@/shared/config/routes";
+import { MONEY_COPY } from "@/shared/constants/money-copy";
 
 const linkHref = (link: PaymentLink) => `${APP_ROUTES.links}/${link.linkId}`;
 
@@ -26,17 +27,40 @@ function NewLinkLink({ className = "", size = "md" }: { className?: string; size
   );
 }
 
+const STATE_ICONS: Record<ReturnType<typeof linkState>, LucideIcon> = {
+  [LINK_STATES.on]: Check,
+  [LINK_STATES.off]: Ban,
+  [LINK_STATES.ended]: Clock,
+  [LINK_STATES.full]: Ban,
+  [LINK_STATES.notReady]: AlertTriangle,
+};
+
 function StateBadge({ link }: { link: PaymentLink }) {
   const state = linkState(link, Date.now());
+  const Icon = STATE_ICONS[state];
   return (
     <span
       data-status
       className="inline-flex flex-wrap gap-2 phone:*:h-5 phone:*:bg-transparent phone:*:px-0"
     >
       <Badge tone={state === LINK_STATES.on ? TONES.success : TONES.neutral}>
+        <Icon aria-hidden className="size-3.5" />
         {COPY.states[state]}
       </Badge>
       {link.livemode ? null : <Badge tone={TONES.neutral}>{COPY.testMode}</Badge>}
+    </span>
+  );
+}
+
+/** The amount or its range with a small unit, as Money draws one. */
+function LinkAmount({ link }: { link: PaymentLink }) {
+  const figures = amountLabel(link).slice(0, -MONEY_COPY.usd.length);
+  return (
+    <span className="whitespace-nowrap">
+      <span data-figures className="font-medium tabular-nums">
+        {figures}
+      </span>
+      <span className="text-unit text-muted">{MONEY_COPY.usd}</span>
     </span>
   );
 }
@@ -75,7 +99,7 @@ export function LinksTable({ profileId, canWrite }: LinksTableProps) {
           retrying={list.isFetching}
         />
       ) : !list.currentData ? (
-        <DataTableSkeleton status="end" count={2} className="fw-panel" />
+        <DataTableSkeleton status count={2} className="fw-panel" />
       ) : links.length === 0 ? (
         <EmptyState
           page
@@ -96,7 +120,7 @@ export function LinksTable({ profileId, canWrite }: LinksTableProps) {
               key: "link",
               header: COPY.columns.link,
               className: "w-[30%]",
-              cell: (link) => <span className="font-medium text-ink">{link.title}</span>,
+              cell: (link) => <RowName icon={Link2}>{link.title}</RowName>,
             },
             {
               key: "address",
@@ -104,7 +128,11 @@ export function LinksTable({ profileId, canWrite }: LinksTableProps) {
               from: "md",
               cell: (link) => <span className="font-mono text-xs text-muted">/l/{link.slug}</span>,
             },
-            { key: "amount", header: COPY.columns.amount, cell: (link) => amountLabel(link) },
+            {
+              key: "amount",
+              header: COPY.columns.amount,
+              cell: (link) => <LinkAmount link={link} />,
+            },
             {
               key: "status",
               header: COPY.columns.status,
@@ -125,7 +153,7 @@ export function LinksTable({ profileId, canWrite }: LinksTableProps) {
             leading: <RowTile icon={Link2} />,
             title: link.title,
             detail: COPY.activity(link.visits, link.paid, link.reserved),
-            value: amountLabel(link),
+            value: <LinkAmount link={link} />,
             meta: <StateBadge link={link} />,
           })}
           footer={

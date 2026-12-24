@@ -90,6 +90,9 @@ function placement(field: HTMLElement): { up: boolean; list: number } {
   return { up, list: Math.max(LIST_MIN, Math.min(LIST_MAX, (up ? above : below) - PANEL_EXTRA)) };
 }
 
+/** Whether focusing the search box would open a keyboard over the list. */
+const onScreenKeyboard = () => window.matchMedia("(pointer: coarse)").matches;
+
 /** For a long list (countries, saved clients); a short list stays a SelectField. */
 export function ComboboxField({
   label,
@@ -119,6 +122,7 @@ export function ComboboxField({
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const chosen =
     options.find((option) => option.value === value) ??
     (value && valueLabel ? { value, label: valueLabel } : undefined);
@@ -157,7 +161,16 @@ export function ComboboxField({
   }, [open]);
 
   useEffect(() => {
-    if (open) document.getElementById(`${listId}-${current}`)?.scrollIntoView({ block: "nearest" });
+    if (open && onScreenKeyboard()) panel.current?.focus({ preventScroll: true });
+  }, [open]);
+
+  // Scrolls the list alone: scrollIntoView would also move the page under a sheet that is still sliding in.
+  useEffect(() => {
+    const box = list.current;
+    const row = open ? document.getElementById(`${listId}-${current}`) : null;
+    if (!box || !row) return;
+    const end = row.offsetTop + row.offsetHeight - box.clientHeight;
+    box.scrollTop = Math.min(row.offsetTop, Math.max(box.scrollTop, end));
   }, [open, current, listId]);
 
   const onTriggerKeyDown = (event: ReactKeyboardEvent) => {
@@ -166,7 +179,15 @@ export function ComboboxField({
       show();
     }
   };
-  const onSearchKeyDown = (event: ReactKeyboardEvent) => {
+  const onPanelKeyDown = (event: ReactKeyboardEvent) => {
+    // Opened by touch, the panel holds the focus: a real keyboard's first key goes on in the search box.
+    if (event.target === panel.current && event.key !== "Escape") {
+      search.current?.focus();
+      if (event.key === "Tab") {
+        event.preventDefault();
+        return;
+      }
+    }
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       const step = event.key === "ArrowDown" ? 1 : -1;
@@ -224,9 +245,13 @@ export function ComboboxField({
         {open ? <SheetVeil onClose={() => close()} /> : null}
         {open ? (
           // A press inside the panel keeps the search box focused, so the keys keep working; a click still picks.
-          // biome-ignore lint/a11y/noStaticElementInteractions: it only keeps focus where it is
+          // biome-ignore lint/a11y/useSemanticElements: a fieldset would group form fields, this is a popup
           <div
             ref={panel}
+            role="group"
+            aria-label={label}
+            tabIndex={-1}
+            onKeyDown={onPanelKeyDown}
             data-phone-sheet
             data-open
             onMouseDown={(event) => {
@@ -234,13 +259,13 @@ export function ComboboxField({
             }}
             data-side={place.up ? "top" : "bottom"}
             className={cx(
-              "absolute inset-x-0 z-[var(--fw-z-overlay)] overflow-hidden rounded-md border border-line bg-surface text-ink shadow-lg motion-safe:animate-[fw-pop-in_var(--fw-duration-base)_var(--fw-ease-out)]",
+              "absolute inset-x-0 z-[var(--fw-z-overlay)] overflow-hidden rounded-md border border-line bg-surface text-ink shadow-lg outline-none motion-safe:animate-[fw-pop-in_var(--fw-duration-base)_var(--fw-ease-out)]",
               place.up
                 ? "bottom-full mb-1.5 [--fw-pop-y:4px]"
                 : "top-full mt-1.5 [--fw-pop-y:-4px]",
               PHONE_POPOVER_CLASSES,
               PHONE_POPOVER_PLACE,
-              "phone:mt-0 phone:flex phone:h-[calc(92dvh-var(--fw-keyboard,0px))] phone:flex-col phone:overflow-hidden",
+              "phone:mt-0 phone:flex phone:h-[calc(92dvh-var(--fw-keyboard,0px)-var(--fw-panned,0px))] phone:flex-col phone:overflow-hidden",
             )}
           >
             <SheetGestures panel={panel} onClose={() => close()} />
@@ -251,7 +276,7 @@ export function ComboboxField({
               <input
                 ref={search}
                 // biome-ignore lint/a11y/noAutofocus: the panel opens to be searched; Escape returns focus to the field
-                autoFocus
+                autoFocus={!onScreenKeyboard()}
                 role="combobox"
                 aria-expanded
                 aria-controls={listId}
@@ -265,7 +290,6 @@ export function ComboboxField({
                   onSearchChange?.(event.target.value);
                   setActive(0);
                 }}
-                onKeyDown={onSearchKeyDown}
                 className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-subtle pointer-coarse:h-11 pointer-coarse:text-base phone:h-11"
               />
             </div>
@@ -279,15 +303,16 @@ export function ComboboxField({
               {loading ? "Searching…" : shown.length ? "" : noResults}
             </p>
             <div
+              ref={list}
               id={listId}
               role="listbox"
               aria-label={label}
               aria-busy={loading || undefined}
               style={{ maxHeight: place.list }}
-              className="overflow-y-auto overscroll-contain p-1 empty:hidden phone:max-h-none! phone:min-h-0 phone:flex-1 phone:p-0"
+              className="relative overflow-y-auto overscroll-contain p-1 empty:hidden phone:max-h-none! phone:min-h-0 phone:flex-1 phone:p-0"
             >
               {shown.map((option, i) => (
-                // biome-ignore lint/a11y/useKeyWithClickEvents: the search box owns the keyboard (arrow keys and Enter)
+                // biome-ignore lint/a11y/useKeyWithClickEvents: the panel owns the keyboard (arrow keys and Enter)
                 <div
                   key={option.value}
                   id={`${listId}-${i}`}

@@ -6904,8 +6904,9 @@ components:
       allOf:
         - $ref: "#/components/schemas/PublicInvoiceSummary"
         - type: object
-          required: [payToken, metadata, client, state]
+          required: [payToken, metadata, client, state, createdAt]
           properties:
+            createdAt: { type: string, format: date-time }
             payToken:
               oneOf: [{ $ref: "#/components/schemas/PayToken" }, { type: "null" }]
               description: The pay link's token; null for an invoice made before D-86, which has no pay link.

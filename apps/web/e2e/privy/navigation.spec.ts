@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { devices, expect, type Page, test } from "@playwright/test";
 import {
   activityItem,
   CONFIRMING_INVOICE,
@@ -899,6 +899,26 @@ test("the invoice list and activity show a client-chooses invoice in USD with An
   await expect(rows.first()).not.toContainText("USDC");
   await expect(rows.nth(1)).toContainText("Base Sepolia");
   await expect(rows.nth(1)).toContainText("USDC");
+  await context.close();
+});
+
+// R-86
+test("on a phone a country picker opens on its list, and the keyboard waits for the search", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ ...devices["Pixel 7"], storageState: session });
+  const page = await context.newPage();
+  await mockApi(page);
+  await page.goto("/app/billing-details");
+  const country = page.getByRole("button", { name: /^Country/ });
+  await country.tap();
+  const search = page.getByRole("combobox", { name: /Country/ });
+  await expect(search).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("listbox", { name: "Country" })).toBeInViewport();
+  await expect(search).not.toBeFocused();
+  await search.fill("germ");
+  await page.getByRole("option", { name: "Germany" }).tap();
+  await expect(country).toContainText("Germany");
   await context.close();
 });
 

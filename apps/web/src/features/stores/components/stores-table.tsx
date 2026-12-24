@@ -10,7 +10,7 @@ import { DataTable, DataTableSkeleton } from "@/shared/components/data-table";
 import { LoadError } from "@/shared/components/load-error";
 import { PageTitle } from "@/shared/components/page-title";
 import { PhoneBarCreate } from "@/shared/components/phone-bar";
-import { RowTile } from "@/shared/components/row-tile";
+import { RowName, RowTile } from "@/shared/components/row-tile";
 import { APP_ROUTES } from "@/shared/config/routes";
 
 const storeHref = (store: Store) => `${APP_ROUTES.stores}/${store.storeId}`;
@@ -65,7 +65,7 @@ export function StoresTable({ profileId, closeLabel, canAdd }: StoresTableProps)
           retrying={list.isFetching}
         />
       ) : !list.currentData ? (
-        <DataTableSkeleton status="phone" count={2} className="fw-panel" />
+        <DataTableSkeleton value={false} count={2} className="fw-panel" />
       ) : (
         <DataTable
           label={COPY.title}
@@ -78,7 +78,7 @@ export function StoresTable({ profileId, closeLabel, canAdd }: StoresTableProps)
               key: "store",
               header: COPY.columns.store,
               className: "w-[30%]",
-              cell: (store) => <span className="font-medium text-ink">{store.name}</span>,
+              cell: (store) => <RowName icon={StoreIcon}>{store.name}</RowName>,
             },
             {
               key: "closes",
@@ -111,15 +111,7 @@ export function StoresTable({ profileId, closeLabel, canAdd }: StoresTableProps)
           phone={(store) => ({
             leading: <RowTile icon={StoreIcon} />,
             title: store.name,
-            detail: origins(store),
-            value: (
-              <span className="text-muted phone:hidden">{closeLabel(store.defaultExpiresIn)}</span>
-            ),
-            meta: (
-              <span className="hidden phone:inline">
-                {COPY.closesIn(closeLabel(store.defaultExpiresIn))}
-              </span>
-            ),
+            detail: COPY.closesIn(closeLabel(store.defaultExpiresIn)),
           })}
         />
       )}

@@ -38,7 +38,7 @@ const FIT = "fit";
 // The canvas's padding on both sides, which a fitted page leaves free.
 const GAP = 32;
 
-/** Fit shows a whole page; the levels zoom in to read it. */
+/** Fit shows a whole page, or in a sheet its whole width; the levels zoom in to read it. */
 export function NewInvoicePreview({
   document,
   payer,
@@ -65,7 +65,7 @@ export function NewInvoicePreview({
       : Math.min(
           1.25,
           (room.width - GAP) / width,
-          view === VIEWS.invoice ? (room.height - GAP) / (width * A4) : 1,
+          view === VIEWS.invoice && !inSheet ? (room.height - GAP) / (width * A4) : 1,
         );
   const scale = zoom === FIT ? fitted : zoom / 100;
   const percent = Math.round(scale * 100);
@@ -128,10 +128,14 @@ export function NewInvoicePreview({
         ref={canvas}
         // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users scroll a page zoomed past the pane
         tabIndex={0}
-        className={`flex min-h-0 flex-1 overflow-auto overscroll-contain bg-sunken p-4 outline-none focus-visible:ring-2 focus-visible:ring-line-strong focus-visible:ring-inset ${inSheet ? "rounded-md" : ""}`}
+        className={`flex min-h-0 flex-1 overflow-auto [scrollbar-gutter:stable] overscroll-contain bg-sunken p-4 outline-none focus-visible:ring-2 focus-visible:ring-line-strong focus-visible:ring-inset ${inSheet ? "rounded-md" : ""}`}
       >
-        {/* Sized by zoom, not a transform: the text stays sharp and the canvas scrolls by the real size. */}
-        <div className="m-auto shrink-0" style={{ width, zoom: scale }}>
+        {/* Sized by zoom, not a transform: the text stays sharp and the canvas scrolls by the real size.
+            The invoice scales by its own width, and Safari would shrink its text a second time under a zoom. */}
+        <div
+          className="m-auto shrink-0"
+          style={view === VIEWS.invoice ? { width: width * scale } : { width, zoom: scale }}
+        >
           {view === VIEWS.invoice ? (
             <InvoiceDocument {...document} />
           ) : view === VIEWS.payer ? (

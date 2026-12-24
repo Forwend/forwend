@@ -139,11 +139,14 @@ function PasskeyItem({
         <Fingerprint aria-hidden className="size-[var(--fw-icon-md)]" />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-ink phone:text-base">
+        <p title={name} className="truncate text-sm font-medium text-ink phone:text-base">
           {name}
-          {passkey.twoStep ? <Badge>{COPY.twoStepBadge}</Badge> : null}
         </p>
-        {meta ? <p className="text-sm text-muted">{meta}</p> : null}
+        {meta ? (
+          <p title={meta} className="truncate text-sm text-muted">
+            {meta}
+          </p>
+        ) : null}
         {blocked ? (
           <span id={reasonId} className="sr-only">
             {blocked}
@@ -165,11 +168,12 @@ function PasskeyItem({
                 size="sm"
                 variant={BUTTON_VARIANTS.ghost}
                 aria-disabled
-                aria-label={label}
+                aria-label={passkey.twoStep ? undefined : label}
                 aria-describedby={reasonId}
-                className="aria-disabled:cursor-not-allowed aria-disabled:text-subtle aria-disabled:hover:bg-transparent aria-disabled:active:bg-transparent"
+                className={`aria-disabled:cursor-not-allowed aria-disabled:text-subtle aria-disabled:hover:bg-transparent aria-disabled:active:bg-transparent ${passkey.twoStep ? "px-0!" : ""}`}
               >
-                {COPY.remove}
+                {/* Its use says why it stays, so it takes the place of a Remove that does nothing. */}
+                {passkey.twoStep ? <Badge>{COPY.twoStepBadge}</Badge> : COPY.remove}
               </Button>
             </Tooltip>
           ) : (

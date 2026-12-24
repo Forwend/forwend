@@ -73,7 +73,7 @@ export function ClientScreen({ clientId }: ClientScreenProps) {
               </div>
               <Skeleton className="h-8 w-28 shrink-0 phone:h-9" />
             </div>
-            <DataTableSkeleton leading={false} status="end" count={3} className="fw-panel" />
+            <DataTableSkeleton days status count={3} className="fw-panel" />
           </div>
           <DetailsPanelSkeleton title={COPY.details} rows={7} />
         </div>

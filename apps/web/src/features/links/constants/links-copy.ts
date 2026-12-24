@@ -24,7 +24,7 @@ export const LINKS_COPY = {
     [LINK_STATES.notReady]: "Setup needed",
   },
   activity: (visits: number, paid: number, reserved = 0) =>
-    `${visits === 1 ? "1 visit" : `${visits} visits`}, ${paid} paid, ${reserved} reserved`,
+    `${visits === 1 ? "1 visit" : `${visits} visits`}, ${paid} paid${reserved ? `, ${reserved} reserved` : ""}`,
   anyAmount: "From 1.00 USD",
   from: (min: string) => `From ${min} USD`,
   upTo: (max: string) => `1.00–${max} USD`,

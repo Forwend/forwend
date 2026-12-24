@@ -74,9 +74,10 @@ export const INVOICES_COPY = {
     due: "Due",
     status: "Status",
     amount: "Amount",
-    network: "Network",
   },
   noClient: "No client",
+  noTitle: "No title",
+  noNote: "No note",
   noDueDate: "No due date",
   due: (date: string) => `Due ${date}`,
   dueIn: (days: number) =>
