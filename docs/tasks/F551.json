@@ -1,0 +1,86 @@
+{
+  "id": "F551",
+  "type": "fix",
+  "behavior": "The sidebar shows every page without a scrollbar",
+  "acceptance": [
+    "From 1024 px wide with a mouse, every page link, the setup guide and the account fit the sidebar with no scrolling: with the guide closed or absent from 660 px of window height, and with it open from 770 px. No scrollbar shows at any height; a shorter window fades the last rows.",
+    "With room, sidebar rows are 36 px tall; with less they get lower together, never under 24 px, and on touch screens never under 44 px.",
+    "Analytics comes right after Activity, in the sidebar and in More, and no group holds it alone.",
+    "From 1280 px wide the sidebar gives the profile's name and the account's email 32 px more; from 1024 to 1279 px its width and the header stay as before."
+  ],
+  "dependsOn": [],
+  "state": "verified",
+  "verification": [
+    "web-e2e"
+  ],
+  "refs": [
+    "R-39",
+    "D-113"
+  ],
+  "keep": [],
+  "review": true,
+  "notes": [
+    "2026-12-24 review pass by reviewer: Independent review: all four acceptance lines hold at the measured widths, heights and profile types. The two findings, focus under the fade and a stale doc line, are fixed and re-checked."
+  ],
+  "blockedReason": null,
+  "evidence": {
+    "version": 3,
+    "status": "passed",
+    "at": "2026-12-24T01:15:50Z",
+    "checks": [
+      {
+        "id": "docs-check",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.0,
+        "log": ""
+      },
+      {
+        "id": "structure-check",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.3,
+        "log": ""
+      },
+      {
+        "id": "lint",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.2,
+        "log": ""
+      },
+      {
+        "id": "typecheck",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 1.5,
+        "log": ""
+      },
+      {
+        "id": "web-e2e",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 27.3,
+        "log": ""
+      }
+    ],
+    "taskHash": "333636caf97f6d20",
+    "filesHash": "cec6d84282983525",
+    "proof": {
+      "1": "web-e2e: the app builds and runs; measured in a browser for all three profile types, guide open and closed, at six heights: nothing scrolls from 660 px, or 770 px with the guide open",
+      "2": "web-e2e: the app builds and runs; measured rows are 36 px with room, 26 px at the least, and 44 px on touch",
+      "3": "web-e2e: the app builds and runs; seen in the sidebar of all three profile types and in a phone's More",
+      "4": "web-e2e: the app builds and runs; measured 288 px wide at 1280 px and 256 px at 1024 px, with no sideways scroll on five pages"
+    },
+    "review": {
+      "result": "pass",
+      "by": "reviewer",
+      "summary": "Independent review: all four acceptance lines hold at the measured widths, heights and profile types. The two findings, focus under the fade and a stale doc line, are fixed and re-checked.",
+      "at": "2026-12-24T01:16:59Z",
+      "filesHash": "cec6d84282983525"
+    }
+  },
+  "branch": "fix/f551-sidebar-shows-every",
+  "baseCommit": "28bd83a48d0173a37fb36c6744050660e80c9d62",
+  "failedVerifies": 0
+}

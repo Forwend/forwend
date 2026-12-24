@@ -197,8 +197,11 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   bottom.
   The collapse button sits at the start of the header. Collapsed, the sidebar is an icon rail with the profile tile on
   top and names as tooltips; the choice is remembered in the browser.
-  - A personal profile's money group: Overview, Transactions, My assets, Payments, Requests and Activity.
-  - Its page links fit a window 820 px tall, with the setup guide. In a shorter window, only they scroll.
+  - A personal profile's money group: Overview, Transactions, My assets, Payments, Requests, Activity and Analytics.
+  - It is 16rem wide, and 18rem from 1280 px.
+  - Every page link shows without scrolling. A row is 36 px tall, and all rows get lower together in a short window.
+    - They fit from 660 px of height, or 770 px with the setup guide open. On touch screens a row stays 44 px tall.
+    - In a shorter window only the links scroll, with no scrollbar and a fade at the foot.
 - Desktop header: a sticky bar across the content. Breadcrumb of links (profile, page, then the invoice number or the
   form under the page) on the left; on the right a search field with the ⌘K hint, notifications, then Send and
   Receive, every control 40px tall. Content uses the header's side padding, with no maximum width, so its edges line
@@ -417,7 +420,7 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   Pointer, tap or arrow keys choose a point; only keyboard moves are announced, and a hidden table gives screen
   readers every value. Range choice is a segmented control. Reduced motion shows every chart in place. A failed figure shows "—" with Try again,
   never an endless skeleton.
-- Analytics (R-266) is the Insights group's page, for everyone who can read payments.
+- Analytics (R-266) follows Activity in the page links, for everyone who can read payments.
   - One row leads: the View menu on the left and the period (1W, 1M, 3M, 1Y) on the right.
     - On phones the row is "Volume" and the View menu, and the period sits under the chart.
     - View is a tree: All profiles, each profile, and the open profile's stores set in under it.

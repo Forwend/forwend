@@ -23,8 +23,7 @@ const SIDEBAR_COPY = {
   nav: "Main",
 } as const;
 
-const ROW =
-  "flex min-h-9 items-center gap-3 rounded-md text-sm outline-none pointer-coarse:min-h-11 focus-visible:outline-2 focus-visible:outline-focus";
+const ITEM = "flex min-h-6.5 shrink basis-9 pointer-coarse:min-h-11";
 
 export interface AppSidebarProps {
   pathname: string;
@@ -47,7 +46,7 @@ export function AppSidebar({ pathname, email, collapsed, pending, menu }: AppSid
 
   return (
     <aside
-      className={`fixed inset-y-0 left-0 hidden flex-col border-r border-line bg-surface lg:flex lg:[body:has([data-editor])_&]:hidden ${collapsed ? "w-16" : "w-64"}`}
+      className={`fixed inset-y-0 left-0 hidden flex-col border-r border-line bg-surface lg:flex lg:[body:has([data-editor])_&]:hidden ${collapsed ? "w-16" : "w-64 xl:w-72"}`}
     >
       <div
         className={`flex h-16 shrink-0 items-center gap-2 border-b border-line ${collapsed ? "justify-center" : "px-3"}`}
@@ -80,24 +79,35 @@ export function AppSidebar({ pathname, email, collapsed, pending, menu }: AppSid
         </div>
       </div>
 
+      {/* The groups are no boxes of their own, so every row shrinks alike and the pages fit a short window.
+          Shorter still, the foot's fade says that more follows. */}
       <nav
         aria-label={SIDEBAR_COPY.nav}
-        className={`flex flex-1 flex-col overflow-y-auto overscroll-contain py-3 ${collapsed ? "gap-3 px-2" : "gap-4 px-3"}`}
+        className={`flex min-h-0 flex-1 flex-col gap-0.5 scroll-py-4 overflow-y-auto overscroll-contain pt-3 [scrollbar-width:none] after:pointer-events-none after:sticky after:bottom-0 after:h-4 after:shrink-0 after:bg-linear-to-t after:from-surface after:to-transparent ${collapsed ? "px-2" : "px-3"}`}
       >
-        {(menu ? navFor(active) : []).map((group) => (
-          <div key={group.label}>
-            <h2 className={collapsed ? "sr-only" : "px-3 pb-2 text-xs font-medium text-subtle"}>
+        {(menu ? navFor(active) : []).map((group, index) => (
+          <div key={group.label} className="contents">
+            <h2
+              className={
+                collapsed
+                  ? "sr-only"
+                  : `shrink-0 px-3 pb-1 text-xs font-medium text-subtle ${index > 0 ? "pt-3" : ""}`
+              }
+            >
               {group.label}
             </h2>
-            <ul className="flex flex-col gap-0.5">
-              {group.items.map(({ href, label, icon: Icon }) => (
-                <li key={label} className={collapsed ? "grid justify-center" : ""}>
+            <ul className="contents">
+              {group.items.map(({ href, label, icon: Icon }, row) => (
+                <li
+                  key={label}
+                  className={`${ITEM} ${collapsed ? "justify-center" : ""} ${collapsed && index > 0 && row === 0 ? "mt-3" : ""}`}
+                >
                   {named(
                     label,
                     <Link
                       href={href}
                       aria-current={isCurrentPage(pathname, href) ? "page" : undefined}
-                      className={`${ROW} text-muted hover:transition-colors hover:bg-surface-2 active:bg-[color-mix(in_oklab,var(--fw-ink)_6%,var(--fw-surface-2))] hover:text-ink aria-[current=page]:bg-surface-2 aria-[current=page]:font-medium aria-[current=page]:text-ink ${collapsed ? "w-9 justify-center" : "px-3"}`}
+                      className={`flex items-center gap-3 rounded-md text-sm outline-none focus-visible:outline-2 focus-visible:outline-focus text-muted hover:transition-colors hover:bg-surface-2 active:bg-[color-mix(in_oklab,var(--fw-ink)_6%,var(--fw-surface-2))] hover:text-ink aria-[current=page]:bg-surface-2 aria-[current=page]:font-medium aria-[current=page]:text-ink ${collapsed ? "w-9 justify-center" : "min-w-0 flex-1 px-3"}`}
                     >
                       <Icon aria-hidden className="size-[var(--fw-icon-sm)] shrink-0" />
                       <span className={collapsed ? "sr-only" : ""}>{label}</span>
