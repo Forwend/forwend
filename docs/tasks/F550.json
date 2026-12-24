@@ -13,7 +13,7 @@
     "On a phone's pay page Show address is at the screen's foot from its first frame when the payer switches between Stablecoin and Any token."
   ],
   "dependsOn": [],
-  "state": "verified",
+  "state": "passing",
   "verification": [
     "web-e2e",
     "unit"
@@ -95,9 +95,16 @@
       "summary": "Second independent review passed on the current code. The first one failed: icon-only tiles still filled on press, Tabs were 40 px with a mouse, and the token sheet moved the focus on a desktop. All three were fixed and measured again. Its one docs note, the Tabs height, is applied.",
       "at": "2026-12-24T00:48:45Z",
       "filesHash": "135054e4154e68cf"
-    }
+    },
+    "commit": "ccf0e8bd",
+    "doneAt": "2026-12-24T00:48:53Z"
   },
   "branch": "fix/f550-record-action-tile",
   "baseCommit": "0cd04f6fa8c7d179840af1c150a554f63b291b56",
-  "failedVerifies": 0
+  "failedVerifies": 0,
+  "delivery": {
+    "mode": "pr",
+    "branch": "fix/f550-record-action-tile",
+    "base": "main"
+  }
 }
