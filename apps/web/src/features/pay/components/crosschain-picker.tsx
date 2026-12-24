@@ -10,7 +10,7 @@ import {
   Skeleton,
 } from "@forwend/ui-web";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import { PAY_COPY } from "@/features/pay/constants/pay-copy";
 import { orderBlockchains, sendUnits } from "@/features/pay/lib/crosschain";
 import type { CrossToken } from "@/features/pay/types/crosschain";
@@ -59,11 +59,18 @@ export function CrossChainPicker({
   useEffect(() => {
     if (!stepped.current) return;
     stepped.current = false;
-    if (step === STEPS.tokens) back.current?.focus();
-    else chainList.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
+    const next =
+      step === STEPS.tokens
+        ? back.current
+        : chainList.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!next?.offsetParent) return; // from 640px both lists show, so nothing was replaced
+    // After a tap no ring may show: the list itself takes the focus.
+    (byKeyboard.current ? next : next.closest("section"))?.focus({ preventScroll: true });
   }, [step]);
-  const go = (next: typeof step) => {
+  const byKeyboard = useRef(false);
+  const go = (next: typeof step, event: MouseEvent) => {
     stepped.current = true;
+    byKeyboard.current = event.detail === 0;
     setStep(next);
   };
   const [chainQuery, setChainQuery] = useState("");
@@ -112,7 +119,7 @@ export function CrossChainPicker({
               </div>
             </div>
             <div className="flex flex-col gap-2 max-sm:order-first">
-              <Skeleton className="h-10 phone:h-13" />
+              <Skeleton className="h-10 phone:h-11 phone:rounded-field" />
               <div className="max-sm:hidden">
                 {LOADING_ROWS.map((row) => (
                   <span key={row} className="flex min-h-14 items-center gap-3 px-2">
@@ -134,7 +141,8 @@ export function CrossChainPicker({
           <div className="grid min-h-0 gap-3 sm:grid-cols-[13rem_minmax(0,1fr)] sm:gap-5">
             <section
               aria-label={COPY.chains}
-              className={`flex min-w-0 flex-col gap-2 ${tokensOnPhone ? "max-sm:hidden" : ""}`}
+              tabIndex={-1}
+              className={`flex min-w-0 flex-col gap-2 outline-none ${tokensOnPhone ? "max-sm:hidden" : ""}`}
             >
               <SearchField
                 label={PAY_COPY.searchNetworks}
@@ -152,10 +160,10 @@ export function CrossChainPicker({
                     <button
                       type="button"
                       aria-pressed={c === chain && !tokenQuery}
-                      onClick={() => {
+                      onClick={(event) => {
                         setChosen(c);
                         setTokenQuery("");
-                        go(STEPS.tokens);
+                        go(STEPS.tokens, event);
                       }}
                       className="flex min-h-12 w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm text-ink outline-none transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-focus sm:min-h-0 sm:gap-2 sm:aria-pressed:bg-surface-2"
                     >
@@ -182,14 +190,15 @@ export function CrossChainPicker({
               aria-label={
                 tokenQuery ? PAY_COPY.searchTokens : COPY.tokensOn(blockchainName(chain ?? ""))
               }
-              className="flex min-w-0 flex-col gap-2 max-sm:order-first"
+              tabIndex={-1}
+              className="flex min-w-0 flex-col gap-2 outline-none max-sm:order-first"
             >
               {step === STEPS.tokens && !tokenQuery ? (
                 <button
                   ref={back}
                   type="button"
-                  onClick={() => go(STEPS.chains)}
-                  className="-ml-1 flex min-h-11 items-center gap-1.5 self-start rounded-sm pr-2 text-sm font-medium text-ink outline-none hover:text-muted focus-visible:outline-2 focus-visible:outline-focus sm:hidden"
+                  onClick={(event) => go(STEPS.chains, event)}
+                  className="-ml-1 flex min-h-11 items-center gap-1.5 self-start rounded-sm pr-2 text-sm font-medium text-ink outline-none hover:text-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus sm:hidden"
                 >
                   <ChevronLeft aria-hidden className="size-[var(--fw-icon-sm)] text-muted" />
                   <span className="sr-only">{COPY.backToChains}: </span>
@@ -241,17 +250,17 @@ export function CrossChainPicker({
                           />
                           <span className="flex min-w-0 flex-1 flex-col">
                             <span className="truncate font-medium">{t.symbol}</span>
-                            <span className="text-xs text-muted">
+                            <span className="text-xs font-normal text-muted">
                               {blockchainName(t.blockchain)}
                             </span>
                             {minimum === null ? null : (
-                              <span className="text-xs text-muted">
+                              <span className="text-xs font-normal text-muted">
                                 {COPY.needsAtLeast(usdc(centsUp(minimum)))}
                               </span>
                             )}
                           </span>
                           {minimum === null && t.estimate ? (
-                            <span className="shrink-0 text-sm text-muted tabular-nums">
+                            <span className="shrink-0 text-sm font-normal text-muted tabular-nums">
                               {COPY.estimate(
                                 amountText(
                                   sendUnits(BigInt(t.estimate), t.decimals, Number(t.priceUsd)),
@@ -289,7 +298,13 @@ function Mark({
   greyed?: boolean;
 }) {
   const dim = greyed ? "opacity-50 grayscale" : "";
-  if (icon) return <BrandIcon name={icon} className={`size-6 ${dim}`} />;
+  // Boxed: a RowButton puts a tile around a bare icon on phones, and a stored logo beside it has none.
+  if (icon)
+    return (
+      <span className="shrink-0">
+        <BrandIcon name={icon} className={`size-6 ${dim}`} />
+      </span>
+    );
   if (logo) return <StoredLogo src={logo} letter={text.slice(0, 1)} className={`size-6 ${dim}`} />;
   return (
     <span

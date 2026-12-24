@@ -76,7 +76,7 @@ export function TextField({
           <div className="flex shrink-0 items-center">{end}</div>
         </div>
       ) : action ? (
-        <div className="flex items-center gap-2 [&>*]:h-10 pointer-coarse:[&>*]:h-11 phone:[&>*]:h-12">
+        <div className="flex items-center gap-2 [&>*]:h-10 pointer-coarse:[&>*]:h-11 phone:[&>*]:h-11">
           <input
             id={fieldId}
             aria-invalid={error ? true : undefined}

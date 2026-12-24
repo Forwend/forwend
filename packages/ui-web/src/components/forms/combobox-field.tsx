@@ -266,7 +266,7 @@ export function ComboboxField({
                   setActive(0);
                 }}
                 onKeyDown={onSearchKeyDown}
-                className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-subtle pointer-coarse:h-11 pointer-coarse:text-base phone:h-12"
+                className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-subtle pointer-coarse:h-11 pointer-coarse:text-base phone:h-11"
               />
             </div>
             {/* Always mounted: a live region added together with its text is often not read. */}

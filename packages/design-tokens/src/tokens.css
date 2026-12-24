@@ -18,7 +18,7 @@
   --fw-line-strong: #cbcbcb;
   /* Fields: a quiet edge at rest, a gray-ink edge and a faint ring on focus (derived, so no new colors). */
   --fw-field: color-mix(in oklab, var(--fw-line-strong) 55%, var(--fw-line));
-  /* A phone's chosen segment, flat on the page. */
+  /* A phone's pressed tab, flat on the page. */
   --fw-segment: #efefee;
   --fw-field-focus: color-mix(in oklab, var(--fw-ink) 40%, var(--fw-line-strong));
   --fw-field-ring: color-mix(in oklab, var(--fw-ink) 7%, transparent);
@@ -131,10 +131,10 @@
   /* Controls md, panels lg, sheets and large landing cards xl; pills for avatars, dots, round actions and segmented tracks. */
   --fw-radius-sm: 0.375rem;
   --fw-radius-md: 0.625rem;
+  --fw-radius-field: 0.625rem;
   --fw-radius-lg: 1rem;
   --fw-radius-xl: 1.5rem;
   --fw-radius-pill: 9999px;
-  --fw-radius-segment: 0.625rem;
   --fw-radius-tile: 1rem;
 
   --fw-icon-sm: 1rem;

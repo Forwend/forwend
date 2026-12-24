@@ -30,7 +30,7 @@ export function ListFilters({ groups }: { groups: readonly FilterGroup[] }) {
       </span>
       <Button
         variant="secondary"
-        className="relative w-12 px-0 sm:hidden"
+        className="relative w-12 px-0 sm:hidden phone:h-11! phone:rounded-field!"
         aria-label={on ? COPY.filtersOn(on) : COPY.filters}
         onClick={() => setOpen(true)}
       >

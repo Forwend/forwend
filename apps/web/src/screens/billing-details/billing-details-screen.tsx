@@ -75,7 +75,11 @@ function FormSkeleton() {
               >
                 <LineSkeleton size="text-sm" className="w-28" />
                 <Skeleton
-                  className={field === "address" ? "h-20 phone:h-26.75" : "h-10 phone:h-12"}
+                  className={
+                    field === "address"
+                      ? "h-20 phone:h-24.75 phone:rounded-field"
+                      : "h-10 phone:h-11 phone:rounded-field"
+                  }
                 />
               </span>
             ))}

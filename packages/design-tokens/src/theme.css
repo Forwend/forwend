@@ -64,10 +64,10 @@
 
   --radius-sm: var(--fw-radius-sm);
   --radius-md: var(--fw-radius-md);
+  --radius-field: var(--fw-radius-field);
   --radius-lg: var(--fw-radius-lg);
   --radius-xl: var(--fw-radius-xl);
   --radius-pill: var(--fw-radius-pill);
-  --radius-segment: var(--fw-radius-segment);
   --radius-tile: var(--fw-radius-tile);
 
   --shadow-sm: var(--fw-shadow-sm);

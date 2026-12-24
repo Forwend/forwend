@@ -317,7 +317,7 @@ export function EditorSkeleton({
             {[0, 1, 2, 3].map((field) => (
               <div key={field} className="flex flex-col gap-1.5">
                 <LineSkeleton size="text-sm" className="w-24" />
-                <Skeleton className="h-12" />
+                <Skeleton className="h-11 rounded-field" />
               </div>
             ))}
           </div>

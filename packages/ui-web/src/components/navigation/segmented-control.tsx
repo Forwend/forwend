@@ -33,7 +33,7 @@ export function SegmentedControl<T extends string>({
         "inline-grid auto-cols-[minmax(max-content,1fr)] grid-flow-col items-center gap-0.5",
         SEGMENT_TRACK,
         SEGMENT_SIZES[size].track,
-        many ? "phone:hidden" : "phone:grid phone:h-11 phone:w-full phone:p-0",
+        many ? "phone:hidden" : "phone:grid phone:w-full",
         className,
       )}
     >
@@ -43,12 +43,7 @@ export function SegmentedControl<T extends string>({
         <label
           key={option.value}
           data-selected={option.value === value || undefined}
-          className={cx(
-            item,
-            SEGMENT_SIZES[size].item,
-            size === "sm" ? "px-2.5" : "px-2 sm:px-3",
-            "phone:h-11 phone:text-row",
-          )}
+          className={cx(item, SEGMENT_SIZES[size].item, size === "sm" ? "px-2.5" : "px-2 sm:px-3")}
         >
           <input
             type="radio"

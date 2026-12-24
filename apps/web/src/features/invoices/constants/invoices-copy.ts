@@ -412,15 +412,8 @@ export const INVOICE_COPY = {
   onNetwork: (symbol: string, network: string) => `${symbol} on ${network}`,
   confirmation: "Payment confirmation",
   billedTo: (name: string) => `Billed to ${name}`,
-  say: {
-    late: (days: number) =>
-      `${days === 1 ? "1 day" : `${days.toLocaleString("en-US")} days`} late.`,
-    until: (date: string) => `The link works until ${date}.`,
-    rest: "The same link takes the rest.",
-    arriving: "A payment is on its way.",
-    closed: (date: string) => `The checkout closed ${date}.`,
-    canceled: "The pay link takes no payments.",
-  },
+  daysLate: (days: number) =>
+    `${days === 1 ? "1 day" : `${days.toLocaleString("en-US")} days`} late.`,
   terms: {
     clientPays: "Client pays",
     customerPaid: "Customer paid",

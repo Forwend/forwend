@@ -25,7 +25,7 @@ export function TextAreaField({ label, hint, error, id, className, ...props }: T
         rows={3}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
-        className={cx(FIELD_CONTROL_CLASSES, "h-auto resize-y py-2.5 phone:h-auto phone:py-3.5")}
+        className={cx(FIELD_CONTROL_CLASSES, "h-auto resize-y py-2.5 phone:h-auto")}
         {...props}
       />
       <FieldMessage fieldId={fieldId} error={error} hint={hint} />

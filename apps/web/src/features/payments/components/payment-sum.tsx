@@ -131,7 +131,7 @@ export function PaymentSum({ payment, money }: PaymentSumProps) {
         })}
         {paidWith ? null : (
           <div
-            className={`flex min-w-0 items-center justify-between gap-x-4 gap-y-1.5 ${ROW} lg:flex-1 lg:flex-col lg:items-start lg:justify-start lg:border-l lg:px-6 lg:py-5`}
+            className={`flex min-w-0 items-center justify-between gap-x-4 gap-y-1.5 phone:hidden ${ROW} lg:flex-1 lg:flex-col lg:items-start lg:justify-start lg:border-l lg:px-6 lg:py-5`}
           >
             <dt className="text-sm text-muted">{COPY.accepts}</dt>
             <dd className="min-w-0 text-sm text-ink">

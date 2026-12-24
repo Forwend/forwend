@@ -17,8 +17,6 @@
     --fw-radius-md: 0.875rem;
     --fw-radius-lg: 1.25rem;
     --fw-radius-xl: 1.625rem;
-    /* A field's edge at 3:1 on the page and on a sheet, in both themes. */
-    --fw-field: color-mix(in oklab, var(--fw-ink) 30%, var(--fw-line-strong));
 
     /* Radix places a menu or list beside its button; here it is a bottom sheet over a veil. */
     & [data-radix-popper-content-wrapper]:has(> [data-phone-sheet]) {
@@ -161,7 +159,6 @@
       padding: 0;
       border: 0;
       border-radius: var(--fw-radius-tile);
-      background: none;
       box-shadow: none;
       color: var(--fw-ink);
       font-size: 0.8125rem;
@@ -169,6 +166,11 @@
       line-height: 1.125rem;
       text-align: center;
       white-space: normal;
+    }
+
+    /* Tripled to outweigh the button's own hover, press and disabled fills: only the icon square is filled. */
+    &&& :is(a, button):not(dialog *) {
+      background: none;
     }
 
     & > [data-skeleton] {

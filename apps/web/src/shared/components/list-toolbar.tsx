@@ -18,7 +18,7 @@ export function ListToolbar({ search, filter, wideFilter, actions }: ListToolbar
       </div>
       {filter ? (
         <div
-          className={`flex min-w-0 flex-[1_0_auto] items-center gap-2 max-sm:justify-end phone:max-w-2/5 phone:flex-none sm:gap-3 ${wideFilter ? "max-sm:basis-full phone:basis-auto" : ""}`}
+          className={`flex min-w-0 flex-[1_0_auto] items-center gap-2 max-sm:justify-end phone:flex-none sm:gap-3 ${wideFilter ? "max-sm:basis-full phone:basis-auto" : "phone:max-w-2/5"}`}
         >
           {filter}
           {/* No box of its own, so an action hidden at this width leaves no gap behind. */}
