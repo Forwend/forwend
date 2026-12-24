@@ -285,7 +285,7 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
               pending={!live}
               menu={Boolean(live || outline)}
             />
-            <div className={`min-w-0 ${collapsed ? "lg:pl-16" : "lg:pl-64 xl:pl-72"}`}>
+            <div className={`min-w-0 ${collapsed ? "lg:pl-16" : "lg:pl-64"}`}>
               <AppHeader
                 pathname={pathname}
                 email={email}
