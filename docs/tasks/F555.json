@@ -28,7 +28,8 @@
   "keep": [],
   "review": false,
   "notes": [
-    "2026-12-27 All checks pass except live-e2e: two sends in send.spec wait for the watcher, which is over 3 days behind on Base Sepolia (RPC 429) and refused on Arc (403). Next: let the watcher catch up, run verify, then a review of the final files."
+    "2026-12-27 All checks pass except live-e2e: two sends in send.spec wait for the watcher, which is over 3 days behind on Base Sepolia (RPC 429) and refused on Arc (403). Next: let the watcher catch up, run verify, then a review of the final files.",
+    "2026-12-27 review pass by independent review: No must-fix defect. send.spec was left out: its Arc test gets 403 from this network. The send sheet uses the changed TextField and TwoStepSetup, but its paths render as before. Optional: acceptance 4 means the owner's pages, since the payer still sees the 1.00 floor; run send-live-e2e once the watcher catches up; the wallet page and two-step setup QR were read in code only."
   ],
   "blockedReason": null,
   "evidence": {
@@ -122,6 +123,13 @@
       "3": "web-e2e: pay page and landing QR show; screenshots of the QR screens in light, dark and phone, but not the wallet page or two-step setup",
       "4": "app-live-e2e: links.spec reads the open link's price",
       "5": "unit: TestPaymentLinkChosenAddress refuses taken, reserved and malformed addresses and settles a race"
+    },
+    "review": {
+      "result": "pass",
+      "by": "independent review",
+      "summary": "No must-fix defect. send.spec was left out: its Arc test gets 403 from this network. The send sheet uses the changed TextField and TwoStepSetup, but its paths render as before. Optional: acceptance 4 means the owner's pages, since the payer still sees the 1.00 floor; run send-live-e2e once the watcher catches up; the wallet page and two-step setup QR were read in code only.",
+      "at": "2026-12-27T16:06:20Z",
+      "filesHash": "138a5505df60dfc2"
     }
   },
   "branch": "feat/f555-exports-income-statement",
