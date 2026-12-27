@@ -104,7 +104,7 @@ export function WalletScreen() {
             <QrCode
               value={address}
               label={RECEIVE_COPY.receiveQrLabel}
-              className="mx-auto mb-3 hidden w-56 p-3 phone:block"
+              className="mx-auto mb-3 hidden w-56 phone:block"
             />
             <ReceiveAddress
               address={address}

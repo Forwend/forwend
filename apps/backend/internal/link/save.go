@@ -2,7 +2,6 @@ package link
 
 import (
 	"context"
-	"crypto/rand"
 	"errors"
 	"fmt"
 	"regexp"
@@ -12,6 +11,7 @@ import (
 	"github.com/forwend/forwend/apps/backend/internal/invoice"
 	"github.com/forwend/forwend/apps/backend/internal/profile"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 var (
@@ -33,11 +33,6 @@ func cents(field, s string) (int64, error) {
 		return c, nil
 	}
 	return 0, fmt.Errorf("%w: %s must be at least 1.00", ErrInvalid, field)
-}
-
-// newSlug is 12 random lowercase letters and digits: 60 bits, so a link can't be guessed.
-func newSlug() string {
-	return strings.ToLower(rand.Text()[:12])
 }
 
 // Save creates or fully replaces the profile's link with the caller's id; its slug never changes.
@@ -77,16 +72,21 @@ func (s *Service) Save(ctx context.Context, profileID, id string, d Details) err
 		}
 		maxPayments = *d.MaxPayments
 	}
-	slug := newSlug()
+	slug := d.Slug
+	if slug == "" {
+		slug = newSlug()
+	} else if err := checkSlug(slug); err != nil {
+		return err
+	}
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		var kind string
 		if err := tx.QueryRow(ctx, "SELECT kind FROM profiles WHERE id = $1 FOR NO KEY UPDATE", profileID).Scan(&kind); err != nil {
 			return fmt.Errorf("read profile: %w", err)
 		}
-		var oldStore string
+		var oldStore, oldSlug string
 		var live bool
-		prior := tx.QueryRow(ctx, `SELECT coalesce(store_id::text, ''), livemode FROM payment_links
-            WHERE id = $1 AND profile_id = $2 FOR UPDATE`, id, profileID).Scan(&oldStore, &live)
+		prior := tx.QueryRow(ctx, `SELECT coalesce(store_id::text, ''), slug, livemode FROM payment_links
+            WHERE id = $1 AND profile_id = $2 FOR UPDATE`, id, profileID).Scan(&oldStore, &oldSlug, &live)
 		if prior != nil && !errors.Is(prior, pgx.ErrNoRows) {
 			return fmt.Errorf("read payment link identity: %w", prior)
 		}
@@ -96,6 +96,9 @@ func (s *Service) Save(ctx context.Context, profileID, id string, d Details) err
 			}
 			if d.StoreID != "" && strings.ToLower(d.StoreID) != oldStore {
 				return fmt.Errorf("%w: storeId never changes; create another link for another store", ErrInvalid)
+			}
+			if d.Slug != "" && d.Slug != oldSlug {
+				return ErrFixed
 			}
 			d.StoreID = oldStore
 		} else {
@@ -143,6 +146,10 @@ func (s *Service) Save(ctx context.Context, profileID, id string, d Details) err
 			    WHERE payment_links.profile_id = excluded.profile_id
 			      AND ($13::boolean IS NULL OR payment_links.livemode = $13)`, id, profileID, store, slug, d.Title, amount,
 			low, high, d.EndsAt, maxPayments, d.Active, live, d.Livemode, d.FeesPaidBy)
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.ConstraintName == "payment_links_slug_key" {
+			return ErrTaken
+		}
 		if err != nil {
 			return fmt.Errorf("save payment link: %w", err)
 		}

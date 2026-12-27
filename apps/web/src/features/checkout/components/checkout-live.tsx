@@ -93,11 +93,7 @@ export function CheckoutLive({ profileId, session, amountUsd, onNewSale }: Check
         <Usd value={usd} />
         {url ? (
           <>
-            <QrCode
-              value={url}
-              label={COPY.scan}
-              className="w-full max-w-[18.75rem] rounded-xl! border border-line p-4"
-            />
+            <QrCode value={url} label={COPY.scan} className="w-full max-w-[18.75rem]" />
             <p className="text-sm font-medium text-ink">{COPY.scanHint}</p>
           </>
         ) : null}

@@ -30,7 +30,7 @@ export function SendAddress(props: SendAddressProps) {
     <>
       <PhoneSend {...props} />
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 phone:hidden sm:gap-4">
-        <QrCode value={address} label={COPY.qr} className="w-26 border border-line p-1 sm:w-32" />
+        <QrCode value={address} label={COPY.qr} className="w-28 sm:w-36" />
         <div className="flex min-w-0 flex-col gap-2">
           <ExactAmount amount={amount} token={token} />
           <p role="note" className="flex flex-col gap-0.5 text-xs font-medium text-warning">
@@ -69,7 +69,7 @@ function PhoneSend({ address, amount, token, network, lookalike }: SendAddressPr
   const [status, copy] = useCopy(address);
   return (
     <div className="hidden phone:flex phone:flex-col phone:gap-4">
-      <QrCode value={address} label={COPY.qr} className="-my-2 mx-auto w-52 p-2" />
+      <QrCode value={address} label={COPY.qr} className="mx-auto w-52" />
       <dl className="flex flex-col">
         <CopyRow term={COPY.exactAmount} copied={plainAmount(amount, token)} labels={AMOUNT_LABELS}>
           <Money

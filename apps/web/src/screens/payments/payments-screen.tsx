@@ -123,6 +123,7 @@ export function PaymentsScreen() {
       period={reporting ? period : undefined}
       profileId={profile.profileId}
       filters={filters}
+      filtered={Object.values(filters).some(Boolean)}
       disabled={
         unknownSource ||
         unknownSettlement ||

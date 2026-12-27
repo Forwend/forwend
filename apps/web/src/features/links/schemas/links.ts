@@ -12,6 +12,7 @@ import { apiTime, count, usdAmount } from "@/shared/schemas/api";
 
 export const linkBodySchema = z.object({
   title: z.string(),
+  slug: z.string().regex(LINK_SLUG_PATTERN).optional(), // a new link's chosen address
   storeId: z.guid().optional(),
   amountUsd: usdAmount.nullable(),
   minUsd: usdAmount.nullable(),

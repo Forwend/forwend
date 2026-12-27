@@ -552,15 +552,15 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
   - The app sets the type, so no screen asks for one.
   - A signed send no block holds yet is the first row, with the Sending status, until its transfer's row replaces it.
   - The overview's Recent transactions keeps its columns, with no type.
-- Export opens a dialog: what the file holds, the Records currency select, an optional period, then the buttons.
-  - The buttons are Cancel, Download statement (PDF) and Download CSV.
+- Export opens a dialog: the file, an optional period, the Records currency select, then one button.
+  - The file is a segmented control: All transactions (CSV) or Income statement (PDF, R-113).
+  - The button names the format: Download CSV or Download PDF. The dialog's close is the only way out beside it.
   - The period is one `DateRangePicker` (see the period rule above); its foot says "Days are in UTC."
-  - Above the period, a Records currency select (R-111) saves the profile's other currency as soon as it is chosen.
+  - The statement needs both days: the empty field says "Choose days", and a missing day is the field's own error.
+  - The Records currency select (R-111) saves the profile's other currency as soon as it is chosen.
   - It lives here because the export adds its columns, and a phone's toolbar has no room for a second control.
-  - Its hint says each amount also shows in it and the export adds it.
+  - Its hint says the transactions also show amounts in it.
   - A failed save or read shows under it as the field's error.
-  - Download statement (PDF) (R-113) sits between Cancel and Download CSV, as a secondary button.
-  - It needs both days: a missing one is the period's own error, which takes focus, and nothing is sent.
   - Without billing details the error line says why and ends with an Add billing details link.
   - That link opens billing details with a way back: saving them returns to Transactions.
   - Days with more transactions than one file holds (R-118) say to choose a shorter period.
@@ -780,22 +780,27 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - Another period dims the report until it arrives.
     - The period is one `DateRangePicker`, as on both exports (Payments, Transactions).
   - Export uses the list's filters and the same period field as Transactions; invalid or unresolved filters disable it.
+    - Its dialog has the period and Download CSV. With a filter or search on, one line says the file holds only those payments.
   - Invoices name a customer by name or email; business tax fields are optional, and personal requests keep a shorter form.
   - Failed store, billing or token loads show explicit retry actions; empty acceptance never restores disabled tokens.
 - Payment links (R-140) sits after Invoices in the Get paid group of a merchant or freelancer.
   - It is laid out like Stores: New link above the table at its right (for roles that can make links).
-  - The table shows the link with its `/l/<slug>`, the amount, a status badge and visits, paid purchases and, when there are any, reserved slots.
+  - The table shows the link with its `/l/<slug>`, the amount, a status badge and visits, paid purchases and, when there are any, those in progress.
   - The status is On, Off, Ended, Limit reached or Setup needed; only On is green.
   - Test links keep their mode label in lists and details; public checkout shows Testnet beside the payee.
   - The link page reads one link (`GET /links/{id}`) and opens with `DetailHeader`: a link icon tile, the title with
     status and mode badges, "Payment link" and "Created …", the price as the figure and More actions.
+    - An open price reads "Any amount", its range, or its one limit under the label Minimum or Maximum.
   - More actions holds Edit payment link and Turn off or Turn on, which saves at once with a toast.
-  - Main column: Visits, Paid (with its share of visits) and Slots held, then the purchases.
-  - Side column (first on narrower screens): Share, with the address in a `CopyValue` (Open in a new tab, Copy) and a
-    QR code with no caption; then Details with the store, last day, payment limit and last update.
+  - Main column: Visits, Paid (with its share of visits) and, when there are any, In progress, then the purchases.
+  - Side column (first on narrower screens): Share, with the QR code centered over the address in a
+    `CopyValue` (Open in a new tab, Copy); then Details with the store, last day, payment limit and last update.
   - On phones Copy link and Open are the page's first tiles, and the purchases come last.
   - Open in Payments shows the same purchases on the Payments page with search and filters.
   - New and Edit use the step form layout; `/app/links/<id>/edit` edits the offer, and `/app/links/<id>` stays its page.
+  - A new link may have an address of the owner's choice: a field that starts with the site's `/l/`, empty for a random one.
+    - Capitals are lowered, and a whole link pasted in keeps only its end. A taken or reserved address is the field's error.
+    - Edit shows the address with Copy, because it never changes.
   - Amount is a segmented control: A fixed amount, or The payer enters it.
     - The price is an `AmountField` with USD inside; the payer's range is an optional minimum and maximum side by side.
   - Limits is one panel: Reusable with its payment limit, Last day with its date, and The link is on.
@@ -1706,9 +1711,9 @@ Product wording: [PRODUCT.md](PRODUCT.md). Code rules: [rules.md](rules.md). Ima
   select menu the menu's arrow keys.
 - Receive walks token, then network: one step at a time, each fading in place, with Back.
   - The title names the token once it is chosen ("Receive USDC"); a step with one choice is skipped.
-  - Then Send's chip (token mark, symbol, network) centered over a QR on a surface-2 tile that follows the theme; the
-    code alone stays dark on light. Phones have no tile around it.
-  - Then the address, the network warning and a short note. Avoid nested cards around the QR.
+  - Then Send's chip (token mark, symbol, network) centered over the QR code.
+    - Every `QrCode` draws its own frame: white in both themes, with a hairline border. Never put a tile behind it (R-268).
+  - Then the address, the network warning and a short note.
     - From small screens the address is whole, with a copy icon. Phones show it short over a full-width Copy address.
 - Send (R-213) is one sheet for Send and Transfer, a sibling of Receive. Transfer starts on the owner's other profiles;
   Send also offers Wallet address.

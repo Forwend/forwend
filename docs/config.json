@@ -239,6 +239,12 @@
       "timeoutSeconds": 900
     },
     {
+      "id": "app-live-e2e",
+      "argv": ["bun", "run", "--cwd", "apps/web", "e2e:live", "--grep-invert", "send\\.spec"],
+      "cache": false,
+      "timeoutSeconds": 900
+    },
+    {
       "id": "auth-live-e2e",
       "argv": ["bun", "run", "--cwd", "apps/web", "e2e:live", "e2e/privy/auth.spec.ts"],
       "cache": false,

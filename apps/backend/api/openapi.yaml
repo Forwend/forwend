@@ -3339,7 +3339,7 @@ paths:
       summary: Create or replace a payment link (R-140)
       description: |
         The caller picks the id (a lowercase UUID), so the same request sent twice saves one link. It answers 204 both
-        when it makes the link and when it replaces every field. Forwend makes the slug once (D-94).
+        when it makes the link and when it replaces every field. The slug is set once, on creation (D-94).
       parameters:
         - $ref: "#/components/parameters/ProfileId"
         - $ref: "#/components/parameters/LinkId"
@@ -3359,7 +3359,10 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "409":
-          description: A personal profile asks with requests, not payment links (personal_profile)
+          description: |
+            A personal profile asks with requests, not payment links (personal_profile), another link has the slug
+            (link_address_taken), the saved link has another slug (link_address_fixed), or the link can't take payments
+            yet (link_not_ready)
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -4095,7 +4098,7 @@ components:
       in: path
       required: true
       description: A payment link's slug (D-94); any other value is 404 link_not_found.
-      schema: { type: string, pattern: "^[a-z0-9]{12}$" }
+      schema: { type: string, minLength: 3, maxLength: 40, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$" }
     EndpointId:
       name: endpointId
       in: path
@@ -4895,6 +4898,14 @@ components:
       required: [title]
       properties:
         title: { type: string, description: 1 to 200 characters of plain text on one line. }
+        slug:
+          type: string
+          minLength: 3
+          maxLength: 40
+          pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+          description: |
+            A new link's /l/<slug> address; left out, Forwend makes a random one. Some words are reserved. It never
+            changes, so a saved link takes only its own slug here (D-94).
         storeId:
           type: string
           format: uuid
@@ -5082,7 +5093,7 @@ components:
       required: [slug, title, payee, brand, amountUsd, minUsd, maxUsd, state, livemode, version]
       properties:
         version: { type: string, pattern: "^[1-9][0-9]{0,18}$", description: Opaque offer revision. Visits do not change it. }
-        slug: { type: string, pattern: "^[a-z0-9]{12}$" }
+        slug: { type: string, minLength: 3, maxLength: 40, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$" }
         title: { type: string }
         payee: { type: [string, "null"], description: "The billing name; null before the owner saves billing details." }
         livemode: { type: boolean, description: "The link's permanent mode; each payer invoice keeps it (D-87)." }
@@ -5132,8 +5143,10 @@ components:
         linkId: { type: string, format: uuid }
         slug:
           type: string
-          pattern: "^[a-z0-9]{12}$"
-          description: The /l/<slug> address; random, and it never changes (D-94).
+          minLength: 3
+          maxLength: 40
+          pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+          description: The /l/<slug> address; the owner's choice or random, and it never changes (D-94).
         title: { type: string }
         amountUsd: { type: [string, "null"], description: "Two decimals; null for an open amount." }
         minUsd: { type: [string, "null"] }
@@ -7191,7 +7204,7 @@ components:
                 link_not_found, personal_profile, link_off, link_ended, link_full, invalid_api_key, key_not_found,
                 endpoint_not_found, webhooks_not_configured, delivery_not_found, send_not_found, send_in_progress, send_approved,
                 transfer_refused, wrong_code, code_sent_recently, too_many_codes, no_login_email, code_unavailable, two_step_not_set_up,
-                payment_not_found, checkout_not_found, checkout_not_expirable, too_many_movements, link_not_ready, link_changed,
+                payment_not_found, checkout_not_found, checkout_not_expirable, too_many_movements, link_not_ready, link_address_taken, link_address_fixed, link_changed,
                 pick_locked, webhook_queue_full, payment_reconciliation_pending, crosschain_unavailable, below_minimum,
                 too_many_quotes, provider_unavailable, no_liquidity, quote_refused,
                 payment_invalid, payment_used, agent_payment_not_found, agent_payment_settled, x402_unavailable,

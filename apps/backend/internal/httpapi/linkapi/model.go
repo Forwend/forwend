@@ -11,6 +11,7 @@ import (
 
 type linkBody struct {
 	Title       string     `json:"title"`
+	Slug        string     `json:"slug"` // "": the link keeps its address, or a new one gets a random one
 	StoreID     string     `json:"storeId"`
 	AmountUSD   string     `json:"amountUsd"`
 	MinUSD      string     `json:"minUsd"`

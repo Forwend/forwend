@@ -249,7 +249,7 @@ test.describe("payment link page", () => {
   test("answers 404 for a malformed address and shows the 404 page for an unknown one", async ({
     page,
   }) => {
-    expect((await page.goto("/l/Not-A-Link"))?.status()).toBe(404);
+    expect((await page.goto("/l/not_a_link"))?.status()).toBe(404);
     await page.route("**/api/v1/links/**", (route) =>
       route.fulfill({
         status: 404,

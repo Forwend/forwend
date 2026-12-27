@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 export default async function LinkPayPage({ params }: PageProps<"/l/[slug]">) {
-  const { slug } = await params;
+  const slug = (await params).slug.toLowerCase(); // typed by hand from a poster
   if (!LINK_SLUG_PATTERN.test(slug)) notFound();
   return <LinkPayScreen slug={slug} />;
 }

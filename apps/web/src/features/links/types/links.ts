@@ -28,4 +28,4 @@ export type LinkState = (typeof LINK_STATES)[keyof typeof LINK_STATES];
 
 export type AmountKind = (typeof AMOUNT_KINDS)[keyof typeof AMOUNT_KINDS];
 
-export type LinkField = "title" | "amountUsd" | "minUsd" | "maxUsd" | "maxPayments";
+export type LinkField = "title" | "slug" | "amountUsd" | "minUsd" | "maxUsd" | "maxPayments";

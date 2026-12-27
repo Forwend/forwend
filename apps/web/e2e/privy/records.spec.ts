@@ -54,8 +54,9 @@ test("transactions show their type and export the days chosen", async ({ browser
   // R-113
   await main.getByRole("button", { name: "Export", exact: true }).click();
   await pickRange(dialog, FIRST, TODAY);
+  await dialog.getByText("Income statement", { exact: true }).click();
   const statement = page.waitForEvent("download");
-  await dialog.getByRole("button", { name: "Download statement (PDF)" }).click();
+  await dialog.getByRole("button", { name: "Download PDF" }).click();
   expect((await statement).suggestedFilename()).toBe(`forwend-statement-${FIRST}-to-${TODAY}.pdf`);
   await expect(dialog).toBeHidden();
 
@@ -66,7 +67,7 @@ test("transactions show their type and export the days chosen", async ({ browser
   await currency.click();
   await page.getByRole("option", { name: "Euro (EUR)" }).click();
   await expect(currency).toContainText("EUR");
-  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await dialog.getByRole("button", { name: "Close" }).click();
   await expect(
     table
       .getByRole("button", { name: /^€[\d,]+\.\d{2}, At the ECB rate of Oct 16, 2026$/ })
@@ -82,7 +83,7 @@ test("transactions show their type and export the days chosen", async ({ browser
   );
   await main.getByRole("button", { name: "Export", exact: true }).click();
   await pickRange(dialog, FIRST, TODAY);
-  await dialog.getByRole("button", { name: "Download statement (PDF)" }).click();
+  await dialog.getByRole("button", { name: "Download PDF" }).click();
   await dialog.getByRole("link", { name: "Add billing details" }).click();
   await page.getByRole("button", { name: "Save details" }).click();
   await expect(page).toHaveURL("/app/transactions");

@@ -184,11 +184,7 @@ export function ReceiveExample() {
     >
       <div className="fw-panel receive-box">
         <MoneyChip chainId={chainId} symbol={USDC.symbol} />
-        <SampleQr
-          value={address}
-          label={RECEIVE_COPY.receiveQrLabel}
-          className="w-36 p-2 shadow-sm"
-        />
+        <SampleQr value={address} label={RECEIVE_COPY.receiveQrLabel} className="w-36" />
         <span className="grid justify-items-center gap-0.5 text-sm">
           <span className="text-muted">{RECEIVE_COPY.yourAddress(chainName(chainId))}</span>
           <SampleAddress address={address} />

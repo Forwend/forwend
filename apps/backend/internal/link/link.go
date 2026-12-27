@@ -15,6 +15,8 @@ var (
 	ErrInvalid  = errors.New("invalid payment link request")
 	ErrNotFound = errors.New("payment link not found")
 	ErrPersonal = errors.New("a personal profile has no payment links")
+	ErrTaken    = errors.New("another payment link has this address")
+	ErrFixed    = errors.New("a payment link's address never changes")
 	ErrNotReady = errors.New("finish billing details, wallet setup and accepted tokens before activating this payment link")
 )
 
@@ -45,6 +47,7 @@ type Link struct {
 type Details struct {
 	Livemode    *bool
 	Title       string
+	Slug        string // a new link's chosen address, "" for a random one
 	StoreID     string
 	AmountUSD   string
 	MinUSD      string

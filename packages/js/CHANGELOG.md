@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `linkUrl` takes an address the owner chose for a payment link, such as `spring-sale`.
 - The README says a checkout is in live mode on mainnets or test mode on testnets, by its key.
 - The README says an event's `invoiceId` is the checkout session's `payment.paymentId`.
 

@@ -348,16 +348,16 @@ func TestStatement(t *testing.T) {
 		t.Fatalf("statement: %d %.40q", got.status, got.raw)
 	}
 	text := pdfText(t, []byte(got.raw))
-	mustContain(t, text, "Statement", "2025-10-01 to 2025-10-31", "Account holder", "Alice Design GmbH",
-		"Tax ID DE123456789", "EUR",
-		"2025-10-09 10:00", "INV-0001, Bob Ltd", "5.00", "4.00", "5.00 USDC on Base Sepolia", paid,
-		"2025-10-09 12:00", "Income", "1.23", "0.99", "1.234567 USDC on Base Sepolia", income,
-		"2025-10-12 09:00", "AI agent payment", "0.01", "0.01 USDC on Base Sepolia", agent,
-		"2025-10-13 19:00", "10 AI agent payments", "10 transactions, each in the CSV export",
-		"2025-10-20 09:00", "no rate", late,
+	mustContain(t, text, "Income statement", "1 Oct 2025 to 31 Oct 2025", "Account holder", "Alice Design GmbH",
+		"Tax ID DE123456789", "EUR", "Total income", "9.27 USD",
+		"9 Oct 2025", "10:00", "INV-0001, Bob Ltd", "5.00 USDC", "5.00", "4.00", "Base Sepolia", paid,
+		"12:00", "Income", "1.234567 USDC", "1.23", "0.99", income,
+		"12 Oct 2025", "09:00", "AI agent payment", "0.01 USDC", "0.01", agent,
+		"13 Oct 2025", "19:00", "10 AI agent payments", "10 transactions, each in the CSV export",
+		"20 Oct 2025", "no rate", late,
 		"Total", "9.27", "—",
 		"no EUR value, so the EUR total is left out", "2 more payments in are not listed",
-		"Forwend\nTestnet\nStatement")
+		"Forwend\nTestnet\nIncome statement")
 	for _, never := range append([]string{held, fmt.Sprintf("0x%064x", 3), fmt.Sprintf("0x%064x", 4),
 		fmt.Sprintf("0x%064x", 5), fmt.Sprintf("0x%064x", 7)}, tiny...) {
 		if strings.Contains(text, never) {
@@ -369,7 +369,7 @@ func TestStatement(t *testing.T) {
 	}
 
 	half := pdfText(t, []byte(e.call(t, "GET", path+"?from=2025-10-11&to=2025-10-11", alice, "", "").raw))
-	mustContain(t, half, "2025-10-11 to 2025-10-11", "1.01", "0.80", "Total", "2.02", "1.60")
+	mustContain(t, half, "11 Oct 2025", "Total income", "2.02 USD", "1.60 EUR", "1.01", "0.80", "Total", "2.02", "1.60")
 	if strings.Contains(half, "—") || strings.Contains(half, "left out") || strings.Contains(half, income) {
 		t.Fatalf("one day with rates:\n%s", half)
 	}

@@ -80,7 +80,7 @@ func putLink(links *link.Service) http.HandlerFunc {
 			feesPaidBy = *body.FeesPaidBy
 		}
 		if err := links.Save(r.Context(), r.PathValue("profileId"), r.PathValue("linkId"), link.Details{
-			Title: body.Title, StoreID: body.StoreID, AmountUSD: body.AmountUSD, MinUSD: body.MinUSD,
+			Title: body.Title, Slug: body.Slug, StoreID: body.StoreID, AmountUSD: body.AmountUSD, MinUSD: body.MinUSD,
 			MaxUSD: body.MaxUSD, EndsAt: body.EndsAt, MaxPayments: body.MaxPayments, Active: active,
 			Livemode: mid.ProfileAccess(r).Livemode, FeesPaidBy: feesPaidBy}); err != nil {
 			httpio.WriteError(w, r, err)

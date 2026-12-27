@@ -14,6 +14,7 @@ export interface TextFieldProps extends ComponentPropsWithoutRef<"input"> {
   hint?: string;
   error?: string;
   action?: ReactNode;
+  start?: string; // a fixed beginning, drawn inside the field
   end?: ReactNode;
   labelHidden?: boolean;
   inputClassName?: string;
@@ -25,6 +26,7 @@ export function TextField({
   hint,
   error,
   action,
+  start,
   end,
   labelHidden = false,
   inputClassName,
@@ -64,16 +66,26 @@ export function TextField({
       <label htmlFor={fieldId} className={labelHidden ? "sr-only" : "text-sm font-medium text-ink"}>
         {label}
       </label>
-      {end ? (
+      {start || end ? (
         <div className={FIELD_FRAME_CLASSES}>
+          {start ? (
+            <span
+              id={`${fieldId}-start`}
+              className="shrink-0 pl-3 text-sm text-muted phone:text-base pointer-coarse:text-base"
+            >
+              {start}
+            </span>
+          ) : null}
           <input
             id={fieldId}
             aria-invalid={error ? true : undefined}
-            aria-describedby={describedBy}
-            className={cx(FIELD_BARE_INPUT_CLASSES, inputClassName)}
+            aria-describedby={
+              [start && `${fieldId}-start`, describedBy].filter(Boolean).join(" ") || undefined
+            }
+            className={cx(FIELD_BARE_INPUT_CLASSES, start && "pl-0!", inputClassName)}
             {...props}
           />
-          <div className="flex shrink-0 items-center">{end}</div>
+          {end ? <div className="flex shrink-0 items-center">{end}</div> : null}
         </div>
       ) : action ? (
         <div className="flex items-center gap-2 [&>*]:h-10 pointer-coarse:[&>*]:h-11 phone:[&>*]:h-11">

@@ -20,12 +20,15 @@ import { useSaveLinkMutation } from "@/features/links/api/links-api";
 import { LinkPreview } from "@/features/links/components/link-preview";
 import {
   AMOUNT_KINDS,
+  LINK_ADDRESS_FIXED_CODE,
+  LINK_ADDRESS_TAKEN_CODE,
   LINK_FIELDS,
   LINK_LIMITS,
   LINK_SETUP_REQUIRED_CODE,
+  LINK_SLUG_PATTERN,
 } from "@/features/links/constants/links";
 import { LINKS_COPY as COPY } from "@/features/links/constants/links-copy";
-import { endsAtOf, linkAddress } from "@/features/links/lib/links";
+import { endsAtOf, linkAddress, slugOf } from "@/features/links/lib/links";
 import type {
   AmountKind,
   LinkBody,
@@ -34,6 +37,7 @@ import type {
 } from "@/features/links/types/links";
 import { DeveloperModeBadge } from "@/features/profiles/components/developer-mode-badge";
 import { FEES_PAID_BY } from "@/features/profiles/constants/profile";
+import { useAppSession } from "@/features/profiles/hooks/use-app-session";
 import type { FeesPaidBy } from "@/features/profiles/types/profile";
 import type { Store } from "@/features/stores/types/stores";
 import { apiError, failureText, namedField } from "@/shared/api/api-error";
@@ -56,6 +60,7 @@ export interface LinkFormProps {
 const STEPS = { link: "link", amount: "amount", limits: "limits" } as const;
 const FIELD_STEPS: Record<LinkField, string> = {
   title: STEPS.link,
+  slug: STEPS.link,
   amountUsd: STEPS.amount,
   minUsd: STEPS.amount,
   maxUsd: STEPS.amount,
@@ -77,6 +82,7 @@ export function LinkForm({
   feesPaidBy = FEES_PAID_BY.owner,
 }: LinkFormProps) {
   const [save] = useSaveLinkMutation();
+  const { livemode } = useAppSession().profile;
   const toast = useToast();
   const router = useRouter();
   const linkId = useRef(link?.linkId ?? crypto.randomUUID());
@@ -123,8 +129,10 @@ export function LinkForm({
     const text = (name: string) => String(data.get(name) ?? "").trim();
     const usd = (name: string) => text(name) || null;
     const cap = text("maxPayments");
+    const slug = slugOf(text("slug"));
     return {
       title: text("title"),
+      ...(slug ? { slug } : {}),
       ...(store ? { storeId: store } : {}),
       amountUsd: kind === AMOUNT_KINDS.fixed ? usd("amountUsd") : null,
       minUsd: kind === AMOUNT_KINDS.open ? usd("minUsd") : null,
@@ -140,6 +148,7 @@ export function LinkForm({
     const cap = String(new FormData(form).get("maxPayments") ?? "").trim();
     const shown: Partial<Record<LinkField, string>> = {};
     if (!body.title) shown.title = COPY.errors.required;
+    if (body.slug && !LINK_SLUG_PATTERN.test(body.slug)) shown.slug = COPY.errors.slug;
     if (kind === AMOUNT_KINDS.fixed && !body.amountUsd) shown.amountUsd = COPY.errors.amount;
     for (const field of ["amountUsd", "minUsd", "maxUsd"] as const) {
       const value = body[field];
@@ -174,10 +183,15 @@ export function LinkForm({
       toast({ tone: TONES.success, title: COPY.saved(body.title) });
       router.push(link ? APP_ROUTES.links : `${APP_ROUTES.links}/${linkId.current}`);
     } catch (error) {
-      const field = namedField(error, LINK_FIELDS);
+      const taken = apiError(error).code === LINK_ADDRESS_TAKEN_CODE;
+      const field = taken ? "slug" : namedField(error, LINK_FIELDS);
       if (field) {
-        flushSync(() => setErrors({ [field]: COPY.errors.invalid[field] }));
+        flushSync(() =>
+          setErrors({ [field]: taken ? COPY.errors.slugTaken : COPY.errors.invalid[field] }),
+        );
         flow.focusError(form);
+      } else if (apiError(error).code === LINK_ADDRESS_FIXED_CODE) {
+        setFormError(COPY.errors.slugFixed);
       } else if (apiError(error).code === LINK_SETUP_REQUIRED_CODE) {
         setFormError(COPY.errors.notReady);
       } else setFormError(failureText(error, COPY.errors.failed));
@@ -255,7 +269,19 @@ export function LinkForm({
               hint={COPY.addressHint}
               copyLabel={COPY.copyLabel}
             />
-          ) : null}
+          ) : (
+            <TextField
+              label={COPY.addressOptional}
+              name="slug"
+              start={linkAddress(window.location.host, "")}
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              hint={livemode ? COPY.addressNewHint : COPY.addressTestHint}
+              error={errors.slug}
+              inputClassName="lowercase"
+            />
+          )}
         </FieldGroup>
       </div>
       <div data-step={STEPS.amount} className={flow.shows(STEPS.amount)}>

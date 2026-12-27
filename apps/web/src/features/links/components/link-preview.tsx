@@ -9,7 +9,7 @@ import { USD_PATTERN } from "@/shared/constants/money";
 import { formatDueDate } from "@/shared/lib/dates";
 
 export interface LinkPreviewProps {
-  typed: Record<LinkField, string>;
+  typed: Record<Exclude<LinkField, "slug">, string>;
   kind: AmountKind;
   store: Store | undefined;
   endsAt: string | null;

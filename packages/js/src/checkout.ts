@@ -27,7 +27,7 @@ export const FORWEND_URL = "https://forwend.com";
 const INITIAL_HEIGHT: Record<CheckoutLayout, number> = { full: 720, element: 480 };
 const READY_MS = 15_000;
 const PAY_TOKEN = /^[0-9a-f]{64}$/;
-const LINK_SLUG = /^[a-z0-9]{12}$/;
+const LINK_SLUG = /^(?=.{3,40}$)[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 export interface CheckoutOptions {
@@ -64,7 +64,7 @@ export function payUrl(payToken: string, baseUrl: string = FORWEND_URL): string 
 
 export function linkUrl(slug: string, baseUrl: string = FORWEND_URL): string {
   if (!LINK_SLUG.test(slug)) {
-    throw new TypeError("slug must be the payment link's 12-character slug");
+    throw new TypeError("slug must be the end of the payment link's address, after /l/");
   }
   return new URL(`/l/${slug}`, checkedBase(baseUrl)).href;
 }

@@ -28,6 +28,7 @@ export interface DateRangePickerProps {
   hideLabel?: boolean;
   value: DateRange;
   onChange: (range: DateRange) => void;
+  placeholder?: string;
   note?: string;
   error?: string;
   clearLabel?: string;
@@ -69,6 +70,7 @@ export function DateRangePicker({
   hideLabel,
   value,
   onChange,
+  placeholder = "Any time",
   note,
   error,
   clearLabel,
@@ -113,7 +115,7 @@ export function DateRangePicker({
             )}
           >
             <span id={`${id}-value`} className={cx("truncate", text ? "text-ink" : "text-subtle")}>
-              {text ?? "Any time"}
+              {text ?? placeholder}
             </span>
             <CalendarDays aria-hidden className="size-[var(--fw-icon-md)] shrink-0 text-muted" />
           </button>
