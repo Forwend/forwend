@@ -13,6 +13,7 @@ export interface ExportPaymentsProps {
   disabled?: boolean;
   profileId: string;
   filters?: PaymentFilters;
+  filtered?: boolean; // the reader set these filters, so the dialog names them
   paymentId?: string;
   period?: DateRange; // the one the page shows; the export starts with it
   compact?: boolean; // an icon, as in the phone's top bar
@@ -20,6 +21,7 @@ export interface ExportPaymentsProps {
 export function ExportPayments({
   profileId,
   filters,
+  filtered = false,
   paymentId,
   period,
   disabled = false,
@@ -91,14 +93,13 @@ export function ExportPayments({
         );
       }}
     >
-      <p className="text-sm text-muted">{COPY.note}</p>
       <form
         ref={form}
         onSubmit={(event) => {
           event.preventDefault();
           void save();
         }}
-        className="mt-4 flex flex-col gap-4"
+        className="flex flex-col gap-5"
       >
         <DateRangePicker
           label={RECONCILIATION_COPY.period}
@@ -115,7 +116,13 @@ export function ExportPayments({
             {error}
           </p>
         ) : null}
-        <Button type="submit" disabled={state.isFetching || disabled}>
+        {filtered ? <p className="text-sm text-muted">{COPY.filtered}</p> : null}
+        <Button
+          type="submit"
+          loading={state.isFetching}
+          disabled={disabled}
+          className="self-end phone:self-stretch"
+        >
           {COPY.download}
         </Button>
       </form>

@@ -125,8 +125,12 @@ function Head({
     <>
       <div className="flex items-start justify-between">
         <span className="flex items-center" style={{ gap: mm(3) }}>
-          <span className="flex items-center font-bold" style={{ fontSize: pt(13), gap: mm(2.5) }}>
-            <span style={{ width: mm(7.5), height: mm(7.5), marginTop: mm(0.5) }}>
+          <span
+            className="flex items-center font-bold"
+            style={{ fontSize: pt(14), lineHeight: mm(7.5), gap: mm(1.5) }}
+          >
+            {/* The mark's viewBox has empty space here: 1 mm at each side, and more above than below. */}
+            <span style={{ width: mm(7), height: mm(7), marginLeft: mm(-1), marginTop: mm(-0.3) }}>
               <LogoMark className="size-full" />
             </span>
             Forwend
@@ -146,10 +150,10 @@ function Head({
           ) : null}
         </span>
         <span className="flex flex-col items-end text-right">
-          <span className="font-bold leading-none" style={{ fontSize: pt(20) }}>
+          <span className="font-bold" style={{ fontSize: pt(14), lineHeight: mm(7.5) }}>
             {kind}
           </span>
-          <span className="text-muted" style={{ fontSize: pt(9.5), marginTop: mm(1.5) }}>
+          <span className="text-muted" style={{ fontSize: pt(9.5) }}>
             {number}
           </span>
           {reference ? (

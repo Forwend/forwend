@@ -27,7 +27,7 @@ export const QrCode = memo(function QrCode({ value, label, className }: QrCodePr
       aria-label={label}
       viewBox={`0 0 ${size} ${size}`}
       shapeRendering="crispEdges"
-      className={cx("aspect-square rounded-md bg-surface", className)}
+      className={cx("aspect-square rounded-lg border border-line bg-surface", className)}
     >
       <path fill="var(--fw-ink)" d={path} />
     </svg>

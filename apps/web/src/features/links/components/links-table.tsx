@@ -54,13 +54,14 @@ function StateBadge({ link }: { link: PaymentLink }) {
 
 /** The amount or its range with a small unit, as Money draws one. */
 function LinkAmount({ link }: { link: PaymentLink }) {
-  const figures = amountLabel(link).slice(0, -MONEY_COPY.usd.length);
+  const label = amountLabel(link);
+  const unit = label.endsWith(MONEY_COPY.usd) ? MONEY_COPY.usd : "";
   return (
     <span className="whitespace-nowrap">
       <span data-figures className="font-medium tabular-nums">
-        {figures}
+        {label.slice(0, label.length - unit.length)}
       </span>
-      <span className="text-unit text-muted">{MONEY_COPY.usd}</span>
+      <span className="text-unit text-muted">{unit}</span>
     </span>
   );
 }
@@ -126,7 +127,9 @@ export function LinksTable({ profileId, canWrite }: LinksTableProps) {
               key: "address",
               header: COPY.columns.address,
               from: "md",
-              cell: (link) => <span className="font-mono text-xs text-muted">/l/{link.slug}</span>,
+              cell: (link) => (
+                <span className="block truncate font-mono text-xs text-muted">/l/{link.slug}</span>
+              ),
             },
             {
               key: "amount",

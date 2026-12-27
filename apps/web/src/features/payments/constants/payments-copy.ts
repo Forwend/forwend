@@ -63,10 +63,10 @@ export const PAYMENTS_COPY = {
   checkWebhooks: "Open webhooks",
   moreWebhooks: "More endpoints need attention. Open Developers for the full list.",
   export: {
-    title: "Export payment records",
+    title: "Export payments",
     trigger: "Export payments",
     short: "Export",
-    note: "Uses the current filters. USD counts each accepted stablecoin as $1.",
+    filtered: "Only the payments that match your filters.",
     download: "Download CSV",
     badRange: "Choose a To day on or after From.",
     tooMany: "This period has more than 10,000 records. Choose a shorter period.",

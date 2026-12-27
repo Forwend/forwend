@@ -1,6 +1,7 @@
 import { LINK_LIMITS, LINK_STATES } from "@/features/links/constants/links";
 
 const AMOUNT_ERROR = "Enter an amount like 12.50, at least 1.00.";
+const SLUG_ERROR = "Use 3 to 40 letters and digits, with single hyphens between them.";
 const CAP_ERROR = `Enter a whole number from 1 to ${LINK_LIMITS.maxPayments.toLocaleString("en-US")}.`;
 
 export const LINKS_COPY = {
@@ -24,10 +25,10 @@ export const LINKS_COPY = {
     [LINK_STATES.notReady]: "Setup needed",
   },
   activity: (visits: number, paid: number, reserved = 0) =>
-    `${visits === 1 ? "1 visit" : `${visits} visits`}, ${paid} paid${reserved ? `, ${reserved} reserved` : ""}`,
-  anyAmount: "From 1.00 USD",
+    `${visits === 1 ? "1 visit" : `${visits} visits`}, ${paid} paid${reserved ? `, ${reserved} in progress` : ""}`,
+  anyAmount: "Any amount",
   from: (min: string) => `From ${min} USD`,
-  upTo: (max: string) => `1.00–${max} USD`,
+  upTo: (max: string) => `Up to ${max} USD`,
   range: (min: string, max: string) => `${min}–${max} USD`,
   fixed: (amount: string) => `${amount} USD`,
   empty: "No payment links yet",
@@ -46,14 +47,15 @@ export const LINKS_COPY = {
   turnedOff: (title: string) => `${title} is off`,
   turnedOn: (title: string) => `${title} is on`,
   toggleFailed: "We could not change the link. Try again.",
-  offer: "Link address",
   share: "Share",
   open: "Open",
   openName: "Open the payment link in a new tab",
   price: "Price",
+  minimum: "Minimum",
+  maximum: "Maximum",
   kind: "Payment link",
   created: (day: string) => `Created ${day}`,
-  stats: { visits: "Visits", paid: "Paid", reserved: "Slots held" },
+  stats: { visits: "Visits", paid: "Paid", reserved: "In progress" },
   paidRate: (percent: number) => `${percent}% of visits`,
   details: "Details",
   endsOnRow: "Last day",
@@ -61,7 +63,6 @@ export const LINKS_COPY = {
   noLimit: "None",
   updatedRow: "Updated",
   scan: "Scan to open the link",
-  shareHint: "Each customer who opens it gets their own checkout.",
   storeRow: "Store",
   viewStore: "View store",
   notReadyHint: "Check billing details, the profile wallet and accepted tokens before sharing.",
@@ -76,6 +77,10 @@ export const LINKS_COPY = {
   store: "Store",
   address: "Address",
   addressHint: "It never changes.",
+  addressOptional: "Address (optional)",
+  addressNewHint: "Leave it empty for a random one. It can't change later.",
+  addressTestHint:
+    "Leave it empty for a random one. It can't change later, and a live link can't use it.",
   copyLabel: "Copy the link's address",
   amountGroup: "Amount",
   amountKind: "How much",
@@ -117,6 +122,10 @@ export const LINKS_COPY = {
   saved: (title: string) => `${title} saved`,
   errors: {
     required: "Enter a title.",
+    slug: SLUG_ERROR,
+    slugTaken: "Another link has this address. Choose another.",
+    slugFixed:
+      "This link is already saved with another address. Open Payment links to see it, or start a new link.",
     amount: AMOUNT_ERROR,
     range: "The minimum must be at most the maximum.",
     maxPayments: CAP_ERROR,
@@ -125,6 +134,7 @@ export const LINKS_COPY = {
       "Complete billing details, wallet setup and accepted tokens before turning on this link. You can save it while off.",
     invalid: {
       title: `Use 1 to ${LINK_LIMITS.title} characters of plain text on one line.`,
+      slug: "This address is reserved. Choose another.",
       amountUsd: AMOUNT_ERROR,
       minUsd: "Enter an amount at most the maximum, like 12.50.",
       maxUsd: AMOUNT_ERROR,

@@ -159,6 +159,11 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 		status, code, message = http.StatusConflict, "link_ended", "this payment link has ended"
 	case errors.Is(err, link.ErrFull), errors.Is(err, invoice.ErrLinkAtCapacity):
 		status, code, message = http.StatusConflict, "link_full", "this payment link has no available purchase slots"
+	case errors.Is(err, link.ErrTaken):
+		status, code, message = http.StatusConflict, "link_address_taken", "another payment link has this address: choose another"
+	case errors.Is(err, link.ErrFixed):
+		status, code, message = http.StatusConflict, "link_address_fixed",
+			"this payment link is saved with another address, which never changes: create another link"
 	case errors.Is(err, link.ErrNotReady):
 		status, code, message = http.StatusConflict, "link_not_ready", link.ErrNotReady.Error()
 	case errors.Is(err, link.ErrChanged):

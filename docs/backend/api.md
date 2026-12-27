@@ -626,7 +626,12 @@ R-140, R-163, D-54, D-94; openapi.yaml owns the schema. Members use `invoices.re
 
 - A link is a reusable offer at `/l/<slug>`; opening it creates nothing.
 - `feesPaidBy` (null: the profile's choice) sets who pays its invoices' fees; a change to it is a new revision (R-163).
-- Its profile, store, mode and random 12-character slug never change.
+- Its profile, store, mode and slug never change, and a link is never deleted, so its slug never passes to another payee.
+- `slug` is optional on creation; left out, it is 12 random letters and digits.
+  - A chosen one has 3–40 lowercase letters and digits, with single hyphens between them. The pay page also opens it in capitals.
+  - One in use by any profile, in either mode, is 409 `link_address_taken`, also when two saves race.
+  - A reserved word, or any slug with `forwend` in it, is 422. So is a lookalike, such as `supp0rt` or `log-in`.
+  - A slug other than its own for a saved link is 409 `link_address_fixed`.
 - Keys create and read links only in their mode; owner creates choose live mode when enabled live tokens exist.
 - Owner edits preserve mode; missing `storeId` preserves the original store.
 - `GET /v1/profiles/{profileId}/links` lists newest first; scoped members see only their stores.
@@ -1305,6 +1310,8 @@ Both read the transfers the worker records for profile wallets (R-38); the full 
     - What it was: the invoice and client, Payment, AI agent payment or Income.
   - AI agent payments are one line per UTC day, network and token, rounded once.
     - A line of several names their count instead of a transaction; the CSV lists each one.
+  - It opens with the account holder and the total income, then sums each month when the income covers two or more.
+    - A month without income between two with it reads 0.
   - It has the USD value to the cent and the records currency's value; totals add the rounded lines.
   - A line without a rate leaves out the other total, and a note says why.
   - The billing details are the account holder; without them it is 404 `billing_details_not_found`.

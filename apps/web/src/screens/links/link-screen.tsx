@@ -15,7 +15,7 @@ import { useGetLinkQuery } from "@/features/links/api/links-api";
 import { LinkActions } from "@/features/links/components/link-actions";
 import { LINK_STATES } from "@/features/links/constants/links";
 import { LINKS_COPY as COPY } from "@/features/links/constants/links-copy";
-import { amountLabel, linkAddress, linkState } from "@/features/links/lib/links";
+import { linkAddress, linkState, priceFigure } from "@/features/links/lib/links";
 import { ExportPayments } from "@/features/payments/components/export-payments";
 import { PaymentList } from "@/features/payments/components/payment-list";
 import { PaymentsTableSkeleton } from "@/features/payments/components/payments-table";
@@ -75,8 +75,8 @@ export function LinkScreen({ linkId }: LinkScreenProps) {
         />
         <div aria-hidden className={cx(RECORD_COLUMNS, "phone:contents")}>
           <div className="flex min-w-0 flex-col gap-5 phone:contents">
-            <div className="fw-panel grid grid-cols-3 divide-x divide-line">
-              {[COPY.stats.visits, COPY.stats.paid, COPY.stats.reserved].map((term) => (
+            <div className="fw-panel grid grid-cols-2 divide-x divide-line">
+              {[COPY.stats.visits, COPY.stats.paid].map((term) => (
                 <div key={term} className="flex min-w-0 flex-col gap-1 px-4 py-4 sm:px-5">
                   <p className="text-sm text-muted">{term}</p>
                   <LineSkeleton size="text-2xl" className="w-10" />
@@ -101,10 +101,8 @@ export function LinkScreen({ linkId }: LinkScreenProps) {
             <div className="fw-panel min-w-0">
               <p className={PANEL_TITLE}>{COPY.share}</p>
               <div className="flex flex-col gap-4 px-4 py-4 sm:px-5">
-                <CopyValueSkeleton label={COPY.offer} tiles />
-                <div className="flex rounded-md bg-surface-2 p-3 phone:bg-transparent phone:p-0">
-                  <Skeleton className="size-24" />
-                </div>
+                <Skeleton className="mx-auto size-44 rounded-lg phone:size-56" />
+                <CopyValueSkeleton tiles />
               </div>
             </div>
             <DetailsPanelSkeleton title={COPY.details} rows={3} />
@@ -118,6 +116,7 @@ export function LinkScreen({ linkId }: LinkScreenProps) {
   const purchases = paymentsHref(PAYMENT_PARAMS.linkId, linkId);
   const address = linkAddress(window.location.origin, link.slug);
   const reserved = link.reserved ?? 0;
+  const price = priceFigure(link);
   return (
     <div className="flex flex-col gap-5 lg:gap-6">
       <DetailHeader
@@ -138,7 +137,7 @@ export function LinkScreen({ linkId }: LinkScreenProps) {
             <span>{COPY.created(shortDate(link.createdAt))}</span>
           </>
         }
-        figure={{ label: COPY.price, value: <Figure text={amountLabel(link)} /> }}
+        figure={{ label: price.label, value: <Figure text={price.value} /> }}
         phoneActions={
           <CopyTiles
             value={address}
@@ -167,7 +166,7 @@ export function LinkScreen({ linkId }: LinkScreenProps) {
       ) : null}
       <div className={cx(RECORD_COLUMNS, "phone:contents")}>
         <div className="flex min-w-0 flex-col gap-5 phone:contents">
-          <dl className="fw-panel grid grid-cols-3 divide-x divide-line">
+          <dl className="fw-panel grid auto-cols-fr grid-flow-col divide-x divide-line">
             {[
               { term: COPY.stats.visits, value: link.visits },
               {
@@ -177,7 +176,7 @@ export function LinkScreen({ linkId }: LinkScreenProps) {
                   ? COPY.paidRate(Math.round((link.paid / link.visits) * 100))
                   : null,
               },
-              { term: COPY.stats.reserved, value: reserved },
+              ...(reserved ? [{ term: COPY.stats.reserved, value: reserved, note: null }] : []),
             ].map((stat) => (
               <div key={stat.term} className="flex min-w-0 flex-col gap-1 px-4 py-4 sm:px-5">
                 <dt className="text-sm text-muted">{stat.term}</dt>
@@ -216,17 +215,13 @@ export function LinkScreen({ linkId }: LinkScreenProps) {
               {COPY.share}
             </h2>
             <div className="flex flex-col gap-4 px-4 py-4 sm:px-5">
+              <QrCode value={address} label={COPY.scan} className="mx-auto w-44 phone:w-56" />
               <CopyValue
-                label={COPY.offer}
                 value={address}
                 copyLabel={COPY.copyLabel}
-                hint={COPY.shareHint}
                 open={{ label: COPY.open, name: COPY.openName }}
                 tiles
               />
-              <div className="flex rounded-md bg-surface-2 p-3 phone:bg-transparent phone:p-0">
-                <QrCode value={address} label={COPY.scan} className="w-24 p-1.5" />
-              </div>
             </div>
           </section>
           <section aria-labelledby="link-details" className="fw-panel min-w-0">
@@ -259,6 +254,7 @@ export function LinkScreen({ linkId }: LinkScreenProps) {
 /** "120.00 USD" with its currency set small, as on every other figure. */
 function Figure({ text }: { text: string }) {
   const at = text.lastIndexOf(" ");
+  if (text === COPY.anyAmount) return text;
   return (
     <>
       {text.slice(0, at)}

@@ -78,7 +78,9 @@ test("the Privy test account signs in, with no WalletConnect request, and lands 
   await expect(page.locator("dialog[open]")).toHaveAccessibleName(/^(Send|Wallet address)$/);
   await page.keyboard.press("Escape");
   await header.getByRole("button", { name: /^Notifications/ }).click();
-  await expect(page.getByRole("menu").getByText("Notifications")).toBeVisible();
+  await expect(
+    page.getByRole("menu").getByText("Notifications").filter({ visible: true }),
+  ).toBeVisible();
   await page.keyboard.press("Escape");
   await page.keyboard.press("ControlOrMeta+k");
   const search = page.getByRole("dialog", { name: "Search" });

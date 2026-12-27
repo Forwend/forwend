@@ -283,7 +283,7 @@ function AppCode({
   return (
     <div ref={box} className="flex w-full flex-col items-center gap-5 text-center">
       <StepLead icon={Smartphone} title={COPY.scanTitle} body={COPY.scan} />
-      <QrCode value={totp.authUrl} label={COPY.qrLabel} className="w-40 rounded-lg" />
+      <QrCode value={totp.authUrl} label={COPY.qrLabel} className="w-44" />
       <a
         href={totp.authUrl}
         className="-mt-2 text-sm font-medium text-ink underline underline-offset-4 sm:hidden"
@@ -292,7 +292,7 @@ function AppCode({
       </a>
       <div className="flex w-full flex-col gap-2">
         <p className="text-sm text-muted">{COPY.noScan}</p>
-        <div className="flex items-center gap-3 rounded-md border border-line bg-surface-2 py-2 pr-2 pl-3 text-left">
+        <div className="flex items-center gap-3 rounded-md border border-line bg-surface py-2 pr-2 pl-3 text-left">
           <code className="min-w-0 flex-1 font-mono text-sm text-ink [overflow-wrap:anywhere]">
             {totp.secret.match(/.{1,4}/g)?.join(" ")}
           </code>

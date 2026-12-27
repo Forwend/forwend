@@ -32,7 +32,6 @@ var (
 
 var refusals = map[string]error{Off: ErrOff, Ended: ErrEnded, Full: ErrFull, NotReady: ErrNotReady}
 
-var slugPattern = regexp.MustCompile(`^[a-z0-9]{12}$`)
 var offerVersion = regexp.MustCompile(`^[1-9][0-9]{0,18}$`)
 
 // MaxPayKey leaves room in the invoice's 255-byte key for the link's prefix.
@@ -66,7 +65,7 @@ func (l Link) state() string {
 }
 
 func (s *Service) Public(ctx context.Context, slug string) (Public, error) {
-	if !slugPattern.MatchString(slug) {
+	if !validSlug(slug) {
 		return Public{}, ErrNotFound
 	}
 	var p Public
@@ -98,7 +97,7 @@ func (s *Service) Public(ctx context.Context, slug string) (Public, error) {
 
 // Visit counts one opening of the link's page; opening it makes no invoice.
 func (s *Service) Visit(ctx context.Context, slug string) error {
-	if !slugPattern.MatchString(slug) {
+	if !validSlug(slug) {
 		return ErrNotFound
 	}
 	tag, err := s.pool.Exec(ctx, `INSERT INTO payment_link_visits (link_id, visits)

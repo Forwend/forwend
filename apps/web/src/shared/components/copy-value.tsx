@@ -14,15 +14,16 @@ import { LineSkeleton } from "@/shared/components/rows-skeleton";
 import { COPY_VALUE_COPY as COPY } from "@/shared/constants/copy-value-copy";
 
 export interface CopyValueProps {
-  label: string;
+  label?: string;
   value: string;
-  hint: string;
+  hint?: string;
   copyLabel: string;
   open?: { label: string; name: string };
   tiles?: boolean; // the page's CopyTiles hold Copy and Open on phones
 }
 
-const PLAIN_ON_PHONES = "phone:pointer-coarse:h-auto phone:h-auto phone:bg-transparent phone:p-0";
+const PLAIN_ON_PHONES =
+  "phone:pointer-coarse:h-auto phone:h-auto phone:border-0 phone:p-0 phone:text-center";
 
 /** A read-only value in a field as tall as an input, with Copy (and Open, for an address) at its end. */
 export function CopyValue({ label, value, hint, copyLabel, open, tiles }: CopyValueProps) {
@@ -31,15 +32,22 @@ export function CopyValue({ label, value, hint, copyLabel, open, tiles }: CopyVa
     status === COPY_STATUS.copied ? COPY.copied : status === COPY_STATUS.failed ? COPY.failed : "";
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <p className="text-sm font-medium text-ink">{label}</p>
+      {label ? <p className="text-sm font-medium text-ink">{label}</p> : null}
       <div
         className={cx(
-          "flex h-10 min-w-0 items-center gap-0.5 rounded-md border border-line bg-surface-2 pr-1 pl-3 pointer-coarse:h-11 phone:border-transparent",
+          "flex h-10 min-w-0 items-center gap-0.5 rounded-md border border-line bg-surface pr-1 pl-3 pointer-coarse:h-11",
           tiles && `${PLAIN_ON_PHONES} phone:[&>:is(a,button)]:hidden`,
         )}
       >
-        <code className="min-w-0 flex-1 truncate font-mono text-sm text-ink" title={value}>
-          {value}
+        <code
+          className={cx(
+            "min-w-0 flex-1 truncate font-mono text-sm text-ink",
+            tiles && "phone:break-all phone:whitespace-normal",
+          )}
+          title={value}
+        >
+          {/* An address to open drops its scheme, so its own end fits. */}
+          {open ? value.replace(/^https?:\/\//, "") : value}
         </code>
         {open ? (
           <a
@@ -61,7 +69,7 @@ export function CopyValue({ label, value, hint, copyLabel, open, tiles }: CopyVa
           )}
         </IconButton>
       </div>
-      <p className="text-sm text-muted">{hint}</p>
+      {hint ? <p className="text-sm text-muted">{hint}</p> : null}
       <p role="status" className="sr-only">
         {said}
       </p>
@@ -115,16 +123,16 @@ export function CopyTiles({
 export function CopyValueSkeleton({ label, tiles }: Pick<CopyValueProps, "label" | "tiles">) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <p className="text-sm font-medium text-ink">{label}</p>
+      {label ? <p className="text-sm font-medium text-ink">{label}</p> : null}
       <div
         className={cx(
-          "flex h-10 items-center rounded-md border border-line bg-surface-2 px-3 pointer-coarse:h-11 phone:border-transparent",
+          "flex h-10 items-center rounded-md border border-line bg-surface px-3 pointer-coarse:h-11",
           tiles && PLAIN_ON_PHONES,
         )}
       >
-        <LineSkeleton size="w-full text-sm" className="w-56 max-w-full" />
+        <LineSkeleton size="w-full text-sm" className="w-56 max-w-full phone:mx-auto" />
       </div>
-      <LineSkeleton size="text-sm" className="w-48 max-w-full" />
+      {label ? <LineSkeleton size="text-sm" className="w-48 max-w-full" /> : null}
     </div>
   );
 }

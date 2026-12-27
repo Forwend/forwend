@@ -88,7 +88,13 @@ func open(kind, label, author string, date time.Time, logo []byte, test bool, id
 	})
 	d.AddPage()
 
-	badgeX, badgeY := margin, margin+1.6
+	// The name and the title share one size and one cell height, so they share a baseline.
+	const headSize, headHeight = 14.0, 7.5
+	d.SetFont(font, "B", headSize)
+	_, em := d.GetFontSize()
+	// fpdf sets the baseline 0.3 em under the cell's middle; Noto's capitals are 0.714 em tall.
+	middle := margin + headHeight/2 + (0.3-0.714/2)*em
+	badgeX, badgeY := margin, middle-2.6
 	if logo != nil {
 		opts := fpdf.ImageOptions{ImageType: "PNG"}
 		info := d.RegisterImageOptionsReader("logo", opts, bytes.NewReader(logo))
@@ -103,21 +109,21 @@ func open(kind, label, author string, date time.Time, logo []byte, test bool, id
 		badgeY = margin + max(0.0, (h-5.2)/2)
 	} else {
 		d.color(ink)
-		d.logo(margin, margin+0.5, 7.5)
-		d.SetXY(margin+10, margin+0.25)
-		d.SetFont(font, "B", 13)
+		const markHeight = 6.0
+		nameX := margin + d.logo(margin, middle-markHeight/2, markHeight) + 2.5
+		d.SetXY(nameX, margin)
 		d.text(ink)
 		brandW := d.GetStringWidth("Forwend")
-		d.CellFormat(brandW, 8, "Forwend", "", 0, "L", false, 0, "")
-		badgeX = margin + 10 + brandW + 3.5
+		d.CellFormat(brandW, headHeight, "Forwend", "", 0, "L", false, 0, "")
+		badgeX = nameX + brandW + 3.5
 	}
 	if test {
 		d.testnetBadge(badgeX, badgeY)
 	}
-	d.SetXY(margin+width/2, margin-1.5)
-	d.SetFont(font, "B", 20)
+	d.SetXY(margin+width/2, margin)
+	d.SetFont(font, "B", headSize)
 	d.text(ink)
-	d.CellFormat(width/2, 9, kind, "", 2, "R", false, 0, "")
+	d.CellFormat(width/2, headHeight, kind, "", 2, "R", false, 0, "")
 	d.SetFont(font, "", 9.5)
 	d.text(muted)
 	d.CellFormat(width/2, lineHeight, label, "", 1, "R", false, 0, "")
@@ -177,12 +183,12 @@ func parsedLogoOps() []logoOp {
 	return logoOps
 }
 
-// logo draws the mark from its SVG path, which has only absolute M and C commands.
-func (d doc) logo(x, y, size float64) {
-	const minX, minY, box = 117.2, 11.5, 1812.6
-	pt := func(vx, vy float64) (float64, float64) {
-		return x + (vx-minX)*size/box, y + (vy-minY)*size/box
-	}
+// logo draws the mark from its SVG path, which has only absolute M and C commands, and returns its width.
+// It fits the drawn shape, not the viewBox: that has empty space around the shape, more above than below.
+func (d doc) logo(x, y, height float64) float64 {
+	const minX, minY, maxX, maxY = 366.1, 209.4, 1681.9, 1758.0
+	scale := height / (maxY - minY)
+	pt := func(vx, vy float64) (float64, float64) { return x + (vx-minX)*scale, y + (vy-minY)*scale }
 	for i, op := range parsedLogoOps() {
 		if op.move {
 			if i > 0 {
@@ -198,6 +204,7 @@ func (d doc) logo(x, y, size float64) {
 	}
 	d.ClosePath()
 	d.DrawPath("F")
+	return (maxX - minX) * scale
 }
 
 func (d doc) party(x, y float64, heading, name string, details ...string) float64 {

@@ -156,14 +156,11 @@ export function ReceiveSheet({
         </div>
         {shown ? (
           <>
-            {/* The code stays dark on light in both themes: scanners need it. */}
-            <div className="grid place-items-center rounded-lg bg-surface-2 p-5 phone:bg-transparent phone:p-0">
-              <QrCode
-                value={shown}
-                label={RECEIVE_COPY.receiveQrLabel}
-                className="w-44 p-3 shadow-sm phone:w-56 phone:shadow-none"
-              />
-            </div>
+            <QrCode
+              value={shown}
+              label={RECEIVE_COPY.receiveQrLabel}
+              className="mx-auto w-52 phone:w-56"
+            />
             <ReceiveAddress
               address={shown}
               label={RECEIVE_COPY.yourAddress(chainName(chosen.chainId))}

@@ -1,6 +1,13 @@
 "use client";
 
-import { BUTTON_VARIANTS, Button, DateRangePicker, Dialog, IconButton } from "@forwend/ui-web";
+import {
+  BUTTON_VARIANTS,
+  Button,
+  DateRangePicker,
+  Dialog,
+  IconButton,
+  SegmentedControl,
+} from "@forwend/ui-web";
 import { Download } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
@@ -20,6 +27,13 @@ import { TRANSACTIONS_COPY as COPY } from "@/features/transactions/constants/tra
 import { apiError, notFound } from "@/shared/api/api-error";
 
 const tooMany = (failure: unknown) => apiError(failure).code === TOO_MANY_TRANSACTIONS;
+
+const FILES = { csv: "csv", pdf: "pdf" } as const;
+type ExportFile = keyof typeof FILES;
+const FILE_OPTIONS = Object.values(FILES).map((value) => ({
+  value,
+  label: COPY.exportFiles[value],
+}));
 
 export interface ExportTransactionsProps {
   profileId: string;
@@ -44,13 +58,14 @@ export function ExportTransactions({
     !currency.isError &&
     !savingCurrency.isLoading &&
     !savingCurrency.isError;
+  const [file, setFile] = useState<ExportFile>(FILES.csv);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [dayError, setDayError] = useState("");
   const [error, setError] = useState("");
   // The dialog keeps its content while closed: each opening remounts the currency field.
   const [opened, setOpened] = useState(0);
-  const actions = useRef<HTMLFormElement>(null);
+  const actions = useRef<HTMLDivElement>(null);
   const days = useRef<HTMLDivElement>(null);
 
   const save = (url: string, name: string) => {
@@ -124,14 +139,24 @@ export function ExportTransactions({
         );
       }}
     >
-      <p>{COPY.exportText}</p>
-      <div className="mt-4">
-        <RecordsCurrency key={opened} profileId={profileId} />
-      </div>
+      <fieldset disabled={isFetching || statementState.isLoading} className="min-w-0">
+        <SegmentedControl
+          label={COPY.exportFile}
+          options={FILE_OPTIONS}
+          value={file}
+          onValueChange={(next) => {
+            setFile(next);
+            setDayError("");
+            setError("");
+          }}
+          className="w-full"
+        />
+      </fieldset>
       <div ref={days} className="mt-4">
         <DateRangePicker
           label={COPY.exportPeriod}
           value={{ from: from || null, to: to || null }}
+          placeholder={file === FILES.pdf ? COPY.chooseDays : undefined}
           note={COPY.periodNote}
           error={dayError || undefined}
           clearLabel={COPY.clearPeriod}
@@ -141,6 +166,9 @@ export function ExportTransactions({
             setDayError("");
           }}
         />
+      </div>
+      <div className="mt-4">
+        <RecordsCurrency key={opened} profileId={profileId} />
       </div>
       {error ? (
         <p role="alert" className="mt-3 text-sm text-danger">
@@ -158,23 +186,16 @@ export function ExportTransactions({
           ) : null}
         </p>
       ) : null}
-      <form ref={actions} method="dialog" className="mt-5 flex flex-wrap justify-end gap-2">
-        <Button type="submit" variant={BUTTON_VARIANTS.secondary}>
-          {COPY.exportCancel}
-        </Button>
+      <div ref={actions} className="mt-5 flex justify-end">
         <Button
-          type="button"
-          variant={BUTTON_VARIANTS.secondary}
-          loading={statementState.isLoading}
+          loading={isFetching || statementState.isLoading}
           disabled={!currencyReady}
-          onClick={downloadStatement}
+          onClick={file === FILES.pdf ? downloadStatement : download}
+          className="phone:w-full"
         >
-          {COPY.downloadStatement}
+          {COPY.exportDownload[file]}
         </Button>
-        <Button type="button" loading={isFetching} disabled={!currencyReady} onClick={download}>
-          {COPY.exportDownload}
-        </Button>
-      </form>
+      </div>
     </Dialog>
   );
 }

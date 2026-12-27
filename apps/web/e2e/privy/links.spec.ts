@@ -67,6 +67,12 @@ async function mockLinks(page: Page) {
     const id = path.startsWith("links/") ? path.slice("links/".length) : null;
     if (id && request.method() === "PUT") {
       const body = request.postDataJSON();
+      if (body.slug === "good1") {
+        return route.fulfill({
+          status: 409,
+          json: { error: { code: "link_address_taken", message: "taken" } },
+        });
+      }
       saved.push({ linkId: id, body });
       const at = links.findIndex((l) => l.linkId === id);
       const made = link(id, { ...(at >= 0 ? links[at] : { slug: "n4m7v2c9x3qa" }), ...body });
@@ -155,5 +161,34 @@ test("the owner lists payment links with their activity, makes an open one and t
     linkId: FIXED,
     body: expect.objectContaining({ amountUsd: "50.00", minUsd: null, active: false }),
   });
+  await context.close();
+});
+
+test("the owner chooses a new link's address, and a taken one is refused on the field", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ storageState: session });
+  const page = await context.newPage();
+  const saved = await mockLinks(page);
+  await page.goto("/app/links");
+  const main = page.getByRole("main");
+  await main.getByRole("link", { name: "New link" }).click();
+  await main.getByRole("textbox", { name: "Title" }).fill("Spring sale");
+  await main.getByText("The payer enters it", { exact: true }).click();
+  const address = main.getByRole("textbox", { name: "Address (optional)" });
+  await address.fill("spring sale");
+  await main.getByRole("button", { name: "Save link" }).click();
+  await expect(address).toHaveAttribute("aria-invalid", "true");
+  await address.fill("Good1");
+  await main.getByRole("button", { name: "Save link" }).click();
+  await expect(main.getByText("Another link has this address. Choose another.")).toBeVisible();
+  await expect(address).toBeFocused();
+  expect(saved).toEqual([]);
+  // A whole link pasted in keeps only its end.
+  await address.fill("https://forwend.com/l/Spring-Sale");
+  await main.getByRole("button", { name: "Save link" }).click();
+  await expect(page).toHaveURL(/\/app\/links\/[0-9a-f-]{36}$/);
+  expect(saved.at(-1)?.body).toMatchObject({ title: "Spring sale", slug: "spring-sale" });
+  await expect(main.getByText(/\/l\/spring-sale$/)).toBeVisible();
   await context.close();
 });

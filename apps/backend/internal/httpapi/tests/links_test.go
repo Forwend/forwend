@@ -138,6 +138,62 @@ func TestPaymentLinks(t *testing.T) {
 	}
 }
 
+func TestPaymentLinkChosenAddress(t *testing.T) {
+	t.Parallel()
+	e := invoiceAPI(t)
+	const alice = "did:privy:alice"
+	shop := e.merchant(t)
+	path := func(profile string, n int) string {
+		return fmt.Sprintf("/v1/profiles/%s/links/aaaaaaaa-0000-4000-8000-%012d", profile, n)
+	}
+	body := func(slug string) string { return `{"title": "A", "amountUsd": "5", "slug": "` + slug + `"}` }
+
+	// The same save sent twice makes one link.
+	for range 2 {
+		if r := saveLink(t, e, alice, path(shop, 1), body("good1")); r.status != http.StatusOK || r.body["slug"] != "good1" {
+			t.Fatalf("a chosen address: %d %v", r.status, r.body)
+		}
+	}
+	if r := e.call(t, "GET", "/v1/links/good1", "", "", ""); r.status != http.StatusOK || r.body["title"] != "A" {
+		t.Fatalf("the payer opens it: %d %v", r.status, r.body)
+	}
+	// Turned off, the link keeps its address: a printed code never opens another payee's page.
+	if r := saveLink(t, e, alice, path(shop, 1), `{"title": "A", "amountUsd": "5", "active": false}`); r.body["slug"] != "good1" {
+		t.Fatalf("a save without the address: %d %v", r.status, r.body)
+	}
+	for _, profile := range []string{shop, e.aliceProfile} {
+		if r := e.call(t, "PUT", path(profile, 2), alice, "", body("good1")); r.status != http.StatusConflict ||
+			errorCode(r) != "link_address_taken" {
+			t.Errorf("a taken address: %d %v", r.status, r.body)
+		}
+	}
+	if r := e.call(t, "PUT", path(shop, 1), alice, "", body("good2")); r.status != http.StatusConflict ||
+		errorCode(r) != "link_address_fixed" {
+		t.Errorf("another address for a saved link: %d %v", r.status, r.body)
+	}
+	for _, slug := range []string{"ab", strings.Repeat("a", 41), "Good", "a b", "a--b", "-abc", "abc-", "a/b", "a.b", "g\u043e\u043ed",
+		"support", "forwend", "forwend-pay", "for-wend", "my-forwend1", "f0rw3nd", "forvvend",
+		"supp0rt", "log-in", "l0g1n", "slgn-in"} {
+		if r := e.call(t, "PUT", path(shop, 3), alice, "", body(slug)); errorCode(r) != "invalid_value" {
+			t.Errorf("address %q: %d %v", slug, r.status, r.body)
+		}
+	}
+	for i, slug := range []string{"abc", strings.Repeat("a", 40), "spring-sale-2027"} {
+		if r := saveLink(t, e, alice, path(shop, 10+i), body(slug)); r.body["slug"] != slug {
+			t.Errorf("address %q: %d %v", slug, r.status, r.body)
+		}
+	}
+
+	// Two saves at once: one gets the address, the other is told it is taken.
+	codes := make(chan string, 2)
+	for i, profile := range []string{shop, e.aliceProfile} {
+		go func() { codes <- errorCode(e.call(t, "PUT", path(profile, 20+i), alice, "", body("race"))) }()
+	}
+	if a, b := <-codes, <-codes; a+b != "link_address_taken" {
+		t.Errorf("two saves of one address: %q and %q", a, b)
+	}
+}
+
 func TestPaymentLinkPages(t *testing.T) {
 	t.Parallel()
 	e := invoiceAPI(t)

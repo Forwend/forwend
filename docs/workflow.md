@@ -103,6 +103,7 @@ Ownership, names and when to split a file stay a reviewer's call.
 - `wrapup` never executes tests or grants verification. Delivery uses the recorded successful verification and independent review.
 - Auth and Privy integration changes must select live tests when deterministic tests cannot prove the behavior.
 - Live provider checks are explicit: `check live-e2e` or `bun run --cwd apps/web e2e:live`.
+  - `app-live-e2e` leaves out the real testnet sends, for a task that does not touch them.
 - Live browser checks require configured test credentials and free application ports. They never reuse local servers or cached results.
 - For wording changes, inspect the affected screen. Filename rules cannot establish that a change only alters text.
 - Proof names must refer to checks that passed. The description explains relevance; independent review checks that claim.

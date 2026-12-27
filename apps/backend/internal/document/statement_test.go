@@ -99,6 +99,28 @@ func TestStatementPagesKeepTheTableTogether(t *testing.T) {
 	}
 }
 
+func TestStatementSumsEachMonth(t *testing.T) {
+	s := statement(0)
+	line := func(month time.Month, cents int64, other *big.Int) {
+		s.Lines = append(s.Lines, StatementLine{At: time.Date(2026, month, 9, 10, 0, 0, 0, time.UTC), What: "Income",
+			ChainID: 8453, Amount: "1.00 USDC", USDCents: big.NewInt(cents), Other: other, TxHash: "0x0"})
+	}
+	line(7, 101, big.NewInt(202))
+	line(7, 101, big.NewInt(202))
+	line(9, 350, nil)
+	pdf, err := StatementPDF(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := strings.Join(pages(t, pdf), "\n")
+	for _, want := range []string{"July 2026\n2\n2.02\n4.04\n", "August 2026\n0\n0.00\n0.00\n",
+		"September 2026\n1\n3.50\nno rate\n", "Total income\n5.52 USD\n", "Total\n5.52\n—\n"} {
+		if !strings.Contains(strings.ReplaceAll(text, "\n\n", "\n"), want) {
+			t.Errorf("the statement misses %q:\n%s", want, text)
+		}
+	}
+}
+
 func checkStatementPages(t *testing.T, n int, s Statement) {
 	t.Helper()
 	pdf, err := StatementPDF(s)
@@ -112,10 +134,10 @@ func checkStatementPages(t *testing.T, n int, s Statement) {
 		if hashes > 0 && !strings.Contains(page, "Date (UTC)") {
 			t.Fatalf("%d lines: page %d lists payments without the header:\n%s", n, i+1, page)
 		}
-		if strings.Contains(page, "Total") {
+		if strings.Contains(page, "\nTotal\n") {
 			totals++
-			if !strings.Contains(page, "Date (UTC)") {
-				t.Fatalf("%d lines: page %d has the total without the header:\n%s", n, i+1, page)
+			if !strings.Contains(page, "Date (UTC)") || hashes == 0 {
+				t.Fatalf("%d lines: page %d has the total without a payment and the header:\n%s", n, i+1, page)
 			}
 			usd := plain(new(big.Int).Mul(big.NewInt(10_000_000), big.NewInt(int64(n))), 2)
 			idr := plain(new(big.Int).Mul(big.NewInt(160_000_000_000), big.NewInt(int64(n))), 2)
@@ -128,7 +150,7 @@ func checkStatementPages(t *testing.T, n int, s Statement) {
 		t.Fatalf("%d lines: %d listed, %d totals", n, listed, totals)
 	}
 	for i, page := range pages(t, pdf) {
-		if strings.HasSuffix(strings.TrimSpace(page[:strings.LastIndex(page, "Statement ")]), "Notes") {
+		if strings.HasSuffix(strings.TrimSpace(page[:strings.LastIndex(page, "Income statement ")]), "Notes") {
 			t.Fatalf("%d lines: page %d ends with the notes' heading alone:\n%s", n, i+1, page)
 		}
 	}
