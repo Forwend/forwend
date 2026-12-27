@@ -10,7 +10,7 @@
     "An owner can choose a new link's address; a taken, reserved or malformed one is refused on the field, and an address never moves to another link."
   ],
   "dependsOn": [],
-  "state": "verified",
+  "state": "passing",
   "verification": [
     "lint",
     "typecheck",
@@ -130,9 +130,16 @@
       "summary": "No must-fix defect. send.spec was left out: its Arc test gets 403 from this network. The send sheet uses the changed TextField and TwoStepSetup, but its paths render as before. Optional: acceptance 4 means the owner's pages, since the payer still sees the 1.00 floor; run send-live-e2e once the watcher catches up; the wallet page and two-step setup QR were read in code only.",
       "at": "2026-12-27T16:06:20Z",
       "filesHash": "138a5505df60dfc2"
-    }
+    },
+    "commit": "37c16260",
+    "doneAt": "2026-12-27T16:06:22Z"
   },
   "branch": "feat/f555-exports-income-statement",
   "baseCommit": "289e1d1973a33d68e1fd3ba5cc20ba15e0be6d5b",
-  "failedVerifies": 0
+  "failedVerifies": 0,
+  "delivery": {
+    "mode": "pr",
+    "branch": "feat/f555-exports-income-statement",
+    "base": "main"
+  }
 }
