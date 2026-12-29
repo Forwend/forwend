@@ -9,7 +9,7 @@
     "The missing state is centered on the page on a desktop and a phone, with no layout jump after the placeholder."
   ],
   "dependsOn": [],
-  "state": "verified",
+  "state": "passing",
   "verification": [
     "unit",
     "app-live-e2e"
@@ -108,9 +108,16 @@
       "summary": "Independent review: first pass found 8 issues (role redirect, switch into the wrong mode, false 'isn't here' on retry, stale docs and others), all fixed; final diff PASS with no defects. Left: 'Back to clients' may land on the first allowed page for a role that can't open the list.",
       "at": "2026-12-29T15:23:39Z",
       "filesHash": "afdf1f7a6dad168a"
-    }
+    },
+    "commit": "bb758a9f",
+    "doneAt": "2026-12-29T15:26:12Z"
   },
   "branch": "fix/f556-link-record-another",
   "baseCommit": "2b4770e29ed9c4522c6dce261c2c5d291f5e312a",
-  "failedVerifies": 0
+  "failedVerifies": 0,
+  "delivery": {
+    "mode": "pr",
+    "branch": "fix/f556-link-record-another",
+    "base": "main"
+  }
 }
