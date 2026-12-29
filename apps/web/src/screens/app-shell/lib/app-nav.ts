@@ -9,8 +9,9 @@ import {
 import { JOBS_COPY } from "@/features/jobs/constants/jobs-copy";
 import { LINKS_COPY } from "@/features/links/constants/links-copy";
 import { PROFILE_KINDS } from "@/features/profiles/constants/profile";
+import { RECORD_MISSING_COPY } from "@/features/profiles/constants/profiles-copy";
 import { can, profileLabel } from "@/features/profiles/lib/profile";
-import type { Profile, ProfileKind } from "@/features/profiles/types/profile";
+import type { Profile, ProfileKind, RecordKind } from "@/features/profiles/types/profile";
 import { STORES_COPY } from "@/features/stores/constants/stores-copy";
 import { APP_NAV, MENU_PAGES, NAV, SETTINGS_PAGES } from "@/screens/app-shell/constants/app-nav";
 import type {
@@ -53,6 +54,16 @@ export function pageAllowed(profile: Profile, pathname: string): boolean {
     .filter((item) => isCurrentPage(pathname, item.href))
     .sort((a, b) => b.href.length - a.href.length)[0];
   return !page?.permission || can(profile, page.permission);
+}
+
+/** The record whose page or edit page pathname is. */
+export function recordAt(pathname: string): { kind: RecordKind; recordId: string } | null {
+  const [, app, kind, recordId, rest, more] = pathname.split("/");
+  if (app !== "app" || !kind || !recordId || recordId === "new" || more) return null;
+  if (rest !== undefined && rest !== "edit") return null;
+  return Object.hasOwn(RECORD_MISSING_COPY.nouns, kind)
+    ? { kind: kind as RecordKind, recordId }
+    : null;
 }
 
 export function settingsGroups(profile: Profile): { label: string; items: SettingsPage[] }[] {

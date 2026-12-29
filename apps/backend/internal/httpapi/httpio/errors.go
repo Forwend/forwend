@@ -104,6 +104,8 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, auth.ErrReauthRequired):
 		status, code, message = http.StatusUnauthorized, "reauth_required",
 			"sign in again: this needs a sign-in from the last 5 minutes"
+	case errors.Is(err, auth.ErrRecordNotFound):
+		status, code, message = http.StatusNotFound, "record_not_found", "record not found"
 	case errors.Is(err, profile.ErrStoreNotFound):
 		status, code, message = http.StatusNotFound, "store_not_found", "store not found"
 	case errors.Is(err, profile.ErrNoLogo):

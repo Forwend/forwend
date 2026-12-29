@@ -29,8 +29,6 @@ export const JOBS_COPY = {
   failed: "We could not load your jobs.",
   loadMore: "Show more",
   updateFailed: "We could not update the jobs.",
-  gone: "This job is not in your list anymore.",
-  backToList: "Back to jobs",
   billingNeeded:
     "A quote names who bills the client, and each payment becomes an invoice from you.",
   form: {

@@ -15,8 +15,6 @@ export const CLIENTS_COPY = {
   failed: "We could not load your clients.",
   loadMore: "Show more",
   updateFailed: "We could not update the clients.",
-  gone: "This client is not in your list anymore.",
-  backToList: "Back to clients",
   detailTitle: "Client",
   edit: "Edit",
   newInvoice: "New invoice",

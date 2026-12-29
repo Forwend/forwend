@@ -1,13 +1,14 @@
 "use client";
 
-import { Badge, Button, buttonClasses, TONES } from "@forwend/ui-web";
-import Link from "next/link";
+import { Badge, Button, TONES } from "@forwend/ui-web";
 import { useGetLinkQuery } from "@/features/links/api/links-api";
 import { LinkForm } from "@/features/links/components/link-form";
 import { LINKS_COPY as COPY } from "@/features/links/constants/links-copy";
+import { RecordMissing } from "@/features/profiles/components/record-missing";
 import { PROFILE_KINDS } from "@/features/profiles/constants/profile";
 import { useAppSession } from "@/features/profiles/hooks/use-app-session";
 import { useListStoresQuery } from "@/features/stores/api/stores-api";
+import { notFound } from "@/shared/api/api-error";
 import { PageTitle } from "@/shared/components/page-title";
 import { EditorSkeleton } from "@/shared/components/step-form";
 import { APP_ROUTES } from "@/shared/config/routes";
@@ -30,6 +31,7 @@ export function LinkFormScreen({ linkId }: LinkFormScreenProps) {
   const failed =
     (linkId && list.isError && !list.currentData) ||
     (merchant && stores.isError && !stores.currentData);
+  if (linkId && notFound(list.error)) return <RecordMissing kind="links" recordId={linkId} />;
   return (
     <div className="flex max-w-6xl flex-col gap-6">
       <header className="flex min-w-0 flex-col gap-2 max-sm:contents">
@@ -67,7 +69,7 @@ export function LinkFormScreen({ linkId }: LinkFormScreenProps) {
         <p role="status" className="text-sm text-muted">
           {COPY.noStores}
         </p>
-      ) : !linkId || link ? (
+      ) : (
         // A new form per link, so it never keeps another link's values.
         <LinkForm
           key={link?.linkId ?? profile.profileId}
@@ -76,16 +78,6 @@ export function LinkFormScreen({ linkId }: LinkFormScreenProps) {
           stores={stores.currentData ?? []}
           feesPaidBy={profile.feesPaidBy}
         />
-      ) : (
-        <div className="flex flex-col items-start gap-3 text-sm text-muted">
-          {COPY.gone}
-          <Link
-            href={APP_ROUTES.links}
-            className={buttonClasses({ size: "sm", variant: "secondary" })}
-          >
-            {COPY.backToList}
-          </Link>
-        </div>
       )}
     </div>
   );

@@ -10,6 +10,7 @@ import { PaymentsTableSkeleton } from "@/features/payments/components/payments-t
 import { PAYMENT_PARAMS } from "@/features/payments/constants/payments";
 import { paymentsHref } from "@/features/payments/lib/payments";
 import { useGetProfileTokensQuery } from "@/features/profiles/api/profiles-api";
+import { RecordMissing } from "@/features/profiles/components/record-missing";
 import { PERMISSIONS } from "@/features/profiles/constants/profile";
 import { useAppSession } from "@/features/profiles/hooks/use-app-session";
 import { can } from "@/features/profiles/lib/profile";
@@ -27,7 +28,6 @@ import {
   RECORD_COLUMNS,
 } from "@/shared/components/detail-header";
 import { LoadError } from "@/shared/components/load-error";
-import { RecordLink } from "@/shared/components/record-link";
 import { APP_ROUTES } from "@/shared/config/routes";
 import { PANEL_TITLE } from "@/shared/constants/panel";
 import { tokensOn } from "@/shared/lib/chains";
@@ -45,9 +45,7 @@ export function StoreScreen({ storeId }: StoreScreenProps) {
 
   if (!store) {
     return notFound(read.error) ? (
-      <p className="text-muted">
-        {COPY.gone} <RecordLink href={APP_ROUTES.stores}>{COPY.backToList}</RecordLink>
-      </p>
+      <RecordMissing kind="stores" recordId={storeId} />
     ) : read.isError ? (
       <LoadError
         message={COPY.failed}

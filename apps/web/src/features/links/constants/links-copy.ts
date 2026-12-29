@@ -39,7 +39,6 @@ export const LINKS_COPY = {
   noStores:
     "You need an available store before creating a payment link. Ask the account owner to check your store access.",
   retry: "Try again",
-  gone: "This link is not in your list anymore.",
   edit: "Edit payment link",
   moreActions: "More actions",
   turnOff: "Turn off",

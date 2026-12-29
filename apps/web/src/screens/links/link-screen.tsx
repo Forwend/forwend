@@ -21,6 +21,7 @@ import { PaymentList } from "@/features/payments/components/payment-list";
 import { PaymentsTableSkeleton } from "@/features/payments/components/payments-table";
 import { PAYMENT_PARAMS } from "@/features/payments/constants/payments";
 import { paymentsHref } from "@/features/payments/lib/payments";
+import { RecordMissing } from "@/features/profiles/components/record-missing";
 import { PERMISSIONS } from "@/features/profiles/constants/profile";
 import { useAppSession } from "@/features/profiles/hooks/use-app-session";
 import { can } from "@/features/profiles/lib/profile";
@@ -49,9 +50,7 @@ export function LinkScreen({ linkId }: LinkScreenProps) {
   const link = read.currentData;
   if (!link) {
     return notFound(read.error) ? (
-      <p className="text-muted">
-        {COPY.gone} <RecordLink href={APP_ROUTES.links}>{COPY.backToList}</RecordLink>
-      </p>
+      <RecordMissing kind="links" recordId={linkId} />
     ) : read.isError ? (
       <LoadError
         message={COPY.failed}

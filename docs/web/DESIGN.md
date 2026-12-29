@@ -264,8 +264,6 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
     - While it is on, the header (and a phone flow's bar) shows the Test mode badge, which opens this setting.
     - The app then reads every page again in the new mode, without reloading.
     - With no mainnet on, turning it off is refused, and a line says the profile stays in Developer mode.
-  - An invoice or payment page that finds nothing says a live or test one shows only in the other mode.
-    - It offers Turn on (or Turn off) Developer mode to owners and Admins.
   - Wallet (R-218, the owner's only): the address with Copy, then Export private key.
     - Phones lead with the address's QR code, then the short address, with Copy address at the foot.
     - Export asks in a dialog with the warning, then opens Privy's export window.
@@ -521,6 +519,14 @@ The signed-in app (`/app`) uses these patterns. Menu, sheet, action button, segm
       box down to the state grows, so it stands in the middle of what is left on screen.
     - A list with nothing yet hides its toolbar (search, filters, New, Export): the state's own action is the only one,
       and it centers on the whole workspace. Nothing matching keeps the toolbar, so the filter can be cleared.
+  - A record page that can't show its record is `RecordMissing`, a `page` state on the record's page and its edit page (R-269).
+    - Another of the person's profiles holds it: the title names that profile, and one button switches there.
+      - When that profile is also in the other mode, the same button says that it changes Developer mode too.
+      - A role that can't change the mode reads who can, with a button back to the list.
+    - It takes the page's place also when the open profile's role can't open that section.
+    - The open profile holds it in its other mode: the title says test or live, and one button changes Developer mode.
+    - Else it says the record isn't here, with a button back to the list.
+    - While it looks for the record, the space stays empty, so nothing jumps.
   - Only when the last data still shows does a failed refresh become a one-line notice above it (`LoadError inline`).
   - When the server can't be reached, one `ServerStrip` sits under the app's header instead (R-210).
     - Each part's own refresh notice steps back meanwhile, so the same news never shows twice.

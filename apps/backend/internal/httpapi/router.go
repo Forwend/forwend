@@ -51,7 +51,7 @@ func NewMux(pool *pgxpool.Pool, verifier *auth.Verifier, wallets *privy.Client, 
 	mux := http.NewServeMux()
 	healthapi.Routes(mux, pool, status.NewService(pool, facilitator, crossChain != nil, webhookKey != nil))
 	profiles := profile.NewService(pool, wallets)
-	profileapi.Routes(mux, guards, profiles)
+	profileapi.Routes(mux, guards, profiles, accesses)
 	invoices, hooks := invoice.NewService(pool), webhook.NewService(pool, webhookKey)
 	invoices.SetPricing(pricing)
 	invoices.SetCrossChain(crossChain)

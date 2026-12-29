@@ -1511,6 +1511,10 @@ A send moves a token out of a profile wallet (R-211, R-212, D-119). The schema i
   - A member without `tokens.write` who changes a store's `tokensOff` gets 403.
   - `GET /v1/me` lists the user's own profiles, then the ones they are a member of, each with `role`.
   - Each profile also lists its `permissions`, so the app shows only what the role can use.
+- `GET /v1/records/{kind}/{recordId}` names the person's profile that holds a record, and the record's `livemode` (R-269).
+  - It reads both modes, so the app can offer the right profile or Developer mode for a link.
+  - `kind` is a page of the app: `invoices`, `payments`, `links`, `jobs`, `clients` or `stores`.
+  - A record that the person's role or stores can't reach is 404 `record_not_found`, like one that doesn't exist.
 - `internal/auth` verifies the token locally.
   - ES256 only, issuer `privy.io`, audience = app ID, `exp` required, `sub` = the user's Privy DID.
   - It needs a `sid` with no `linked_accounts`: Privy signs identity tokens for the app too, and they must not work as bearer tokens.

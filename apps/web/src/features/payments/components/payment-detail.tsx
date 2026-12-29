@@ -98,7 +98,7 @@ export interface PaymentDetailProps {
   profileId: string;
   paymentId: string;
   actions?: (payment: PaymentDetailType, focusTitle: () => void) => ReactNode;
-  notFound?: ReactNode;
+  notFound: ReactNode;
 }
 
 export function PaymentDetail({ profileId, paymentId, actions, notFound }: PaymentDetailProps) {
@@ -111,13 +111,7 @@ export function PaymentDetail({ profileId, paymentId, actions, notFound }: Payme
   });
   const title = useRef<HTMLHeadingElement>(null);
   const payment = read.currentData;
-  if (errorStatus(read.error) === HTTP_STATUS.notFound)
-    return (
-      <div className="flex flex-col gap-3">
-        <p className="text-muted">{COPY.notFound}</p>
-        {notFound}
-      </div>
-    );
+  if (errorStatus(read.error) === HTTP_STATUS.notFound) return notFound;
   if (!payment)
     return read.isError ? (
       <LoadError

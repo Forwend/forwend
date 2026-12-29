@@ -15,6 +15,7 @@ import { BALANCES_QUERY } from "@/features/balances/constants/balances";
 import { balancesFailed } from "@/features/balances/lib/balances";
 import { rememberReturnPage, takeReturnPage } from "@/features/onboarding/lib/onboarding";
 import { useSignUpQuery } from "@/features/profiles/api/profiles-api";
+import { RecordMissing } from "@/features/profiles/components/record-missing";
 import { PERMISSIONS, PROFILE_KINDS, ROLES } from "@/features/profiles/constants/profile";
 import { AppSessionContext } from "@/features/profiles/hooks/use-app-session";
 import {
@@ -33,7 +34,7 @@ import { AppHeader } from "@/screens/app-shell/app-header";
 import { AppSidebar } from "@/screens/app-shell/app-sidebar";
 import { useCollapsedSidebar } from "@/screens/app-shell/hooks/use-collapsed-sidebar";
 import { clearShellOutline, useShellOutline } from "@/screens/app-shell/hooks/use-shell-outline";
-import { firstPage, pageAllowed } from "@/screens/app-shell/lib/app-nav";
+import { firstPage, pageAllowed, recordAt } from "@/screens/app-shell/lib/app-nav";
 import { PhoneTabBar } from "@/screens/app-shell/phone-tab-bar";
 import type { ShellOutline } from "@/screens/app-shell/types/shell-outline";
 import { useRetryUnreachable, useServerUnreachable } from "@/shared/api/server-reach";
@@ -144,9 +145,12 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
   }, [ready, authenticated, router]);
 
   const allowed = !active || pageAllowed(active, pathname);
+  // A record the role can't read here may be in another of the person's profiles.
+  const record = allowed ? null : recordAt(pathname);
+  const leaves = !allowed && !record;
   useEffect(() => {
-    if (active && !allowed) router.replace(firstPage(active));
-  }, [active, allowed, router]);
+    if (active && leaves) router.replace(firstPage(active));
+  }, [active, leaves, router]);
 
   const signOut = useCallback(async () => {
     clearShellOutline();
@@ -178,7 +182,7 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
   );
 
   const live =
-    ready && authenticated && firstRun === onOnboarding && allowed && profiles ? session : null;
+    ready && authenticated && firstRun === onOnboarding && !leaves && profiles ? session : null;
   // Keep ⌘K active before CommandMenu loads so the first press opens it immediately.
   useEffect(() => {
     if (!live || firstRun) return;
@@ -310,7 +314,9 @@ export function AppShell({ children }: Readonly<{ children: ReactNode }>) {
                 className="fw-safe-x pt-6 pb-[calc(7rem+env(safe-area-inset-bottom,0px))] outline-none phone:pt-3 phone:pb-[calc(var(--fw-phone-foot)+var(--fw-phone-action)+2rem)] max-sm:[body:has([data-phone-flow])_&]:pt-0 has-[[data-page-empty]]:flex has-[[data-page-empty]]:min-h-[calc(100dvh-4rem-env(safe-area-inset-top,0px))] has-[[data-page-empty]]:flex-col sm:pt-8 lg:pb-10 [&_*:has([data-page-empty])]:grow"
               >
                 {live ? (
-                  <Fragment key="live">{children}</Fragment>
+                  <Fragment key="live">
+                    {record ? <RecordMissing {...record} /> : children}
+                  </Fragment>
                 ) : outline && pageAllowed(placeholder.profile, pathname) ? (
                   <Fragment key="placeholder">{children}</Fragment>
                 ) : null}

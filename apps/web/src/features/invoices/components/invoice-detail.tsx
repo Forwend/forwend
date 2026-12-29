@@ -86,7 +86,7 @@ export interface InvoiceDetailProps {
   invoiceId: string;
   profileId: string;
   request?: boolean;
-  notFound?: ReactNode;
+  notFound: ReactNode;
 }
 
 // A 404 is another profile's invoice, or one of this profile's other mode.
@@ -108,15 +108,7 @@ export function InvoiceDetail({
     <BackLink href={APP_ROUTES.invoices} label={request ? REQUESTS_COPY.invoices : COPY.back} />
   );
 
-  if (missing) {
-    return (
-      <div className="flex flex-col gap-4">
-        {back}
-        <p className="text-muted">{COPY.notFound}</p>
-        {notFound}
-      </div>
-    );
-  }
+  if (missing) return notFound;
   if (invoice.currentData) {
     return (
       <InvoicePage

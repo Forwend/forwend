@@ -934,6 +934,44 @@ paths:
         "422": { $ref: "#/components/responses/InvalidValue" }
         "429": { $ref: "#/components/responses/RateLimited" }
         "500": { $ref: "#/components/responses/Internal" }
+  /v1/records/{kind}/{recordId}:
+    get:
+      operationId: findRecord
+      summary: Which of the person's profiles holds a record
+      description: |
+        R-269. For a link opened in the wrong profile or mode. Looks in every profile the signed-in person owns or is
+        a member of, in both modes, within what their role reads there. A secret API key answers 401.
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema: { type: string, enum: [invoices, payments, links, jobs, clients, stores] }
+        - name: recordId
+          in: path
+          required: true
+          description: The invoice's or payment's id, or the record's UUID.
+          schema: { type: string }
+      responses:
+        "200":
+          description: The profile, and the record's mode
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [profileId, livemode]
+                properties:
+                  profileId: { type: string, format: uuid }
+                  livemode:
+                    type: [boolean, "null"]
+                    description: false for a Developer mode record, null for a client or store, which has no mode.
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404":
+          description: No such record within the person's reach (record_not_found)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/Internal" }
   /v1/analytics:
     get:
       operationId: getAnalytics
@@ -7198,7 +7236,7 @@ components:
             code:
               type: string
               enum: [malformed_request, unauthorized, reauth_required, forbidden, not_signed_up, invoice_not_found, job_not_found, job_accepted, job_not_accepted, payment_out_of_order, change_not_accepted, change_pending, job_finished, payment_not_withdrawable, too_many_transactions,
-                billing_details_not_found, billing_details_required, client_not_found, store_not_found, not_merchant, logo_not_found, idempotency_conflict, invoice_not_paid,
+                billing_details_not_found, billing_details_required, client_not_found, store_not_found, record_not_found, not_merchant, logo_not_found, idempotency_conflict, invoice_not_paid,
                 invoice_not_cancelable, invoice_not_editable, invoice_not_reopenable, receipt_sent, client_email_required, invoice_closed, due_date_required,
                 reminders_stopped, member_not_found, invite_not_found, invite_for_another_email, already_on_team,
                 link_not_found, personal_profile, link_off, link_ended, link_full, invalid_api_key, key_not_found,

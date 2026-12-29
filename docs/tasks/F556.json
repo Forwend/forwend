@@ -1,0 +1,123 @@
+{
+  "id": "F556",
+  "type": "fix",
+  "behavior": "A link to a record in another of the person's profiles offers to switch to it",
+  "acceptance": [
+    "An invoice, payment, payment link, job, client or store page that the open profile can't show names the person's other profile that holds it, and one button switches there and opens the record.",
+    "Developer mode is offered only when the open profile holds the record in its other mode; else the page says the record isn't here and links to the list.",
+    "The API answers only within what the person may read: another person's record, a role without the permission and a store out of reach are all 404.",
+    "The missing state is centered on the page on a desktop and a phone, with no layout jump after the placeholder."
+  ],
+  "dependsOn": [],
+  "state": "passing",
+  "verification": [
+    "unit",
+    "app-live-e2e"
+  ],
+  "refs": [
+    "R-269",
+    "R-221",
+    "D-120"
+  ],
+  "keep": [],
+  "review": true,
+  "notes": [
+    "2026-12-29 review pass by reviewer: Independent review: first pass found 8 issues (role redirect, switch into the wrong mode, false 'isn't here' on retry, stale docs and others), all fixed; final diff PASS with no defects. Left: 'Back to clients' may land on the first allowed page for a role that can't open the list."
+  ],
+  "blockedReason": null,
+  "evidence": {
+    "version": 3,
+    "status": "passed",
+    "at": "2026-12-29T15:17:14Z",
+    "checks": [
+      {
+        "id": "harness",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.2,
+        "log": ""
+      },
+      {
+        "id": "docs-check",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.0,
+        "log": ""
+      },
+      {
+        "id": "structure-check",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.4,
+        "log": ""
+      },
+      {
+        "id": "lint",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 0.3,
+        "log": ""
+      },
+      {
+        "id": "typecheck",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 2.7,
+        "log": ""
+      },
+      {
+        "id": "unit",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 55.7,
+        "log": ""
+      },
+      {
+        "id": "backend-e2e",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 17.7,
+        "log": ""
+      },
+      {
+        "id": "app-live-e2e",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 328.6,
+        "log": ""
+      },
+      {
+        "id": "web-e2e",
+        "outcome": "passed",
+        "exit": 0,
+        "seconds": 27.3,
+        "log": ""
+      }
+    ],
+    "taskHash": "be29b35e0157ed3f",
+    "filesHash": "afdf1f7a6dad168a",
+    "proof": {
+      "1": "app-live-e2e: developer-mode.spec opens another profile's invoice with Switch profile, a test invoice of a live profile with one press, and a store link from a role that can't open stores",
+      "2": "app-live-e2e: developer-mode.spec offers Developer mode only for an other-mode invoice, and only the list link for an unknown one",
+      "3": "unit: TestARecordIsFoundOnlyInThePersonsOwnProfiles covers roles, stores, strangers, malformed ids, a secret key and a signed-out caller",
+      "4": "app-live-e2e: the state is EmptyState page, measured centered at 1440 and 390 px; screenshots docs/runs/f556-*.png"
+    },
+    "review": {
+      "result": "pass",
+      "by": "reviewer",
+      "summary": "Independent review: first pass found 8 issues (role redirect, switch into the wrong mode, false 'isn't here' on retry, stale docs and others), all fixed; final diff PASS with no defects. Left: 'Back to clients' may land on the first allowed page for a role that can't open the list.",
+      "at": "2026-12-29T15:23:39Z",
+      "filesHash": "afdf1f7a6dad168a"
+    },
+    "commit": "bb758a9f",
+    "doneAt": "2026-12-29T15:26:12Z"
+  },
+  "branch": "fix/f556-link-record-another",
+  "baseCommit": "2b4770e29ed9c4522c6dce261c2c5d291f5e312a",
+  "failedVerifies": 0,
+  "delivery": {
+    "mode": "pr",
+    "branch": "fix/f556-link-record-another",
+    "base": "main"
+  }
+}

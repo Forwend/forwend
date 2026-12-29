@@ -7,7 +7,12 @@ import type {
   PROFILE_KINDS,
   ROLES,
 } from "@/features/profiles/constants/profile";
-import type { meSchema, profileSchema } from "@/features/profiles/schemas/profiles";
+import type { RECORD_MISSING_COPY } from "@/features/profiles/constants/profiles-copy";
+import type {
+  meSchema,
+  profileSchema,
+  recordPlaceSchema,
+} from "@/features/profiles/schemas/profiles";
 
 export type ProfileKind = (typeof PROFILE_KINDS)[keyof typeof PROFILE_KINDS];
 
@@ -22,6 +27,11 @@ export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
 export type Profile = z.infer<typeof profileSchema>;
 
 export type Me = z.infer<typeof meSchema>;
+
+/** The record pages, named as in their paths. */
+export type RecordKind = keyof typeof RECORD_MISSING_COPY.nouns;
+
+export type RecordPlace = z.infer<typeof recordPlaceSchema>;
 
 export type BillingThen = Exclude<
   (typeof BILLING_THEN)[keyof typeof BILLING_THEN],
