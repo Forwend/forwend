@@ -20,6 +20,12 @@ export const profileSchema = z.object({
 
 export const profileModeSchema = z.object({ livemode: z.boolean() });
 
+/** Where a record is; livemode is null for a client or a store. */
+export const recordPlaceSchema = z.object({
+  profileId: z.guid(),
+  livemode: z.boolean().nullable(),
+});
+
 export const profileFeesSchema = z.object({ feesPaidBy: z.enum(FEES_PAID_BY) });
 
 export const meSchema = z.object({

@@ -1,7 +1,7 @@
 "use client";
 
 import { InvoiceDetail } from "@/features/invoices/components/invoice-detail";
-import { OtherModeHint } from "@/features/profiles/components/other-mode-hint";
+import { RecordMissing } from "@/features/profiles/components/record-missing";
 import { PROFILE_KINDS } from "@/features/profiles/constants/profile";
 import { useAppSession } from "@/features/profiles/hooks/use-app-session";
 
@@ -17,7 +17,7 @@ export function InvoiceScreen({ invoiceId }: InvoiceScreenProps) {
       invoiceId={invoiceId}
       profileId={profile.profileId}
       request={profile.kind === PROFILE_KINDS.personal}
-      notFound={<OtherModeHint />}
+      notFound={<RecordMissing kind="invoices" recordId={invoiceId} />}
     />
   );
 }

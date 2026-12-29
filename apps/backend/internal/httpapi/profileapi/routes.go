@@ -9,12 +9,13 @@ import (
 	"github.com/forwend/forwend/apps/backend/internal/profile"
 )
 
-func Routes(mux *http.ServeMux, g mid.Guards, profiles *profile.Service) {
+func Routes(mux *http.ServeMux, g mid.Guards, profiles *profile.Service, accesses *auth.Service) {
 	logos := httpio.NewByteCache(logoCacheBytes)
 	mux.Handle("POST /v1/me", g.SignedIn(signUp(profiles)))
 	mux.Handle("GET /v1/me", g.SignedIn(getMe(profiles)))
 	mux.Handle("POST /v1/me/onboarding", g.SignedIn(onboard(profiles)))
 	mux.Handle("POST /v1/me/sign-out-everywhere", g.SignedIn(signOutEverywhere(profiles)))
+	mux.Handle("GET /v1/records/{kind}/{recordId}", g.SignedIn(findRecord(accesses)))
 	mux.Handle("POST /v1/profiles", g.SignedIn(createProfile(profiles)))
 	// The issuer printed on documents moves no money, so no fresh sign-in.
 	mux.Handle("PUT /v1/profiles/{profileId}/billing-details", g.Can(auth.BillingWrite)(putBillingDetails(profiles)))

@@ -8,10 +8,18 @@ import {
   profileModeSchema,
   profileSchema,
   profileTokensSchema,
+  recordPlaceSchema,
 } from "@/features/profiles/schemas/profiles";
 import type { BillingDetailsBody } from "@/features/profiles/types/billing-details";
 import type { Notifications } from "@/features/profiles/types/notifications";
-import type { FeesPaidBy, Me, NewProfileKind, Profile } from "@/features/profiles/types/profile";
+import type {
+  FeesPaidBy,
+  Me,
+  NewProfileKind,
+  Profile,
+  RecordKind,
+  RecordPlace,
+} from "@/features/profiles/types/profile";
 import type { ProfileTokens, TokenRef, TokenSwitch } from "@/features/profiles/types/tokens";
 import { HTTP_STATUS } from "@/shared/api/api-error";
 import {
@@ -28,6 +36,12 @@ export const profilesApi = apiSlice.injectEndpoints({
     signUp: build.query<Me, void>({
       query: () => ({ url: "/v1/me", method: "POST" }),
       responseSchema: meSchema,
+    }),
+    /** Which of the user's profiles holds a record, in either mode; 404 when none does. */
+    findRecord: build.query<RecordPlace, { kind: RecordKind; recordId: string }>({
+      query: ({ kind, recordId }) => `/v1/records/${kind}/${encodeURIComponent(recordId)}`,
+      responseSchema: recordPlaceSchema,
+      providesTags: (place) => (place ? [{ type: PROFILE_MODE_TAG, id: place.profileId }] : []),
     }),
     createProfile: build.mutation<
       Profile,
@@ -228,6 +242,7 @@ export const profilesApi = apiSlice.injectEndpoints({
 
 export const {
   useSignUpQuery,
+  useFindRecordQuery,
   useCreateProfileMutation,
   useGetBillingDetailsQuery,
   useSaveBillingDetailsMutation,

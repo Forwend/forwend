@@ -1,8 +1,7 @@
 "use client";
 
-import { buttonClasses } from "@forwend/ui-web";
-import Link from "next/link";
 import { useGetProfileTokensQuery } from "@/features/profiles/api/profiles-api";
+import { RecordMissing } from "@/features/profiles/components/record-missing";
 import { PERMISSIONS } from "@/features/profiles/constants/profile";
 import { useAppSession } from "@/features/profiles/hooks/use-app-session";
 import { can } from "@/features/profiles/lib/profile";
@@ -44,6 +43,7 @@ export function StoreFormScreen({ storeId }: StoreFormScreenProps) {
       editing={Boolean(storeId)}
     />
   );
+  if (storeId && notFound(read.error)) return <RecordMissing kind="stores" recordId={storeId} />;
   return (
     <div className="flex max-w-6xl flex-col gap-6">
       <div className="flex min-w-0 flex-col gap-2 max-sm:contents">
@@ -67,20 +67,10 @@ export function StoreFormScreen({ storeId }: StoreFormScreenProps) {
       ) : store ? (
         // A new form per store, so it never keeps another store's values.
         <StoreForm key={store.storeId} {...form} store={store} />
-      ) : read.isError && !notFound(read.error) ? (
+      ) : read.isError ? (
         <LoadError message={COPY.failed} onRetry={() => void read.refetch()} />
-      ) : !read.isError ? (
-        skeleton
       ) : (
-        <div className="flex flex-col items-start gap-3 text-sm text-muted">
-          {COPY.gone}
-          <Link
-            href={APP_ROUTES.stores}
-            className={buttonClasses({ size: "sm", variant: "secondary" })}
-          >
-            {COPY.backToList}
-          </Link>
-        </div>
+        skeleton
       )}
     </div>
   );

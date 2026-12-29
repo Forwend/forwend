@@ -29,7 +29,6 @@ export const STORES_COPY = {
   noOrigins: "None",
   closesIn: (after: string) => `Checkouts close after ${after}`,
   failed: "We could not load your stores.",
-  gone: "This store is not in your list anymore.",
   backToList: "Back to stores",
   storeGroup: "Store",
   brandGroup: "Brand",

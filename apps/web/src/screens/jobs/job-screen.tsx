@@ -11,12 +11,12 @@ import { PaymentStepsSkeleton } from "@/features/jobs/components/payment-step";
 import { JOBS_COPY as COPY } from "@/features/jobs/constants/jobs-copy";
 import { isPendingChange } from "@/features/jobs/lib/jobs";
 import type { Job } from "@/features/jobs/types/jobs";
+import { RecordMissing } from "@/features/profiles/components/record-missing";
 import { useAppSession } from "@/features/profiles/hooks/use-app-session";
 import { notFound } from "@/shared/api/api-error";
 import { CopyValueSkeleton } from "@/shared/components/copy-value";
 import { DetailHeaderSkeleton } from "@/shared/components/detail-header";
 import { LoadError } from "@/shared/components/load-error";
-import { RecordLink } from "@/shared/components/record-link";
 import { LineSkeleton } from "@/shared/components/rows-skeleton";
 import { LIVE_QUERY } from "@/shared/config/refresh";
 import { APP_ROUTES } from "@/shared/config/routes";
@@ -91,9 +91,7 @@ export function JobScreen({ jobId }: JobScreenProps) {
     );
   }
   return notFound(job.error) && !deleted ? (
-    <p className="text-muted">
-      {COPY.gone} <RecordLink href={APP_ROUTES.jobs}>{COPY.backToList}</RecordLink>
-    </p>
+    <RecordMissing kind="jobs" recordId={jobId} />
   ) : job.isError && !deleted ? (
     <LoadError message={COPY.failed} onRetry={() => void job.refetch()} retrying={job.isFetching} />
   ) : (

@@ -404,7 +404,6 @@ export const INVOICE_COPY = {
   paymentLink: "Payment link",
   openLink: "Open link",
   receivedOf: (received: string, total: string) => `Received ${received} of ${total}`,
-  notFound: "No invoice has this link.",
   failed: "We could not load this invoice.",
   amount: "Amount",
   amountDue: "Amount due",

@@ -8,6 +8,7 @@ import { useGetClientQuery } from "@/features/clients/api/clients-api";
 import { ClientActions } from "@/features/clients/components/client-actions";
 import { CLIENTS_COPY as COPY } from "@/features/clients/constants/clients-copy";
 import { RESTART_PARAMS } from "@/features/invoices/constants/invoices";
+import { RecordMissing } from "@/features/profiles/components/record-missing";
 import { PERMISSIONS } from "@/features/profiles/constants/profile";
 import { useAppSession } from "@/features/profiles/hooks/use-app-session";
 import { can } from "@/features/profiles/lib/profile";
@@ -22,7 +23,6 @@ import {
 } from "@/shared/components/detail-header";
 import { initials } from "@/shared/components/initials-avatar";
 import { LoadError } from "@/shared/components/load-error";
-import { RecordLink } from "@/shared/components/record-link";
 import { LineSkeleton } from "@/shared/components/rows-skeleton";
 import { APP_ROUTES } from "@/shared/config/routes";
 import { PANEL_TITLE } from "@/shared/constants/panel";
@@ -42,9 +42,7 @@ export function ClientScreen({ clientId }: ClientScreenProps) {
 
   if (!client || deleted) {
     return notFound(read.error) && !deleted ? (
-      <p className="text-muted">
-        {COPY.gone} <RecordLink href={APP_ROUTES.clients}>{COPY.backToList}</RecordLink>
-      </p>
+      <RecordMissing kind="clients" recordId={clientId} />
     ) : read.isError && !deleted ? (
       <LoadError
         message={COPY.failed}

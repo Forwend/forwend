@@ -107,12 +107,34 @@ export const DEVELOPER_MODE_COPY = {
   saved: (on: boolean) => (on ? "Developer mode on" : "Developer mode off"),
   badge: "Test mode",
   badgeHint: "Test networks only. Tokens here have no value.",
-  otherMode: (developer: boolean) =>
-    developer
-      ? "A live one shows only with Developer mode off."
-      : "A test one shows only in Developer mode.",
-  switchMode: (developer: boolean) =>
-    developer ? "Turn off Developer mode" : "Turn on Developer mode",
+} as const;
+
+export const RECORD_MISSING_COPY = {
+  nouns: {
+    invoices: "invoice",
+    payments: "payment",
+    links: "payment link",
+    jobs: "job",
+    clients: "client",
+    stores: "store",
+  },
+  request: "request",
+  // livemode is null when the mode is not what hides the record.
+  inProfile: (noun: string, name: string | null, livemode: boolean | null) =>
+    `This ${livemode === null ? "" : livemode ? "live " : "test "}${noun} is in ${name ?? "your personal profile"}`,
+  inMode: (noun: string, livemode: boolean | null) =>
+    `This is a ${livemode ? "live" : "test"} ${noun}`,
+  modeHint: (livemode: boolean) =>
+    livemode ? "It shows only with Developer mode off." : "It shows only in Developer mode.",
+  open: (elsewhere: boolean, livemode: boolean | null) => {
+    if (livemode === null) return "Switch profile";
+    const mode = `turn ${livemode ? "off" : "on"} Developer mode`;
+    return elsewhere ? `Switch and ${mode}` : `T${mode.slice(1)}`;
+  },
+  missing: (noun: string) => `This ${noun} isn't here`,
+  missingHint: "The link may be wrong, or belong to another account.",
+  back: (noun: string) => `Back to ${noun}s`,
+  failed: (noun: string) => `We could not load this ${noun}.`,
 } as const;
 
 export const NOTIFICATIONS_COPY = {
